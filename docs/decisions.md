@@ -1,0 +1,115 @@
+# Decisions
+
+Short log of design decisions, with the reason and what we rejected. Add to it
+when something is settled; mark superseded entries rather than deleting them.
+
+## Platform
+
+**Artifacts are React code, written by people or their coding agents.**
+A small typed SDK is what lets an agent build a forecast in minutes. Product
+features (swingometer, compare view) are artifacts, not built-ins. No
+drag-and-drop builder; Claude is the no-code layer.
+
+**User code runs in a full-power sandboxed iframe, not via remote-dom.**
+The iframe owns its `<canvas>`: user code computes colors and deck.gl uploads
+them to the GPU inside the frame. Nothing rendered crosses back to the host.
+Remote-dom (serialize the tree, render in the host) would mean shipping colors
+every frame and driving deck.gl remotely. It's for non-browser hosts or
+untrusted-pixel UIs, neither of which applies. If we ship a mobile app, use a
+WebView running the same runtime.
+
+**Data never crosses `postMessage`.** The iframe fetches Arrow tables and shapes
+from the data CDN itself. Messages are small: code/revision, params, theme in;
+ready, errors, console, params schema, param changes, resize out. (For scale,
+county RGBA is ~13 KB and precinct ~680 KB, so even if we needed to, it'd be fine.)
+
+**Trusted chrome lives in the host, around the frame.** Params panel (drawn from
+the iframe's `paramsSchema`), share/fork, the "Model, not results" label.
+User code can't draw or fake these.
+
+**One shared sandbox origin on a separate registrable domain.**
+`models-usercontent.com/a/{id}/…`, not a subdomain of the main site and not one
+subdomain per artifact. There's nothing secret on that origin. Mitigations for
+artifacts sharing it: service workers are blocked (reject requests with
+`Service-Worker: script`), user files only under `/a/{id}/`, SDK storage helpers
+namespace by artifact id, storage documented as not private. URL building lives
+in one function so per-artifact subdomains stay a cheap switch.
+
+**Transpile-only with sucrase, no bundler.** Imports resolve through an import
+map; each user file is its own ES module served by path, so relative imports
+work natively. Sucrase preserves line numbers, so stack traces are right
+without source maps. Runs in the browser, Workers, and DOs.
+
+**One React, provided by the runtime.** `react` resolves only via the import
+map; bundling a second copy breaks hooks. Compile rejects other React sources.
+
+**Hot reload = re-import + re-render, not Fast Refresh.** SDK modules (dataset
+caches, geometry, GPU buffers) are never reloaded; params live in the URL; only
+the user component's local state resets. An error boundary keeps the last good
+render on screen and reports the error.
+
+**Durable Objects for writes and live editing; reads never touch them.**
+One `ArtifactDO` per artifact: source files (SQLite), revisions, pointers,
+WebSocket fan-out to draft viewers. Published and draft files are written to R2
+and served from the edge.
+
+**Every revision is immutable; only pointers move.** Code hash = sha of compiled
+files. `/a/{id}/@{hash}/*` is `immutable`. "Latest published" is a KV pointer;
+the shell HTML that resolves it is cached `s-maxage=60, swr` and purged on publish.
+
+**Params go in the iframe's hash fragment; the host page uses query params.**
+Fragments don't fragment the HTML cache; crawlers need query params on the host
+URL to get the right link-preview image.
+
+**Runtimes are versioned bundles kept forever; artifacts store a semver range.**
+See [runtime-versioning.md](runtime-versioning.md).
+
+**No CLI for now.** Editing is through the web editor and the HTTP API (which is
+what an agent uses). A CLI or MCP server can be a thin client later.
+
+## SDK
+
+**Components don't depend on the dataset.** `<Fill values={…}>` accepts a
+Record keyed by id, a Map, a function, or a typed array aligned to the
+geometry. Geometry belongs to `map` (`geography="county"` or custom topojson).
+`@models/data` is optional. This gives bring-your-own-data on day one.
+
+**Per-unit arrays never go through React state.** Components cache by array
+identity and re-upload only colors. Dev mode warns when a same-length array is
+new every render (usually a missing `useMemo`).
+
+**No module-level singletons in map/ui.** Several maps per page (small
+multiples, compare). Shared caches (geometry, dataset) are fine; per-map state
+lives in context.
+
+**Declared params (`useParam`) are the unit of interactivity.** They sync to the
+URL, drive the host's params panel, and are overridable by embeds.
+
+**Congressional districts are a first-class level** alongside state and county,
+with crosswalks — not a Maine/Nebraska special case.
+
+**The data layer stays framework-free** so it runs in workers (simulations),
+on the server (link previews), and in tests.
+
+## Product
+
+**Model, not results.** Projections are labeled automatically in the frame and
+in link previews; users can't turn it off.
+
+**No live election-night results.** Different business (AP licensing). We do
+certified results and models.
+
+## Rejected / deferred
+
+| Idea | Status | Why |
+|---|---|---|
+| remote-dom rendering in host | rejected | GPU map must render where the data is |
+| Subdomain per artifact | deferred | Shared origin is fine with SW blocked; switch later if private data needs it |
+| DO serving viewer reads | rejected | Single-location, serialized; use R2 + edge |
+| Bundling user code | rejected | Import map + per-file modules is simpler and cacheable |
+| Arbitrary npm imports | deferred | Curated set first; maybe esm.sh later |
+| React Fast Refresh | rejected | Painful in a sandbox; remount is good enough |
+| CLI | deferred | Web editor + HTTP API first |
+| Real-time co-editing | deferred | One editor + live viewers first |
+| Precinct data | deferred | Large and messy per state |
+| Separate light/full runtimes | rejected | Import map only loads what's imported |

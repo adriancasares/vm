@@ -1,7 +1,8 @@
 node_modules/
-pipeline/raw/
 .pnpm-store/
-packages/web/.generated/
-packages/web/dist/
-packages/web/test-results/
-packages/web/playwright-report/
+pipeline/raw/
+dist/
+.wrangler/
+.dev.vars
+test-results/
+playwright-report/

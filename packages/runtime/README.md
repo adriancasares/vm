@@ -1,0 +1,55 @@
+# @models/runtime
+
+Runs inside the sandboxed iframe. Boots an artifact, bridges to the host, and
+hot-reloads new revisions. Built and released together with React and the SDK
+as one versioned runtime bundle — see
+[docs/runtime-versioning.md](../../docs/runtime-versioning.md).
+
+## Owns
+
+- **Shell template**: the HTML the usercontent Worker renders per artifact —
+  inlined import map for the resolved runtime version, entry URL, modulepreload
+  hints, CSP meta (the Worker also sends CSP headers).
+- **Boot**: import the entry module, mount its default export with React,
+  wrap it in an error boundary that **keeps the last good render** and reports
+  the error.
+- **Bridge**: implements `ModelsHost` from `protocol` and installs it on
+  `globalThis.__models`; speaks the host⇄iframe message protocol (params in/out,
+  theme, resize, errors with stacks, console forwarding, params schema).
+  Works without a host too (direct visits, third-party embeds): params come from
+  the URL fragment.
+- **Reload**: on a new revision (from the host, or the draft WebSocket),
+  `import('/a/{id}/@{hash}/model.js')` and re-render the root. SDK modules are
+  never re-imported, so dataset caches, geometry, and GPU buffers survive.
+- **Watchdog**: heartbeat so the host can detect a hung frame and replace it.
+- **Screenshot**: on request, `canvas.toBlob()` composited with the DOM, posted
+  back once (also used by the release gate).
+
+## Boot sequence
+
+```
+shell HTML (import map for runtime 1.6.1)
+  → runtime boot.js
+  → install __models host (params from #fragment, then host messages)
+  → import entry → render <ErrorBoundary><Model/></ErrorBoundary>
+  → post { type: 'ready', paramsSchema }
+```
+
+## Depends on
+
+`@models/protocol`. Loads React and the SDK through the import map at runtime;
+never bundles them (one React instance, or hooks break).
+
+## Not in scope
+
+Compiling (that's `compile`, done before files are served), storage, auth.
+
+## Work on it independently
+
+A static `dev.html` with a hand-written import map pointing at local builds,
+plus a fake host page that sends messages. No Worker or DO needed.
+
+## Open questions
+
+- Console forwarding volume limits (rate-limit, truncate large objects).
+- Whether drafts get their WebSocket in the runtime or via the host relaying messages.
