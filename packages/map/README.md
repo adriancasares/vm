@@ -134,4 +134,3 @@ data CDN (or a local copy). No runtime or dataset needed.
 - Whether `<Highlight>` survives — it's mostly `<State id><Borders width={2}/></State>`;
   maybe only as hover sugar.
 - Hex/cartogram layouts: same `values` contract, different geometry source.
-- WebGPU when deck.gl's support is stable.
