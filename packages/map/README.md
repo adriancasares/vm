@@ -5,14 +5,18 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
 
 ## Owns
 
-- **Components**: `<Map>`, `<Fill>`, `<Borders>`, `<Labels>`, `<Arrows>` (shift
-  arrows), `<Points>`, `<Highlight>`; hover/click events with unit ids.
+- **Components**: `<Map>`, layer components (`<Fill>`, `<Borders>`,
+  `<Labels>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
+  (`<Region>`, `<State>`, `<District>`, `<County>`, `<Focused>`); hover/click
+  events with unit ids.
 - **Geometry**: loads TopoJSON shapes per level from the data CDN
   (`geography="county"`), or accepts custom topojson (`geography={topo}`).
   Decode + triangulate in a Web Worker; byte-capped LRU cache shared across map
   instances (~50 MB desktop, ~20 MB mobile); national file + per-state detail on
   drill-down; hover prefetch.
-- **Camera**: fit to a state/unit (`focus="TX"`), animated transitions,
+- **Camera & focus**: `focus="TX"` on `<Map>` (controlled or uncontrolled, so
+  it can come from `useParam`) fits the camera, dims other states
+  (`dimOthers`, on by default) and drives `<Focused>`. Animated transitions;
   respects `prefers-reduced-motion`.
 - **Values**: normalize what users pass into one aligned buffer, cached by identity:
   - `Record<id, number>` — easiest for agents and hand-written data
@@ -20,9 +24,16 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   - `(id) => number`
   - typed array already in the geometry's order (fast path; order exposed as `useGeometry().ids`)
   - states accept FIPS or postal codes (`'48'` or `'TX'`)
-- **Scales**: `partisan`, sequential, diverging, categorical; precomputed
-  256-entry color LUTs. Exported as plain `{ domain, colors }` objects so `ui`
-  legends can accept them structurally without importing this package.
+- **Palettes**: colors only. Each hue (`dem`, `rep`, `ind`, `lib`, `grn`, or
+  any custom key) has four stops, `tilt` → `lean` → `likely` → `solid`, plus a
+  shared `neutral` (toss-up) and `missing`. Positions between stops are OKLab
+  blends, so a hue is a continuous band (`palette.at('dem', t)`, t ∈ [0, 1]).
+  `definePalette({...})` for custom ones; precomputed 256-entry LUTs per hue.
+  A palette never knows what a margin is.
+- **Scales**: map values onto a palette's bands (`partisan` margin scale,
+  sequential, diverging, categorical). Exported as plain `{ domain, colors }`
+  objects so `ui` legends can accept them structurally without importing this
+  package.
 
 ## API sketch
 
@@ -35,6 +46,49 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   <Arrows values={shift} />
 </Map>
 ```
+
+## Regions and scoping
+
+Layer components draw everywhere by default. Wrapping them in a region limits
+them to that region's units, so per-state customization uses the same
+vocabulary as the national map:
+
+```tsx
+<Map geography="state" focus={focus} onFocusChange={setFocus}>
+  <Fill values={senateMargins} scale="partisan" missing="#eee" />
+  <Borders level="state" />
+
+  <State id="GA">
+    <Fill values={gaRunoff} scale="partisan" pattern="hatch" />
+    <Labels text="Runoff" />
+  </State>
+
+  <State id="ME">
+    <Fill level="cd" values={meDistricts} scale="partisan" />
+  </State>
+
+  <Focused>
+    <Fill level="cd" values={cdMargins} scale="partisan" />
+    <Borders level="cd" />
+  </Focused>
+</Map>
+```
+
+- `<Region ids={…}>` is the primitive. `<State id>`, `<District id>`,
+  `<County id>` are thin wrappers; `<Focused>` is a region whose ids come from
+  the map's current focus. `useMapFocus()` for custom cases.
+- Regions render nothing. They and their layers register into the map's
+  context; the map compiles registrations into a few deck.gl layers (per
+  level × layer kind), never one layer per region.
+- **Precedence**: the most specific scope wins (region over national). Within
+  one scope, later children paint over earlier ones; JSX order is z-order.
+  A finer-level fill in a region draws over the coarser fill, so no holes are cut.
+- **Loading**: registrations double as the fetch plan. `<State id="TX"><Fill
+  level="county"/></State>` loads `state/48` detail and nothing else.
+- **Shorthand**: `<State id="PA" fill="#ccc" label="PA" onClick={…}>` for the
+  common case, so agents writing 50 of them don't need children each time.
+- **Events**: region handlers fire before the map's, both fire; a region
+  handler can stop the map-level one.
 
 ## Performance rules (carried over from `nov25`)
 
@@ -75,6 +129,9 @@ data CDN (or a local copy). No runtime or dataset needed.
 
 ## Open questions
 
-- Per-state fitted projections vs zooming the national Albers map.
+- Per-state fitted projections vs zooming the national Albers map (zoom first;
+  small states' CDs get tiny).
+- Whether `<Highlight>` survives — it's mostly `<State id><Borders width={2}/></State>`;
+  maybe only as hover sugar.
 - Hex/cartogram layouts: same `values` contract, different geometry source.
 - WebGPU when deck.gl's support is stable.
