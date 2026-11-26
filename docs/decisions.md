@@ -88,6 +88,11 @@ URL, drive the host's params panel, and are overridable by embeds.
 **Congressional districts are a first-class level** alongside state and county,
 with crosswalks — not a Maine/Nebraska special case.
 
+**The map renders with WebGL2 through deck.gl.** Our code hands deck.gl data
+and layers and never touches GL directly; no hand-written GLSL-only shaders, so
+a backend switch stays a config change. Small multiples share one GL canvas
+with a view per map (browsers cap live WebGL contexts at ~16 per page).
+
 **The data layer stays framework-free** so it runs in workers (simulations),
 on the server (link previews), and in tests.
 
@@ -113,3 +118,4 @@ certified results and models.
 | Real-time co-editing | deferred | One editor + live viewers first |
 | Precinct data | deferred | Large and messy per state |
 | Separate light/full runtimes | rejected | Import map only loads what's imported |
+| WebGPU rendering | deferred | deck.gl support experimental, uneven browser support in sandboxed iframes; WebGL2 covers our needs |
