@@ -2,7 +2,7 @@ import earcut from 'earcut';
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson';
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import type { Bounds, Geometry, Level } from './types.ts';
+import type { Bounds, Geometry, Level, Lines } from './types.ts';
 
 export interface DecodeRequest {
   topology: Topology;
@@ -36,7 +36,7 @@ export function decodeGeometry({ topology, object, level }: DecodeRequest): Geom
   const stateOf = (g: Shape) => g.properties?.state ?? String(g.id).slice(0, 2);
 
   const ids: string[] = [], names: string[] = [], states: string[] = [];
-  const polygonFeature: number[] = [], positions: number[] = [], triangles: number[] = [], starts = [0];
+  const polygonFeature: number[] = [], positions: number[] = [], triangles: number[] = [], starts = [0], triangleStarts = [0], ringStarts: number[] = [];
   const featureBounds: number[] = [], anchors: number[] = [];
   const bounds = empty();
   const stateBounds: Record<string, Bounds> = {};
@@ -75,17 +75,27 @@ export function decodeGeometry({ topology, object, level }: DecodeRequest): Geom
         for (const p of ring) flat.push(p[0], p[1]);
       }
       const offset = positions.length / 2;
+      ringStarts.push(offset, ...holes.map(h => h + offset));
       for (const t of earcut(flat, holes, 2)) triangles.push(t + offset);
       for (const n of flat) positions.push(n);
       starts.push(positions.length / 2);
+      triangleStarts.push(triangles.length);
       polygonFeature.push(index);
     }
     featureBounds.push(...fb);
     anchors.push(best.x, best.y);
   }
 
-  const lines = (filter: (a: Shape, b: Shape) => boolean) =>
-    mesh(topology, obj, (a, b) => filter(a as Shape, b as Shape)).coordinates;
+  const lines = (filter: (a: Shape, b: Shape) => boolean, of: GeometryCollection = obj) =>
+    mesh(topology, of, (a, b) => filter(a as Shape, b as Shape)).coordinates;
+  // Inner borders are meshed per state over that state's shapes only, so the total cost stays linear.
+  const byState: Record<string, GeometryCollection['geometries']> = {};
+  for (const shape of obj.geometries) (byState[stateOf(shape as Shape)] ??= []).push(shape);
+  const innerBorders: Record<string, Lines> = {};
+  for (const [state, geometries] of Object.entries(byState)) {
+    const inner = lines((a, b) => a !== b, { type: 'GeometryCollection', geometries });
+    if (inner.length) innerBorders[state] = inner;
+  }
   const result: Geometry = {
     level,
     ids,
@@ -95,25 +105,29 @@ export function decodeGeometry({ topology, object, level }: DecodeRequest): Geom
     positions: new Float64Array(positions),
     triangles: new Uint32Array(triangles),
     startIndices: new Uint32Array(starts),
+    triangleStarts: new Uint32Array(triangleStarts),
+    ringStarts: new Uint32Array([...ringStarts, positions.length / 2]),
     featureBounds: new Float64Array(featureBounds),
     anchors: new Float64Array(anchors),
     bounds,
     stateBounds,
-    innerBorders: lines((a, b) => a !== b && stateOf(a) === stateOf(b)),
+    innerBorders,
     stateBorders: lines((a, b) => a !== b && stateOf(a) !== stateOf(b)),
     outline: lines((a, b) => a === b),
     bytes: 0,
   };
   const points = (l: Position[][]) => l.reduce((n, line) => n + line.length, 0);
+  const innerPoints = Object.values(innerBorders).reduce((n, l) => n + points(l), 0);
   result.bytes =
     result.positions.byteLength + result.triangles.byteLength + result.startIndices.byteLength +
+    result.triangleStarts.byteLength + result.ringStarts.byteLength +
     result.polygonFeature.byteLength + result.featureBounds.byteLength + result.anchors.byteLength +
     // Nested arrays of boxed numbers: ~50 bytes per point is a rough upper bound.
-    50 * (points(result.innerBorders) + points(result.stateBorders) + points(result.outline)) +
+    50 * (innerPoints + points(result.stateBorders) + points(result.outline)) +
     100 * ids.length;
   return result;
 }
 
 /** Typed-array buffers to transfer (not copy) out of the worker. */
 export const transferables = (g: Geometry): Transferable[] =>
-  [g.polygonFeature, g.positions, g.triangles, g.startIndices, g.featureBounds, g.anchors].map(a => a.buffer as ArrayBuffer);
+  [g.polygonFeature, g.positions, g.triangles, g.startIndices, g.triangleStarts, g.ringStarts, g.featureBounds, g.anchors].map(a => a.buffer as ArrayBuffer);

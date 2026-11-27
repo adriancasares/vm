@@ -23,6 +23,10 @@ export interface Geometry {
   triangles: Uint32Array;
   /** Vertex offset where each polygon part starts, plus a final end offset. */
   startIndices: Uint32Array;
+  /** Offset into `triangles` where each polygon part's triangles start, plus a final end offset. */
+  triangleStarts: Uint32Array;
+  /** Vertex offset where each ring (outer or hole) starts, plus a final end offset. */
+  ringStarts: Uint32Array;
   /** Per-feature bounds, 4 numbers each. */
   featureBounds: Float64Array;
   /** Per-feature label anchor (centroid of its largest part), 2 numbers each. */
@@ -30,8 +34,8 @@ export interface Geometry {
   bounds: Bounds;
   /** Bounds of each state's features, keyed by state FIPS. */
   stateBounds: Record<string, Bounds>;
-  /** Edges between features in the same state (county or district lines). */
-  innerBorders: Lines;
+  /** Edges between features in the same state (county or district lines), keyed by state FIPS. */
+  innerBorders: Record<string, Lines>;
   /** Edges between features in different states. */
   stateBorders: Lines;
   /** Edges with no neighbor: coastline, national outline, or the edge of a state detail file. */

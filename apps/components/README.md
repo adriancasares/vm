@@ -9,3 +9,13 @@ place to build components in isolation.
 - Each story's source doubles as documentation; the best ones get promoted to
   `examples/`.
 - Later: the release gate renders these too, for screenshot diffs.
+
+## Run
+
+```sh
+pnpm stories        # from the repo root; Ladle on http://localhost:61000
+```
+
+`public/geo/shapes` is a copy of `nov25`'s shape files, laid out like the data
+CDN. Fixture margins in `src/fixtures` come from `nov25`'s results, except the
+district values, which are synthetic or approximate (marked in the stories).

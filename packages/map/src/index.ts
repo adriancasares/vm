@@ -5,3 +5,8 @@ export { boundsOf, fitBounds } from './camera.ts';
 export { STATES, stateFips, stateName, statePostal } from './ids.ts';
 export { stateLabel } from './labels.ts';
 export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, type ColorInput, type Palette, type PaletteSpec, type RGB, type RGBA } from './palette.ts';
+export { Map, type MapProps } from './Map.tsx';
+export { Borders, County, District, Fill, Focused, Region, State, useMapFocus, type BordersProps, type FillProps, type RegionProps } from './components.tsx';
+export type { MapEvent, MapUnit } from './scene/events.ts';
+export { DEFAULT_CUTOFFS, marginBand, marginColor, rgba, type Color, type Cutoffs, type MarginRule } from './color.ts';
+export { canonicalId, normalizeValues, type Values } from './values.ts';
