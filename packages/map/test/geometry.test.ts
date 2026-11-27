@@ -1,37 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Topology } from 'topojson-specification';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeometryCache } from '../src/geometry/cache.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { createShapeSource } from '../src/geometry/source.ts';
 import { boundsOf, fitBounds } from '../src/camera.ts';
 import { stateFips } from '../src/ids.ts';
-
-// Three unit squares in a row: A and B in state 01, C in state 13 (plus a small island).
-//   A | B | C      [island]
-const toy = {
-  type: 'Topology',
-  arcs: [
-    [[1, 0], [0, 0], [0, 1], [1, 1]],
-    [[1, 1], [1, 0]],
-    [[1, 0], [2, 0]],
-    [[2, 0], [2, 1]],
-    [[2, 1], [1, 1]],
-    [[2, 1], [3, 1], [3, 0], [2, 0]],
-    [[5, 0], [5.5, 0], [5.5, 0.5], [5, 0.5], [5, 0]],
-  ],
-  objects: {
-    units: {
-      type: 'GeometryCollection',
-      geometries: [
-        { type: 'Polygon', id: '01001', properties: { name: 'A', state: '01' }, arcs: [[-2, -1]] },
-        { type: 'Polygon', id: '01003', properties: { name: 'B', state: '01' }, arcs: [[2, 3, 4, 1]] },
-        { type: 'MultiPolygon', id: '13001', properties: { name: 'C' }, arcs: [[[-4, -6]], [[6]]] },
-      ],
-    },
-  },
-} as unknown as Topology;
+import { toy } from './fixtures/toy.ts';
 
 const points = (lines: number[][][]) => new Set(lines.flat().map(p => p.join(',')));
 
@@ -52,6 +27,9 @@ describe('decodeGeometry', () => {
     // Two triangles per quad.
     expect(g.triangles.length).toBe(4 * 2 * 3);
     expect(Math.max(...g.triangles)).toBeLessThan(g.positions.length / 2);
+    expect(Array.from(g.triangleStarts)).toEqual([0, 6, 12, 18, 24]);
+    // One ring per part here; the end offset closes the last one.
+    expect(Array.from(g.ringStarts)).toEqual(Array.from(g.startIndices));
   });
 
   it('computes bounds and anchors from the largest part', () => {
@@ -62,7 +40,8 @@ describe('decodeGeometry', () => {
   });
 
   it('splits borders into same-state, cross-state and outline', () => {
-    expect(points(g.innerBorders)).toEqual(new Set(['1,1', '1,0']));
+    expect(Object.keys(g.innerBorders)).toEqual(['01']);
+    expect(points(g.innerBorders['01'])).toEqual(new Set(['1,1', '1,0']));
     expect(points(g.stateBorders)).toEqual(new Set(['2,0', '2,1']));
     expect(points(g.outline)).toContain('5.5,0.5');
     expect(points(g.outline)).not.toContain('1,0.5');
@@ -75,7 +54,7 @@ describe('decodeGeometry', () => {
     expect(d.ids.sort()).toEqual(['44001', '44003', '44005', '44007', '44009']);
     expect(new Set(d.states)).toEqual(new Set(['44']));
     expect(d.stateBorders).toEqual([]);
-    expect(d.innerBorders.length).toBeGreaterThan(0);
+    expect(d.innerBorders['44'].length).toBeGreaterThan(0);
   });
 
   it('rejects a missing object', () => {

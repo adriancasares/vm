@@ -101,6 +101,30 @@ vocabulary as the national map:
 - No module-level singletons. Several maps per page must work. Shared caches
   are fine; per-map state is in context.
 
+## Status
+
+Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`. Not yet:
+`<Labels>`, `<Arrows>`, `<Points>`, scales (`scale="partisan"`), the
+`label` shorthand, custom `geography={topo}`.
+
+Implementation notes:
+
+- `<Fill>` without `color` treats values as margins (dem − rep) and picks a
+  palette band: tilt below 1 point, lean below 5, likely below 15, else solid
+  (`cutoffs` to change). `color` takes a constant or `(value, id) => color`.
+- `onFocusChange` reports postal codes; unit ids in events are geometry ids (FIPS).
+- Fills compile to one layer per level per shape file (`fill-county-national`,
+  `fill-county-48`); hatched units get a `-hatch` layer. Region-only levels draw
+  a subset mesh so nothing transparent sits on top of picking.
+- Levels with a national fill draw below region-only levels; otherwise JSX order.
+  Borders draw above all fills.
+- Small multiples: layer ids are prefixed per map and the view id is the map's,
+  so a future `<MapGrid>` can collect each map's layers into one `DeckGL` with a
+  view per map (`layerFilter` by prefix) instead of one GL context each.
+- District fills over a state fill can show slivers of the state layer at
+  coastlines, where the CD and state files were simplified differently.
+
 ## Geometry conventions
 
 Shapes are pre-projected Albers USA (AK/HI inset) at build time; the map draws
