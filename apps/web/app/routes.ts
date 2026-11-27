@@ -1,0 +1,17 @@
+import { type RouteConfig, index, route } from "@react-router/dev/routes";
+
+export default [
+  index("routes/home.tsx"),
+  route("m/:id", "routes/viewer.tsx"),
+
+  route("api/health", "routes/api.health.ts"),
+  route("api/auth/*", "routes/api.auth.ts"),
+  route("api/dev/sign-in", "routes/api.dev.sign-in.ts"),
+  route("api/v1/artifacts", "routes/api.v1.artifacts.ts"),
+  route("api/v1/artifacts/:id", "routes/api.v1.artifacts.$id.ts"),
+  route("api/v1/artifacts/:id/files", "routes/api.v1.artifacts.$id.files.ts"),
+  route("api/v1/artifacts/:id/publish", "routes/api.v1.artifacts.$id.publish.ts"),
+  route("api/v1/keys", "routes/api.v1.keys.ts"),
+  // JSON 404 for anything else under /api instead of the HTML error page.
+  route("api/*", "routes/api.not-found.ts"),
+] satisfies RouteConfig;

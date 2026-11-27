@@ -9,4 +9,4 @@ images, so this matters as much as the editor.
 - Cached immutably per (hash, normalized params); popular combos stay warm.
 - The same renderer powers the runtime release gate's screenshot diffs.
 
-Can start as a route inside `workers/api` and split out when it needs its own limits.
+Starts as a route inside `apps/web` (Browser Rendering binding) and splits out when it needs its own limits.

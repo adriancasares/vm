@@ -8,9 +8,9 @@ shared origin for all artifacts (not a subdomain each).
 
 | Route | What | Cache |
 |---|---|---|
-| `/a/:id/` | Shell for the latest **published** revision: resolve KV pointer + runtime range, inline import map | `s-maxage=60, stale-while-revalidate`; purged on publish |
+| `/a/:id/` | Shell for the latest **published** revision: resolve the published pointer (read-only D1) + runtime range, inline import map | `s-maxage=60, stale-while-revalidate`; purged on publish |
 | `/a/:id/@:hash/` | Shell pinned to a code revision (runtime still floats in range; `?runtime=x.y.z` freezes it) | immutable |
-| `/a/:id/~draft` | Editor preview shell; runtime connects to the DO for live revisions | `no-store` |
+| `/a/:id/~draft` | Editor preview shell; runtime gets live revisions from `apps/web` | `no-store` |
 | `/a/:id/@:hash/*` | Compiled files from R2 | `max-age=31536000, immutable` |
 
 Params live in the `#fragment`, never the query, so they don't fragment the cache.
@@ -28,7 +28,7 @@ Params live in the `#fragment`, never the query, so they don't fragment the cach
 
 ## Depends on
 
-`protocol`, runtime index format. R2, KV.
+`protocol`, runtime index format. R2, KV (runtime index), D1 read-only (published pointer). No auth secrets.
 
 ## Work on it independently
 

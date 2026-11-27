@@ -1,0 +1,145 @@
+import type { ArtifactMeta, Revision } from "../../protocol";
+import { badRequest, forbidden, handle, notFound, readJson } from "../http";
+import type { Services } from "../services";
+import { getCaller, requireUser } from "../session";
+import { DEFAULTS, LIMITS, optionalString, optionalVisibility, validateFiles, validatePath } from "./validate";
+
+// Handlers are `(request, services, …params) => Response` so tests can call
+// them without React Router or a Workers runtime. Route modules stay thin.
+
+/** Public and unlisted artifacts are readable by anyone; private only by the owner. */
+export function canRead(artifact: ArtifactMeta, userId: string | null | undefined): boolean {
+  return artifact.visibility !== "private" || artifact.ownerId === userId;
+}
+
+/** The artifact if `userId` may read it; otherwise 404 (never leaks existence). */
+export async function readableArtifact(s: Services, id: string, userId: string | null | undefined) {
+  const artifact = await s.store.getArtifact(id);
+  if (!artifact || !canRead(artifact, userId)) throw notFound("Artifact not found");
+  return artifact;
+}
+
+/** The artifact if `userId` owns it; 404 if they can't see it, 403 if they can but don't own it. */
+async function ownedArtifact(s: Services, id: string, userId: string) {
+  const artifact = await readableArtifact(s, id, userId);
+  if (artifact.ownerId !== userId) throw forbidden("Only the owner can change this artifact");
+  return artifact;
+}
+
+const CONTENT_TYPES: Record<string, string> = {
+  ts: "text/typescript; charset=utf-8",
+  tsx: "text/typescript; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  mjs: "text/javascript; charset=utf-8",
+  jsx: "text/javascript; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  html: "text/html; charset=utf-8",
+  md: "text/markdown; charset=utf-8",
+  svg: "image/svg+xml",
+  csv: "text/csv; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+};
+
+export function contentTypeFor(path: string): string {
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  return CONTENT_TYPES[ext] ?? "text/plain; charset=utf-8";
+}
+
+export const r2Key = (id: string, hash: string, path: string) => `artifacts/${id}/${hash}/${path}`;
+
+/**
+ * Saves a revision (D1) and its files (R2 at `artifacts/{id}/{hash}/{path}`).
+ * NOTE: R2 receives the raw sources until `@models/compile` exists; then it
+ * should receive the compiled output and the hash should cover that.
+ * The R2 writes come after the D1 save; content addressing makes a retry
+ * converge, and existing objects are skipped.
+ */
+async function saveFiles(
+  s: Services,
+  artifactId: string,
+  authorId: string,
+  files: Record<string, string>,
+  message: string | undefined,
+): Promise<Revision> {
+  const revision = await s.store.saveRevision(artifactId, authorId, files, message ?? null);
+  await Promise.all(
+    Object.entries(files).map(async ([path, source]) => {
+      const key = r2Key(artifactId, revision.hash, path);
+      if (await s.artifacts.head(key)) return;
+      await s.artifacts.put(key, source, { httpMetadata: { contentType: contentTypeFor(path) } });
+    }),
+  );
+  return revision;
+}
+
+/**
+ * Validates `body` and creates an artifact owned by `userId`, saving `files`
+ * as the first revision when given. Shared by the API and the home page form.
+ * Throws `ApiError` (400) on invalid input, before anything is written.
+ */
+export async function createArtifactFor(s: Services, userId: string, body: Record<string, unknown>): Promise<ArtifactMeta> {
+  const title = optionalString(body.title, "title", LIMITS.maxTitleLength) ?? DEFAULTS.title;
+  const visibility = optionalVisibility(body.visibility) ?? DEFAULTS.visibility;
+  const runtime = optionalString(body.runtime, "runtime", 50) ?? DEFAULTS.runtime;
+  const entry = body.entry === undefined ? DEFAULTS.entry : validatePath(body.entry, "entry");
+  // Validate before creating anything so a bad request leaves no artifact behind.
+  const files = body.files === undefined ? undefined : validateFiles(body.files, entry);
+
+  const artifact = await s.store.createArtifact({ ownerId: userId, title, visibility, runtime, entry });
+  if (!files) return artifact;
+  await saveFiles(s, artifact.id, userId, files, "Initial revision");
+  return (await s.store.getArtifact(artifact.id))!;
+}
+
+/** `POST /api/v1/artifacts` `{ title?, visibility?, runtime?, entry?, files? }` → 201 `ArtifactMeta`. */
+export function createArtifact(request: Request, s: Services): Promise<Response> {
+  return handle(async () => {
+    const { user } = await requireUser(request, s);
+    const artifact = await createArtifactFor(s, user.id, await readJson(request));
+    return Response.json(artifact, { status: 201 });
+  });
+}
+
+/**
+ * `GET /api/v1/artifacts/:id` → `{ artifact, revisions }`. Non-owners only
+ * see the published revision, not drafts.
+ */
+export function getArtifact(request: Request, s: Services, id: string): Promise<Response> {
+  return handle(async () => {
+    const caller = await getCaller(request, s);
+    const artifact = await readableArtifact(s, id, caller?.user.id);
+    let revisions = await s.store.listRevisions(id);
+    if (artifact.ownerId !== caller?.user.id) {
+      revisions = revisions.filter((r) => r.hash === artifact.publishedHash);
+    }
+    return Response.json({ artifact, revisions });
+  });
+}
+
+/** `PUT /api/v1/artifacts/:id/files` `{ files, message? }` → `{ hash, artifact }`. */
+export function putFiles(request: Request, s: Services, id: string): Promise<Response> {
+  return handle(async () => {
+    const { user } = await requireUser(request, s);
+    const artifact = await ownedArtifact(s, id, user.id);
+    const body = await readJson(request);
+    const files = validateFiles(body.files, artifact.entry);
+    const message = optionalString(body.message, "message", LIMITS.maxMessageLength);
+    const revision = await saveFiles(s, id, user.id, files, message);
+    const updated = (await s.store.getArtifact(id))!;
+    return Response.json({ hash: revision.hash, artifact: updated });
+  });
+}
+
+/** `POST /api/v1/artifacts/:id/publish` `{ hash? }` (default: draft) → `ArtifactMeta`. */
+export function publishArtifact(request: Request, s: Services, id: string): Promise<Response> {
+  return handle(async () => {
+    const { user } = await requireUser(request, s);
+    const artifact = await ownedArtifact(s, id, user.id);
+    const body = await readJson(request);
+    const hash = optionalString(body.hash, "hash", 128) ?? artifact.draftHash;
+    if (!hash) throw badRequest("Nothing to publish: save files first", "no_revision");
+    if (!(await s.store.getRevision(id, hash))) throw notFound(`Revision ${hash} not found`);
+    return Response.json(await s.store.publish(id, hash));
+  });
+}

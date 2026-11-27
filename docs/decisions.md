@@ -48,13 +48,36 @@ caches, geometry, GPU buffers) are never reloaded; params live in the URL; only
 the user component's local state resets. An error boundary keeps the last good
 render on screen and reports the error.
 
-**Durable Objects for writes and live editing; reads never touch them.**
+~~**Durable Objects for writes and live editing; reads never touch them.**
 One `ArtifactDO` per artifact: source files (SQLite), revisions, pointers,
-WebSocket fan-out to draft viewers. Published and draft files are written to R2
-and served from the edge.
+WebSocket fan-out to draft viewers.~~ Superseded by the SQL store below.
+
+**One SQL database behind a portable `Store`; files in R2.** Artifacts,
+revisions, sources, and users live in D1 through Kysely. The store sticks to
+SQL that runs unchanged on SQLite-family and Postgres (app-generated text ids,
+integer-ms timestamps, JSON as text, no interactive transactions since D1 has
+none), and its contract tests run on both SQLite and PGlite. Moving providers
+means swapping the Kysely dialect, not rewriting queries; data migration isn't a
+goal. Revision files are written to R2 and served from the edge; viewer reads
+never touch the database except the published-pointer lookup behind a cached
+shell. A Durable Object returns later only for live-edit WebSocket fan-out, with
+no storage.
+
+**The host and the API are one Worker (`apps/web`).** React Router v8 SSR pages,
+`/api/v1/*`, `/api/auth/*`, and later `/og/*` share one deploy, one database
+handle, one session, one origin (no CORS). `/api` is versioned so agents don't
+break when the site ships. The sandbox domain stays a separate tiny Worker with
+no auth secrets or write access: a security boundary, not a scaling choice.
+
+**Better Auth for sign-in.** Google provider; sessions verified from an
+encrypted cookie cache (`jwe`, 5 min) so most requests skip the database; its
+tables go through the same Kysely connection, so they're as portable as ours.
+Agents use API keys as `Authorization: Bearer`. Cookies live on `models.app`
+only; the sandbox domain never sees them. Dev-only email sign-in on localhost
+when Google isn't configured.
 
 **Every revision is immutable; only pointers move.** Code hash = sha of compiled
-files. `/a/{id}/@{hash}/*` is `immutable`. "Latest published" is a KV pointer;
+files. `/a/{id}/@{hash}/*` is `immutable`. "Latest published" is a pointer in the database;
 the shell HTML that resolves it is cached `s-maxage=60, swr` and purged on publish.
 
 **Params go in the iframe's hash fragment; the host page uses query params.**
@@ -111,6 +134,9 @@ certified results and models.
 | remote-dom rendering in host | rejected | GPU map must render where the data is |
 | Subdomain per artifact | deferred | Shared origin is fine with SW blocked; switch later if private data needs it |
 | DO serving viewer reads | rejected | Single-location, serialized; use R2 + edge |
+| DO-per-artifact storage | superseded | Portable SQL store; DO only for live fan-out later |
+| Separate API Worker | rejected | Same DB, session, and origin as the SSR host; one deploy |
+| Hand-rolled JWT auth | rejected | Better Auth gives stateless cookie sessions + API keys with portable tables |
 | Bundling user code | rejected | Import map + per-file modules is simpler and cacheable |
 | Arbitrary npm imports | deferred | Curated set first; maybe esm.sh later |
 | React Fast Refresh | rejected | Painful in a sandbox; remount is good enough |

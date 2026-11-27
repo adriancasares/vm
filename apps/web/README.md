@@ -1,17 +1,80 @@
 # apps/web
 
-The trusted host on the main domain (`models.app`). React + Vite. First-party
-code, so it imports the SDK directly where it needs it; user code only ever
-runs in the iframe.
+The trusted host on the main domain (`models.app`), **and** its API. One
+Cloudflare Worker: React Router v8 (framework mode) server-renders the host
+pages, `/api/*` lives in the same app, Better Auth handles sign-in. First-party
+code, so it imports the SDK directly where it needs it; user code only ever runs
+in the sandboxed iframe served by `workers/usercontent` (a separate Worker on a
+separate domain — never folded in here).
+
+## Stack
+
+| Piece | Choice |
+|---|---|
+| Framework | React Router v8 framework mode, SSR, `@cloudflare/vite-plugin` (dev runs in workerd) |
+| Database | D1 via Kysely, behind `Store` (`app/server/store`) |
+| Files | R2 (`ARTIFACTS` binding) |
+| Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min), API-key plugin for agents |
+| Tests | vitest; `Store` contract suite runs on SQLite (better-sqlite3) **and** PGlite |
 
 ## Routes
 
 | Route | What |
 |---|---|
-| `/m/:id?swing=3` | Viewer: the frame, params panel, share/fork, "Model, not results" label, link-preview meta tags |
-| `/edit/:id` | Editor: Monaco with the resolved runtime's `types.d.ts`, file tabs, draft iframe, error/console pane |
-| `/explore` | Data explorer (below) |
-| `/gallery` | Published artifacts |
+| `/` | Sign in, or your artifacts |
+| `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
+| `/edit/:id` | Editor (later) |
+| `/explore` | Data explorer (later) |
+| `/gallery` | Published artifacts (later) |
+| `/api/auth/*` | Better Auth |
+| `/api/v1/artifacts` | `POST` create |
+| `/api/v1/artifacts/:id` | `GET` metadata + revisions |
+| `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
+| `/api/v1/artifacts/:id/publish` | `POST` point `published_hash` at a revision |
+| `/og/:id/:hash.png` | Link previews (later; Browser Rendering binding) |
+
+`/api/v1` is versioned so agents don't break when the web app ships. Writes
+require a session cookie or `Authorization: Bearer <api key>`; reads follow
+`visibility`.
+
+## Portable SQL rules
+
+The `Store` must run unchanged on SQLite-family (D1, better-sqlite3, libSQL) and
+Postgres. Kysely is the query builder; nothing outside `app/server/store` writes SQL.
+
+- Text ids generated in app code; no autoincrement/serial.
+- Timestamps are integer epoch ms. JSON is `text`, parsed in app. Booleans are `0/1` integers.
+- **No interactive transactions** (D1 has none): every write is one statement or a batch.
+- `RETURNING` and `ON CONFLICT … DO UPDATE` are fine; nothing MySQL-only or SQLite-only.
+- Migrations are Kysely migrations using only portable column types.
+
+## Auth
+
+- Session cookie lives on `models.app` only. The sandbox domain never sees cookies.
+- Cookie cache (`jwe`) means most requests verify without D1; revocation lag ≤ cache max age.
+- Agents: API keys (Better Auth `apiKey` plugin) as `Authorization: Bearer`.
+- Dev: if Google credentials are absent, a dev-only sign-in (disabled when not local) creates a test user.
+- Later: private artifacts on the sandbox domain need signed URLs, since it can't see the session.
+
+## Config
+
+`wrangler.jsonc` bindings: `DB` (D1), `ARTIFACTS` (R2). Vars: `USERCONTENT_ORIGIN`,
+`BETTER_AUTH_URL`. Secrets in `.dev.vars` (gitignored): `BETTER_AUTH_SECRET`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Google redirect URI for local dev:
+`http://localhost:2700/api/auth/callback/google`.
+
+## Deploy
+
+CI deploys on every push to `main` (`.github/workflows/ci.yml`, `deploy` job):
+remote D1 migrations, then `CLOUDFLARE_ENV=production` build, then `wrangler
+deploy`. The `production` env in `wrangler.jsonc` holds the prod bindings and
+vars; it serves at `https://models-web.adrianfcasares.workers.dev`.
+
+GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
+read), `BETTER_AUTH_SECRET`, and optionally `GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET` (prod redirect URI
+`https://models-web.adrianfcasares.workers.dev/api/auth/callback/google`).
+Without Google, prod has no sign-in; dev sign-in never runs off localhost.
 
 ## Host responsibilities
 
@@ -19,8 +82,8 @@ runs in the iframe.
   into the URL.
 - Draw the params panel from `paramsSchema`. User code can't draw or fake host chrome.
 - Show errors and console from the frame; replace a frame that stops answering pings.
-- Editor saves go to `/api`; compile runs in the browser for instant preview, and
-  the DO compiles again on save as the source of truth.
+- Editor saves go to `/api`; compile runs in the browser for instant preview,
+  and the server compiles again on save as the source of truth.
 
 ## /explore
 
@@ -36,11 +99,20 @@ with them, agents will struggle too.
 - State in the URL. **Copy as code** / **Open as artifact** turns any explorer
   state into an idiomatic artifact file.
 
+## v0 scope (getting the stack working)
+
+In: scaffold + Workers dev/build; Store + migrations + dual-dialect tests;
+Better Auth (Google + dev sign-in + API keys); the `/api/v1` artifact routes;
+SSR `/` and `/m/:id`. Content hash is sha256 of sources until `compile` exists.
+`app/protocol.ts` stubs the artifact-metadata types until `@models/protocol` lands.
+
+Out: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, forks.
+
 ## Depends on
 
-`protocol`, `compile`, `data`, `map`, `ui`.
+`protocol`, `compile`, `data`, `map`, `ui` (none needed for v0). Cloudflare: D1, R2.
 
 ## Work on it independently
 
-`/explore` needs only the data CDN. Viewer/editor can run against a local
-`runtime/dev.html` and a mocked `/api` before the Workers exist.
+`pnpm --filter web dev` runs everything locally with Wrangler's emulated D1/R2.
+Store tests need no Workers runtime.

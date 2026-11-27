@@ -1,0 +1,69 @@
+import type { ColumnType } from "kysely";
+import type { Visibility } from "../../protocol";
+
+/**
+ * Epoch-ms timestamp column. Stored as `bigint` (INTEGER affinity on SQLite).
+ * SQLite/D1 drivers return a JS number; node-postgres/PGlite return int8 as a
+ * string. Selects are typed loosely and the store normalises with `toMs()`, so
+ * no driver-level type parser is required.
+ */
+export type Millis = ColumnType<number | string | bigint, number, number>;
+
+export interface ArtifactTable {
+  id: string;
+  owner_id: string;
+  title: string;
+  visibility: Visibility;
+  runtime: string;
+  entry: string;
+  draft_hash: string | null;
+  published_hash: string | null;
+  forked_from: string | null;
+  created_at: Millis;
+  updated_at: Millis;
+}
+
+export interface RevisionTable {
+  artifact_id: string;
+  hash: string;
+  author_id: string;
+  message: string | null;
+  created_at: Millis;
+  /** JSON array of paths, sorted. */
+  files: string;
+}
+
+export interface RevisionFileTable {
+  artifact_id: string;
+  hash: string;
+  path: string;
+  source: string;
+}
+
+/**
+ * Better Auth's `user` table (owned by Better Auth; only read here). Better
+ * Auth encodes dates/booleans per dialect itself (ISO text + 0/1 on SQLite,
+ * timestamptz + boolean on Postgres), so those columns are typed loosely.
+ */
+export interface AuthUserTable {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: ColumnType<boolean | number, never, never>;
+  image: string | null;
+  createdAt: ColumnType<Date | string, never, never>;
+  updatedAt: ColumnType<Date | string, never, never>;
+}
+
+export interface Database {
+  artifact: ArtifactTable;
+  revision: RevisionTable;
+  revision_file: RevisionFileTable;
+  user: AuthUserTable;
+}
+
+export function toMs(value: number | string | bigint): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) throw new Error(`invalid timestamp: ${String(value)}`);
+  return n;
+}

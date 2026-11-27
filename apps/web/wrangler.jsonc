@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "models-web",
+  // Personal account; pinned so a cached login for another account can't deploy here.
+  "account_id": "eb567ae39356530465455485c76ab6d6",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-11-23",
+  // Better Auth needs Node APIs (crypto, AsyncLocalStorage).
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "models",
+      // Local dev uses Wrangler's emulated D1 and ignores this value.
+      "database_id": "acc28deb-3097-4973-8402-ad2c44d042b7"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ARTIFACTS",
+      "bucket_name": "models-artifacts"
+    }
+  ],
+  "vars": {
+    "USERCONTENT_ORIGIN": "http://localhost:8788",
+    "BETTER_AUTH_URL": "http://localhost:2700"
+  },
+  // Deployed by CI on push to main (CLOUDFLARE_ENV=production). Bindings and
+  // vars aren't inherited by envs, so they're repeated here.
+  "env": {
+    "production": {
+      "name": "models-web",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "models",
+          "database_id": "acc28deb-3097-4973-8402-ad2c44d042b7"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "ARTIFACTS",
+          "bucket_name": "models-artifacts"
+        }
+      ],
+      "vars": {
+        // workers/usercontent isn't deployed yet; this is where it will live.
+        "USERCONTENT_ORIGIN": "https://models-usercontent.adrianfcasares.workers.dev",
+        "BETTER_AUTH_URL": "https://models-web.adrianfcasares.workers.dev"
+      }
+    }
+  }
+}
