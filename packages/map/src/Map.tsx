@@ -1,0 +1,278 @@
+import { LinearInterpolator, OrthographicView, type OrthographicViewState, type PickingInfo } from '@deck.gl/core';
+import DeckGL from '@deck.gl/react';
+import {
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
+  type CSSProperties, type ReactNode,
+} from 'react';
+import { fitBounds, prefersReducedMotion } from './camera.ts';
+import type { ShapeSource } from './geometry/source.ts';
+import type { Level } from './geometry/types.ts';
+import { useShapeSource } from './geometry/useGeometry.ts';
+import { stateFips, statePostal } from './ids.ts';
+import { partisan, type Palette } from './palette.ts';
+import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
+import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
+import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
+import { deckLayers } from './scene/layers.ts';
+import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
+
+export interface MapProps {
+  /** The level layers default to; its national shapes fit the camera. Default `'state'`. */
+  geography?: Level;
+  /** Where shapes come from; defaults to the nearest `ShapeSourceContext`. */
+  shapes?: ShapeSource;
+  /** Focused state, FIPS or postal code; `null` for national. Controlled when set. */
+  focus?: string | null;
+  defaultFocus?: string | null;
+  /** The new focus as a postal code, or undefined for national. */
+  onFocusChange?: (focus: string | undefined) => void;
+  /** Fade states outside the focus. Default true. */
+  dimOthers?: boolean;
+  /** Clicking a unit focuses its state; clicking empty space goes back to national. Default true. */
+  clickToFocus?: boolean;
+  onHover?: (event: MapEvent | undefined) => void;
+  onClick?: (event: MapEvent) => void;
+  /** Default palette for fills. */
+  palette?: Palette;
+  /** Pixels kept clear around the fitted shapes. */
+  padding?: number;
+  className?: string;
+  /** Without a height, the map keeps the national aspect ratio. */
+  style?: CSSProperties;
+  'aria-label'?: string;
+  children?: ReactNode;
+}
+
+// The camera only moves between national and state views; a controller with every gesture off still runs transitions.
+const LOCKED = { scrollZoom: false, dragPan: false, dragRotate: false, doubleClickZoom: false, touchZoom: false, touchRotate: false, keyboard: false };
+const TRANSITION_MS = 600;
+const PREFETCH_DELAY = 150;
+
+/**
+ * Loads and retains every requested shape file while the map shows it. Failures
+ * are reported per request key; `retry` clears them and loads again.
+ */
+function useShapes(source: ShapeSource, requests: readonly Request[]) {
+  const [loaded, bump] = useReducer((n: number) => n + 1, 0);
+  const [failed, setFailed] = useState<ReadonlyMap<string, Error>>(() => new Map());
+  const [attempt, setAttempt] = useState(0);
+  const held = useRef({ source, releases: new Map<string, () => void>() });
+  const mounted = useRef(true);
+  const key = requests.map(r => r.key).join('|');
+
+  useEffect(() => {
+    mounted.current = true;
+    const h = held.current;
+    if (h.source !== source) {
+      for (const release of h.releases.values()) release();
+      held.current = { source, releases: new Map() };
+    }
+    const { releases } = held.current;
+    const wanted = new Set(requests.map(r => r.key));
+    for (const r of requests) {
+      if (!releases.has(r.key)) releases.set(r.key, source.retain(r.level, r.state));
+      if (source.peek(r.level, r.state)) continue;
+      source.load(r.level, r.state).then(
+        () => { if (mounted.current) bump(); },
+        (e: unknown) => {
+          if (mounted.current) setFailed(m => new Map(m).set(r.key, e instanceof Error ? e : new Error(String(e))));
+        },
+      );
+    }
+    // Retain new files before releasing old ones, so shared files aren't evicted in between.
+    for (const [k, release] of releases) if (!wanted.has(k)) { release(); releases.delete(k); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, key, attempt]);
+
+  useEffect(() => () => {
+    mounted.current = false;
+    for (const release of held.current.releases.values()) release();
+    held.current.releases.clear();
+  }, []);
+
+  const retry = useCallback(() => { setFailed(new Map()); setAttempt(n => n + 1); }, []);
+  return { loaded, failed, retry };
+}
+
+function MapRoot({
+  geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
+  onHover, onClick, palette = partisan, padding = 24, className, style, 'aria-label': label, children,
+}: MapProps) {
+  const source = useShapeSource(shapes);
+  const rawId = useId();
+  const id = `map${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [registry] = useState(() => new Registry());
+  const version = useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const regs = useMemo(() => registry.list(), [registry, version]);
+
+  // Focus, controlled or not. Internally FIPS; reported as postal codes.
+  const [ownFocus, setOwnFocus] = useState(() => (defaultFocus ? stateFips(defaultFocus) : undefined));
+  const controlled = focusProp !== undefined;
+  const focus = controlled ? (focusProp ? stateFips(focusProp) : undefined) : ownFocus;
+  const latest = useRef({ onFocusChange, onHover, onClick, focus });
+  latest.current = { onFocusChange, onHover, onClick, focus };
+  const setFocus = useCallback((next: string | undefined) => {
+    const fips = next ? stateFips(next) : undefined;
+    if (fips === latest.current.focus) return;
+    if (!controlled) setOwnFocus(fips);
+    latest.current.onFocusChange?.(fips && statePostal(fips));
+  }, [controlled]);
+
+  // Shapes: the registrations are the fetch plan.
+  const [failedKeys, setFailedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const requests = useMemo(
+    () => planRequests({ regs, base: geography, focus, shapes: source, failed: failedKeys }),
+    [regs, geography, focus, source, failedKeys],
+  );
+  const { loaded, failed, retry } = useShapes(source, requests);
+  useEffect(() => {
+    setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
+  }, [failed]);
+  const base = source.peek(geography);
+  const baseError = failed.get(geography);
+
+  const cache = useRef<SceneCache>(null);
+  cache.current ??= new SceneCache();
+  const { fills, borders } = useMemo(() => {
+    const input = { id, regs, base: geography, focus, dimOthers, shapes: source, failed: failedKeys };
+    const scene = { fills: compileFills(input, cache.current!), borders: compileBorders(input, cache.current!) };
+    cache.current!.sweep();
+    return scene;
+  }, [id, regs, geography, focus, dimOthers, source, failedKeys, loaded]);
+
+  // Size and camera.
+  const host = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number }>();
+  useLayoutEffect(() => {
+    const el = host.current!;
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect();
+      setSize(s => (s && s.width === width && s.height === height ? s : { width, height }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const [camera, setCamera] = useState<OrthographicViewState>();
+  const target = base && (focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
+  const lastFit = useRef<{ size?: typeof size }>({});
+  useEffect(() => {
+    if (!target || !size || !size.width || !size.height) return;
+    // Animate focus changes, not resizes or the first fit.
+    const animate = lastFit.current.size === size && !prefersReducedMotion();
+    lastFit.current.size = size;
+    setCamera({
+      ...fitBounds(target, size.width, size.height, padding),
+      ...(animate ? { transitionDuration: TRANSITION_MS, transitionInterpolator: new LinearInterpolator(['target', 'zoom']) } : {}),
+    });
+  }, [target, size, padding]);
+  const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
+  const zoom = camera ? camera.zoom as number - nationalZoom : 0;
+  const layers = useMemo(() => deckLayers(fills, borders, zoom), [fills, borders, zoom]);
+  const view = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
+
+  // Events: region handlers first (most specific first), then the map's.
+  const byLayer = useMemo(() => new Map<string, FillLayer>(fills.map(f => [f.id, f])), [fills]);
+  const regions = useMemo(() => regs
+    .filter((r): r is RegionRegistration => r.kind === 'region')
+    .sort((a, b) => specificity(b.scope) - specificity(a.scope) || compareOrder(b.order, a.order)), [regs]);
+  const unitAt = (info: PickingInfo): MapUnit | undefined => {
+    const layer = info.layer ? byLayer.get(info.layer.id) : undefined;
+    if (!layer || info.index < 0) return undefined;
+    const g = layer.mesh.geometry;
+    const f = g.polygonFeature[layer.mesh.parts[info.index]];
+    const value = layer.values[f];
+    return { id: g.ids[f], level: g.level, name: g.names[f], state: g.states[f], ...(Number.isNaN(value) ? {} : { value }) };
+  };
+  const hover = useRef<{ unit?: string; state?: string; inside: Set<string>; timer?: ReturnType<typeof setTimeout> }>({ inside: new Set() });
+  useEffect(() => () => clearTimeout(hover.current.timer), []);
+
+  const handleHover = (info: PickingInfo) => {
+    const unit = unitAt(info);
+    const h = hover.current;
+    const inside = new Set<string>();
+    if (unit) {
+      const { event, flags } = createEvent(unit, info.x, info.y);
+      for (const r of regions) {
+        if (!inScope(r.scope, unit.level, unit.id, unit.state)) continue;
+        inside.add(r.key);
+        if (!flags.stopped) r.onHover?.(event);
+      }
+      if (!flags.stopped) latest.current.onHover?.(event);
+    } else if (h.unit) {
+      latest.current.onHover?.(undefined);
+    }
+    for (const r of regions) if (h.inside.has(r.key) && !inside.has(r.key)) r.onHover?.(undefined);
+    h.inside = inside;
+    h.unit = unit && `${unit.level}/${unit.id}`;
+
+    // Prefetch detail for a state the pointer rests on, so focusing it is instant.
+    if (unit?.state !== h.state) {
+      clearTimeout(h.timer);
+      h.state = unit?.state;
+      const state = unit?.state;
+      if (state && state !== focus) {
+        h.timer = setTimeout(() => {
+          for (const r of regs) if (r.kind !== 'region' && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
+        }, PREFETCH_DELAY);
+      }
+    }
+  };
+
+  const handleClick = (info: PickingInfo) => {
+    const unit = unitAt(info);
+    if (!unit) {
+      if (clickToFocus) setFocus(undefined);
+      return;
+    }
+    const { event, flags } = createEvent(unit, info.x, info.y);
+    for (const r of regions) if (!flags.stopped && inScope(r.scope, unit.level, unit.id, unit.state)) r.onClick?.(event);
+    if (!flags.stopped) latest.current.onClick?.(event);
+    if (clickToFocus && !flags.prevented) setFocus(unit.state);
+  };
+
+  const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, setFocus }), [registry, geography, palette, focus, setFocus]);
+  const [deckError, setDeckError] = useState<Error>();
+  const error = baseError ?? deckError;
+
+  return (
+    <div
+      ref={host}
+      className={className}
+      role="region"
+      aria-label={label ?? 'Map'}
+      style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
+    >
+      {camera && size && !error && (
+        <DeckGL
+          views={view}
+          viewState={camera}
+          onViewStateChange={({ viewState }) => setCamera(viewState as OrthographicViewState)}
+          controller={LOCKED}
+          layers={layers}
+          onHover={handleHover}
+          onClick={handleClick}
+          getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'default')}
+          onError={e => setDeckError(e)}
+        />
+      )}
+      {!base && !error && <div role="status" style={STATUS}>Loading map…</div>}
+      {error && (
+        <div role="alert" style={STATUS}>
+          The map couldn’t load: {error.message}{' '}
+          <button type="button" onClick={() => { setDeckError(undefined); retry(); }}>Retry</button>
+        </div>
+      )}
+      <MapContext.Provider value={ctx}>
+        <Ordered>{children}</Ordered>
+      </MapContext.Provider>
+    </div>
+  );
+}
+
+const STATUS: CSSProperties = { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', font: '13px system-ui, sans-serif', color: '#6b6962' };
+
+export { MapRoot as Map };
