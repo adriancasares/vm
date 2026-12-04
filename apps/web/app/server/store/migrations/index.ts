@@ -1,0 +1,37 @@
+import type { Kysely } from "kysely";
+import { type Migration, type MigrationResultSet, Migrator } from "kysely/migration";
+import { m0001_artifacts } from "./0001_artifacts";
+import { m0002_better_auth } from "./0002_better_auth";
+
+/**
+ * Every schema migration, in order. Explicit list (no FileMigrationProvider):
+ * Workers have no filesystem. Names sort lexically, so keep the NNNN_ prefix.
+ *
+ * How these get applied:
+ * - D1 (local and remote): `apps/web/migrations/NNNN_*.sql`, generated from
+ *   this list by `pnpm --filter web db:generate` (a vitest file snapshot that
+ *   also fails `pnpm test` if the SQL drifts), applied with
+ *   `wrangler d1 migrations apply` (`db:migrate:local`). Wrangler tracks them
+ *   in its own `d1_migrations` table, so don't also run `migrateToLatest` on D1.
+ * - Anything else (tests, Postgres, self-hosting): `migrateToLatest(db)`.
+ */
+export const migrations: Record<string, Migration> = {
+  "0001_artifacts": m0001_artifacts,
+  "0002_better_auth": m0002_better_auth,
+};
+
+/**
+ * Apply all pending migrations with Kysely's Migrator. Transactions are off:
+ * D1 has none and the README forbids relying on them, so a migration that
+ * fails midway must be fixed forward.
+ */
+export async function migrateToLatest(db: Kysely<any>): Promise<MigrationResultSet> {
+  const migrator = new Migrator({
+    db,
+    provider: { getMigrations: async () => migrations },
+    disableTransactions: true,
+  });
+  const result = await migrator.migrateToLatest();
+  if (result.error) throw result.error;
+  return result;
+}

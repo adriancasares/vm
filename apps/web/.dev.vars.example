@@ -1,0 +1,4 @@
+# Copy to .dev.vars (gitignored) and fill in.
+BETTER_AUTH_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

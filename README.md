@@ -24,12 +24,11 @@ packages/            the SDK and the pieces the platform is built from
   protocol/  @models/protocol   shared types: host⇄iframe messages, artifact metadata, API
   compile/   @models/compile    transpile + import checks + hashing (browser and Worker)
 apps/
-  web/                          main-domain host: viewer, editor, /explore, gallery
+  web/                          main-domain Worker: SSR host pages, /api, auth (viewer, editor, /explore, gallery)
   components/                   Ladle stories for map + ui with inline fixtures
 workers/
-  api/                          main-domain Worker: /api, auth, ArtifactDO
   usercontent/                  sandbox-domain Worker: shell HTML, artifact files, CSP
-  og/                           link-preview images
+  og/                           link-preview images (starts as a route in apps/web)
 pipeline/                       source data → Arrow + manifest → data CDN
 examples/                       full artifact files: templates, docs, regression fixtures
 docs/                           cross-cutting design (decisions, versioning, product)
@@ -76,7 +75,7 @@ fixtures, `runtime` can be booted by a static HTML file with a fake host.
 
 1. `data`, `map`, `ui` + `apps/components` + `/explore` in `apps/web`. No runtime or backend.
 2. `protocol`, `compile`, `runtime`; the editor in `apps/web` runs drafts in a local iframe.
-3. `workers/usercontent`, `workers/api`, `ArtifactDO`: save, publish, view, embed.
+3. `apps/web` API + auth + D1, `workers/usercontent`: save, publish, view, embed.
 4. `workers/og`, gallery, forks, visual-regression gate for runtime releases.
 
 ## Docs
