@@ -1,89 +1,94 @@
 # @models/data
 
-**Current scope** is the [v2 release contract and DataSource](src/index.ts).
-See the [example manifest](../../pipeline/fixtures/manifest.ts) and
-[release rules](../../pipeline/README.md). Run `pnpm contracts` to check the
-handoff. The reader, models and React helpers below are proposed APIs.
+Framework-free TypeScript SDK for [v2 releases](../../pipeline/README.md).
+[Dataset](src/dataset.ts) reads a [manifest](src/manifest.ts) once, then
+loads Arrow tables and geographies on demand through an injected DataSource.
+The reader works in a browser, worker or test. It has no map or React dependency.
 
-Datasets, geographies, results, and projections. Pure TypeScript: no DOM, no
-React, no global `fetch` assumptions. Runs in the iframe, in Web Workers (for
-simulations), in Workers (link previews), and in tests.
+## Map an election
 
-Optional for artifacts: `map` and `ui` never import it. It's the convenient way
-to get values aligned to a geography.
+Serve the generated synthetic release at `/data/`, with its `manifest.json`
+and referenced objects under that directory. Open it once per artifact.
 
-## Owns
+```tsx
+import { Dataset, httpSource } from "@models/data";
+import { Borders, createShapeSource, Fill, Map } from "@models/map";
 
-- **Catalog**: reads `manifest.json` (v2) from the data CDN; lists tables by
-  level and kind; column metadata (description, units, kind, coverage, source,
-  license). The explorer and the API's data-describe endpoint read the same catalog.
-- **Tables**: Arrow IPC loading (flechette), columns reordered into the
-  geography's canonical order, joins by id, `present` masks for missing units.
-- **Geography**: levels `state`, `county`, `cd` (later `precinct`); stable ids
-  (FIPS strings, `4807`-style CD ids within a boundary vintage), names, parent links, postal codes;
-  **crosswalks** with weights (county→cd, later precinct→cd) so data moves
-  between levels.
-- **Results**: `ResultSet` — vote columns aligned to a geography; margin,
-  aggregate up, electoral votes (by apportionment, with ME/NE CD splits once
-  `cd` exists), seats, tipping point, `flipsFrom`, `marginShift`.
-- **Model**: swings (uniform, turnout, later demographic) as a registry of pure
-  functions; `project(base, scenario)`; `simulate()` helpers for Monte Carlo
-  forecasts (correlated state errors) designed to run in a Web Worker.
-- **Expr**: small formula language over aligned columns
-  (`pres_2024.margin - pres_2020.margin`) used by `/explore` and artifacts.
+const baseUrl = "/data/";
+const ds = await Dataset.open(httpSource(baseUrl));
+const shapes = createShapeSource({ baseUrl, files: ds.manifest.shapes });
+const election = await ds.results("demo", "state");
 
-## API sketch
-
-```ts
-const ds = await Dataset.open(httpSource('https://data.models.app/'));
-ds.catalog.tables({ level: 'county' });                 // TableInfo[] with column metadata
-const pres = await ds.results({ office: 'president', year: 2024 }, 'county');
-pres.margin;                                             // Float64Array, canonical county order
-pres.geography.ids;                                      // string[] in the same order
-const proj = project(pres, { swings: [{ type: 'uniform', margin: 2 }] });
-proj.aggregate('state').electoralVotes();                // { dem, rep, tie, winners }
-const acs = await ds.table('acs-2023', 'county');
-acs.col('college_pct');                                  // Float64Array
-evaluate('pres_2024.margin - pres_2020.margin', { level: 'county' }, ds);
-
-// React convenience lives here too, behind a separate entry, so the core stays framework-free:
-import { useResults, useTable } from '@models/data/react';
+export default function Model() {
+  const projected = election.swing(2);
+  return (
+    <Map geography="state" shapes={shapes}>
+      <Fill values={projected.margins} />
+      <Borders level="state" />
+    </Map>
+  );
+}
 ```
 
-## Reader rules
+Use the same release URL for shapes and tables. A fixed release URL makes
+the scenario reproducible. Set an absolute URL if data lives on another
+origin and enable CORS there. `httpSource(url, fetchImpl)` accepts an injected
+fetch function. `memorySource({ "manifest.json": json, ...files })` takes
+strings or `Uint8Array` contents. Failed reads can be retried.
 
-1. Data access goes through an injected `DataSource` (`httpSource`, `memorySource`).
-2. Scenarios are plain JSON: same object is a URL param, API body, or test fixture.
-3. Observed and projected results share one type (`ResultSet`).
-4. Projection is pure: `(base, scenario) → ResultSet`.
-5. Aggregating up marks a parent missing if any child is missing.
-6. Match level and vintage before joining on string IDs. Use keyed map values
-   until you know the geometry order. Reject mismatched boundaries even when
-   every ID exists in both releases.
+## Tables and geography
 
-## Depends on
+- `ds.manifest.tables` lists table IDs, revisions, coverage, provenance,
+  licenses and column metadata. `readManifest(source)` validates metadata,
+  relative paths and boundary references without loading any tables.
+- `ds.table("president-2024-county")` and
+  `ds.table("president-2024", "county")` load the same local historical table.
+  Table IDs and available levels depend on the release.
+- `table.geography.ids` gives the canonical string IDs in Arrow geography
+  order. `table.col(name)` returns a Float64Array in that order. Use
+  `table.strings(name)` for IDs and categories and `table.byId(name)` for
+  map-ready numeric values. Shape order can differ from geography order.
+- Missing numeric cells use NaN and missing strings use null.
+  `table.present[i]` is 0 for a missing row and 1 for an existing row,
+  including rows with null cells. Keyed values omit missing entries.
+- `ds.geography("cd")` returns the district geography with a vintage,
+  names, parent state geography and parent index for each district.
+  Duplicate IDs, unknown units, broken parent links and gaps in a table
+  declared complete are rejected. Treat cached arrays as read-only.
 
-Nothing of ours. `@uwdata/flechette` for Arrow. `react` only as a peer for the
-`/react` entry.
+## Election results and scenarios
 
-## Not in scope
+`ds.results("president-2024", "county")` also accepts
+`{ office: "president", year: 2024 }` as its first argument. Count tables
+supply `dem`, `rep` and `total`. The result's `margin` array and `margins`
+record contain (Democratic votes − Republican votes) / total votes.
+Zero turnout yields an unknown margin. Tables with only a `margin` fraction
+support display and uniform shifts.
 
-Rendering, color scales, fetching anything but `DataSource` reads, data
-building (that's `pipeline/`).
+```ts
+import { project } from "@models/data";
 
-## Port from `6e6b7bc`
+const forecast = project(election, {
+  swings: [{ type: "uniform", margin: 2 }, { type: "turnout", rep: -5 }],
+});
+```
 
-`packages/core/src/*` is most of this: `dataset.ts`, `geography.ts`,
-`results.ts`, `scenario.ts`, `source.ts`, `manifest.ts`, tests. Changes:
-generalize the manifest from hard-coded vote columns to typed tables; add `cd`
-and crosswalks; add catalog metadata.
+- `result.swing(2)` shifts each margin two percentage points toward
+  Democrats while preserving total and other votes. It clamps at the
+  available two-party votes. Turnout changes scale party counts by percent.
+  Scenarios apply in order without mutating the base.
+- `result.aggregate("state")` sums counts before computing margins. Any
+  missing child leaves its state margin unknown. Turnout and aggregation
+  require counts.
+- `result.marginShift(previous)` compares by ID and returns a Float64Array
+  in the current geography order. Different levels or boundary vintages
+  require an explicit crosswalk and cannot be joined directly.
 
-## Work on it independently
+## Checks
 
-`memorySource` + small fixture manifests; `vitest`. No browser needed.
+Run `pnpm --filter @models/data test`, `pnpm --filter @models/data typecheck`
+and `pnpm contracts`. Tests use synthetic Arrow files in memory.
 
-## Open questions
-
-- How to extend the initial v2 column kinds for polls and time series.
-- Whether `expr` lives here or in its own package.
-- How a demographic swing is parameterized (group vote shares × CVAP).
+Crosswalk application, electoral vote allocation, simulations, formula
+evaluation and a separate React hooks entry are future work. See
+`6e6b7bc:packages/core/src/` for the earlier election model.
