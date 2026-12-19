@@ -8,5 +8,5 @@ export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, ty
 export { Map, type MapProps } from './Map.tsx';
 export { Borders, County, District, Fill, Focused, Region, State, useMapFocus, type BordersProps, type FillProps, type RegionProps } from './components.tsx';
 export type { MapEvent, MapUnit } from './scene/events.ts';
-export { DEFAULT_CUTOFFS, marginBand, marginColor, rgba, type Color, type Cutoffs, type MarginRule } from './color.ts';
+export { DEFAULT_CUTOFFS, marginBand, marginColor, marginLegend, rgba, type Color, type Cutoffs, type MarginRule } from './color.ts';
 export { canonicalId, normalizeValues, type Values } from './values.ts';

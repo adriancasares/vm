@@ -1,4 +1,4 @@
-import { BANDS, rgb, type Band, type ColorInput, type Palette, type RGBA } from './palette.ts';
+import { BANDS, css, partisan, rgb, type Band, type ColorInput, type Palette, type RGBA } from './palette.ts';
 
 /** A color as CSS hex, RGB, or RGBA (0–255). */
 export type Color = ColorInput | RGBA;
@@ -51,4 +51,29 @@ export function marginColor<H extends string>({ palette, hues = ['dem', 'rep'] a
     if (Number.isNaN(margin)) return missing;
     return of(margin > 0 ? hues[0] : margin < 0 ? hues[1] : undefined, marginBand(margin, cutoffs));
   };
+}
+
+/** Labelled swatches for Fill's default margin rule, ordered from negative to positive. */
+export function marginLegend({
+  palette = partisan, hues = ['dem', 'rep'], cutoffs = DEFAULT_CUTOFFS,
+  labels, showMissing = true,
+}: Partial<MarginRule> & {
+  /** Positive and negative party abbreviations, respectively. */
+  labels?: readonly [string, string];
+  showMissing?: boolean;
+} = {}) {
+  const [lean, likely, solid] = cutoffs.map(c => Number((100 * c).toFixed(8)));
+  const ranges = [`<${lean}`, `${lean}–<${likely}`, `${likely}–<${solid}`, `${solid}+`];
+  const swatches = (side: 0 | 1) => {
+    const hue = hues[side];
+    const label = labels?.[side] ?? (hue === 'dem' ? 'D' : hue === 'rep' ? 'R' : hue);
+    return BANDS.map((band, i) => ({ label: `${label} ${ranges[i]}`, color: css(palette.band(hue, band)) }));
+  };
+  const entries = [
+    ...swatches(1).reverse(),
+    { label: 'Tie', color: css(palette.neutral) },
+    ...swatches(0),
+  ];
+  if (showMissing) entries.push({ label: 'No data', color: css(palette.missing) });
+  return { domain: entries.map(item => item.label), colors: entries.map(item => item.color) };
 }
