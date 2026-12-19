@@ -1,25 +1,22 @@
 # apps/components
 
-**Today** the gallery contains [map stories](src/map.stories.tsx).
-Add UI stories in their own files. The pipeline contract tests also read the
-local shapes and county margins. Run `pnpm contracts` after fixture changes.
+Run `pnpm stories` from the repo root for the Ladle gallery on port 61000.
+The [interactive swing map](http://localhost:61000/?story=ui--interactive-swing-map)
+connects the local map and UI packages. Try a keyboard swing adjustment,
+change the geography, focus a state, hover a unit or turn borders off.
 
-Ladle stories for `@models/map` and `@models/ui`. The component gallery and the
-place to build components in isolation.
+- [Map stories](src/map.stories.tsx) cover states, counties, congressional
+  districts, focus, regional overrides and input formats.
+- [UI stories](src/ui.stories.tsx) cover parameter controls, majority bars
+  and an interactive map with a legend and tooltip. There is no host, so
+  parameters use local state.
+- Keep new stories in separate files under `src/`. Use plain values to keep
+  the gallery independent of data builds and the sandbox.
 
-- Fixture values inline (`Record<id, number>`) — components don't need the dataset.
-- Shapes from the data CDN, or a local copy for offline work.
-- No host installed, so `useParam` uses local state.
-- Each story's source doubles as documentation; the best ones get promoted to
-  `examples/`.
-- Later: the release gate renders these too, for screenshot diffs.
+The TopoJSON files in `public/geo/shapes` are from commit `6e6b7bc`.
+Margins in `src/fixtures` are rounded examples. District values are synthetic
+or approximate as marked in the stories. Pipeline contract tests also read
+the shapes and county margins. Run `pnpm contracts` after fixture changes.
 
-## Run
-
-```sh
-pnpm stories        # from the repo root; Ladle on http://localhost:61000
-```
-
-`public/geo/shapes` is a copy of the shape files from `6e6b7bc`, laid out like the data
-CDN. Fixture margins in `src/fixtures` come from that snapshot, except the
-district values, which are synthetic or approximate (marked in the stories).
+Run `pnpm --filter @models/components typecheck` and
+`pnpm --filter @models/components build` to verify changes.

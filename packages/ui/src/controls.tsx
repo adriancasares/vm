@@ -31,7 +31,7 @@ export function Slider({ param, format = String, disabled, className, style }: S
     <div className={className} style={{ ...field, ...style }}>
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <label htmlFor={id} style={caption}>{schema.label ?? schema.name}</label>
-        <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatted}</span>
+        <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatted}</span>
       </div>
       <input id={id} type="range" min={schema.min} max={schema.max} step={schema.step}
         value={value} aria-valuetext={formatted} disabled={disabled}
