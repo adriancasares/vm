@@ -1,6 +1,6 @@
 # Models playground
 
-[Open the public preview](https://models-playground.adrianfcasares.workers.dev).
+[Open the live playground](https://models.adrianfcasares.workers.dev).
 Change the uniform swing, hover a state, toggle borders or edit the TSX.
 Choose Boundary atlas to compare states, counties and congressional districts.
 Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
@@ -27,17 +27,25 @@ pnpm --filter web playground:test
 Playwright uses an existing local server or starts Wrangler for the test.
 Set `PLAYGROUND_URL` to exercise an already deployed copy instead.
 
-## Deploy the public example
+## Deployment targets
 
-The static Worker has its own [config](wrangler.jsonc) pinned to the project
-account. It has no database, R2, auth or API bindings. Build first and
-deploy this config explicitly. On the project owner's machine the Wrangler
-profile for this account is `personal`.
+Both Workers serve the same static build, with no database, R2, auth or API
+bindings. The [config](wrangler.jsonc) pins the account. The project owner's
+local Wrangler profile is `personal`.
+
+| Target | How to publish |
+| --- | --- |
+| [models-playground](https://models-playground.adrianfcasares.workers.dev) | Run `pnpm deploy:preview` from the repo root. This builds and deploys the local checkout without a Git push. |
+| [models](https://models.adrianfcasares.workers.dev) | Push to `main`, or run the CI workflow on `main` with target `models`. The workflow checks and builds the project before deploying with `--env production`. |
+
+GitHub Actions needs the repository secret `CLOUDFLARE_API_TOKEN` with Workers
+Scripts write access to the project account. If absent, CI warns and skips
+publication. To release a checked-out main commit directly and verify it:
 
 ```sh
 pnpm --filter web playground:build
-pnpm --filter web exec wrangler deploy --config playground/wrangler.jsonc --profile personal
-PLAYGROUND_URL=https://models-playground.adrianfcasares.workers.dev pnpm --filter web playground:test
+pnpm --filter web exec wrangler deploy --config playground/wrangler.jsonc --env production --profile personal
+PLAYGROUND_URL=https://models.adrianfcasares.workers.dev pnpm --filter web playground:test
 ```
 
 Keep `pipeline/dist/demo` exclusively for the public synthetic release. The

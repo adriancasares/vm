@@ -27,7 +27,7 @@
     "USERCONTENT_ORIGIN": "http://localhost:8788",
     "BETTER_AUTH_URL": "http://localhost:2700"
   },
-  // Deployed by CI on push to main (CLOUDFLARE_ENV=production). Bindings and
+  // Deployed by the manual models-web workflow on main (CLOUDFLARE_ENV=production). Bindings and
   // vars aren't inherited by envs, so they're repeated here.
   "env": {
     "production": {

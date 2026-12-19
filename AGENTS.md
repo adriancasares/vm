@@ -60,7 +60,7 @@ Run from the root after `pnpm install --frozen-lockfile`.
 | Map and stories | `pnpm --filter @models/map test`, `pnpm --filter @models/components typecheck`, `pnpm --filter @models/components build` |
 | Playground | `pnpm --filter web playground:build` then `pnpm --filter web playground:test`. See the [Worker guide](apps/web/playground/README.md) for Chromium setup. |
 | Web | `pnpm --filter web typecheck`, `pnpm --filter web test`, `pnpm --filter web build` |
-| Integration | `pnpm typecheck` and `pnpm test` cover the workspace. CI also builds both apps. Merges to main deploy web. |
+| Integration | `pnpm typecheck` and `pnpm test` cover the workspace. CI also builds both apps. Main targets `models` when the Cloudflare secret is configured. Use `pnpm deploy:preview` for local deploys to `models-playground`. |
 
 In your handoff list what now works, tests run, any simulated inputs and what
 still needs integration. Update the owning README when a sketch becomes real.

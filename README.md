@@ -1,6 +1,6 @@
 # models
 
-[Open the Cloudflare playground](https://models-playground.adrianfcasares.workers.dev)
+[Open the Cloudflare playground](https://models.adrianfcasares.workers.dev)
 to edit a React artifact, change its controls and see the map update in a
 sandboxed iframe. Try **State swing** with fictional counts or **Boundary atlas**
 with US state, county and congressional district shapes. Edits last until refresh.
@@ -25,6 +25,11 @@ pnpm test
 pnpm --filter web playground:build
 pnpm --filter web playground:dev  # http://localhost:2710
 ```
+
+Use `pnpm deploy:preview` to publish local changes to
+[models-playground](https://models-playground.adrianfcasares.workers.dev).
+See [deployment targets](apps/web/playground/README.md#deployment-targets)
+for the production workflow.
 
 Run `pnpm stories` for the component gallery. For the web host, run
 `pnpm --filter web db:migrate:local` then `pnpm --filter web dev` (port 2700).

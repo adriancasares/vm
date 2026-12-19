@@ -69,10 +69,11 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 
 ## Deploy
 
-CI deploys on every push to `main` (`.github/workflows/ci.yml`, `deploy` job):
-remote D1 migrations, then `CLOUDFLARE_ENV=production` build, then `wrangler
-deploy`. The `production` env in `wrangler.jsonc` holds the prod bindings and
-vars; it serves at `https://models-web.adrianfcasares.workers.dev`.
+Pushes to `main` target the [static playground](playground/README.md#deployment-targets).
+The authenticated host is a separate, manual deploy. Select `models-web`
+in the CI workflow on `main` to run remote D1 migrations, build with
+`CLOUDFLARE_ENV=production` and deploy the host with its production bindings
+to `https://models-web.adrianfcasares.workers.dev`.
 
 GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
 read), `BETTER_AUTH_SECRET`, and optionally `GOOGLE_CLIENT_ID` /
