@@ -1,3 +1,4 @@
+import { buildStandalone } from "./standalone.mjs";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
@@ -45,6 +46,7 @@ await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins
     }));
   },
 }] });
+await buildStandalone(common);
 const map = JSON.stringify({ imports });
 const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/index.html", `<!doctype html>
@@ -67,6 +69,8 @@ await writeFile(outdir + "/_headers", `/*
   X-Robots-Tag: noindex
 /
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+/swingometer*
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /data/objects/*
