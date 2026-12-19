@@ -1,5 +1,7 @@
 # workers/usercontent
 
+**Design only.** This directory has no Worker implementation yet.
+
 Worker for the sandbox domain (`models-usercontent.com`). Serves the shell HTML
 and artifact files. A separate registrable domain from the main site; one
 shared origin for all artifacts (not a subdomain each).

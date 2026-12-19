@@ -1,5 +1,7 @@
 # workers/og
 
+**Design only.** This directory has no Worker implementation yet.
+
 Link-preview images: `models.app/og/:id/:hash.png?swing=3`. Maps spread as
 images, so this matters as much as the editor.
 

@@ -1,5 +1,9 @@
 # @models/ui
 
+**Design only.** Start with the [ModelsHost and ParamSchema types](../protocol/src/preview.ts).
+The first preview supports number, boolean and enum parameters. Use
+`apps/components/src/ui*.stories.tsx` to work independently of the editor.
+
 Everything in an artifact that isn't the map: controls, summary charts,
 legends, tooltips, layout, and declared params. React only.
 
@@ -36,7 +40,7 @@ const base  = useParam('base', 'president-2024', { options: elections });
 ## How params reach the host
 
 `ui` doesn't import `runtime`. `protocol` defines a `ModelsHost` interface
-(params get/set/subscribe, schema registration, theme, events); `runtime`
+(params get/set/subscribe, schema registration and theme); `runtime`
 installs an implementation on `globalThis.__models`. `useParam` uses it when
 present and falls back to in-memory state otherwise (stories, tests, plain
 React apps).
@@ -51,7 +55,7 @@ accessible controls. Not `map`, not `data`.
 Geometry, data loading, the host's params panel (that's `apps/web`, drawn from
 the schema this package registers).
 
-## Port from `nov25`
+## Port from `6e6b7bc`
 
 `packages/web/src/charts/*` (ElectoralBar, SenateBar), `ui/Controls.tsx`,
 `ui/format.ts`, the slider bits of `MapOptions.tsx`, and the URL codec idea in

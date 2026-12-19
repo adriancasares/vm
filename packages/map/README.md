@@ -1,5 +1,8 @@
 # @models/map
 
+See the [implemented exports](src/index.ts), [working stories](../../apps/components/src/map.stories.tsx)
+and [status](#status) before using the design examples below.
+
 Map components: geometry + rendering. React + deck.gl. Knows nothing about
 `@models/data` — it takes plain values keyed to geometry ids.
 
@@ -90,7 +93,7 @@ vocabulary as the national map:
 - **Events**: region handlers fire before the map's, both fire; a region
   handler can stop the map-level one.
 
-## Performance rules (carried over from `nov25`)
+## Performance rules
 
 - Per-unit arrays never go into React state. Components keep buffers outside
   React and pass deck.gl a version via `updateTriggers`; geometry is never
@@ -139,12 +142,11 @@ Nothing of ours. deck.gl, topojson-client, earcut, react (peer).
 
 Loading tables, computing margins, controls, charts.
 
-## Port from `nov25`
+## Historical reference in `6e6b7bc`
 
 `packages/web/src/map/*`: `ElectionMap.tsx` (split into the components above),
 `geometry.worker.ts`, `decode.ts`, `GeometryCache.ts`, `camera.ts`,
-`colors.ts`, `stateLabels.ts`. Remove the dependency on the `model` singleton
-and the Zustand store.
+`colors.ts`, `stateLabels.ts`. Keep the current renderer independent of the old global model and store.
 
 ## Work on it independently
 

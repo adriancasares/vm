@@ -1,85 +1,52 @@
 # models
 
-Artifacts for election models. We provide clean election data and map/UI
-building blocks; people (and their coding agents) write small React programs
-that turn them into swingometers, forecasts, shift maps, CD analyses — whatever.
-Those programs run in a sandboxed iframe, can be edited live, and publish to a
-shareable URL or embed.
+Build election models as small React artifacts. The goal is to edit an artifact
+in a playground, see it update in a sandboxed iframe, and import US maps, UI
+components and versioned datasets. A swingometer or forecast is an artifact
+someone writes with the SDK.
 
-We don't build features like a swingometer into the product. Someone writes one
-as an artifact.
+**Start with [AGENTS.md](AGENTS.md) to pick an independent task.** The three
+tracks can progress at the same time. The package READMEs describe the target
+design as well as current code.
 
-The previous single-app version (headless core + deck.gl site + pipeline) is on
-the `nov25` branch. Most of its code and lessons carry over; see each package's
-README for what to port.
+| Track | Working today | First integration milestone |
+| --- | --- | --- |
+| [Artifact platform](apps/web/README.md) | SSR host, auth, artifact API, storage, viewer shell. [Protocol](packages/protocol/README.md) and [compiler](packages/compile/README.md) types. | Edit TSX locally, see a sandboxed preview, change a declared parameter and recover from a bad edit. |
+| [US maps and UI](apps/components/README.md) | [Map](packages/map/README.md), fills, borders, regions and focus for states, counties and congressional districts. Ladle stories and local shapes. | Build [UI controls](packages/ui/README.md) and legends in isolation, then use the same components in an artifact. |
+| [Data and geography](pipeline/README.md) | [Manifest and source types](packages/data/src/index.ts), example metadata and fixture compatibility tests. | Build a reproducible release, load its Arrow table in the frame and verify that the table matches the requested boundaries. |
 
-## Layout
+There is no runnable artifact editor, iframe runtime, published data service or
+dataset builder yet. The web app currently saves **source** files. The viewer
+points to the future [sandbox Worker](workers/usercontent/README.md).
 
-```
-packages/            the SDK and the pieces the platform is built from
-  data/      @models/data       datasets, geographies, results, projections. Pure TS.
-  map/       @models/map        <Map>, <Fill>, <Borders>… React + deck.gl. No data dependency.
-  ui/        @models/ui         controls, bars, legends, layout, useParam. React only.
-  runtime/   @models/runtime    boots artifacts inside the iframe; host bridge; hot reload
-  protocol/  @models/protocol   shared types: host⇄iframe messages, artifact metadata, API
-  compile/   @models/compile    transpile + import checks + hashing (browser and Worker)
-apps/
-  web/                          main-domain Worker: SSR host pages, /api, auth (viewer, editor, /explore, gallery)
-  components/                   Ladle stories for map + ui with inline fixtures
-workers/
-  usercontent/                  sandbox-domain Worker: shell HTML, artifact files, CSP
-  og/                           link-preview images (starts as a route in apps/web)
-pipeline/                       source data → Arrow + manifest → data CDN
-examples/                       full artifact files: templates, docs, regression fixtures
-docs/                           cross-cutting design (decisions, versioning, product)
+## Local development
+
+Use Node 22 and pnpm 10.14.0 from the repo root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm contracts                 # typed handoffs and offline geography checks
+pnpm typecheck
+pnpm test
 ```
 
-Each directory has a README saying what it owns, its API sketch, what it may
-depend on, and how to work on it without the rest of the repo.
+Run `pnpm stories` for the component gallery. For the web host, run
+`pnpm --filter web db:migrate:local` then `pnpm --filter web dev` (port 2700).
+See [web configuration](apps/web/README.md#config) for local auth setup.
+The two development servers run independently.
 
-## Dependency rules
+## Where to look
 
-```
-protocol   ← nothing (types only)
-data       ← nothing
-map        ← nothing of ours
-ui         ← protocol (types only)
-runtime    ← protocol          (loads React + SDK through the import map, never bundles them)
-compile    ← protocol
-apps/web   ← protocol, compile, data, map, ui
-workers/*  ← protocol, compile
-```
+- [Agent assignments, dependencies and checks](AGENTS.md)
+- [Host and iframe handshake](packages/protocol/README.md) and [preview examples](packages/compile/test/preview.ts)
+- [Dataset releases and redistricting](pipeline/README.md) and [example manifest](pipeline/fixtures/manifest.ts)
+- [Product direction](docs/product.md), [decisions](docs/decisions.md) and [planned runtime releases](docs/runtime-versioning.md)
+- [Example artifacts](examples/README.md) and [link previews](workers/og/README.md) are planned.
 
-`map` and `ui` don't know `data` exists. Components take plain values; `data`
-is one convenient way to produce them. Nothing imports from `apps/` or
-`workers/`.
+## Repository history
 
-## Working independently
-
-The contracts between pieces are small and written down:
-
-| Contract | Defined in | Used by |
-|---|---|---|
-| `values` accepted by `<Fill>` etc. (Record, Map, fn, aligned typed array) | `packages/map` | artifacts, explore |
-| Structural `Scale` (`{ domain, colors }`) | `packages/map` exports, `ui` accepts structurally | legends |
-| `ModelsHost` (params, theme, events) installed on `globalThis.__models` | `packages/protocol` | `runtime` provides, `ui` consumes |
-| Host⇄iframe messages | `packages/protocol` | `runtime`, `apps/web` |
-| Manifest + Arrow tables | `packages/data` + `pipeline` | data CDN |
-| Runtime index + per-version `runtime.json` | `docs/runtime-versioning.md` | release build, `usercontent`, `compile` |
-
-Anything that needs another piece to exist can stub the contract: `ui` falls
-back to local state when no host is installed, `map` stories use inline
-fixtures, `runtime` can be booted by a static HTML file with a fake host.
-
-## Build order
-
-1. `data`, `map`, `ui` + `apps/components` + `/explore` in `apps/web`. No runtime or backend.
-2. `protocol`, `compile`, `runtime`; the editor in `apps/web` runs drafts in a local iframe.
-3. `apps/web` API + auth + D1, `workers/usercontent`: save, publish, view, embed.
-4. `workers/og`, gallery, forks, visual-regression gate for runtime releases.
-
-## Docs
-
-- [docs/decisions.md](docs/decisions.md) — what we decided and why, including what we rejected
-- [docs/runtime-versioning.md](docs/runtime-versioning.md) — runtime bundles, semver ranges, auto-bumps, release gate
-- [docs/product.md](docs/product.md) — audience, wedge, risks
+Work from the current tree. The old results app, called `nov25` in earlier notes,
+is preserved in commit `6e6b7bc`. The artifact platform starts at `42ed15d`.
+Use `git show 6e6b7bc:packages/core/src/dataset.ts` or
+`git ls-tree -r --name-only 6e6b7bc pipeline` to inspect prior work in place.
+The old app's global state, v1 manifest and directory layout are historical.

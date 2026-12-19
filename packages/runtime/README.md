@@ -1,5 +1,9 @@
 # @models/runtime
 
+**Design only.** Start with the [local preview protocol](../protocol/README.md)
+and [fake messages](../compile/test/preview.ts). The versioned shell,
+published revisions and WebSocket delivery below are later work.
+
 Runs inside the sandboxed iframe. Boots an artifact, bridges to the host, and
 hot-reloads new revisions. Built and released together with React and the SDK
 as one versioned runtime bundle — see
@@ -25,14 +29,15 @@ as one versioned runtime bundle — see
 - **Screenshot**: on request, `canvas.toBlob()` composited with the DOM, posted
   back once (also used by the release gate).
 
-## Boot sequence
+## Local preview boot sequence
 
 ```
-shell HTML (import map for runtime 1.6.1)
+local sandbox HTML with an import map
   → runtime boot.js
   → install __models host (params from #fragment, then host messages)
-  → import entry → render <ErrorBoundary><Model/></ErrorBoundary>
-  → post { type: 'ready', paramsSchema }
+  → post { v: 1, type: 'booted' }
+  → receive preview → import draft entry → render <ErrorBoundary><Model/></ErrorBoundary>
+  → post { v: 1, type: 'ready', requestId, paramsSchema }
 ```
 
 ## Depends on

@@ -1,5 +1,9 @@
 # apps/components
 
+**Today** the gallery contains [map stories](src/map.stories.tsx).
+Add UI stories in their own files. The pipeline contract tests also read the
+local shapes and county margins. Run `pnpm contracts` after fixture changes.
+
 Ladle stories for `@models/map` and `@models/ui`. The component gallery and the
 place to build components in isolation.
 
@@ -16,6 +20,6 @@ place to build components in isolation.
 pnpm stories        # from the repo root; Ladle on http://localhost:61000
 ```
 
-`public/geo/shapes` is a copy of `nov25`'s shape files, laid out like the data
-CDN. Fixture margins in `src/fixtures` come from `nov25`'s results, except the
+`public/geo/shapes` is a copy of the shape files from `6e6b7bc`, laid out like the data
+CDN. Fixture margins in `src/fixtures` come from that snapshot, except the
 district values, which are synthetic or approximate (marked in the stories).
