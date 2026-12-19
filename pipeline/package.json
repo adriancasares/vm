@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:demo": "node --experimental-strip-types publish/demo.ts"
+    "build:demo": "node --experimental-strip-types publish/demo.ts",
+    "build": "node --experimental-strip-types publish/historical.ts"
   },
   "devDependencies": {
     "@models/data": "workspace:*",
