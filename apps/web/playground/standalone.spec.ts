@@ -67,6 +67,35 @@ test("switching from lite to normal keeps the scenario and removes only the lite
   await expect(page.getByText("36 Democratic")).toBeVisible();
 });
 
+test("deck.gl zoom keeps Maine under the pointer halfway to the center", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 745 });
+  await page.clock.install();
+  await page.goto("/swingometer?lite");
+  const maine = (await page.locator('path[data-state="23"]').boundingBox())!;
+  const x = maine.x + maine.width / 2;
+  const y = maine.y + maine.height / 2;
+  await page.getByRole("button", { name: "Switch to normal" }).click();
+  const canvas = page.locator('[data-renderer="deck"] canvas');
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+
+  await page.clock.pauseAt(new Date(Date.now() + 200));
+  await page.mouse.click(x, y);
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(304);
+  await expect(page.getByRole("heading")).toHaveText("Maine");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.mouse.move((x + centerX) / 2, (y + centerY) / 2);
+  await page.clock.runFor(32);
+  await expect(page.getByRole("tooltip")).toContainText("Maine");
+  await page.clock.runFor(400);
+  await page.mouse.move(centerX, centerY);
+  await page.clock.runFor(32);
+  await expect(page.getByRole("tooltip")).toContainText("Maine");
+});
+
 test("a delayed first draw preserves focus, borders and the latest swing", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
