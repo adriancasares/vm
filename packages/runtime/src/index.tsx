@@ -33,9 +33,10 @@ export function boot(wrap: (children: ReactNode) => ReactNode) {
       try {
         const { default: Model } = await import(/* @vite-ignore */ url);
         if (typeof Model !== "function") throw Error("Export a React component as the default export.");
+        const content = await wrap(<Model />);
         function Mounted() {
           useEffect(() => { if (!failed) session.mounted(); }, []);
-          return wrap(<Model />);
+          return content;
         }
         createRoot(document.getElementById("root")!, { onUncaughtError: report }).render(<Mounted />);
       } catch (error) {
