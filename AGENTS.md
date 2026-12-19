@@ -25,8 +25,7 @@ contract you consume or produce in the task description.
 | Boundaries and releases | `pipeline/crosswalks/`, `pipeline/validate/`, `pipeline/publish/`, `pipeline/test/` | Check a correction and a redistricting against the [release rules](pipeline/README.md). Generate local output before any upload. |
 
 Directories for planned tasks may not exist yet. Create only the ones your task
-needs. The first end-to-end example belongs in `examples/` and should exercise
-a state fill, borders, a parameter and a fetched table. Keep election-specific
+needs. The [working examples](examples/README.md) exercise the SDK and public preview. Keep election-specific
 model behavior in examples.
 
 ## Handoffs
@@ -59,6 +58,7 @@ Run from the root after `pnpm install --frozen-lockfile`.
 | --- | --- |
 | Protocol, compile, data and pipeline | `pnpm contracts` for the current contracts. Add implementation tests in the owning package as it grows. |
 | Map and stories | `pnpm --filter @models/map test`, `pnpm --filter @models/components typecheck`, `pnpm --filter @models/components build` |
+| Playground | `pnpm --filter web playground:build` then `pnpm --filter web playground:test`. See the [Worker guide](apps/web/playground/README.md) for Chromium setup. |
 | Web | `pnpm --filter web typecheck`, `pnpm --filter web test`, `pnpm --filter web build` |
 | Integration | `pnpm typecheck` and `pnpm test` cover the workspace. CI also builds both apps. Merges to main deploy web. |
 

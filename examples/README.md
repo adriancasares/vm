@@ -1,13 +1,12 @@
 # examples
 
-The first planned integration example is a TSX artifact with a state fill,
-state borders, a fetched table and a declared parameter. Verify that editing
-the code refreshes the iframe, changing the parameter updates the map and
-a failed edit leaves the last good render visible.
+The [playground](../apps/web/playground/README.md) loads these files as
+editable TSX. Its browser tests exercise both.
 
-Each complete example will be a template in the editor ("New from…"),
-documentation of idiomatic SDK use, a fixture for `compile` tests, and part of
-the runtime release gate's screenshot diff.
+- [State swing](swingometer/model.tsx) fetches synthetic votes, projects a
+  uniform swing, toggles borders and shows the projected margin on hover.
+- [Boundary atlas](atlas/model.tsx) displays three US geographies and
+  synchronizes its in-frame selector with the host controls.
 
 Planned:
 

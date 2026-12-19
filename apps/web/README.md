@@ -1,8 +1,8 @@
 # apps/web
 
-**Current scope** is the host, viewer shell, API and storage. The editor is
-planned. Use the [preview protocol](../../packages/protocol/README.md) to
-work against a fake runtime. Saved artifacts still contain raw source.
+The [standalone playground](playground/README.md) runs editable drafts on a
+dedicated static Worker. Its build, deploy and test commands are independent
+of the authenticated app below. That app still saves raw sources.
 
 The trusted host on the main domain (`models.app`), **and** its API. One
 Cloudflare Worker: React Router v8 (framework mode) server-renders the host
@@ -91,8 +91,7 @@ Without Google, prod has no sign-in; dev sign-in never runs off localhost.
 
 ## Planned /explore
 
-The first real consumer of `data`, `map`, and `ui`. If it's awkward to build
-with them, agents will struggle too.
+A planned first-party view using the SDK and the same data catalog as the playground.
 
 - Catalog sidebar from the manifest: tables by level (state / county / cd), then kind.
 - Pick a column → mapped immediately; scale from column metadata; missing units
@@ -115,7 +114,7 @@ Out: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, 
 ## Depends on
 
 Today the web app imports types from `@models/protocol` and uses D1 and R2.
-The editor will use `@models/compile`. First-party views may use the SDK.
+The standalone editor uses `@models/compile`. Its sandbox imports the SDK.
 
 ## Work on it independently
 

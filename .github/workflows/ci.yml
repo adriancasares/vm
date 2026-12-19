@@ -24,6 +24,7 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @models/components build
       - run: pnpm --filter web build
+      - run: pnpm --filter web playground:build
 
   deploy:
     needs: check

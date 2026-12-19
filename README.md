@@ -1,39 +1,35 @@
 # models
 
-Build election models as small React artifacts. The goal is to edit an artifact
-in a playground, see it update in a sandboxed iframe, and import US maps, UI
-components and versioned datasets. A swingometer or forecast is an artifact
-someone writes with the SDK.
+[Open the Cloudflare playground](https://models-playground.adrianfcasares.workers.dev)
+to edit a React artifact, change its controls and see the map update in a
+sandboxed iframe. Try **State swing** with fictional counts or **Boundary atlas**
+with US state, county and congressional district shapes. Edits last until refresh.
 
-**Start with [AGENTS.md](AGENTS.md) to pick an independent task.** The three
-tracks can progress at the same time. The package READMEs describe the target
-design as well as current code.
+**Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
-| Track | Working today | First integration milestone |
+| Track | Working today | Next milestone |
 | --- | --- | --- |
-| [Artifact platform](apps/web/README.md) | SSR host, auth, artifact API, storage, viewer shell. [Protocol](packages/protocol/README.md) and [compiler](packages/compile/README.md) types. | Edit TSX locally, see a sandboxed preview, change a declared parameter and recover from a bad edit. |
-| [US maps and UI](apps/components/README.md) | [Map](packages/map/README.md), fills, borders, regions and focus for states, counties and congressional districts. Ladle stories and local shapes. | Build [UI controls](packages/ui/README.md) and legends in isolation, then use the same components in an artifact. |
-| [Data and geography](pipeline/README.md) | [Manifest and source types](packages/data/src/index.ts), example metadata and fixture compatibility tests. | Build a reproducible release, load its Arrow table in the frame and verify that the table matches the requested boundaries. |
-
-There is no runnable artifact editor, iframe runtime, published data service or
-dataset builder yet. The web app currently saves **source** files. The viewer
-points to the future [sandbox Worker](workers/usercontent/README.md).
+| [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, storage and API. | Connect saves and publish compiled revisions to the sandbox Worker. |
+| [US maps and UI](apps/components/README.md) | [Map layers](packages/map/README.md), focus, [controls, tooltips, legends and bars](packages/ui/README.md) with Ladle stories. | Expand model examples and geographic overlays. |
+| [Data and geography](pipeline/README.md) | Content-addressed Arrow releases, vintage checks, [data SDK](packages/data/README.md) and projections. Historical presidential tables for 2008–2024 are local only. | Verify redistribution rights and add upstream refresh adapters and crosswalks. |
 
 ## Local development
 
-Use Node 22 and pnpm 10.14.0 from the repo root.
+Use Node 22.18+ and pnpm 10.14.0 from the repo root.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm contracts                 # typed handoffs and offline geography checks
 pnpm typecheck
 pnpm test
+pnpm --filter web playground:build
+pnpm --filter web playground:dev  # http://localhost:2710
 ```
 
 Run `pnpm stories` for the component gallery. For the web host, run
 `pnpm --filter web db:migrate:local` then `pnpm --filter web dev` (port 2700).
 See [web configuration](apps/web/README.md#config) for local auth setup.
-The two development servers run independently.
+These development servers run independently.
 
 ## Where to look
 
@@ -41,7 +37,7 @@ The two development servers run independently.
 - [Host and iframe handshake](packages/protocol/README.md) and [preview examples](packages/compile/test/preview.ts)
 - [Dataset releases and redistricting](pipeline/README.md) and [example manifest](pipeline/fixtures/manifest.ts)
 - [Product direction](docs/product.md), [decisions](docs/decisions.md) and [planned runtime releases](docs/runtime-versioning.md)
-- [Example artifacts](examples/README.md) and [link previews](workers/og/README.md) are planned.
+- [Example artifacts](examples/README.md) and [planned link previews](workers/og/README.md)
 
 ## Repository history
 
