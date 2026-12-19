@@ -1,5 +1,6 @@
 import { tableFromIPC } from "@uwdata/flechette";
 import { readManifest, type DataSource, type Level, type Manifest } from "./manifest.ts";
+import { ResultSet, type ElectionRef } from "./results.ts";
 import { AlignedTable, Geography } from "./table.ts";
 
 /** Deduplicate concurrent requests, but don't poison the cache on a transient failure. */
@@ -47,5 +48,10 @@ export class Dataset {
       ]);
       return new AlignedTable(info, geography, tableFromIPC(bytes));
     });
+  }
+
+  async results(ref: string | ElectionRef, level: Level) {
+    const id = typeof ref === "string" ? ref : `${ref.office}-${ref.year}`;
+    return ResultSet.fromTable(await this.table(id, level));
   }
 }
