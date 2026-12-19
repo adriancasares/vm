@@ -1,0 +1,27 @@
+import { expect, it } from "vitest";
+import { compile } from "../src/index.ts";
+
+const build = (source: string) => compile({ "model.tsx": source }, { entry: "model.tsx" });
+
+it("emits deterministic JSX modules and tracks named imports without evaluating them", async () => {
+  const src = `import { Map as US } from "@models/map";
+    const id: string = "AZ";
+    throw Error("never execute me");
+    export default () => <US focus={id} />`;
+  const result = await build(src);
+  expect(result).toEqual(await build(src));
+  if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+  expect(result.draft.files["model.js"]).toContain("react/jsx-runtime");
+  expect(result.draft.files["model.js"]).not.toContain(": string");
+  expect(result.usedExports).toEqual(["@models/map/Map"]);
+  expect(result.codeHash).toMatch(/^[a-f0-9]{64}$/);
+});
+
+it.each(['import "other"', 'export * from "other"', 'import(name)', 'import React from "https://example.com/react"'])(
+  "reports unsupported module syntax %s", async (src) => {
+    expect(await build(src)).toMatchObject({ ok: false, diagnostics: [{ file: "model.tsx" }] });
+  },
+);
+it("reports bad TSX on the source line", async () => {
+  expect(await build("const x = 1;\nconst bad = ;")).toMatchObject({ ok: false, diagnostics: [{ line: 2 }] });
+});

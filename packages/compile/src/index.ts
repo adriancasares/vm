@@ -17,3 +17,5 @@ export type Compile = (
   files: Readonly<Record<string, string>>,
   options: { entry: string },
 ) => Promise<CompileResult>;
+
+export { compile } from "./compile.ts";

@@ -1,9 +1,10 @@
 # @models/compile
 
-[Compile and CompileResult](src/index.ts) are types only. The
-[preview fixture](test/preview.ts) connects successful output to the
-[iframe protocol](../protocol/README.md) without a browser or transpiler.
-Run `pnpm --filter @models/compile typecheck`.
+`compile(files, { entry })` transpiles a single TSX/TS/JSX/JS file with Sucrase,
+checks static imports with Acorn, and returns diagnostics or a hashed ES module.
+[CompileResult](src/index.ts) feeds the [iframe protocol](../protocol/README.md).
+Run `pnpm --filter @models/compile test`. This is for editor previews.
+Multi-file imports, type checking and the save path are future work.
 
 ## Implementation target
 

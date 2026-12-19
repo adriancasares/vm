@@ -1,0 +1,59 @@
+import { parse, type Literal } from "acorn";
+import { simple } from "acorn-walk";
+import { transform } from "sucrase";
+import type { Compile, Diagnostic } from "./index.ts";
+
+const modules = new Set(["react", "react/jsx-runtime", "@models/map", "@models/data", "@models/ui"]);
+
+/** Import diagnostics are author feedback. Only the iframe sandbox isolates execution. */
+function imports(code: string) {
+  const used = new Set<string>();
+  function check(source: Literal) {
+    const specifier = String(source.value);
+    if (!modules.has(specifier)) {
+      throw new Error(`Unsupported import "${specifier}". Use React, @models/map, @models/ui or @models/data.`);
+    }
+    return specifier;
+  }
+  simple(parse(code, { ecmaVersion: "latest", sourceType: "module" }), {
+    ImportDeclaration(node) {
+      const specifier = check(node.source);
+      if (!specifier.startsWith("@models/")) return;
+      for (const item of node.specifiers) {
+        if (item.type !== "ImportSpecifier") throw new Error(`Use named imports from ${specifier}.`);
+        const name = item.imported;
+        used.add(specifier + "/" + (name.type === "Identifier" ? name.name : name.value));
+      }
+    },
+    ExportAllDeclaration(node) { check(node.source); },
+    ExportNamedDeclaration(node) { if (node.source) check(node.source); },
+    ImportExpression() { throw new Error("Use static imports in the playground."); },
+  });
+  return [...used].sort();
+}
+
+export const compile: Compile = async (files, { entry }) => {
+  const fail = (message: string, position?: { line: number; column: number }) => {
+    const diagnostic: Diagnostic = { message, file: entry };
+    if (position) Object.assign(diagnostic, { line: position.line, column: position.column + 1 });
+    return { ok: false as const, diagnostics: [diagnostic] };
+  };
+  if (!Object.hasOwn(files, entry) || Object.keys(files).length !== 1 || !/^[\w-]+\.[jt]sx?$/.test(entry)) {
+    return fail("Preview needs a single .tsx, .ts, .jsx or .js entry file.");
+  }
+  try {
+    const { code } = transform(files[entry], {
+      transforms: ["typescript", "jsx"], jsxRuntime: "automatic", production: true,
+      keepUnusedImports: true, disableESTransforms: true,
+    });
+    const usedExports = imports(code);
+    const output = entry.replace(/\.[jt]sx?$/, ".js");
+    const bytes = new TextEncoder().encode(JSON.stringify([[output, code]]));
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const codeHash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+    return { ok: true, draft: { entry: output, files: { [output]: code } }, codeHash, usedExports };
+  } catch (error) {
+    const { message, loc } = error as Error & { loc?: { line: number; column: number } };
+    return fail(message, loc);
+  }
+};
