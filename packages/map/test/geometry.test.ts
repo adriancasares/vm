@@ -1,3 +1,4 @@
+import { stateSnapshot } from '../src/progressive/snapshot.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -166,4 +167,17 @@ describe('camera and ids', () => {
     expect(stateFips('dc')).toBe('11');
     expect(stateFips('99')).toBeUndefined();
   });
+});
+
+it('publishes one zoomable SVG path per state, preserving multipart shapes', () => {
+  const topology = JSON.parse(readFileSync(join(import.meta.dirname, '../../../apps/components/public/geo/shapes/national.topojson'), 'utf8'));
+  const snapshot = stateSnapshot(topology);
+  expect(snapshot.paths.map(p => p.id)).toEqual(topology.objects.states.geometries.map((g: { id: string }) => g.id));
+  expect(snapshot.paths).toHaveLength(51);
+  expect(snapshot.viewBox).toMatch(/^0 0 10000 \d+$/);
+  for (const { d, viewBox } of snapshot.paths) {
+    expect(d).toMatch(/^M[\d lMZ-]+Z$/);
+    expect(viewBox.split(' ').slice(2).every(n => Number(n) > 0)).toBe(true);
+  }
+  expect(snapshot.paths.find(p => p.id === '15')!.d.match(/M/g)!.length).toBeGreaterThan(1);
 });
