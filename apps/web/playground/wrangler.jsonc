@@ -4,5 +4,12 @@
   "account_id": "eb567ae39356530465455485c76ab6d6",
   "compatibility_date": "2026-11-23",
   "workers_dev": true,
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  "env": {
+    "production": {
+      "name": "models",
+      "workers_dev": true,
+      "assets": { "directory": "./dist" }
+    }
+  }
 }

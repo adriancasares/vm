@@ -7,7 +7,8 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "stories": "pnpm --filter @models/components dev",
-    "contracts": "pnpm --filter @models/protocol --filter @models/compile --filter @models/data --filter @models/pipeline typecheck && pnpm --filter @models/pipeline test"
+    "contracts": "pnpm --filter @models/protocol --filter @models/compile --filter @models/data --filter @models/pipeline typecheck && pnpm --filter @models/pipeline test",
+    "deploy:preview": "pnpm --filter web playground:build && pnpm --filter web exec wrangler deploy --config playground/wrangler.jsonc --env \"\" --profile personal"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
