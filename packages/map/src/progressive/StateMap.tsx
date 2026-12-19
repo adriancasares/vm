@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { memo, useEffect, useState, type MouseEvent } from 'react';
 import { marginColor } from '../color.ts';
 import type { ShapeFile } from '../geometry/source.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
@@ -39,7 +39,7 @@ export interface StateMapProps extends StateLayerProps {
 
 const paint = marginColor({ palette: partisan });
 
-function StateSvg({ snapshot, values, borders, focus, onFocusChange, onHover }: StateMapProps) {
+const StateSvg = memo(function StateSvg({ snapshot, values, borders, focus, onFocusChange, onHover }: StateMapProps) {
   const selected = focus && stateFips(focus);
   const box = snapshot.paths.find(p => p.id === selected)?.viewBox ?? snapshot.viewBox;
   function hover(e: MouseEvent<SVGSVGElement>) {
@@ -67,9 +67,21 @@ function StateSvg({ snapshot, values, borders, focus, onFocusChange, onHover }: 
       })}
     </svg>
   );
-}
+});
 
 type DeckComponent = typeof import('./DeckStates.tsx').DeckStates;
+
+// Browsers can expose WebGL2RenderingContext even with hardware access
+// disabled. Avoid downloading deck.gl if a context can't actually be made.
+function canDraw() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+}
 
 export function ProgressiveStateMap(props: StateMapProps) {
   const { enhance } = props;
@@ -82,7 +94,7 @@ function Surface({ enhance, onRendererChange, ...props }: StateMapProps) {
   const [ready, setReady] = useState(false);
   const file = enhance?.file;
   useEffect(() => {
-    if (!file) return;
+    if (!file || !canDraw()) return;
     let active = true;
     import('./DeckStates.tsx').then(
       module => { if (active) setDeck(() => module.DeckStates); },
