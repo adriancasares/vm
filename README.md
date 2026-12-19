@@ -5,6 +5,10 @@ to edit a React artifact, change its controls and see the map update in a
 sandboxed iframe. Try **State swing** with fictional counts or **Boundary atlas**
 with US state, county and congressional district shapes. Edits last until refresh.
 
+The [standalone swingometer](apps/web/playground/README.md#standalone-sample)
+shows a map before JavaScript runs, hydrates the SVG controls and optionally
+loads deck.gl for animated zoom and continuous updates.
+
 **Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
 | Track | Working today | Next milestone |

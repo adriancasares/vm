@@ -114,7 +114,10 @@ function Console() {
       <section className="result" aria-label="Result">
         <div className="toolbar">
           <div className="title">Preview <span role="status" className={status}>{status}</span></div>
-          <button className="expand" onClick={() => expand(!full)}>{full ? "Show code" : "Expand"}</button>
+          <div className="actions">
+            {index === 0 && <a href="/swingometer" target="_blank" rel="noopener">Standalone sample ↗</a>}
+            <button className="expand" onClick={() => expand(!full)}>{full ? "Show code" : "Expand"}</button>
+          </div>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
         <div className="stage" ref={stage} />

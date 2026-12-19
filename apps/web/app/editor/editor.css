@@ -9,6 +9,7 @@ header{height:72px;flex:none;padding:0 24px;background:#fff;border-bottom:1px so
 button,select{min-height:34px;padding:6px 13px;border:1px solid #d7dcd7;border-radius:7px;background:white;color:inherit;font:inherit;cursor:pointer}
 select{background:#f6f7f4;max-width:100%}
 .actions{margin-left:auto}
+.actions a{font-weight:500;color:var(--green);text-underline-offset:3px}
 button:hover,select:hover{background:#f0f4ef}
 button.run{background:var(--green);border-color:var(--green);color:white;padding-inline:18px;font-weight:550}
 button.run:hover{background:#173e30}

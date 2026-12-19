@@ -6,6 +6,33 @@ Choose Boundary atlas to compare states, counties and congressional districts.
 Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
 The drafts for each example stay in the tab until refresh.
 
+## Standalone sample
+
+Open [State swing](http://localhost:2710/swingometer) after starting Wrangler,
+or [SVG only](http://localhost:2710/swingometer?lite) to skip WebGL. The
+**Standalone sample** link always opens the built-in scenario. It does not
+include changes made in the editor.
+
+The [build](standalone.mjs) renders a trusted [template](../app/standalone/Swingometer.tsx)
+from the same fictional votes and shapes as the editable example. Never pass
+user code to the Node renderer. Precomputing all 61 half-point projections
+with `ResultSet.swing` is practical for this one-slider example. For models with
+many inputs, apply [useModelValue](../app/standalone/useModelValue.ts) before
+expensive calculations instead of precomputing every combination.
+
+1. The sandboxed document includes state paths, legend, counts and disabled
+   controls. It displays without scripts or separate geometry requests.
+2. Preact hydrates the existing SVG. Hover and instant zoom work immediately.
+   Controls track input while the map samples the latest value every 100 ms.
+3. Unless `?lite` is present, a WebGL 2 capable browser imports deck.gl in the
+   background and loads a state-only extract of the same topology. The first
+   populated frame replaces the SVG. Focus, slider and borders stay in the
+   parent. Animation and unthrottled updates are available after the switch.
+   Failed imports or requests leave SVG active.
+
+The editor keeps React and the existing full renderer. The standalone build
+does not ship the editor, compiler, Arrow reader or county geometry.
+
 ## Build and test
 
 Run at the repo root with Node 22.18+ and pnpm 10.14.0.
