@@ -17,6 +17,9 @@ importers:
       '@models/map':
         specifier: workspace:*
         version: link:../../packages/map
+      '@models/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       react:
         specifier: ^19.0.0
         version: 19.3.1
