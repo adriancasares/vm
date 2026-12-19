@@ -13,7 +13,12 @@ section{gap:24px;flex-wrap:wrap;border-top:1px solid #dce3df;margin:20px 0 12px;
 section>div{flex:1 1 230px}
 button{border:1px solid #c8d3cf;background:white;border-radius:7px;color:#245946;padding:7px 14px;font:inherit;cursor:pointer}
 button:hover{background:#f2f6f4}
+button.normal{background:#245946;border-color:#245946;color:white}
+button.normal:hover{background:#173e30}
 button:disabled{opacity:.6}
+@media(max-width:760px){
+  section:has(.normal)>div,.normal{flex-basis:100%}
+}
 @media(max-width:560px){
   .hint{display:none}
   .totals{font-size:13px;gap:10px}

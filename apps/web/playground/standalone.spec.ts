@@ -49,6 +49,24 @@ test("lite hydrates the original paths and works without geometry requests or de
   expect(requests.filter(url => /DeckStates|\/data\/|editor|frame|react\.js/.test(url))).toEqual([]);
 });
 
+test("switching from lite to normal keeps the scenario and removes only the lite flag", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/swingometer?lite&example=1#map");
+  const button = page.getByRole("button", { name: "Switch to normal" });
+  await expect(button).toBeVisible();
+  await page.getByRole("slider").press("End");
+  await page.getByLabel("State borders").uncheck();
+  await page.locator('path[data-state="20"]').click();
+  await button.click();
+  await expect(page).toHaveURL(/\/swingometer\?example=1#map$/);
+  await expect(button).toHaveCount(0);
+  await expect(page.locator('[data-renderer="deck"] canvas')).toBeVisible();
+  await expect(page.getByRole("heading")).toHaveText("Kansas");
+  await expect(page.getByRole("slider")).toHaveValue("15");
+  await expect(page.getByLabel("State borders")).not.toBeChecked();
+  await expect(page.getByText("36 Democratic")).toBeVisible();
+});
+
 test("a delayed first draw preserves focus, borders and the latest swing", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

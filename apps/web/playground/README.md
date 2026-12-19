@@ -9,7 +9,9 @@ The drafts for each example stay in the tab until refresh.
 ## Standalone sample
 
 Open [State swing](http://localhost:2710/swingometer) after starting Wrangler,
-or [SVG only](http://localhost:2710/swingometer?lite) to skip WebGL. The
+or [SVG only](http://localhost:2710/swingometer?lite) to skip WebGL. In lite
+mode, **Switch to normal** removes the flag and starts the upgrade in place,
+keeping the current swing, borders and zoom. The
 **Standalone sample** link always opens the built-in scenario. It does not
 include changes made in the editor.
 

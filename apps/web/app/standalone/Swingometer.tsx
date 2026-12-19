@@ -18,12 +18,13 @@ function marginLabel(value: number) {
 
 const legend = marginLegend({ showMissing: false });
 
-export function Swingometer({ snapshot, inputs, lite = false }: {
+export function Swingometer({ snapshot, inputs, lite: initialLite = false }: {
   snapshot: StateSnapshot; inputs: PublishedInputs; lite?: boolean;
 }) {
   const swing = useParam("swing", 0, { ...swingRange, label: "Uniform swing" });
   const lines = useParam("lines", true, { label: "State borders" });
   const [hydrated, setHydrated] = useState(false);
+  const [lite, setLite] = useState(initialLite);
   const [renderer, setRenderer] = useState<"svg" | "deck">("svg");
   const [focus, setFocus] = useState<string>();
   const [hover, setHover] = useState<MapEvent>();
@@ -42,6 +43,13 @@ export function Swingometer({ snapshot, inputs, lite = false }: {
     setHover(undefined);
     setFocus(next);
   }, []);
+
+  function switchToNormal() {
+    const url = new URL(location.href);
+    url.searchParams.delete("lite");
+    history.replaceState(null, "", url);
+    setLite(false);
+  }
 
   return <main>
     <header>
@@ -75,6 +83,7 @@ export function Swingometer({ snapshot, inputs, lite = false }: {
         lines.setValue(true);
         changeFocus();
       }}>Reset</button>
+      {hydrated && lite && <button className="normal" onClick={switchToNormal}>Switch to normal</button>}
     </section>
     <footer>Positive swing favors Democrats. Counts include the District of Columbia.</footer>
   </main>;
