@@ -53,8 +53,8 @@ test("a delayed first draw preserves focus, borders and the latest swing", async
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const geometry = gate();
-  const loading = page.waitForRequest(/\.topojson$/);
-  await page.route("**/*.topojson", async route => {
+  const loading = page.waitForRequest("**/data/objects/*.json");
+  await page.route("**/data/objects/*.json", async route => {
     await geometry.promise;
     await route.continue();
   });
@@ -86,7 +86,7 @@ test("a delayed first draw preserves focus, borders and the latest swing", async
   expect(errors).toEqual([]);
 });
 
-for (const failure of ["**/DeckStates-*.js", "**/*.topojson"]) {
+for (const failure of ["**/DeckStates-*.js", "**/data/objects/*.json"]) {
   test("SVG stays interactive when loading fails for " + failure, async ({ page }) => {
     const failed = page.waitForEvent("requestfailed");
     await page.route(failure, route => route.abort());

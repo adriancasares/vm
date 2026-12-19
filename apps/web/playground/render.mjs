@@ -18,7 +18,8 @@ export async function render(outdir) {
   const states = filter({ ...topology, objects: { [object]: topology.objects[object] } });
   const bytes = JSON.stringify(states);
   const hash = createHash("sha256").update(bytes).digest("hex");
-  const shape = { object, file: "/data/objects/" + hash + ".topojson" };
+  // Cloudflare compresses application/json but sends .topojson uncompressed.
+  const shape = { object, file: "/data/objects/" + hash + ".json" };
   await writeFile(outdir + shape.file, bytes);
   const snapshot = stateSnapshot(states, object);
 
