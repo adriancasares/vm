@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { chromium, expect, test } from "@playwright/test";
 
 function gate() {
@@ -47,6 +48,28 @@ test("lite hydrates the original paths and works without geometry requests or de
   await expect(page.getByText("23 Democratic")).toBeVisible();
   expect(await original.evaluate(node => node.isConnected)).toBe(true);
   expect(requests.filter(url => /DeckStates|\/data\/|editor|frame|react\.js/.test(url))).toEqual([]);
+});
+
+test("the first visible deck.gl frame already fits the map", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 745 });
+  await page.goto("/swingometer?lite");
+  const map = page.locator(".map");
+  // Polling after the click would miss a single frame at the default canvas size.
+  await map.evaluate(host => {
+    const observer = new MutationObserver(() => {
+      const canvas = host.querySelector<HTMLCanvasElement>('[data-renderer="deck"] canvas');
+      if (!canvas) return;
+      observer.disconnect();
+      host.dataset.firstFrame = JSON.stringify([canvas.width, canvas.height]);
+    });
+    observer.observe(host, { subtree: true, attributes: true, attributeFilter: ["data-renderer"] });
+  });
+  await page.getByRole("button", { name: "Switch to normal" }).click();
+  await expect(map).toHaveAttribute("data-first-frame", /.+/);
+  const [width, height] = JSON.parse((await map.getAttribute("data-first-frame"))!);
+  const box = (await map.boundingBox())!;
+  expect(Math.abs(width - box.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(height - box.height)).toBeLessThanOrEqual(1);
 });
 
 test("switching from lite to normal keeps the scenario and removes only the lite flag", async ({ page }) => {

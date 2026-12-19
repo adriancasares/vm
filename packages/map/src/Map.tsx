@@ -32,7 +32,7 @@ export interface MapProps {
   clickToFocus?: boolean;
   onHover?: (event: MapEvent | undefined) => void;
   onClick?: (event: MapEvent) => void;
-  /** For a progressive handoff, wait for an actual frame with layers. */
+  /** For a progressive handoff, wait for layers drawn at the fitted size. */
   onFirstDraw?: () => void;
   onRenderError?: (error: Error) => void;
   /** Default palette for fills. */
@@ -272,11 +272,15 @@ function MapRoot({
           layers={layers}
           onHover={handleHover}
           onClick={handleClick}
-          onAfterRender={() => {
-            if (layers.length && !drawn.current) {
-              drawn.current = true;
-              onFirstDraw?.();
-            }
+          onAfterRender={({ device }) => {
+            if (drawn.current || !onFirstDraw || !layers.length) return;
+            // The first draw can use the canvas's default 300×150 viewport
+            // before the resize observer runs. Compare CSS pixels, independent
+            // of the backing buffer's pixel ratio and subpixel rounding.
+            const [width, height] = device.getDefaultCanvasContext().getCSSSize();
+            if (Math.abs(width - size.width) > 1 || Math.abs(height - size.height) > 1) return;
+            drawn.current = true;
+            onFirstDraw();
           }}
           getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'default')}
           onError={e => setDeckError(e)}
