@@ -107,7 +107,7 @@ vocabulary as the national map:
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
-with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`. Not yet:
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>` and `marginLegend()`. Not yet:
 `<Labels>`, `<Arrows>`, `<Points>`, scales (`scale="partisan"`), the
 `label` shorthand, custom `geography={topo}`.
 
@@ -116,6 +116,11 @@ Implementation notes:
 - `<Fill>` without `color` treats values as margins (dem − rep) and picks a
   palette band: tilt below 1 point, lean below 5, likely below 15, else solid
   (`cutoffs` to change). `color` takes a constant or `(value, id) => color`.
+- `marginLegend()` returns `{ domain, colors }` in order from Republican to
+  Democratic margins, including ties and missing units. Pass the same
+  `palette`, `hues` and `cutoffs` used by `<Fill>` for custom bands.
+  Labels show percentage points. Supply your own swatches for custom
+  color functions or custom missing colors.
 - `onFocusChange` reports postal codes; unit ids in events are geometry ids (FIPS).
 - Fills compile to one layer per level per shape file (`fill-county-national`,
   `fill-county-48`); hatched units get a `-hatch` layer. Region-only levels draw
