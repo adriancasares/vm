@@ -1,8 +1,11 @@
 # @models/runtime
 
-**Design only.** Start with the [local preview protocol](../protocol/README.md)
-and [fake messages](../compile/test/preview.ts). The versioned shell,
-published revisions and WebSocket delivery below are later work.
+The [preview runtime](src/index.tsx) boots one TSX draft per sandbox. The host
+transfers a MessagePort and stages a fresh iframe for each successful compile.
+The previous frame stays visible until the new one reports ready. Param changes
+update the mounted tree in place. See the [preview protocol](../protocol/README.md).
+
+## Longer-term design
 
 Runs inside the sandboxed iframe. Boots an artifact, bridges to the host, and
 hot-reloads new revisions. Built and released together with React and the SDK
