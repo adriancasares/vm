@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:demo": "node --experimental-strip-types publish/demo.ts"
   },
   "devDependencies": {
     "@models/data": "workspace:*",
@@ -13,5 +14,8 @@
     "@types/node": "^22.10.0",
     "typescript": "^5.9.3",
     "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@uwdata/flechette": "^2.8.1"
   }
 }
