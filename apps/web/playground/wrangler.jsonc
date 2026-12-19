@@ -1,0 +1,8 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "models-playground",
+  "account_id": "eb567ae39356530465455485c76ab6d6",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": true,
+  "assets": { "directory": "./dist" }
+}

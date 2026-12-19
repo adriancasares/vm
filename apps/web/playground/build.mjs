@@ -1,0 +1,74 @@
+import { build } from "esbuild";
+import { createHash } from "node:crypto";
+import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import * as React from "react";
+
+const outdir = "playground/dist";
+await rm(outdir, { recursive: true, force: true });
+await mkdir(outdir);
+await cp("../../pipeline/dist/demo", outdir + "/data", { recursive: true });
+
+// Build the SDK and frame together so every ESM entry shares one React instance.
+// Supply explicit named exports for the two CommonJS React entry points.
+const imports = {
+  react: "/react.js", "react/jsx-runtime": "/jsx.js",
+  "@models/map": "/map.js", "@models/ui": "/ui.js", "@models/data": "/data.js",
+};
+const common = {
+  outdir, bundle: true, format: "esm", minify: true, jsx: "automatic",
+  target: "es2022", define: { "process.env.NODE_ENV": '"production"' },
+};
+await build({
+  ...common, splitting: true,
+  entryPoints: {
+    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: "@models/data",
+    react: "shim:react", jsx: "shim:jsx",
+  },
+  plugins: [{
+    name: "react-esm",
+    setup(b) {
+      b.onResolve({ filter: /^shim:/ }, ({ path }) => ({ path, namespace: "shim" }));
+      b.onLoad({ filter: /.*/, namespace: "shim" }, ({ path }) => ({
+        resolveDir: process.cwd(),
+        contents: path === "shim:jsx"
+          ? 'export { Fragment, jsx, jsxs } from "react/jsx-runtime"'
+          : 'export { default, ' + Object.keys(React).filter(k => k !== "default").join(",") + ' } from "react"',
+      }));
+    },
+  }],
+});
+await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins: [{
+  name: "example-source",
+  setup(b) {
+    b.onLoad({ filter: /examples\/.*\.tsx$/ }, async args => ({
+      contents: await readFile(args.path.split("?")[0], "utf8"), loader: "text",
+    }));
+  },
+}] });
+const map = JSON.stringify({ imports });
+const hash = createHash("sha256").update(map).digest("base64");
+await writeFile(outdir + "/index.html", `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Models · Playground</title><link rel="stylesheet" href="/editor.css">
+<div id="root"></div><script type="module" src="/editor.js"></script></html>`);
+await writeFile(outdir + "/frame.html", `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model preview</title><style>
+body{margin:0;font:14px system-ui,sans-serif;color:#212b31}
+h1{font:normal clamp(26px,5vw,40px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0 0 12px}
+button{font:inherit;cursor:pointer}
+</style><script type="importmap">${map}</script>
+<div id="root"></div><script type="module" src="/frame.js"></script></html>`);
+// Only public, synthetic assets. No application API, cookies or bindings.
+await writeFile(outdir + "/_headers", `/*
+  Access-Control-Allow-Origin: *
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+/
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+/frame
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+/data/objects/*
+  Cache-Control: public, max-age=31536000, immutable
+`);

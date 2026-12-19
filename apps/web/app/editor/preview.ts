@@ -39,7 +39,7 @@ function frame(container: HTMLElement, onMessage: (message: FrameToHost) => void
   element.addEventListener("load", () => {
     element.contentWindow?.postMessage("connect", "*", [channel.port2]);
   }, { once: true });
-  container.append(element);
+  container.appendChild(element);
   return {
     send(message: HostToFrame) { channel.port1.postMessage(message); },
     show() { element.style.visibility = "visible"; },
