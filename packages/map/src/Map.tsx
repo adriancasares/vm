@@ -1,10 +1,10 @@
-import { LinearInterpolator, OrthographicView, type OrthographicViewState, type PickingInfo } from '@deck.gl/core';
+import { OrthographicView, type PickingInfo } from '@deck.gl/core';
 import DeckGL from '@deck.gl/react';
 import {
   useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
   type CSSProperties, type ReactNode,
 } from 'react';
-import { fitBounds, prefersReducedMotion } from './camera.ts';
+import { fitBounds, focusFrame, prefersReducedMotion, type Camera } from './camera.ts';
 import type { ShapeSource } from './geometry/source.ts';
 import type { Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
@@ -46,8 +46,6 @@ export interface MapProps {
   children?: ReactNode;
 }
 
-// The camera only moves between national and state views; a controller with every gesture off still runs transitions.
-const LOCKED = { scrollZoom: false, dragPan: false, dragRotate: false, doubleClickZoom: false, touchZoom: false, touchRotate: false, keyboard: false };
 const TRANSITION_MS = 600;
 const PREFETCH_DELAY = 150;
 
@@ -159,21 +157,34 @@ function MapRoot({
     return () => observer.disconnect();
   }, []);
 
-  const [camera, setCamera] = useState<OrthographicViewState>();
+  const [camera, setCamera] = useState<Camera>();
   const target = base && (focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
-  const lastFit = useRef<{ size?: typeof size }>({});
-  useEffect(() => {
+  const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
+  useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
-    // Animate focus changes, not resizes or the first fit.
-    const animate = lastFit.current.size === size && !prefersReducedMotion();
-    lastFit.current.size = size;
-    setCamera({
-      ...fitBounds(target, size.width, size.height, padding),
-      ...(animate ? { transitionDuration: TRANSITION_MS, transitionInterpolator: new LinearInterpolator(['target', 'zoom']) } : {}),
-    });
+    const previous = lastFrame.current;
+    const end = fitBounds(target, size.width, size.height, padding);
+    const draw = (next: Camera) => {
+      lastFrame.current = { size, camera: next };
+      setCamera(next);
+    };
+    if (previous?.size !== size || prefersReducedMotion()) return draw(end);
+
+    // Drive pan and scale together. Interrupted transitions pick up from the
+    // current frame, and a resize cancels the animation and fits immediately.
+    let start: number | undefined;
+    let frame: number;
+    const tick = (now: number) => {
+      start ??= now;
+      const progress = (now - start) / TRANSITION_MS;
+      draw(focusFrame(previous.camera, end, progress));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, [target, size, padding]);
   const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
-  const zoom = camera ? camera.zoom as number - nationalZoom : 0;
+  const zoom = camera ? camera.zoom - nationalZoom : 0;
   const layers = useMemo(() => deckLayers(fills, borders, zoom), [fills, borders, zoom]);
   const view = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
 
@@ -257,8 +268,7 @@ function MapRoot({
         <DeckGL
           views={view}
           viewState={camera}
-          onViewStateChange={({ viewState }) => setCamera(viewState as OrthographicViewState)}
-          controller={LOCKED}
+          controller={false}
           layers={layers}
           onHover={handleHover}
           onClick={handleClick}

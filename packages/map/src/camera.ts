@@ -10,6 +10,25 @@ export function fitBounds(bounds: Bounds, width: number, height: number, padding
   return { target: [(x0 + x1) / 2, (y0 + y1) / 2, 0] as [number, number, number], zoom: Math.log2(scale) };
 }
 
+export type Camera = ReturnType<typeof fitBounds>;
+
+/** Move the tighter view's center along a straight line on screen. A linear
+ * pan in projected meters would send edge states offscreen as scale grows. */
+export function focusFrame(from: Camera, to: Camera, progress: number): Camera {
+  if (progress <= 0) return from;
+  if (progress >= 1) return to;
+  const t = progress * progress * (3 - 2 * progress);
+  const zoom = from.zoom + (to.zoom - from.zoom) * t;
+  // Convert the remaining screen offset back to meters at this frame's zoom.
+  // On zoom-out, use the same path in reverse.
+  const pan = to.zoom >= from.zoom
+    ? 1 - (1 - t) * 2 ** (from.zoom - zoom)
+    : t * 2 ** (to.zoom - zoom);
+  const x = from.target[0] + pan * (to.target[0] - from.target[0]);
+  const y = from.target[1] + pan * (to.target[1] - from.target[1]);
+  return { target: [x, y, 0], zoom };
+}
+
 /** Union of the bounds of features `ids` in `g`; undefined when none are present. */
 export function boundsOf(g: Geometry, ids: Iterable<string>): Bounds | undefined {
   const wanted = new Set(ids);
