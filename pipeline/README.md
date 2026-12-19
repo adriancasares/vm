@@ -1,31 +1,61 @@
 # pipeline
 
-Builds the data CDN: fetch → normalize → validate → write Arrow + manifest →
-content-hash → upload. The product's real advantage is here.
+**Today** this workspace contains an [example manifest](fixtures/manifest.ts)
+and [offline contract checks](test/contracts.test.ts). Run `pnpm contracts`
+from the root. The tests read the TopoJSON and county margins already checked
+into `apps/components`. The example Arrow paths describe future outputs.
 
-## Shape
+## Release contract
 
-```
-pipeline/
-  sources/       one module per source, each emits tables + a manifest fragment
-    census-shapes/   cartographic boundaries → pre-projected Albers USA TopoJSON
-    medsl/           county pres 2000–2024, Senate precinct/county, statewide totals
-    tonmcg/          2020/2024 county pres
-    acs/             demographics (planned)
-    polls/           (planned)
-    2026/            midterm House/Senate/governor once certified
-  crosswalks/    county↔cd, precinct↔cd weights (population/area)
-  validate/      totals vs certified, coverage, every unit has exactly one shape
-  publish        hash files, merge manifest, upload to R2
-  raw/           downloads (gitignored; still on disk from nov25)
-```
+The producer and reader share [Manifest v2](../packages/data/src/index.ts).
+Each immutable release has a manifest, geography tables, data tables and
+a shape index matching [ShapeFiles](../packages/map/src/geometry/source.ts).
+Paths are relative to the manifest URL. The iframe can use a local HTTP
+fixture or a CDN with the same layout. A release selects one boundary
+vintage per level. An artifact can pin a release for reproducibility.
 
-Output contract: `manifest.json` (v2, typed tables with column metadata:
-description, units, kind, coverage, source, license) + Arrow IPC tables keyed by
-geography id + TopoJSON shapes. Files are content-addressed and served
-`immutable` with brotli. Readers: `@models/data` in JS, also pyarrow/polars/DuckDB.
+1. A source adapter in `sources/<source>/` records upstream source, license,
+   retrieval version or checksum, units, coverage and reporting geography.
+   Keep downloads in ignored `raw/` and small test inputs beside the adapter.
+   Each table adapter emits a [TableFragment](sources/contract.ts) with
+   metadata and iterable rows. Keys must match the declared columns. Keep
+   missing cells as `null`. Only the release builder chooses file names
+   and merges fragments.
+2. Write Arrow IPC tables with unique UTF-8 `id` keys. Geography tables
+   include `name` and, below state level, `parent` (state FIPS). Match the
+   map's exact string IDs. Use two-digit states, five-digit counties or
+   `02-HD01`…`02-HD40`, and four-digit congressional GEOIDs such as `4807`.
+   State and district aliases are accepted by the map at input time.
+3. Validate totals where available, source and license, column kinds, unique
+   keys, parent links, and one national shape per geography ID. Detail
+   files must agree with national IDs. Tables must match their level **and**
+   vintage. Reject unknown or duplicate IDs. Mark partial coverage explicitly
+   and preserve missing values. A missing result contributes no known count.
+4. Stage content-addressed files and an immutable manifest, check all
+   references, then advance the latest pointer. Keep older releases readable.
+   Block publication if validation fails or redistribution rights are unknown.
 
-## Hard-won data notes (from `nov25`)
+## What changes on refresh
+
+| Input change | Expected output and regression check |
+| --- | --- |
+| New election or source | Add a table ID and release. Existing table references still resolve. |
+| Corrected counts | Increment the table revision, publish a new release and reuse unchanged geography. A pinned older release yields the original counts. |
+| Changed upstream columns | Update that adapter and its fixture. Preserve normalized meanings and units or publish a distinct table. Incompatible manifest formats require a new schema version. |
+| Redistricting | Create a new geography vintage, matching IDs, shapes and tables. Even if both plans contain `4807`, reject a direct join across vintages. Load historical data with its own release or use an explicit crosswalk. |
+
+A crosswalk under `crosswalks/` identifies both vintages, source and target
+IDs, weight basis and provenance. Check weight sums and uncovered units.
+Reaggregate counts before deriving margins and label estimates. Without a
+defensible mapping, keep values missing or use a supported coarser level.
+
+## Planned work areas
+
+- `sources/census-shapes/` builds pre-projected Albers USA TopoJSON.
+- `sources/medsl/` and `sources/tonmcg/` normalize election returns.
+- `validate/` owns release checks. `publish/` assembles releases for the CDN.
+
+## Hard-won data notes (from `6e6b7bc`)
 
 - County geography is the current (2024) reporting units; earlier years mapped
   onto it (Shannon → Oglala Lakota SD, Bedford city → Bedford County VA,
@@ -49,11 +79,6 @@ geography id + TopoJSON shapes. Files are content-addressed and served
 - Electoral votes depend on apportionment (2000 for 2004–2008, 2010 for
   2012–2020, 2020 for 2024–2028), stored as `ev_{year}` on the state geography.
 
-## Port from `nov25`
+## Port from `6e6b7bc`
 
 `pipeline/*.ts` (build-results, build-senate, build-shapes, csv, states, common).
-
-## Open questions
-
-- Moving 2020/2024 to MEDSL for one consistent source.
-- Data versioning (`president-2024@^1`) mirroring runtime versioning.

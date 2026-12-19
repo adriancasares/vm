@@ -1,5 +1,10 @@
 # @models/data
 
+**Current scope** is the [v2 release contract and DataSource](src/index.ts).
+See the [example manifest](../../pipeline/fixtures/manifest.ts) and
+[release rules](../../pipeline/README.md). Run `pnpm contracts` to check the
+handoff. The reader, models and React helpers below are proposed APIs.
+
 Datasets, geographies, results, and projections. Pure TypeScript: no DOM, no
 React, no global `fetch` assumptions. Runs in the iframe, in Web Workers (for
 simulations), in Workers (link previews), and in tests.
@@ -15,7 +20,7 @@ to get values aligned to a geography.
 - **Tables**: Arrow IPC loading (flechette), columns reordered into the
   geography's canonical order, joins by id, `present` masks for missing units.
 - **Geography**: levels `state`, `county`, `cd` (later `precinct`); stable ids
-  (FIPS strings, `48-07`-style CD ids), names, parent links, postal codes;
+  (FIPS strings, `4807`-style CD ids within a boundary vintage), names, parent links, postal codes;
   **crosswalks** with weights (county→cd, later precinct→cd) so data moves
   between levels.
 - **Results**: `ResultSet` — vote columns aligned to a geography; margin,
@@ -45,13 +50,16 @@ evaluate('pres_2024.margin - pres_2020.margin', { level: 'county' }, ds);
 import { useResults, useTable } from '@models/data/react';
 ```
 
-## Rules (carried over from `nov25`)
+## Reader rules
 
 1. Data access goes through an injected `DataSource` (`httpSource`, `memorySource`).
 2. Scenarios are plain JSON: same object is a URL param, API body, or test fixture.
 3. Observed and projected results share one type (`ResultSet`).
 4. Projection is pure: `(base, scenario) → ResultSet`.
-5. Aggregating up marks a parent missing if any child is, rather than undercounting.
+5. Aggregating up marks a parent missing if any child is missing.
+6. Match level and vintage before joining on string IDs. Use keyed map values
+   until you know the geometry order. Reject mismatched boundaries even when
+   every ID exists in both releases.
 
 ## Depends on
 
@@ -63,7 +71,7 @@ Nothing of ours. `@uwdata/flechette` for Arrow. `react` only as a peer for the
 Rendering, color scales, fetching anything but `DataSource` reads, data
 building (that's `pipeline/`).
 
-## Port from `nov25`
+## Port from `6e6b7bc`
 
 `packages/core/src/*` is most of this: `dataset.ts`, `geography.ts`,
 `results.ts`, `scenario.ts`, `source.ts`, `manifest.ts`, tests. Changes:
@@ -76,6 +84,6 @@ and crosswalks; add catalog metadata.
 
 ## Open questions
 
-- Manifest v2 schema details (column `kind` vocabulary; how polls/time series fit).
+- How to extend the initial v2 column kinds for polls and time series.
 - Whether `expr` lives here or in its own package.
 - How a demographic swing is parameterized (group vote shares × CVAP).

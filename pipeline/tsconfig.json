@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable",
+      "WebWorker"
+    ],
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "test",
+    "sources",
+    "fixtures",
+    "crosswalks",
+    "validate",
+    "publish"
+  ]
+}
