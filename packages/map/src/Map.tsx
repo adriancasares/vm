@@ -32,6 +32,9 @@ export interface MapProps {
   clickToFocus?: boolean;
   onHover?: (event: MapEvent | undefined) => void;
   onClick?: (event: MapEvent) => void;
+  /** For a progressive handoff, wait for an actual frame with layers. */
+  onFirstDraw?: () => void;
+  onRenderError?: (error: Error) => void;
   /** Default palette for fills. */
   palette?: Palette;
   /** Pixels kept clear around the fitted shapes. */
@@ -96,7 +99,7 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 
 function MapRoot({
   geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
-  onHover, onClick, palette = partisan, padding = 24, className, style, 'aria-label': label, children,
+  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, padding = 24, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
   const rawId = useId();
@@ -237,6 +240,10 @@ function MapRoot({
   const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, setFocus }), [registry, geography, palette, focus, setFocus]);
   const [deckError, setDeckError] = useState<Error>();
   const error = baseError ?? deckError;
+  const drawn = useRef(false);
+  useEffect(() => {
+    if (error) onRenderError?.(error);
+  }, [error, onRenderError]);
 
   return (
     <div
@@ -255,6 +262,12 @@ function MapRoot({
           layers={layers}
           onHover={handleHover}
           onClick={handleClick}
+          onAfterRender={() => {
+            if (layers.length && !drawn.current) {
+              drawn.current = true;
+              onFirstDraw?.();
+            }
+          }}
           getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'default')}
           onError={e => setDeckError(e)}
         />

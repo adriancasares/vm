@@ -165,3 +165,20 @@ data CDN (or a local copy). No runtime or dataset needed.
 - Whether `<Highlight>` survives — it's mostly `<State id><Borders width={2}/></State>`;
   maybe only as hover sugar.
 - Hex/cartogram layouts: same `values` contract, different geometry source.
+
+## Progressive state maps
+
+For standalone builds, generate a `stateSnapshot(topology, object)` from
+`@models/map/snapshot` at publish time. Render `ProgressiveStateMap` from
+`@models/map/progressive` with that snapshot, `values` (fractional margins
+by state FIPS), `borders`, a controlled postal-code `focus` and
+`onFocusChange`. Pass `readStateSnapshot(svg)` during hydration to reuse the
+paths already in the document. The SVG handles hover and instant focus.
+
+Omit `enhance` to stay on SVG. Passing a state shape file ({ file, object })
+loads the full renderer after mount. The SVG stays interactive until the
+first populated frame. `onRendererChange` reports `svg` or `deck` so a model
+can change its update rate. Keep inputs above the renderer so changes made
+during loading survive the switch. Use a build with dynamic import splitting.
+This entry point supports state margins and borders only. Use the existing
+`Map` for arbitrary layer stacks, counties and districts.

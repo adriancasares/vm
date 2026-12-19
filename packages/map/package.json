@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./progressive": "./src/progressive/StateMap.tsx",
     "./snapshot": "./src/progressive/snapshot.ts"
   },
   "scripts": {
