@@ -3,3 +3,4 @@ export { readManifest } from "./manifest.ts";
 export { httpSource, memorySource } from "./source.ts";
 export { Dataset } from "./dataset.ts";
 export { AlignedTable, Geography } from "./table.ts";
+export { project, ResultSet, type ElectionRef, type Scenario, type Swing } from "./results.ts";
