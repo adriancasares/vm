@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 const url = process.env.PLAYGROUND_URL;
 export default defineConfig({
   testDir: ".",
-  testMatch: "preview.spec.ts",
+  testMatch: ["preview.spec.ts", "standalone.spec.ts"],
   workers: 1,
   expect: { timeout: 15000 },
   timeout: 60000,
