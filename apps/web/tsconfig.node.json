@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["vite.config.ts", "vitest.config.ts", "react-router.config.ts", "test/**/*"],
+  "include": ["vite.config.ts", "vitest.config.ts", "react-router.config.ts", "test/**/*", "playground/*.ts"],
   "compilerOptions": {
     "types": ["node"]
   }
