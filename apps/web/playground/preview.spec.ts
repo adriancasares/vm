@@ -13,6 +13,10 @@ test("an isolated data-backed map responds to controls and survives failed edits
   await expect(preview.locator("canvas")).toBeVisible();
   await expect(preview.getByText("23 Democratic")).toBeVisible();
   await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(async () => {
+    await preview.locator("canvas").hover();
+    await expect(preview.getByRole("tooltip")).toBeVisible({ timeout: 750 });
+  }).toPass({ timeout: 10000 });
   await page.getByRole("slider").press("End");
   await expect(preview.getByText("23 Democratic")).toHaveCount(0);
   await page.getByLabel("State borders").uncheck();
