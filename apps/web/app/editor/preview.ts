@@ -1,0 +1,132 @@
+import { compile } from "@models/compile";
+import type { FrameToHost, HostToFrame, ParamSchema, ParamValue } from "@models/protocol";
+
+export type Status = "Editing" | "Compiling" | "Loading" | "Live" | "Error";
+type Values = Record<string, ParamValue>;
+
+export function accepts(schema: ParamSchema, value: unknown): value is ParamValue {
+  switch (schema.kind) {
+    case "boolean": return typeof value === "boolean";
+    case "enum": return typeof value === "string" && schema.options.includes(value);
+    case "number": {
+      if (typeof value !== "number" || !Number.isFinite(value) || value < schema.min || value > schema.max) return false;
+      const steps = (value - schema.min) / schema.step;
+      return Math.abs(steps - Math.round(steps)) < 1e-7;
+    }
+  }
+}
+
+function validSchema(item: ParamSchema) {
+  if (!item || typeof item.name !== "string" || !item.name || item.name.length > 100 ||
+      (item.label !== undefined && typeof item.label !== "string")) return false;
+  if (item.kind === "enum" && (!Array.isArray(item.options) || item.options.length > 500 ||
+      !item.options.every(x => typeof x === "string"))) return false;
+  if (item.kind === "number" && (![item.min, item.max, item.step].every(Number.isFinite) ||
+      item.step <= 0 || item.max <= item.min)) return false;
+  return accepts(item, item.default);
+}
+
+function frame(container: HTMLElement, onMessage: (message: FrameToHost) => void) {
+  const element = document.createElement("iframe");
+  const channel = new MessageChannel();
+  element.title = "Model preview";
+  element.sandbox.add("allow-scripts");
+  element.style.visibility = "hidden";
+  element.src = "/frame";
+  channel.port1.onmessage = event => onMessage(event.data);
+  // A sandbox without allow-same-origin has an opaque origin. Transfer only
+  // the empty port on initial load, never source code via window messages.
+  element.addEventListener("load", () => {
+    element.contentWindow?.postMessage("connect", "*", [channel.port2]);
+  }, { once: true });
+  container.append(element);
+  return {
+    send(message: HostToFrame) { channel.port1.postMessage(message); },
+    show() { element.style.visibility = "visible"; },
+    close() { channel.port1.close(); element.remove(); },
+  };
+}
+
+export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
+                           controls: (schema: ParamSchema[], values: Values) => void) {
+  let revision = 0;
+  let pending: ReturnType<typeof frame> | undefined;
+  let current: ReturnType<typeof frame> | undefined;
+  let active = 0;
+  let schema: ParamSchema[] = [];
+  let values: Values = {};
+  let timer: number;
+
+  function cancel() {
+    revision++;
+    window.clearTimeout(timer);
+    pending?.close();
+    pending = undefined;
+  }
+
+  function set(name: string, value: ParamValue, fromFrame = false) {
+    const item = schema.find(s => s.name === name);
+    if (!item || !accepts(item, value)) return;
+    values = { ...values, [name]: value };
+    controls(schema, values);
+    if (!fromFrame) current?.send({ v: 1, type: "params", requestId: active, values: { [name]: value } });
+  }
+
+  async function run(source: string) {
+    cancel();
+    const requestId = revision;
+    status("Compiling");
+    const result = await compile({ "model.tsx": source }, { entry: "model.tsx" });
+    if (revision !== requestId) return;
+    if (!result.ok) {
+      const { file, line, message } = result.diagnostics[0];
+      status("Error", [file, line, message].filter(Boolean).join(" · "));
+      return;
+    }
+    status("Loading");
+    const fail = (message: string) => {
+      if (revision !== requestId) return;
+      cancel();
+      status("Error", message.slice(0, 1200));
+    };
+    timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
+    const candidate = frame(container, message => {
+      if (!message || message.v !== 1 || (candidate !== current && candidate !== pending)) return;
+      if (message.type === "booted") {
+        if (candidate === pending) candidate.send({ v: 1, type: "preview", requestId, draft: result.draft, values, mode: "light" });
+        return;
+      }
+      if (message.requestId !== requestId) return;
+      if (message.type === "error" && typeof message.message === "string") return fail(message.message);
+      if (message.type === "paramChange" && current === candidate) return set(message.name, message.value, true);
+      if (message.type !== "ready") return;
+      const params = message.paramsSchema;
+      if (!Array.isArray(params) || params.length > 50 || !params.every(validSchema)) return fail("Invalid control declaration.");
+      if (candidate === pending) {
+        window.clearTimeout(timer);
+        current?.close();
+        current = candidate;
+        pending = undefined;
+        active = requestId;
+        current.show();
+        status("Live");
+      }
+      schema = params;
+      values = Object.fromEntries(schema.filter(s => accepts(s, values[s.name])).map(s => [s.name, values[s.name]]));
+      current?.send({ v: 1, type: "params", requestId, values });
+      controls(schema, values);
+    });
+    pending = candidate;
+  }
+
+  return {
+    set, run,
+    edit(source: string, auto: boolean) {
+      cancel();
+      status("Editing");
+      if (auto) timer = window.setTimeout(() => void run(source), 450);
+    },
+    reset(source: string) { values = {}; void run(source); },
+    destroy() { cancel(); current?.close(); },
+  };
+}
