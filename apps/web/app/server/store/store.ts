@@ -1,5 +1,5 @@
 import type { Kysely, Selectable } from "kysely";
-import type { ArtifactMeta, Revision, Visibility } from "../../protocol";
+import type { ArtifactMeta, Revision, Visibility } from "@models/protocol";
 import { newId } from "./id";
 import { type ArtifactTable, type Database, type RevisionTable, toMs } from "./schema";
 

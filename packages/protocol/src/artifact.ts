@@ -1,6 +1,3 @@
-// STUB: local copies of artifact-metadata types until `@models/protocol`
-// exists. Replace imports of this file with `@models/protocol` and delete it.
-
 export type Visibility = "public" | "unlisted" | "private";
 
 export interface ArtifactMeta {

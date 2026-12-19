@@ -1,41 +1,24 @@
 # @models/compile
 
-Turns artifact source files into servable ES modules. Runs in the browser
-(editor preview) and in Workers/DOs (on save). Transpile-only — no bundling.
+[Compile and CompileResult](src/index.ts) are types only. The
+[preview fixture](test/preview.ts) connects successful output to the
+[iframe protocol](../protocol/README.md) without a browser or transpiler.
+Run `pnpm --filter @models/compile typecheck`.
 
-## Owns
+## Implementation target
 
-- **Transpile** TS/TSX → JS with sucrase (`jsx: automatic`, import source
-  `react`). Line numbers are preserved, so runtime stack traces point at the
-  right source line without source maps.
-- **Import checks**: allow `react`, `react/jsx-runtime`, `@models/*`, and
-  relative imports between the artifact's own files. Reject anything else with
-  a clear error (no other React copy, no arbitrary npm — for now).
-- **Used exports**: record which `@models/*` exports are imported; resolve the
-  artifact's runtime floor from the runtime's `api.json`
-  (see [runtime-versioning](../../docs/runtime-versioning.md)).
-- **Hashing**: `codeHash = sha256(sorted compiled files)`; same code → same
-  hash → already cached.
-- **Diagnostics**: syntax errors with file/line/column in a shape the editor and
-  the API (for agents) both display.
+Use the same asynchronous function in the editor and on Worker saves.
+Inputs are source files keyed by relative path plus the entry path. Success
+returns a runnable draft, deterministic code hash and used SDK exports.
+Failure returns diagnostics with source paths and optional one-based positions.
 
-## API sketch
+- Transpile TS/TSX with Sucrase, automatic React JSX runtime, preserved line
+  numbers and one ES module per file. Keep relative imports resolvable.
+- Allow React, its JSX runtime, supported SDK modules and local files.
+  Diagnose other imports. The frame import map supplies a single React.
+- Hash the sorted emitted files. Track imported SDK names for the future
+  [runtime floor](../../docs/runtime-versioning.md). Coordinate any change
+  to persisted hashes with web storage and the sandbox Worker.
 
-```ts
-const out = compile({ 'model.tsx': src, 'lib/fit.ts': src2 }, { entry: 'model.tsx', api });
-// { files: { 'model.js': '…', 'lib/fit.js': '…' }, codeHash, usedExports, runtimeFloor: '1.5.0', diagnostics: [] }
-```
-
-## Depends on
-
-`@models/protocol`, sucrase. Must stay small enough for a Worker bundle.
-
-## Not in scope
-
-Type checking (the editor runs TS in Monaco against the runtime's
-`types.d.ts`; agents get type errors from the API's optional check endpoint
-later), storage, serving.
-
-## Work on it independently
-
-Pure function; vitest with fixture files under `examples/`.
+Use in-memory files and, as they land, artifacts under `examples/` for tests.
+Type checking, rendering, storage and serving belong to other packages.

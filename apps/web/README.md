@@ -1,5 +1,9 @@
 # apps/web
 
+**Current scope** is the host, viewer shell, API and storage. The editor is
+planned. Use the [preview protocol](../../packages/protocol/README.md) to
+work against a fake runtime. Saved artifacts still contain raw source.
+
 The trusted host on the main domain (`models.app`), **and** its API. One
 Cloudflare Worker: React Router v8 (framework mode) server-renders the host
 pages, `/api/*` lives in the same app, Better Auth handles sign-in. First-party
@@ -76,7 +80,7 @@ read), `BETTER_AUTH_SECRET`, and optionally `GOOGLE_CLIENT_ID` /
 `https://models-web.adrianfcasares.workers.dev/api/auth/callback/google`).
 Without Google, prod has no sign-in; dev sign-in never runs off localhost.
 
-## Host responsibilities
+## Planned host responsibilities
 
 - Copy query params into the iframe's `#fragment`; reflect `paramChange` back
   into the URL.
@@ -85,7 +89,7 @@ Without Google, prod has no sign-in; dev sign-in never runs off localhost.
 - Editor saves go to `/api`; compile runs in the browser for instant preview,
   and the server compiles again on save as the source of truth.
 
-## /explore
+## Planned /explore
 
 The first real consumer of `data`, `map`, and `ui`. If it's awkward to build
 with them, agents will struggle too.
@@ -103,14 +107,15 @@ with them, agents will struggle too.
 
 In: scaffold + Workers dev/build; Store + migrations + dual-dialect tests;
 Better Auth (Google + dev sign-in + API keys); the `/api/v1` artifact routes;
-SSR `/` and `/m/:id`. Content hash is sha256 of sources until `compile` exists.
-`app/protocol.ts` stubs the artifact-metadata types until `@models/protocol` lands.
+SSR `/` and `/m/:id`. The store hashes sources until compiled output is integrated.
+The API, store and tests share [artifact metadata](../../packages/protocol/src/artifact.ts).
 
 Out: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, forks.
 
 ## Depends on
 
-`protocol`, `compile`, `data`, `map`, `ui` (none needed for v0). Cloudflare: D1, R2.
+Today the web app imports types from `@models/protocol` and uses D1 and R2.
+The editor will use `@models/compile`. First-party views may use the SDK.
 
 ## Work on it independently
 

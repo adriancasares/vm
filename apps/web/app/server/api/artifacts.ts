@@ -1,4 +1,4 @@
-import type { ArtifactMeta, Revision } from "../../protocol";
+import type { ArtifactMeta, Revision } from "@models/protocol";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
 import type { Services } from "../services";
 import { getCaller, requireUser } from "../session";
@@ -50,7 +50,7 @@ export const r2Key = (id: string, hash: string, path: string) => `artifacts/${id
 
 /**
  * Saves a revision (D1) and its files (R2 at `artifacts/{id}/{hash}/{path}`).
- * NOTE: R2 receives the raw sources until `@models/compile` exists; then it
+ * NOTE: R2 receives the raw sources until the compiler is integrated; then it
  * should receive the compiled output and the hash should cover that.
  * The R2 writes come after the D1 save; content addressing makes a retry
  * converge, and existing objects are skipped.

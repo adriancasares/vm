@@ -1,32 +1,35 @@
 # @models/protocol
 
-Shared types (and tiny validators) for every boundary in the system. Types
-only, plus zod-style runtime checks for messages and API bodies. Everything
-can depend on it; it depends on nothing.
+Type-only workspace package. Import with `import type`. No runtime validators
+or message handlers exist yet.
 
-## Owns
+- [ArtifactMeta, Revision and Visibility](src/artifact.ts) are the existing
+  web API and store types. The revision hash currently covers saved sources.
+- [HostToFrame, FrameToHost, ModelsHost and ParamSchema](src/preview.ts)
+  define the first local preview. See [typed examples](../compile/test/preview.ts).
 
-- **Host⇄iframe messages**
-  - host → iframe: `load { hash }`, `params { values }`, `theme { mode }`, `screenshot`, `ping`
-  - iframe → host: `ready { paramsSchema }`, `error { message, stack, file, line }`,
-    `console { level, args }`, `paramChange { name, value }`, `resize { height }`,
-    `event { kind, unitId }`, `screenshot { png }`, `pong`
-  - every message carries a `v` (protocol version); changes are additive within a major
-- **`ModelsHost`**: interface `runtime` installs on `globalThis.__models` and
-  `ui` consumes — params get/set/subscribe, schema registration, theme, events.
-- **Params schema**: `{ name, kind, default, label, min/max/step | options }`.
-- **Artifact metadata**: `{ id, title, owner, files: string[], entry, runtime: semver range,
-  usedExports: string[], codeHash, published?: hash, forkedFrom? }`.
-- **API bodies**: save, publish, fork, list, data-describe; DO WebSocket messages
-  (`revision { hash }`).
-- **Runtime index**: shape of `runtime:index` in KV and `runtime.json`.
+## Local preview v1
 
-## Rules
+1. The runtime installs `globalThis.__models` and sends `booted`. The host
+   waits for this before sending the latest successfully compiled draft.
+2. On each edit the editor increments a request ID before compiling. Discard
+   outdated compiler results. On success send `preview` with the emitted
+   entry path, modules, initial params and theme. A compile failure stays
+   in the editor and leaves the current frame alone.
+3. The frame imports the draft, mounts its default React export and sends
+   `ready` with the complete registered schema. A later schema change may
+   repeat `ready`. On failure send `error` and keep the last good view.
+   Only the latest preview request may replace an existing view. Echo its ID
+   on replies so the host can discard stale results.
+4. For the mounted request, the host sends `params` patches and `theme`
+   without recompiling. In-frame changes send `paramChange`. Host updates
+   notify subscribers without echoing back. Validate values against the
+   registered schema. The host owns URL query params.
+5. `ModelsHost` is local to the iframe. Registration and subscription return
+   cleanup functions. Outside the runtime, UI hooks use local state.
 
-- Additive changes only within a protocol major; old runtimes keep talking to new hosts.
-- No behavior here beyond validation and constants.
-
-## Work on it independently
-
-It's types. Changes here are the coordination point between packages, so
-review them with the owners of both sides.
+Check message source, origin, version and payload at runtime before acting on
+them. TypeScript alone cannot validate a postMessage. Do not send credentials,
+tables, geometry or a React tree over this channel. Keep changes additive
+within v1. Loading a saved hash, console forwarding, resize, screenshots and
+heartbeats are future extensions.

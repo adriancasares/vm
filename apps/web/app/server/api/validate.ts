@@ -1,4 +1,4 @@
-import type { Visibility } from "../../protocol";
+import type { Visibility } from "@models/protocol";
 import { badRequest } from "../http";
 
 export const LIMITS = {

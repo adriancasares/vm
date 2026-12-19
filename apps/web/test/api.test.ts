@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
-import type { ArtifactMeta, Revision } from "../app/protocol";
+import type { ArtifactMeta, Revision } from "@models/protocol";
 import { createArtifact, getArtifact, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
 import { devSignIn } from "../app/server/api/dev";
 import { createApiKey } from "../app/server/api/keys";

@@ -1,5 +1,5 @@
 import type { ColumnType } from "kysely";
-import type { Visibility } from "../../protocol";
+import type { Visibility } from "@models/protocol";
 
 /**
  * Epoch-ms timestamp column. Stored as `bigint` (INTEGER affinity on SQLite).

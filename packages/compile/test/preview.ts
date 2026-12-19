@@ -1,0 +1,28 @@
+// Compile-time examples for an editor with a fake compiler or a runtime with a fake host.
+import type { CompileResult } from "../src/index.ts";
+import type { FrameToHost, HostToFrame, ModelsHost } from "@models/protocol";
+
+const compiled = {
+  ok: true,
+  draft: { entry: "model.js", files: { "model.js": "export default function Model() { return 'Hello' }" } },
+  codeHash: "fixture",
+  usedExports: [],
+} satisfies CompileResult;
+
+export const edits = [
+  { v: 1, type: "preview", requestId: 1, draft: compiled.draft, values: {}, mode: "light" },
+  { v: 1, type: "params", requestId: 1, values: { swing: 2 } },
+] satisfies HostToFrame[];
+
+export const replies = [
+  { v: 1, type: "booted" },
+  { v: 1, type: "ready", requestId: 1, paramsSchema: [
+    { name: "swing", kind: "number", default: 0, min: -10, max: 10, step: 0.5 },
+  ] },
+  { v: 1, type: "paramChange", requestId: 1, name: "swing", value: 3 },
+] satisfies FrameToHost[];
+
+// @ts-expect-error The bridge carries parameters, never a dataset.
+const invalid: HostToFrame = { v: 1, type: "params", requestId: 1, values: { votes: [1, 2] } };
+// @ts-expect-error The UI must also work without a runtime in Ladle.
+const requiredHost: ModelsHost = globalThis.__models;
