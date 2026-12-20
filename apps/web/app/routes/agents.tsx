@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { redirect, useRevalidator } from "react-router";
-import { GrantFields, labels } from "../GrantFields";
+import { GrantFormFields, GrantFields, labels } from "../GrantFields";
 import { oauthConfig } from "../server/api/oauth";
 import { LibraryHeader } from "../LibraryHeader";
 import { listKeys } from "../server/api/keys";
@@ -103,9 +103,11 @@ export default function Agents({ loaderData: { account, models, keys, origin, ch
             <div className="row"><Copy value={secret.key} /><button onClick={() => setSecret(undefined)}>Done</button></div>
           </> : <form onSubmit={submit}>
             <h2>New token</h2>
-            <label>Token name<input name="name" placeholder="e.g. Codex on my laptop" maxLength={32} required /></label>
-            <GrantFields models={models} />
-            <div><button className="primary" disabled={busy}>Create token</button></div>
+            <GrantFormFields>
+              <label>Token name<input name="name" placeholder="e.g. Codex on my laptop" maxLength={32} required /></label>
+              <GrantFields models={models} />
+              <div><button className="primary" disabled={busy}>Create token</button></div>
+            </GrantFormFields>
           </form>}
         </section>
         <Setup origin={origin} chatgpt={chatgpt} />

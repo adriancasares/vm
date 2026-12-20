@@ -1,5 +1,5 @@
 import { data } from "react-router";
-import { GrantFields } from "../GrantFields";
+import { GrantFormFields, GrantFields } from "../GrantFields";
 import { authorization, consent } from "../server/api/oauth";
 import { getServices } from "../server/context";
 import { ApiError } from "../server/http";
@@ -36,12 +36,14 @@ export default function Authorize({ loaderData }: Route.ComponentProps) {
         <form method="post">
           <p>Choose what ChatGPT can access in <strong>{loaderData.user.email}</strong>.
             You can revoke access from the Agent access page.</p>
-          <input type="hidden" name="account" value={loaderData.user.id} />
-          <GrantFields models={loaderData.models} />
-          <div className="row">
-            <button name="decision" value="deny" formNoValidate>Cancel</button>
-            <button name="decision" value="allow" className="primary">Allow access</button>
-          </div>
+          <GrantFormFields>
+            <input type="hidden" name="account" value={loaderData.user.id} />
+            <GrantFields models={loaderData.models} />
+            <div className="row">
+              <button name="decision" value="deny" formNoValidate>Cancel</button>
+              <button name="decision" value="allow" className="primary">Allow access</button>
+            </div>
+          </GrantFormFields>
         </form>}
     </section>
   </main>;
