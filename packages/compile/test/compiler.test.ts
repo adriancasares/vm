@@ -39,3 +39,11 @@ it("recognizes only a static first-line Polymarket binding and preserves large t
       .toMatchObject({ ok: false, diagnostics: [{ line: 1 }] });
   }
 });
+
+it("requires a default export in emitted JavaScript, including aliases", async () => {
+  expect(await build('export const text = "export default";')).toMatchObject({
+    ok: false, diagnostics: [{ message: expect.stringContaining("default export") }],
+  });
+  expect(await build("export default interface Props {}")).toMatchObject({ ok: false });
+  expect(await build("function Model() { return null } export { Model as default }")).toMatchObject({ ok: true });
+});

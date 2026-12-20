@@ -1,7 +1,8 @@
 # @models/compile
 
 `compile(files, { entry })` transpiles a single TSX/TS/JSX/JS file with Sucrase,
-checks static imports with Acorn, and returns diagnostics or a hashed ES module.
+checks static imports and the presence of a default export with Acorn, and
+returns diagnostics or a hashed ES module. The sandbox checks the export at runtime.
 [CompileResult](src/index.ts) feeds the [iframe protocol](../protocol/README.md).
 Run `pnpm --filter @models/compile test`. This is for editor previews.
 Multi-file imports, type checking and the save path are future work.

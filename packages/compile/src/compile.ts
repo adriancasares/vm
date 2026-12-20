@@ -6,7 +6,8 @@ import type { Compile, Diagnostic } from "./index.ts";
 const modules = new Set(["react", "react/jsx-runtime", "@models/map", "@models/data", "@models/ui"]);
 
 /** Import diagnostics are author feedback. Only the iframe sandbox isolates execution. */
-function imports(code: string) {
+function checkModule(code: string) {
+  let hasDefault = false;
   const used = new Set<string>();
   function check(source: Literal) {
     const specifier = String(source.value);
@@ -26,9 +27,16 @@ function imports(code: string) {
       }
     },
     ExportAllDeclaration(node) { check(node.source); },
-    ExportNamedDeclaration(node) { if (node.source) check(node.source); },
+    ExportDefaultDeclaration() { hasDefault = true; },
+    ExportNamedDeclaration(node) {
+      if (node.source) check(node.source);
+      hasDefault ||= node.specifiers.some(({ exported }) =>
+        (exported.type === "Identifier" ? exported.name : exported.value) === "default");
+    },
     ImportExpression() { throw new Error("Use static imports in the playground."); },
   });
+  // Only the sandbox can check that the exported value is a component.
+  if (!hasDefault) throw new Error("Export a React component as the default export.");
   return [...used].sort();
 }
 
@@ -57,7 +65,7 @@ export const compile: Compile = async (files, { entry }) => {
       transforms: ["typescript", "jsx"], jsxRuntime: "automatic", production: true,
       keepUnusedImports: true, disableESTransforms: true,
     });
-    const usedExports = imports(code);
+    const usedExports = checkModule(code);
     const output = entry.replace(/\.[jt]sx?$/, ".js");
     const bytes = new TextEncoder().encode(JSON.stringify([[output, code]]));
     const digest = await crypto.subtle.digest("SHA-256", bytes);
