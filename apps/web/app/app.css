@@ -1,12 +1,14 @@
+@import "@models/ui/fonts.css";
+
 :root {
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--models-font-body);
   line-height: 1.5;
-  --fg: #1a1a1a;
-  --muted: #666;
-  --bg: #fff;
-  --line: #ddd;
-  --accent: #2456d6;
+  --fg: #192f29;
+  --muted: #52655e;
+  --bg: #fcfcf9;
+  --line: #d8dfd9;
+  --accent: #245946;
   --chrome: #f3f3f1;
 }
 
@@ -16,7 +18,7 @@
     --muted: #999;
     --bg: #141414;
     --line: #333;
-    --accent: #7ea2ff;
+    --accent: #a1d9c5;
     --chrome: #1e1e1e;
   }
 }
@@ -58,19 +60,6 @@ button {
   flex-wrap: wrap;
 }
 
-.artifacts {
-  list-style: none;
-  padding: 0;
-}
-
-.artifacts li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
 .badge {
   font-size: 0.8rem;
   padding: 0.05rem 0.45rem;
@@ -86,22 +75,184 @@ button {
   overflow-wrap: anywhere;
 }
 
+code, pre, .viewer output {
+  font-family: var(--models-font-mono);
+}
+
+button, input, select, .chrome, .viewer .controls {
+  font-family: var(--models-font-sans);
+  font-size: 0.875rem;
+}
+
+.library {
+  max-width: 68rem;
+  padding: 0 clamp(1rem, 5vw, 4rem) 4rem;
+}
+
+.library h1, .library h2, .library p, .artifacts {
+  margin: 0;
+}
+
+.masthead, .masthead nav, .masthead label, .wordmark, .list-head, .artifacts li, .pagination {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-family: var(--models-font-sans);
+}
+
+.masthead {
+  min-height: 5rem;
+  padding: 1rem 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.masthead a, .artifact-title {
+  text-decoration: none;
+}
+
+.masthead nav a {
+  color: var(--muted);
+  padding-block: 0.5rem;
+  border-bottom: 2px solid transparent;
+}
+
+.masthead nav a:is([aria-current], :hover) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.wordmark {
+  gap: 0.45rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+
+.local-login {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 0.65rem;
+}
+
+.local-login label { gap: 0.65rem; }
+.local-login input { width: 6rem; min-width: 0; }
+.local-login small { grid-column: 1 / -1; text-align: end; font-weight: 500; }
+
+.library button { font-weight: 650; padding: 0.5rem 1rem; }
+.library button:hover { border-color: var(--accent); }
+.library .primary { background: #245946; border-color: #245946; color: white; }
+.library .primary:hover { background: #183f32; }
+
+.cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #153f35;
+  color: #fffdf2;
+  border-radius: 0.875rem;
+  padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3.5rem);
+  margin-bottom: 2.5rem;
+}
+
+.cover p {
+  margin-top: 0.6rem;
+  color: #d6e8dc;
+  max-width: 58%;
+  text-wrap: balance;
+}
+
+.contours {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  height: 100%;
+  color: #93cab0;
+  mask-image: linear-gradient(to right, transparent, black 40%);
+}
+
+.library-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 35%);
+  gap: clamp(2rem, 5vw, 5rem);
+}
+
+.list-head {
+  justify-content: space-between;
+  color: var(--muted);
+  border-bottom: 1px solid var(--fg);
+  padding: 0 2.125rem 0.8rem 0;
+}
+
+.artifacts { list-style: none; padding: 0; }
+.artifacts li {
+  position: relative;
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+}
+
+.list-head.with-editor { padding-right: 5rem; }
+.edit-code { position: relative; width: 4rem; flex: none; font-size: 0.875rem; text-align: end; text-underline-offset: 3px; }
+.artifact-title::after { content: ""; position: absolute; inset: 0; }
+.artifact-title {
+  color: inherit;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.artifact-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.artifacts .row { gap: 0.3rem; }
+.artifacts .badge { text-transform: capitalize; }
+.artifacts time { margin-left: auto; white-space: nowrap; color: var(--muted); }
+.artifacts svg { color: var(--accent); flex: none; pointer-events: none; }
+.pagination { margin-top: 1.5rem; justify-content: center; font-size: 0.875rem; }
+
+.empty-list {
+  padding: 3rem 1rem;
+  text-align: center;
+  border-block: 1px solid var(--line);
+}
+
+.empty-list p { margin-top: 0.5rem; }
+.create-link { display: none; }
+.workspace-tools { min-width: 0; scroll-margin-top: 1rem; }
+.workspace-tools details { margin-block: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.workspace-tools summary { font: 650 0.9rem var(--models-font-sans); cursor: pointer; }
+.workspace-tools details p { margin-block: 0.75rem; font-size: 0.9rem; }
+
 /* Home: new-artifact form. */
 .create {
+  margin-top: 1rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
 .create label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.9rem;
+  font: 600 0.875rem var(--models-font-sans);
+  min-width: 0;
 }
 
+.local-login input,
 .create input,
 .create select,
 .create textarea {
-  font: inherit;
+  font: 400 0.875rem/1.5 var(--models-font-sans);
+  min-width: 0;
   color: var(--fg);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -115,9 +266,30 @@ button {
 }
 
 .create textarea {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--models-font-mono);
   font-size: 0.85rem;
   resize: vertical;
+}
+
+@media (max-width: 850px) {
+  .masthead nav { flex-wrap: wrap; gap: 0.25rem 1rem; }
+  .masthead nav .create-link { display: inline; color: var(--accent); }
+  .library-workspace { grid-template-columns: minmax(0, 1fr); }
+  .contours { right: -12%; mask-image: linear-gradient(to right, transparent 25%, black 65%); }
+}
+
+@media (max-width: 680px) {
+  .masthead nav { order: 1; width: 100%; }
+  .local-login { width: 100%; }
+  .local-login input { width: 0; flex: 1; }
+  .local-login small { text-align: start; }
+  .cover { margin-bottom: 1.5rem; }
+  .cover p { max-width: 100%; }
+  .contours { opacity: 0.32; right: -45%; }
+  .artifacts li { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
+  .artifacts svg, .edit-code { grid-column: 2; grid-row: 1; }
+  .artifacts time { grid-column: 1; margin: 0; }
+  .list-head { display: none; }
 }
 
 .error {

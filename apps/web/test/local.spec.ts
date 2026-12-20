@@ -149,3 +149,41 @@ test("a failed save leaves the current code available to retry", async ({ page }
   await expect(page.getByText("Draft saved")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("the public index excludes drafts and links, and sign-in opens only my collection", async ({ page, browser, baseURL }) => {
+  const suffix = Date.now();
+  await signIn(page, "gallery_" + suffix);
+  const titles = ["Published", "Private", "Unlisted", "Unpublished"].map(name => name + " " + suffix);
+  const ids: string[] = [];
+  for (const [i, visibility] of ["public", "private", "unlisted", "public"].entries()) {
+    const created = await page.request.post("/api/v1/artifacts", {
+      data: { title: titles[i], visibility, files: { "model.tsx": "export default () => null" } },
+    });
+    expect(created.status()).toBe(201);
+    const { id } = await created.json();
+    ids.push(id);
+    if (i !== 3) expect((await page.request.post(`/api/v1/artifacts/${id}/publish`, { data: {} })).ok()).toBe(true);
+  }
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your artifacts" })).toBeVisible();
+  for (const title of titles) await expect(page.getByText(title, { exact: true })).toBeVisible();
+
+  const visitor = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+  try {
+    const response = await visitor.goto("/");
+    const html = await response!.text();
+    await expect(visitor.getByRole("heading", { name: "Public artifacts" })).toBeVisible();
+    await expect(visitor.getByRole("link", { name: titles[0] })).toHaveAttribute("href", "/m/" + ids[0]);
+    for (const value of [...titles.slice(1), ...ids.slice(1)]) expect(html).not.toContain(value);
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  } finally {
+    await visitor.close();
+  }
+
+  await page.context().clearCookies();
+  await signIn(page, "reader_" + suffix);
+  await expect(page.getByText(titles[0])).toHaveCount(0);
+  await page.getByRole("link", { name: "Public artifacts" }).click();
+  await expect(page.getByText(titles[0])).toBeVisible();
+  for (const title of titles.slice(1)) await expect(page.getByText(title)).toHaveCount(0);
+});

@@ -25,11 +25,11 @@ separate domain — never folded in here).
 
 | Route | What |
 |---|---|
-| `/` | Sign in, or your artifacts |
+| `/` | Public artifacts for visitors, your own drafts and published artifacts after sign-in |
+| `/?view=public` | Public artifacts, including while signed in |
 | `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
 | `/edit/:id` | Local owner-only editor with live preview and draft saves |
 | `/explore` | Data explorer (later) |
-| `/gallery` | Published artifacts (later) |
 | `/api/auth/*` | Better Auth |
 | `/api/v1/artifacts` | `POST` create |
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
@@ -40,6 +40,22 @@ separate domain — never folded in here).
 `/api/v1` is versioned so agents don't break when the web app ships. Writes
 require a session cookie or `Authorization: Bearer <api key>`; reads follow
 `visibility`.
+
+## React on the Worker
+
+For a page like [home](app/routes/home.tsx), put reads in the route loader
+and form writes in its action. The Worker uses request-scoped services for
+auth and D1, renders the initial HTML, then React hydrates in the browser.
+Keep anything private out of loader data unless the visitor can read it.
+Use ordinary React components for the page, effects for browser APIs, and
+the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
+styles and local fonts. Each document loads its own stylesheet.
+
+The public index joins the published revision of each public artifact. It
+excludes unlisted, private and never-published models. Saving a draft does
+not change the public order. The account view sorts by last update. Both
+views use `?page=2` for the next 20 items. Creating a public artifact
+still requires a separate publish via the API before it appears publicly.
 
 ## Portable SQL rules
 
@@ -143,7 +159,7 @@ Better Auth (Google + dev sign-in + API keys); the `/api/v1` artifact routes;
 SSR `/` and `/m/:id`. The store hashes sources until compiled output is integrated.
 The API, store and tests share [artifact metadata](../../packages/protocol/src/artifact.ts).
 
-Outside the production host: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, forks.
+Outside the production host: editor, explore, compile, runtime, usercontent, live-edit DO, OG, forks.
 
 ## Depends on
 

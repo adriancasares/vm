@@ -1,4 +1,5 @@
-import { data, Form, redirect } from "react-router";
+import { typography } from "@models/ui";
+import { data, Form, Link, redirect } from "react-router";
 import { localIdPattern } from "../lib/local-user";
 import { editorPath, viewerPath } from "../lib/urls";
 import { createArtifactFor } from "../server/api/artifacts";
@@ -17,28 +18,41 @@ const STARTER = `export default function Model() {
 }
 `;
 
-export function meta(_: Route.MetaArgs) {
-  return [{ title: "models" }];
+// The same URL can return either a public list or private account data.
+export const headers = () => ({ "Cache-Control": "private, no-store" });
+
+const pageSize = 20;
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.mine ? "Your artifacts · Models" : "Public artifacts · Models" }];
 }
 
-export async function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  if (!caller) {
-    return { user: null, artifacts: [], google: hasGoogle(s.env), devSignIn: isDevSignInEnabled(s.env) };
-  }
-  const artifacts = await s.store.listArtifactsByOwner(caller.user.id);
+  const requested = Number(url.searchParams.get("page"));
+  const page = Number.isSafeInteger(requested * pageSize) && Number.isInteger(requested) && requested > 0 ? requested : 1;
+  const opts = { limit: pageSize + 1, offset: (page - 1) * pageSize };
+  const mine = caller !== null && url.searchParams.get("view") !== "public";
+  const items = mine
+    ? (await s.store.listArtifactsByOwner(caller.user.id, opts)).map(
+        ({ id, title, visibility, publishedHash, draftHash, updatedAt }) => ({
+          id, title, visibility, date: updatedAt, draft: !publishedHash || draftHash !== publishedHash,
+        }),
+      )
+    : (await s.store.listPublicArtifacts(opts)).map(({ id, title, revisionAt }) => ({
+        id, title, date: revisionAt, visibility: null, draft: false,
+      }));
+
   return {
-    editor: !!localFrameUrl(s),
-    user: { name: isDevSignInEnabled(s.env) ? caller.user.email.split("@")[0] : caller.user.name },
-    artifacts: artifacts.map(({ id, title, visibility, publishedHash }) => ({
-      id,
-      title,
-      visibility,
-      published: publishedHash !== null,
-    })),
-    google: false,
-    devSignIn: false,
+    user: caller ? { name: isDevSignInEnabled(s.env) ? caller.user.email.split("@")[0] : caller.user.name } : null,
+    mine,
+    editor: mine && !!localFrameUrl(s),
+    artifacts: items.slice(0, pageSize),
+    page,
+    hasMore: items.length > pageSize,
+    google: !caller && hasGoogle(s.env),
+    devSignIn: !caller && isDevSignInEnabled(s.env),
   };
 }
 
@@ -107,56 +121,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 }
 
-export default function Home({ loaderData, actionData }: Route.ComponentProps) {
-  const { user, artifacts, google, devSignIn } = loaderData;
-
-  if (!user) {
-    return (
-      <main>
-        <h1>models</h1>
-        <p className="muted">Sign in to create and share models.</p>
-        <div className="row">
-          {google && (
-            <Form method="post" reloadDocument>
-              <button type="submit" name="intent" value="google">
-                Sign in with Google
-              </button>
-            </Form>
-          )}
-          {devSignIn && (
-            <form className="create" method="post" action="/api/dev/sign-in">
-              <label>
-                Local user ID
-                <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
-                  autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
-                  title="Use letters, numbers, underscores or hyphens." />
-              </label>
-              <span className="muted" id="local-help">
-                Pick any ID to create or reopen a test account on this machine.
-                Anyone with local access can use it.
-              </span>
-              <div><button type="submit">Sign in locally</button></div>
-            </form>
-          )}
-          {!google && !devSignIn && <p>Sign-in isn't configured.</p>}
-        </div>
-      </main>
-    );
-  }
-
+function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "actionData" | "loaderData">) {
   return (
-    <main>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>models</h1>
-        <Form method="post" reloadDocument className="row">
-          <span className="muted">{user.name}</span>
-          <button type="submit" name="intent" value="sign-out">
-            Sign out
-          </button>
-        </Form>
-      </div>
-
-      <h2>New artifact</h2>
+    <aside id="new-artifact" className="workspace-tools">
+      <h2 style={typography.heading}>New artifact</h2>
       <Form method="post" className="create">
         <label>
           Title
@@ -167,7 +135,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
           <select name="visibility" defaultValue="private">
             <option value="private">Private — only you</option>
             <option value="unlisted">Unlisted — anyone with the link</option>
-            <option value="public">Public</option>
+            <option value="public">Public — listed once published</option>
           </select>
         </label>
         {loaderData.editor && (
@@ -188,47 +156,165 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
         </label>
         {actionData && "createError" in actionData && <p className="error">{actionData.createError}</p>}
         <div>
-          <button type="submit" name="intent" value="create">
+          <button className="primary" type="submit" name="intent" value="create">
             Create
           </button>
         </div>
       </Form>
 
-      <h2>Your artifacts</h2>
-      {artifacts.length === 0 ? (
-        <p className="muted">None yet.</p>
-      ) : (
-        <ul className="artifacts">
-          {artifacts.map((a) => (
-            <li key={a.id}>
-              <a href={viewerPath(a.id)}>{a.title}</a>
-              <span className="row">
-                {loaderData.editor && <a href={editorPath(a.id)}>Edit code</a>}
-                {!a.published && <span className="badge">draft</span>}
-                <span className="badge">{a.visibility}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h2>API key</h2>
-      <p className="muted">
-        For agents: send <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>.
-      </p>
-      {actionData && "apiKey" in actionData ? (
-        <p className="secret">
-          Copy this now — it won't be shown again:
-          <br />
-          <code>{actionData.apiKey}</code>
+      <details open={Boolean(actionData && "apiKey" in actionData)}>
+        <summary>API key</summary>
+        <p className="muted">
+          Agents can send <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>.
         </p>
-      ) : (
-        <Form method="post">
-          <button type="submit" name="intent" value="create-key">
-            Create API key
-          </button>
+        {actionData && "apiKey" in actionData ? (
+          <p className="secret">
+            Copy this key now. It appears only once.
+            <br />
+            <code>{actionData.apiKey}</code>
+          </p>
+        ) : (
+          <Form method="post">
+            <button type="submit" name="intent" value="create-key">
+              Create API key
+            </button>
+          </Form>
+        )}
+      </details>
+    </aside>
+  );
+}
+
+function Masthead({ user, devSignIn, google, mine }: Route.ComponentProps["loaderData"]) {
+  return (
+    <header className="masthead">
+      <Link className="wordmark" to="/">
+        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
+          <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
+          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
+        </svg>
+        Models
+      </Link>
+      {user && (
+        <>
+          <nav aria-label="Collections">
+            <Link to="/" aria-current={mine ? "page" : undefined}>Your artifacts</Link>
+            <Link to="/?view=public" aria-current={!mine ? "page" : undefined}>Public artifacts</Link>
+            {mine && <a className="create-link" href="#new-artifact">New artifact</a>}
+          </nav>
+          <Form method="post" reloadDocument className="row">
+            <span className="muted">{user.name}</span>
+            <button type="submit" name="intent" value="sign-out">Sign out</button>
+          </Form>
+        </>
+      )}
+      {google && (
+        <Form method="post" reloadDocument>
+          <button className="primary" type="submit" name="intent" value="google">Sign in with Google</button>
         </Form>
       )}
+      {devSignIn && (
+        <form className="local-login" method="post" action="/api/dev/sign-in">
+          <label>
+            Local user ID
+            <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
+              autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
+              title="Use letters, numbers, underscores or hyphens." />
+          </label>
+          <button className="primary" type="submit">Sign in locally</button>
+          <small id="local-help" className="muted">Anyone on this machine can use this test account.</small>
+        </form>
+      )}
+      {!user && !google && !devSignIn && <span className="muted">Sign-in isn’t configured.</span>}
+    </header>
+  );
+}
+
+// Decorative contours, independent of the map runtime and geographic data.
+function Contours() {
+  return (
+    <svg className="contours" viewBox="0 0 500 240" fill="none" aria-hidden="true">
+      <defs>
+        <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+          <path d="M0 0H56M0 0V56" stroke="currentColor" strokeOpacity=".25" />
+        </pattern>
+      </defs>
+      <path fill="url(#grid)" d="M0 0H500V240H0z" />
+      {Array.from({ length: 33 }, (_, i) => (
+        <path key={i} transform={`translate(${i * 8 - 110} ${i * 8 - 140})`}
+          d="M-40 320C180 322 81 139 249 156S367 68 435 13Q504 -43 678 -29"
+          stroke="currentColor" strokeWidth={i % 5 ? 0.8 : 1.6} opacity={i % 5 ? 0.48 : 0.9} />
+      ))}
+      <path d="M184 240V169L352 84H500" stroke="#edb97e" strokeDasharray="4 5" />
+      {[[184, 169], [352, 84]].map(([cx, cy]) => (
+        <g key={cx} stroke="#f4ca94">
+          <circle cx={cx} cy={cy} r="10" />
+          <circle cx={cx} cy={cy} r="4" fill="#f4ca94" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+
+export default function Home({ loaderData, actionData }: Route.ComponentProps) {
+  const { artifacts, mine, page, hasMore } = loaderData;
+  const pageLink = (n: number) => `/?${mine ? "" : "view=public&"}page=${n}`;
+
+  return (
+    <main className="library">
+      <Masthead {...loaderData} />
+      <div className="cover">
+        <Contours />
+        <h1 style={typography.display}>{mine ? "Your artifacts" : "Public artifacts"}</h1>
+        <p style={typography.body}>{mine
+          ? "Manage your drafts and published models."
+          : "Explore interactive election models shared by the community."}</p>
+      </div>
+      <div className={mine ? "library-workspace" : undefined}>
+        <section aria-label="Artifacts">
+          {artifacts.length ? (
+            <>
+              <div className={loaderData.editor ? "list-head with-editor" : "list-head"} style={typography.label}>
+                <span>Artifact</span><span>{mine ? "Last updated" : "Revision date"}</span>
+              </div>
+              <ul className="artifacts">
+                {artifacts.map((a) => (
+                  <li key={a.id}>
+                    <Link className="artifact-title" to={viewerPath(a.id)}>{a.title}</Link>
+                    {a.visibility && <span className="row">
+                      {a.draft && <span className="badge">Draft</span>}
+                      <span className="badge">{a.visibility}</span>
+                    </span>}
+                    <time dateTime={new Date(a.date).toISOString()} style={typography.code}>{dateFormat.format(a.date)}</time>
+                    {loaderData.editor ? (
+                      <Link className="edit-code" aria-label={`Edit code for ${a.title}`} to={editorPath(a.id)}>Edit code</Link>
+                    ) : <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                      <path d="M3 15 15 3M4 3h11v11" stroke="currentColor" strokeWidth="1.6" />
+                    </svg>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <div className="empty-list">
+              <h2 style={typography.heading}>{page > 1 ? "No more artifacts" : mine ? "No artifacts yet" : "No public artifacts yet"}</h2>
+              {page === 1 && <p className="muted">{mine
+                ? "Create an artifact to start your collection."
+                : "Published models appear here when their authors make them public."}</p>}
+            </div>
+          )}
+          {(page > 1 || hasMore) && <nav className="pagination" aria-label="Artifact pages">
+            {page > 1 && <Link to={pageLink(page - 1)}>← Previous</Link>}
+            <span>Page {page}</span>
+            {hasMore && <Link to={pageLink(page + 1)}>Next →</Link>}
+          </nav>}
+        </section>
+        {mine && <WorkspaceTools actionData={actionData} loaderData={loaderData} />}
+      </div>
     </main>
   );
 }
