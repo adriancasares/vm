@@ -2,6 +2,7 @@ import type { ArtifactMeta, Revision } from "@models/protocol";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
 import type { Services } from "../services";
 import { getCaller, requireUser } from "../session";
+import { publication, thumbnailKey } from "./presentation";
 import { DEFAULTS, LIMITS, optionalString, optionalVisibility, validateFiles, validatePath } from "./validate";
 
 // Handlers are `(request, services, …params) => Response` so tests can call
@@ -140,6 +141,24 @@ export function publishArtifact(request: Request, s: Services, id: string): Prom
     const hash = optionalString(body.hash, "hash", 128) ?? artifact.draftHash;
     if (!hash) throw badRequest("Nothing to publish: save files first", "no_revision");
     if (!(await s.store.getRevision(id, hash))) throw notFound(`Revision ${hash} not found`);
-    return Response.json(await s.store.publish(id, hash));
+    const changes = await publication(s, artifact, hash, body);
+    return Response.json(await s.store.publish(id, hash, changes));
+  });
+}
+
+export function getThumbnail(request: Request, s: Services, id: string, image: string) {
+  return handle(async () => {
+    const caller = await getCaller(request, s);
+    const artifact = await readableArtifact(s, id, caller?.user.id);
+    if (!artifact.publishedHash || image !== artifact.presentation?.thumbnail) throw notFound();
+    const object = await s.artifacts.get(thumbnailKey(id, image));
+    if (!object) throw notFound();
+    return new Response(await object.arrayBuffer(), {
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   });
 }

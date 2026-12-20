@@ -75,7 +75,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
       const a = await store.createArtifact({ ...base, title, visibility, ownerId: title });
       const r = await store.saveRevision(a.id, title, { "main.ts": "v1" });
       if (publish) await store.publish(a.id, r.hash);
-      return { id: a.id, title, revisionAt: r.createdAt };
+      return { id: a.id, title, author: null, revisionAt: r.createdAt };
     }
     await make("private", "private");
     await make("link", "unlisted");

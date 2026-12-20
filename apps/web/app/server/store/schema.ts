@@ -18,6 +18,7 @@ export interface ArtifactTable {
   entry: string;
   draft_hash: string | null;
   published_hash: string | null;
+  presentation: string | null;
   forked_from: string | null;
   created_at: Millis;
   updated_at: Millis;

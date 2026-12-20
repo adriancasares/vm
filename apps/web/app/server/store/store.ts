@@ -1,5 +1,5 @@
 import type { Kysely, Selectable } from "kysely";
-import type { ArtifactMeta, Revision, Visibility } from "@models/protocol";
+import type { ArtifactMeta, Presentation, Revision, Visibility } from "@models/protocol";
 import { newId } from "./id";
 import { type ArtifactTable, type Database, type RevisionTable, toMs } from "./schema";
 
@@ -16,6 +16,8 @@ export interface CreateArtifactInput {
   forkedFrom?: string | null;
 }
 
+export type PublishChanges = Partial<Pick<ArtifactMeta, "title" | "visibility" | "presentation">>;
+
 export interface Store {
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
@@ -24,6 +26,8 @@ export interface Store {
     id: string;
     title: string;
     revisionAt: number;
+    author: string | null;
+    presentation?: Presentation;
   }[]>;
   /** Most recently updated first. */
   listArtifactsByOwner(ownerId: string, opts?: { limit?: number; offset?: number }): Promise<ArtifactMeta[]>;
@@ -39,7 +43,7 @@ export interface Store {
   /** Newest first. */
   listRevisions(artifactId: string, opts?: { limit?: number }): Promise<Revision[]>;
   /** Point `published_hash` at an existing revision. */
-  publish(artifactId: string, hash: string): Promise<ArtifactMeta>;
+  publish(artifactId: string, hash: string, changes?: PublishChanges): Promise<ArtifactMeta>;
 }
 
 /**
@@ -73,6 +77,7 @@ function toRevision(row: RevisionRow): Revision {
 function toArtifact(row: ArtifactRow & { files: string | null }): ArtifactMeta {
   return {
     id: row.id,
+    ...card(row.presentation),
     title: row.title,
     ownerId: row.owner_id,
     visibility: row.visibility,
@@ -85,6 +90,10 @@ function toArtifact(row: ArtifactRow & { files: string | null }): ArtifactMeta {
     createdAt: toMs(row.created_at),
     updatedAt: toMs(row.updated_at),
   };
+}
+
+function card(json: string | null) {
+  return json ? { presentation: JSON.parse(json) as Presentation } : {};
 }
 
 export function createStore(db: Kysely<Database>): Store {
@@ -151,13 +160,16 @@ export function createStore(db: Kysely<Database>): Store {
           .onRef("revision.artifact_id", "=", "artifact.id")
           .onRef("revision.hash", "=", "artifact.published_hash"))
         .where("artifact.visibility", "=", "public")
-        .select(["artifact.id", "artifact.title", "revision.created_at"])
+        .leftJoin("user", "user.id", "artifact.owner_id")
+        .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author"])
         .orderBy("revision.created_at", "desc")
         .orderBy("artifact.id", "asc")
         .limit(opts?.limit ?? 100)
         .offset(opts?.offset ?? 0)
         .execute();
-      return rows.map(({ id, title, created_at }) => ({ id, title, revisionAt: toMs(created_at) }));
+      return rows.map(({ id, title, created_at, author, presentation }) => ({
+        id, title, author, revisionAt: toMs(created_at), ...card(presentation),
+      }));
     },
 
     async listArtifactsByOwner(ownerId, opts) {
@@ -255,12 +267,16 @@ export function createStore(db: Kysely<Database>): Store {
       return rows.map(toRevision);
     },
 
-    async publish(artifactId, hash) {
+    async publish(artifactId, hash, changes = {}) {
       const revision = await getRevision(artifactId, hash);
       if (!revision) throw new NotFoundError(`revision ${hash} of artifact ${artifactId} not found`);
       await db
         .updateTable("artifact")
-        .set({ published_hash: hash, updated_at: Date.now() })
+        .set({
+          published_hash: hash, updated_at: Date.now(),
+          title: changes.title, visibility: changes.visibility,
+          presentation: changes.presentation && JSON.stringify(changes.presentation),
+        })
         .where("id", "=", artifactId)
         .execute();
       const artifact = await getArtifact(artifactId);

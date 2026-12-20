@@ -1,0 +1,12 @@
+import type { StateIcon } from "@models/protocol";
+
+export const colors = {
+  mint: "#68d5ac", honey: "#ffca5c", peach: "#ff936e", rose: "#ff91b8",
+  iris: "#afa1ff", sky: "#72c4ff",
+};
+export const faces = ["Happy", "Wink", "Cool", "Surprised", "Sleepy", "Stars", "None"] as const;
+export const defaultIcon: StateIcon = { state: "TX", color: "honey", face: "Happy" };
+
+export const coverWidth = 800;
+export const coverHeight = 450;
+export const descriptionLimit = 240;

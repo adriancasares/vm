@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./progressive": "./src/progressive/StateMap.tsx",
+    "./ids": "./src/ids.ts",
     "./snapshot": "./src/progressive/snapshot.ts"
   },
   "scripts": {

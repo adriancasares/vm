@@ -11,6 +11,7 @@ export default [
   route("api/v1/artifacts", "routes/api.v1.artifacts.ts"),
   route("api/v1/artifacts/:id", "routes/api.v1.artifacts.$id.ts"),
   route("api/v1/artifacts/:id/files", "routes/api.v1.artifacts.$id.files.ts"),
+  route("api/v1/artifacts/:id/thumbnail/:image", "routes/api.v1.artifacts.$id.thumbnail.$image.ts"),
   route("api/v1/artifacts/:id/publish", "routes/api.v1.artifacts.$id.publish.ts"),
   route("api/v1/keys", "routes/api.v1.keys.ts"),
   // JSON 404 for anything else under /api instead of the HTML error page.

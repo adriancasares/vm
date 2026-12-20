@@ -24,5 +24,7 @@ export function ogImageUrl(hostOrigin: string, id: string, hash: string, params:
   return `${hostOrigin}/og/${encodeURIComponent(id)}/${encodeURIComponent(hash)}.png${query ? `?${query}` : ""}`;
 }
 
+export const thumbnailPath = (id: string, image: string) =>
+  `/api/v1/artifacts/${encodeURIComponent(id)}/thumbnail/${encodeURIComponent(image)}`;
 export const viewerPath = (id: string) => `/m/${encodeURIComponent(id)}`;
 export const editorPath = (id: string) => `/edit/${encodeURIComponent(id)}`;

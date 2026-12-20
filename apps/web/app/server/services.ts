@@ -12,10 +12,11 @@ export interface ServiceEnv extends AuthEnv {
  * The slice of R2 we use. `R2Bucket` satisfies it; tests pass an in-memory Map.
  */
 export interface BlobBucket {
+  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
   head(key: string): Promise<unknown | null>;
   put(
     key: string,
-    value: string,
+    value: string | ArrayBuffer,
     options?: { httpMetadata?: { contentType?: string } },
   ): Promise<unknown>;
 }

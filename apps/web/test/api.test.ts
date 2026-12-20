@@ -2,7 +2,7 @@ import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
 import type { ArtifactMeta, Revision } from "@models/protocol";
-import { createArtifact, getArtifact, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
+import { createArtifact, getArtifact, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
 import { devSignIn } from "../app/server/api/dev";
 import { createApiKey } from "../app/server/api/keys";
 import { pathProblem, validateFiles } from "../app/server/api/validate";
@@ -17,11 +17,15 @@ const env = { BETTER_AUTH_URL: ORIGIN, USERCONTENT_ORIGIN: "http://localhost:878
 
 /** In-memory stand-in for the R2 binding. */
 class FakeBucket implements BlobBucket {
-  objects = new Map<string, { value: string; contentType?: string }>();
+  objects = new Map<string, { value: string | ArrayBuffer; contentType?: string }>();
+  async get(key: string) {
+    const value = this.objects.get(key)?.value;
+    return value instanceof ArrayBuffer ? { arrayBuffer: async () => value } : null;
+  }
   async head(key: string) {
     return this.objects.has(key) ? { key } : null;
   }
-  async put(key: string, value: string, options?: { httpMetadata?: { contentType?: string } }) {
+  async put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }) {
     this.objects.set(key, { value, contentType: options?.httpMetadata?.contentType });
     return { key };
   }
@@ -134,6 +138,33 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
       meta.id,
     );
     expect(((await back.json()) as ArtifactMeta).publishedHash).toBe(meta.draftHash);
+  });
+
+  it("publishes the card and revision together and checks image visibility on every read", async () => {
+    const created = await createArtifact(req("POST", "/", {
+      headers: bearer, body: { files: { "model.tsx": "example" } },
+    }), s);
+    const { id, draftHash } = await created.json() as ArtifactMeta;
+    const post = (body: object, headers = bearer) => publishArtifact(req("POST", "/", { headers, body }), s, id);
+    const icon = { state: "TX", face: "Wink", color: "mint" };
+    for (const body of [{ title: "  " }, { description: "x".repeat(241) }, { icon: { ...icon, state: "XX" } },
+      { icon: { ...icon, color: "__proto__" } }, { thumbnail: "data:image/png;base64,XYZ" }]) {
+      expect((await post({ visibility: "public", ...body })).status).toBe(400);
+    }
+    expect((await s.store.getArtifact(id))?.publishedHash).toBeNull();
+    expect((await post({ visibility: "public" }, otherBearer)).status).toBe(404);
+    const published = await post({ title: "Turnout", description: "Test model", visibility: "public", icon });
+    expect(await published.json()).toMatchObject({
+      title: "Turnout", publishedHash: draftHash, presentation: { description: "Test model", icon },
+    });
+    expect(await s.store.listPublicArtifacts()).toContainEqual(expect.objectContaining({
+      id, title: "Turnout", author: "Dev User", presentation: { description: "Test model", icon },
+    }));
+    expect((await post({ icon: null }, otherBearer)).status).toBe(403);
+    expect((await getThumbnail(req("GET", "/"), s, id, "unknown")).status).toBe(404);
+    const updated = await post({ visibility: "private", icon: null });
+    expect(await updated.json()).toMatchObject({ visibility: "private", presentation: { description: "Test model" } });
+    expect((await s.store.getArtifact(id))?.presentation?.icon).toBeUndefined();
   });
 
   it("private artifacts 404 for anyone but the owner; non-owners can't write", async () => {

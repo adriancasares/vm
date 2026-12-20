@@ -4,7 +4,10 @@ Type-only workspace package. Import with `import type`. No runtime validators
 or message handlers exist yet.
 
 - [ArtifactMeta, Revision and Visibility](src/artifact.ts) are the existing
-  web API and store types. The revision hash currently covers saved sources.
+  web API and store types. The revision hash covers saved sources. Optional
+  `presentation` describes the published card, for example
+  `{ description: "A turnout model", icon: { state: "WA", face: "Wink", color: "mint" } }`.
+  Thumbnail IDs refer to host-served images, never arbitrary URLs.
 - [HostToFrame, FrameToHost, ModelsHost and ParamSchema](src/preview.ts)
   define the first local preview. See [typed examples](../compile/test/preview.ts).
 

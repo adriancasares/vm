@@ -35,6 +35,7 @@ separate domain — never folded in here).
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
 | `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
 | `/api/v1/artifacts/:id/publish` | `POST` point `published_hash` at a revision |
+| `/api/v1/artifacts/:id/thumbnail/:image` | Current cover PNG, subject to artifact visibility |
 | `/og/:id/:hash.png` | Link previews (later; Browser Rendering binding) |
 
 `/api/v1` is versioned so agents don't break when the web app ships. Writes
@@ -56,6 +57,13 @@ excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. The account view sorts by last update. Both
 views use `?page=2` for the next 20 items. Creating a public artifact
 still requires a separate publish via the API before it appears publicly.
+
+Publishing accepts optional `title`, `visibility`, `description` (240 characters),
+`icon` (e.g. `{ "state": "TX", "face": "Wink", "color": "mint" }`) and
+`thumbnail` (800 × 450 PNG data URL). Omit fields to retain them. Use null
+to clear an icon or thumbnail. Images are written to R2 first, then one D1
+update changes the card and published revision together. Only the current
+image is served. Superseded and orphaned objects can be garbage collected later.
 
 ## Portable SQL rules
 

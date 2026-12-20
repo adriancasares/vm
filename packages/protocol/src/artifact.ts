@@ -1,6 +1,21 @@
 export type Visibility = "public" | "unlisted" | "private";
 
+export interface StateIcon {
+  /** US postal abbreviation, including DC. */
+  state: string;
+  color: string;
+  face: string;
+}
+
+export interface Presentation {
+  description?: string;
+  icon?: StateIcon;
+  /** Opaque ID of the current cover, served through the visibility-checked host. */
+  thumbnail?: string;
+}
+
 export interface ArtifactMeta {
+  presentation?: Presentation;
   id: string;
   title: string;
   ownerId: string;
