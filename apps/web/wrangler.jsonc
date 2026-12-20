@@ -24,7 +24,7 @@
     }
   ],
   "vars": {
-    "USERCONTENT_ORIGIN": "http://localhost:8788",
+    "USERCONTENT_ORIGIN": "http://127.0.0.1:8788",
     "BETTER_AUTH_URL": "http://localhost:2700"
   },
   // Deployed by the manual models-web workflow on main (CLOUDFLARE_ENV=production). Bindings and

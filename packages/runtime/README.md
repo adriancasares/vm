@@ -5,6 +5,12 @@ transfers a MessagePort and stages a fresh iframe for each successful compile.
 The previous frame stays visible until the new one reports ready. Param changes
 update the mounted tree in place. See the [preview protocol](../protocol/README.md).
 
+The port handshake checks both the parent window and its exact origin.
+The playground defaults to the shell URL’s origin. The authenticated local
+viewer [builds a separate shell](../../apps/web/playground/build.mjs) with
+the trusted parent origin fixed to `http://localhost:2700` in both the
+document and its frame-ancestors policy.
+
 ## Longer-term design
 
 Runs inside the sandboxed iframe. Boots an artifact, bridges to the host, and

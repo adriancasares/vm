@@ -7,10 +7,10 @@ type Preview = Extract<HostToFrame, { type: "preview" }>;
 
 /** A private port is transferred once per sandbox. The parent keeps the previous
  * frame on screen until the new tree has committed its layout effects. */
-export function boot(wrap: (children: ReactNode) => ReactNode) {
+export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = new URL(document.URL).origin) {
   if (window === parent) return;
   function connect(event: MessageEvent) {
-    if (event.source !== parent || event.origin !== new URL(document.URL).origin ||
+    if (event.source !== parent || event.origin !== parentOrigin ||
         event.data !== "connect" || !event.ports[0]) return;
     window.removeEventListener("message", connect);
     const port = event.ports[0];

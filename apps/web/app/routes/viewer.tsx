@@ -1,9 +1,13 @@
+import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import { artifactFrameUrl, ogImageUrl } from "../lib/urls";
+import { isLocalBaseURL } from "../server/auth";
 import { canRead } from "../server/api/artifacts";
 import { getServices } from "../server/context";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/viewer";
+
+const LocalPreview = import.meta.env.DEV ? lazy(() => import("../editor/LocalPreview")) : null;
 
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
@@ -14,6 +18,20 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
 
   const isOwner = artifact.ownerId === caller?.user.id;
   const hash = artifact.publishedHash ?? (isOwner ? artifact.draftHash : null);
+  // Read only the revision the caller can view. The local static sandbox has
+  // no D1, R2 or session access. Only compiled code crosses the frame port.
+  let preview = null;
+  let frameSrc = null;
+  if (hash) {
+    if (import.meta.env.DEV && isLocalBaseURL(s.env.BETTER_AUTH_URL)) {
+      const { compile } = await import("@models/compile");
+      const files = await s.store.getRevisionFiles(artifact.id, hash);
+      preview = await compile(files, { entry: artifact.entry });
+      frameSrc = new URL("/frame", s.env.USERCONTENT_ORIGIN).href;
+    } else {
+      frameSrc = artifactFrameUrl(s.env.USERCONTENT_ORIGIN, artifact.id, hash, url.searchParams);
+    }
+  }
   const origin = url.origin;
   return {
     id: artifact.id,
@@ -21,7 +39,8 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     visibility: artifact.visibility,
     hash,
     isDraft: hash !== null && hash !== artifact.publishedHash,
-    frameSrc: hash ? artifactFrameUrl(s.env.USERCONTENT_ORIGIN, artifact.id, hash, url.searchParams) : null,
+    preview,
+    frameSrc,
     pageUrl: `${origin}${url.pathname}${url.search}`,
     // `/og/:id/:hash.png` doesn't exist yet (OG rendering is out of v0 scope).
     ogImage: hash ? ogImageUrl(origin, artifact.id, hash, url.searchParams) : null,
@@ -46,7 +65,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
-  const { title, frameSrc, isDraft } = loaderData;
+  const { title, frameSrc, isDraft, preview } = loaderData;
   return (
     <div className="viewer">
       {/* Host chrome: drawn by the trusted host, outside the sandbox, so user code can't remove or fake it. */}
@@ -58,7 +77,11 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
         </div>
         <span className="label-model">Model, not results</span>
       </header>
-      {frameSrc ? (
+      {LocalPreview && preview && frameSrc ? (
+        <Suspense fallback={<div className="empty">Loading preview…</div>}>
+          <LocalPreview key={loaderData.hash} result={preview} src={frameSrc} />
+        </Suspense>
+      ) : frameSrc ? (
         <iframe
           className="frame"
           title={title}

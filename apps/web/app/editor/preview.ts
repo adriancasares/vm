@@ -1,4 +1,4 @@
-import { compile } from "@models/compile";
+import { compile, type CompileResult } from "@models/compile";
 import type { FrameToHost, HostToFrame, ParamSchema, ParamValue } from "@models/protocol";
 
 export type Status = "Editing" | "Compiling" | "Loading" | "Live" | "Error";
@@ -26,13 +26,14 @@ function validSchema(item: ParamSchema) {
   return accepts(item, item.default);
 }
 
-function frame(container: HTMLElement, onMessage: (message: FrameToHost) => void) {
+function frame(container: HTMLElement, src: string, onMessage: (message: FrameToHost) => void) {
   const element = document.createElement("iframe");
   const channel = new MessageChannel();
   element.title = "Model preview";
   element.sandbox.add("allow-scripts");
   element.style.visibility = "hidden";
-  element.src = "/frame";
+  element.src = src;
+  element.referrerPolicy = "no-referrer";
   channel.port1.onmessage = event => onMessage(event.data);
   // A sandbox without allow-same-origin has an opaque origin. Transfer only
   // the empty port on initial load, never source code via window messages.
@@ -48,7 +49,7 @@ function frame(container: HTMLElement, onMessage: (message: FrameToHost) => void
 }
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
-                           controls: (schema: ParamSchema[], values: Values) => void) {
+                           controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame") {
   let revision = 0;
   let pending: ReturnType<typeof frame> | undefined;
   let current: ReturnType<typeof frame> | undefined;
@@ -72,11 +73,13 @@ export function playground(container: HTMLElement, status: (value: Status, error
     if (!fromFrame) current?.send({ v: 1, type: "params", requestId: active, values: { [name]: value } });
   }
 
-  async function run(source: string) {
+  async function run(source: string | CompileResult) {
     cancel();
     const requestId = revision;
     status("Compiling");
-    const result = await compile({ "model.tsx": source }, { entry: "model.tsx" });
+    const result = typeof source === "string"
+      ? await compile({ "model.tsx": source }, { entry: "model.tsx" })
+      : source;
     if (revision !== requestId) return;
     if (!result.ok) {
       const { file, line, message } = result.diagnostics[0];
@@ -90,7 +93,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
       status("Error", message.slice(0, 1200));
     };
     timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
-    const candidate = frame(container, message => {
+    const candidate = frame(container, frameSrc, message => {
       if (!message || message.v !== 1 || (candidate !== current && candidate !== pending)) return;
       if (message.type === "booted") {
         if (candidate === pending) candidate.send({ v: 1, type: "preview", requestId, draft: result.draft, values, mode: "light" });

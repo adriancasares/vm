@@ -72,6 +72,26 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Google redirect URI for local dev:
 `http://localhost:2700/api/auth/callback/google`.
 
+## Local viewer
+
+Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
+Open http://localhost:2700, sign in, and create an artifact with the starter
+or paste [State swing](../../examples/swingometer/model.tsx). The dev command
+builds the sandbox and synthetic data before starting both servers. Restart it
+after SDK or sandbox changes. The standalone playground still runs separately.
+
+The local viewer checks access and compiles the selected single-file revision
+in the host Worker. It sends the module over a private MessagePort to an
+opaque-origin iframe at `http://127.0.0.1:8788/frame`. That static server
+has no artifact files, database or auth bindings. Only the dev build accepts
+`http://localhost:2700` as its parent. Production still needs the separate
+usercontent Worker and compiled revision storage.
+
+Run `pnpm --filter web local:test` with Playwright Chromium installed and
+Google credentials unset to exercise named local accounts, private and
+published previews, the swingometer and compile errors. It creates test
+accounts and artifacts in the local database.
+
 ## Deploy
 
 Pushes to `main` target the [static playground](playground/README.md#deployment-targets).

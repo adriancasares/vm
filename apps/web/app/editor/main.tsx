@@ -7,6 +7,7 @@ import type { ParamSchema, ParamValue } from "@models/protocol";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
 import { playground, type Status } from "./preview.ts";
+import { Controls } from "./Controls";
 import "./editor.css";
 
 const starters = [swing, atlas];
@@ -121,24 +122,7 @@ function Console() {
         </div>
         {error && <div className="error" role="alert">{error}</div>}
         <div className="stage" ref={stage} />
-        {params.length > 0 && <div className="controls">
-          {params.map(item => {
-            const value = values[item.name] ?? item.default;
-            const update = (value: ParamValue) => player.current?.set(item.name, value);
-            return <label key={item.name} className={item.kind}>
-              <span>{item.label || item.name}</span>
-              {item.kind === "number" ? <>
-                <output>{String(value)}</output>
-                <input type="range" min={item.min} max={item.max} step={item.step} value={Number(value)}
-                  onChange={e => update(e.target.valueAsNumber)} />
-              </> : item.kind === "boolean" ?
-                <input type="checkbox" checked={Boolean(value)} onChange={e => update(e.target.checked)} /> :
-                <select value={String(value)} onChange={e => update(e.target.value)}>
-                  {item.options.map(option => <option key={option}>{option}</option>)}
-                </select>}
-            </label>;
-          })}
-        </div>}
+        <Controls params={params} values={values} onChange={(name, value) => player.current?.set(name, value)} />
         <div className="foot"><strong>Model, not results</strong><span>{index === 0 ? "Synthetic data" : "Census boundaries"} · US</span></div>
       </section>
     </div>

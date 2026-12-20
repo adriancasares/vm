@@ -4,9 +4,12 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import * as React from "react";
 
-const outdir = "playground/dist";
+// Keep the local host allowlist and generated files out of deployable assets.
+const localFrame = process.argv.includes("--local-frame");
+const host = localFrame ? "http://localhost:2700" : "";
+const outdir = localFrame ? "playground/local/dist" : "playground/dist";
 await rm(outdir, { recursive: true, force: true });
-await mkdir(outdir);
+await mkdir(outdir, { recursive: true });
 await cp("../../pipeline/dist/demo", outdir + "/data", { recursive: true });
 
 // Build the SDK and frame together so every ESM entry shares one React instance.
@@ -38,21 +41,23 @@ await build({
     },
   }],
 });
-await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins: [{
-  name: "example-source",
-  setup(b) {
-    b.onLoad({ filter: /examples\/.*\.tsx$/ }, async args => ({
-      contents: await readFile(args.path.split("?")[0], "utf8"), loader: "text",
-    }));
-  },
-}] });
-await buildStandalone(common);
-const map = JSON.stringify({ imports });
-const hash = createHash("sha256").update(map).digest("base64");
-await writeFile(outdir + "/index.html", `<!doctype html>
+if (!localFrame) {
+  await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins: [{
+    name: "example-source",
+    setup(b) {
+      b.onLoad({ filter: /examples\/.*\.tsx$/ }, async args => ({
+        contents: await readFile(args.path.split("?")[0], "utf8"), loader: "text",
+      }));
+    },
+  }] });
+  await buildStandalone(common);
+  await writeFile(outdir + "/index.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Models · Playground</title><link rel="stylesheet" href="/editor.css">
 <div id="root"></div><script type="module" src="/editor.js"></script></html>`);
+}
+const map = JSON.stringify({ imports });
+const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model preview</title><style>
@@ -60,7 +65,7 @@ body{margin:0;font:14px system-ui,sans-serif;color:#212b31}
 h1{font:normal clamp(26px,5vw,40px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0 0 12px}
 button{font:inherit;cursor:pointer}
 </style><script type="importmap">${map}</script>
-<div id="root"></div><script type="module" src="/frame.js"></script></html>`);
+<div id="root" data-parent-origin="${host}"></div><script type="module" src="/frame.js"></script></html>`);
 // Only public, synthetic assets. No application API, cookies or bindings.
 await writeFile(outdir + "/_headers", `/*
   Access-Control-Allow-Origin: *
@@ -72,7 +77,7 @@ await writeFile(outdir + "/_headers", `/*
 /swingometer*
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
 /data/objects/*
   Cache-Control: public, max-age=31536000, immutable
 `);
