@@ -1,6 +1,7 @@
 import { apiKey } from "@better-auth/api-key";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import type { Kysely } from "kysely";
+import { localId } from "../lib/local-user";
 import { sqlFamily } from "./store/dialect";
 import type { Database } from "./store/schema";
 
@@ -24,7 +25,7 @@ export interface AuthUser {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Fixed credentials for the dev-only sign-in. */
+/** Preserve the original local account and its saved artifacts. */
 export const DEV_USER = {
   email: "dev@localhost.test",
   password: "dev-password-local-only",
@@ -52,7 +53,7 @@ export function hasGoogle(env: AuthEnv): boolean {
  * baseURL is a real domain can't turn this on; a deployment that *does* point
  * baseURL at localhost couldn't serve real users anyway. Chosen over the
  * `anonymous` plugin because it needs no extra columns and gives a stable,
- * re-usable test user (`DEV_USER`, see `devSignIn`).
+ * re-usable test account per local ID.
  */
 export function isDevSignInEnabled(env: AuthEnv): boolean {
   return !hasGoogle(env) && isLocalBaseURL(env.BETTER_AUTH_URL);
@@ -145,17 +146,16 @@ export async function getUser(
   return { id, email, name };
 }
 
-/**
- * Dev-only sign-in: creates `DEV_USER` on first use, then signs in. Returns
- * Better Auth's Response (JSON body + `Set-Cookie`) for a route to pass
- * through. Throws when dev sign-in is disabled.
- */
-export async function devSignIn(env: AuthEnv, auth: Auth): Promise<Response> {
+/** Resolve only synthetic local identities. Better Auth owns the real user
+ * IDs, sessions and ownership checks exactly as for Google sign-in. */
+export async function devSignIn(env: AuthEnv, auth: Auth, userId = "dev"): Promise<Response> {
   if (!isDevSignInEnabled(env)) throw new Error("dev sign-in is disabled");
-  const res = await auth.api.signInEmail({
-    body: { email: DEV_USER.email, password: DEV_USER.password },
-    asResponse: true,
-  });
-  if (res.ok) return res;
-  return auth.api.signUpEmail({ body: { ...DEV_USER }, asResponse: true });
+  const id = localId(userId);
+  if (!id) throw new Error("Invalid local user ID");
+  const { password } = DEV_USER;
+  const email = `${id}@localhost.test`;
+  const name = id === "dev" ? DEV_USER.name : id;
+  const res = await auth.api.signInEmail({ body: { email, password }, asResponse: true });
+  if (res.ok || res.status !== 401) return res;
+  return auth.api.signUpEmail({ body: { email, password, name }, asResponse: true });
 }

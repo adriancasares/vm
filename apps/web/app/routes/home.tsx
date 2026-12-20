@@ -1,4 +1,5 @@
 import { data, Form, redirect } from "react-router";
+import { localIdPattern } from "../lib/local-user";
 import { viewerPath } from "../lib/urls";
 import { createArtifactFor } from "../server/api/artifacts";
 import { createApiKeyFor } from "../server/api/keys";
@@ -27,7 +28,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const artifacts = await s.store.listArtifactsByOwner(caller.user.id);
   return {
-    user: { name: caller.user.name, email: caller.user.email },
+    user: { name: isDevSignInEnabled(s.env) ? caller.user.email.split("@")[0] : caller.user.name },
     artifacts: artifacts.map(({ id, title, visibility, publishedHash }) => ({
       id,
       title,
@@ -116,8 +117,18 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             </Form>
           )}
           {devSignIn && (
-            <form method="post" action="/api/dev/sign-in">
-              <button type="submit">Dev sign in</button>
+            <form className="create" method="post" action="/api/dev/sign-in">
+              <label>
+                Local user ID
+                <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
+                  autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
+                  title="Use letters, numbers, underscores or hyphens." />
+              </label>
+              <span className="muted" id="local-help">
+                Pick any ID to create or reopen a test account on this machine.
+                Anyone with local access can use it.
+              </span>
+              <div><button type="submit">Sign in locally</button></div>
             </form>
           )}
           {!google && !devSignIn && <p>Sign-in isn't configured.</p>}

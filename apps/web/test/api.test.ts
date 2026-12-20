@@ -230,11 +230,30 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect((await createApiKey(req("POST", "/x", { body: {} }), s)).status).toBe(401);
   });
 
+  it("reopens named local accounts and keeps their private artifacts separate", async () => {
+    const login = async (userId: string) => {
+      const res = await devSignIn(req("POST", "/api/dev/sign-in", { body: { userId } }), s);
+      expect(res.status).toBe(200);
+      return { cookie: cookieHeader(res), origin: ORIGIN };
+    };
+    const alice = await login("Alice_1");
+    const created = await createArtifact(req("POST", "/x", { headers: alice, body: {} }), s);
+    const { id } = await created.json() as ArtifactMeta;
+    const read = (headers: Record<string, string>) => getArtifact(req("GET", "/x", { headers }), s, id);
+    expect((await read(await login("bob-2"))).status).toBe(404);
+    expect((await read(await login("alice_1"))).status).toBe(200);
+    for (const userId of ["", " ", "../a", "a@b.com", "x".repeat(33), null, 123]) {
+      const res = await devSignIn(req("POST", "/x", { body: { userId } }), s);
+      expect(res.status).toBe(400);
+      expect(await errorCode(res)).toBe("invalid_user_id");
+    }
+  });
+
   it("dev sign-in redirects form posts with cookies, and is 404 when disabled", async () => {
     const form = new Request(`${ORIGIN}/api/dev/sign-in`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "",
+      body: "userId=casey",
     });
     const res = await devSignIn(form, s);
     expect(res.status).toBe(303);

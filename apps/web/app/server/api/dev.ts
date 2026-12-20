@@ -1,5 +1,6 @@
+import { localId } from "../../lib/local-user";
 import { devSignIn as signInDevUser, isDevSignInEnabled } from "../auth";
-import { errorResponse, handle } from "../http";
+import { badRequest, errorResponse, handle, readJson } from "../http";
 import type { Services } from "../services";
 import { checkCsrf } from "../session";
 
@@ -9,8 +10,8 @@ const isFormPost = (request: Request) => {
 };
 
 /**
- * `POST /api/dev/sign-in`: signs in (creating on first use) the local dev
- * user. 404 unless dev sign-in is enabled (localhost baseURL, no Google).
+ * `POST /api/dev/sign-in`: signs in (creating on first use) a named
+ * local account. Empty legacy requests still select "dev". 404 unless dev sign-in is enabled (localhost baseURL, no Google).
  * Form posts get a 303 to `/`; anything else gets Better Auth's JSON. Both
  * carry its `Set-Cookie` headers.
  */
@@ -18,8 +19,12 @@ export function devSignIn(request: Request, s: Services): Promise<Response> {
   return handle(async () => {
     if (!isDevSignInEnabled(s.env)) return errorResponse(404, "not_found", "Not found");
     checkCsrf(request, s.env);
-    const res = await signInDevUser(s.env, s.auth);
-    if (!res.ok || !isFormPost(request)) return res;
+    const form = isFormPost(request);
+    const input = form ? (await request.formData()).get("userId") ?? "dev" : (await readJson(request)).userId;
+    const id = localId(input === undefined ? "dev" : input);
+    if (!id) throw badRequest("Use 1–32 letters, numbers, underscores or hyphens.", "invalid_user_id");
+    const res = await signInDevUser(s.env, s.auth, id);
+    if (!res.ok || !form) return res;
     const headers = new Headers({ location: "/" });
     for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
     return new Response(null, { status: 303, headers });

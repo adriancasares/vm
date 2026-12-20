@@ -57,7 +57,12 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 - Session cookie lives on `models.app` only. The sandbox domain never sees cookies.
 - Cookie cache (`jwe`) means most requests verify without D1; revocation lag ≤ cache max age.
 - Agents: API keys (Better Auth `apiKey` plugin) as `Authorization: Bearer`.
-- Dev: if Google credentials are absent, a dev-only sign-in (disabled when not local) creates a test user.
+- Dev: if Google credentials are absent, enter a **Local user ID** on
+  `http://localhost:2700`. Each ID creates or reopens a local test account.
+  Use `dev` for the original account or separate browser profiles with IDs like
+  `alice` and `bob` to test sharing. IDs are case-insensitive and accept 1–32
+  letters, digits, underscores or hyphens. Anyone with access to the local
+  server can use these accounts. This route is disabled off localhost.
 - Later: private artifacts on the sandbox domain need signed URLs, since it can't see the session.
 
 ## Config
