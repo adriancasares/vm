@@ -156,6 +156,15 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     expect((await store.getArtifact(a.id))!.publishedHash).toBe(r.hash);
   });
 
+  it("reads a previously dressed avatar as a state, expression and hat", async () => {
+    const a = await store.createArtifact({ ...base, ownerId: "legacy" });
+    const icon = { state: "WA", color: "sky", hat: "Cap", face: "Stars", shoes: "Sneakers", mouth: "Smile" };
+    await db.updateTable("artifact").set({ presentation: JSON.stringify({ icon }) }).where("id", "=", a.id).execute();
+    expect((await store.getArtifact(a.id))?.presentation?.icon).toEqual({
+      state: "WA", color: "sky", hat: "Cap", face: "Laugh",
+    });
+  });
+
   it("refuses to publish a missing revision", async () => {
     const a = await store.createArtifact({ ...base, ownerId: "u6" });
     await expect(store.publish(a.id, "0".repeat(64))).rejects.toBeInstanceOf(NotFoundError);

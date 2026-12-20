@@ -1,5 +1,6 @@
 import type { Kysely, Selectable } from "kysely";
 import type { ArtifactMeta, Presentation, Revision, Visibility } from "@models/protocol";
+import { currentFace } from "../../publish/options";
 import { newId } from "./id";
 import { type ArtifactTable, type Database, type RevisionTable, toMs } from "./schema";
 
@@ -93,7 +94,13 @@ function toArtifact(row: ArtifactRow & { files: string | null }): ArtifactMeta {
 }
 
 function card(json: string | null) {
-  return json ? { presentation: JSON.parse(json) as Presentation } : {};
+  if (!json) return {};
+  const presentation = JSON.parse(json) as Presentation;
+  if (presentation.icon) {
+    const { state, face, color, hat } = presentation.icon;
+    presentation.icon = { state, face: currentFace(face), color, hat };
+  }
+  return { presentation };
 }
 
 export function createStore(db: Kysely<Database>): Store {

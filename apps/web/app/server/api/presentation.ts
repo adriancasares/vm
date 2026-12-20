@@ -1,6 +1,6 @@
 import { STATES } from "@models/map/ids";
 import type { ArtifactMeta, StateIcon } from "@models/protocol";
-import { colors, coverHeight, coverWidth, descriptionLimit, faces, parts } from "../../publish/options";
+import { colors, coverHeight, coverWidth, currentFace, descriptionLimit, faces, hats } from "../../publish/options";
 import { badRequest } from "../http";
 import type { Services } from "../services";
 import { newId } from "../store/id";
@@ -9,23 +9,16 @@ import { LIMITS, optionalString, optionalVisibility } from "./validate";
 
 function stateIcon(value: unknown): StateIcon {
   if (!value || typeof value !== "object") throw badRequest("Invalid icon");
-  const input = value as Record<string, unknown>;
-  const { state, face, color } = input;
+  const { state, face, color, hat } = value as Record<string, unknown>;
   if (typeof state !== "string" || !STATES.some(([, code]) => code === state)
     || typeof color !== "string" || !Object.hasOwn(colors, color)
-    || typeof face !== "string" || !faces.some(name => name === face)) {
+    || typeof face !== "string" || !faces.some(name => name === currentFace(face))) {
     throw badRequest("Choose a valid state, color and expression.");
   }
-  const icon: StateIcon = { state, face, color };
-  for (const key of Object.keys(parts) as (keyof typeof parts)[]) {
-    const choice = input[key];
-    if (choice === undefined) continue;
-    if (typeof choice !== "string" || !parts[key].some(name => name === choice)) {
-      throw badRequest(`Invalid avatar option for ${key}.`);
-    }
-    icon[key] = choice;
+  if (hat !== undefined && (typeof hat !== "string" || !hats.some(name => name === hat))) {
+    throw badRequest("Choose a valid hat.");
   }
-  return icon;
+  return { state, face: currentFace(face), color, hat };
 }
 
 export const thumbnailKey = (id: string, image: string) => `thumbnails/${id}/${image}.png`;

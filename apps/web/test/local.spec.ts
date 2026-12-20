@@ -206,15 +206,11 @@ test("publish a captured map and avatar, then change its card without releasing 
     await panel.getByLabel("Description").fill("A synthetic test map.");
     await panel.getByLabel("Visibility").selectOption("public");
     await panel.getByLabel("State", { exact: true }).selectOption("WA");
-    await button("Shuffle").click();
     await expect(panel.getByLabel("State", { exact: true })).toHaveValue("WA");
     await button("iris").click();
     await button("Side-eye").click();
-    const outfit = { Mouth: "Smile", Hats: "Beanie", Arms: "Cheer", Props: "Flower", Shoes: "Skates" };
-    for (const [category, option] of Object.entries(outfit)) {
-      await button(category).click();
-      await button(option).click();
-    }
+    await button("Beanie").click();
+    await expect(panel.getByRole("button", { name: /^(Mouth|Arms|Props|Shoes)$/ })).toHaveCount(0);
     await button("Capture thumbnail").click();
     await expect(button("Retake")).toBeVisible();
     await panel.getByLabel("Zoom").press("ArrowRight");
@@ -226,7 +222,7 @@ test("publish a captured map and avatar, then change its card without releasing 
     const card = reader.getByRole("article").filter({ hasText: title });
     await expect(card.getByText(user)).toBeVisible();
     await expect(card.getByText("A synthetic test map.")).toBeVisible();
-    await expect(card.getByRole("img", { name: "WA · Side-eye · iris · Smile · Beanie · Cheer · Flower · Skates" })).toBeVisible();
+    await expect(card.getByRole("img", { name: "WA · Side-eye · iris · Beanie" })).toBeVisible();
     const image = card.locator("img");
     const src = await image.evaluate((node: HTMLImageElement) => node.src);
     // A DOM-only screenshot can look successful while missing the WebGL layer.
@@ -262,14 +258,12 @@ test("publish a captured map and avatar, then change its card without releasing 
     await page.getByRole("button", { name: "Settings" }).click();
     await expect(panel.getByLabel("Version")).toHaveValue(before.publishedHash);
     await expect(button("Side-eye")).toHaveAttribute("aria-pressed", "true");
-    for (const [category, option] of Object.entries(outfit)) {
-      await button(category).click();
-      await expect(button(option)).toHaveAttribute("aria-pressed", "true");
-    }
-    await button("Arms").click();
-    await button("None").click();
-    await button("Props").click();
-    await expect(button("None")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Beanie")).toHaveAttribute("aria-pressed", "true");
+    await button("No hat").click();
+    await expect(button("Side-eye")).toHaveAttribute("aria-pressed", "true");
+    await button("Worried").click();
+    await expect(button("No hat")).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("img", { name: "WA · Worried · iris" }).first()).toBeVisible();
     expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
     await panel.getByLabel("Visibility").selectOption("private");
     await panel.getByLabel("State avatar").uncheck();
