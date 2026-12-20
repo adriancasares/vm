@@ -244,11 +244,7 @@ function Gallery({ collection, library, onPublish }: {
             <li key={id}>
               <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
                 image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}
-                status={settings && <span className="card-status">
-                  {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
-                    <><strong>{settings.publishedHash ? "New draft" : "Draft"}</strong> · </>}
-                  {settings.visibility}
-                </span>}>
+                publication={settings}>
                 {settings && editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m15 5 4 4M4 16l-1 5 5-1L21 7l-4-4Z" />

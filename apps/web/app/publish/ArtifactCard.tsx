@@ -1,4 +1,4 @@
-import type { StateIcon } from "@models/protocol";
+import type { ArtifactMeta, StateIcon } from "@models/protocol";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { viewerPath } from "../lib/urls";
@@ -11,7 +11,7 @@ interface CardProps {
   title: string;
   description?: string;
   author?: string | null;
-  status?: ReactNode;
+  publication?: Pick<ArtifactMeta, "visibility" | "publishedHash" | "draftHash">;
   icon?: StateIcon;
   image?: string;
   date?: number;
@@ -22,7 +22,9 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 
-export function ArtifactCard({ id, title, author, status, description, icon, image, date, children }: CardProps) {
+export function ArtifactCard({ id, title, author, publication, description, icon, image, date, children }: CardProps) {
+  const published = publication?.publishedHash;
+  const changed = published && publication.draftHash !== published;
   const tint = icon ? colors[icon.color as keyof typeof colors] : "#99c8aa";
   return <article className="artifact-card">
     <div className="card-image" style={{ backgroundColor: `color-mix(in srgb, ${tint} 30%, white)` }}>
@@ -33,31 +35,30 @@ export function ArtifactCard({ id, title, author, status, description, icon, ima
           <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
         </svg>}
     </div>
+    {publication && <span className={`publication-status ${published ? "published" : "draft"}`}>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={published ? "m2.5 8 3.5 3.5 7.5-7.5" : "M2 14l3.5-.8L14 4.7 11.3 2 2.8 10.5Z M9.5 4l2.5 2.5"} />
+      </svg>
+      {published ? "Published" : "Draft"}
+    </span>}
     <div className="card-caption">
       <h2 title={title}>{id ? <Link to={viewerPath(id)}>{title}</Link> : title || "Untitled"}</h2>
       <p>{description}</p>
       <div className="byline">
         {icon && image && <StateAvatar icon={icon} size={22} />}
-        {status ?? (author && <span>{author}</span>)}
+        {publication ? <>
+          <span className="card-visibility">{publication.visibility}</span>
+          {changed && <strong title="The published version is still live">New draft</strong>}
+        </> : author && <span>{author}</span>}
         {date !== undefined && <time dateTime={new Date(date).toISOString()}>{dateFormat.format(date)}</time>}
       </div>
     </div>
-    {id && status && <button className="card-more" type="button" aria-label={`Show actions for ${title}`}
+    {id && publication && <button className="card-more" type="button" aria-label={`Show actions for ${title}`}
       onClick={event => event.currentTarget.focus()}>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" />
       </svg>
     </button>}
-    {id && <div className="card-tools">
-      {/* The title link covers the card, including this cue. */}
-      <span aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        View
-      </span>
-      {children}
-    </div>}
+    {id && publication && <div className="card-tools">{children}</div>}
   </article>;
 }

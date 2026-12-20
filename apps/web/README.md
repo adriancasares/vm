@@ -74,6 +74,11 @@ Open your account menu to access **Markets**, create an API key or sign out.
 
 ## Publishing
 
+The badge on your card shows **Draft** until the first publication.
+**Published** means a revision has been released with the visibility
+shown below the description. **New draft** means you have saved changes
+since that release. The published version stays available.
+
 Choose **Publish** on a saved draft in the editor or in **Your artifacts**.
 Use **Settings** on a published card to update the name, description,
 visibility, thumbnail or state avatar. When a newer draft exists, choose

@@ -65,7 +65,26 @@
   white-space: nowrap;
 }
 .byline span { overflow: hidden; text-overflow: ellipsis; }
-.card-status { text-transform: capitalize; }
+.card-visibility { text-transform: capitalize; }
+.byline strong { color: var(--accent); }
+.byline strong::before { content: "·"; margin-right: .5rem; }
+.publication-status {
+  grid-area: 1 / 1;
+  place-self: start;
+  z-index: 1;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .28rem .5rem;
+  margin: .6rem;
+  border-radius: .4rem;
+  box-shadow: 0 1px 3px #162b2620;
+  font: 700 .72rem/1.2 var(--models-font-sans);
+}
+.publication-status svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.publication-status.draft { background: #fff0c9; color: #805108; }
+.publication-status.published { background: #d3f6e1; color: #12553d; }
 .byline time { margin-left: auto; }
 
 /* Share the cover's grid cell so revealing actions never moves the caption. */
@@ -81,7 +100,7 @@
   background: linear-gradient(transparent, #0b211c55);
   pointer-events: none;
 }
-.card-tools > :is(a, span), .library .card-tools button {
+.card-tools > a, .library .card-tools button {
   display: inline-flex;
   align-items: center;
   gap: .25rem;
@@ -114,7 +133,7 @@
 .artifact-card:focus-within .card-tools { opacity: 1; }
 .artifact-card:focus-within .card-tools :is(a, button) { pointer-events: auto; }
 .card-tools :is(a, button):is(:hover, :focus-visible) { background: #245946; color: white; }
-.artifact-card:has(.card-tools):is(:hover, :focus-within) { border-color: var(--accent); }
+.artifact-card:has(h2 a):is(:hover, :focus-within) { border-color: var(--accent); }
 
 @media (hover: hover) {
   .artifact-card:hover .card-tools { opacity: 1; }
@@ -126,9 +145,13 @@
 @media (max-width: 925px) { .artifacts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 605px) { .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; } }
 @container (max-width: 14rem) {
+  .publication-status { margin: .4rem; padding: .25rem .35rem; font-size: .65rem; }
+  .byline { gap: .25rem; font-size: .68rem; }
+  .byline strong::before { margin-right: .25rem; }
+  .byline:has(strong) .state-avatar { display: none; }
   .card-tools svg { display: none; }
   .card-tools { gap: .2rem; padding: 1.5rem .25rem .4rem; }
-  .card-tools > :is(a, span), .library .card-tools button { padding: .5rem .3rem; font-size: .7rem; }
+  .card-tools > a, .library .card-tools button { padding: .5rem .3rem; font-size: .7rem; }
   .card-caption { padding: .55rem; }
   .card-caption h2 { font-size: .9rem; }
   .card-caption p { font-size: .825rem; }

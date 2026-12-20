@@ -207,6 +207,8 @@ test("personal and public artifacts share a page without exposing drafts or unli
   const mine = page.getByRole("region", { name: "Your artifacts" });
   const all = page.getByRole("region", { name: "All artifacts" });
   await expect(mine.getByRole("article")).toHaveCount(4);
+  await expect(mine.getByText("Draft", { exact: true })).toHaveCount(2);
+  await expect(mine.getByText("Published", { exact: true })).toHaveCount(2);
   await expect(all.getByRole("link", { name: titles[0], exact: true })).toBeVisible();
   for (const title of titles.slice(1)) await expect(all.getByText(title)).toHaveCount(0);
   const cardTitles = mine.getByRole("article").getByRole("heading");
@@ -269,6 +271,7 @@ test("both galleries reserve two lines and reveal the owner's actions without mo
   const before = await mine.boundingBox();
   await mine.hover();
   await expect(tools).toHaveCSS("opacity", "1");
+  await expect(mine.getByText("View", { exact: true })).toHaveCount(0);
   expect(await mine.boundingBox()).toEqual(before);
   await page.mouse.move(0, 0);
   await mine.getByRole("link", { name: title, exact: true }).focus();
@@ -378,6 +381,7 @@ test("publish a captured map and avatar, then change its card without releasing 
     await expect(button("Done")).toBeVisible();
     await expect(button("Copy link")).toHaveCount(0);
     await button("Done").click();
+    await expect(ownerCard.getByText("Published", { exact: true })).toBeVisible();
     await expect(ownerCard.getByText("New draft")).toBeVisible();
     await expect(page.getByRole("region", { name: "All artifacts" }).getByText(title)).toHaveCount(0);
     expect((await reader.request.get(src)).status()).toBe(404);
