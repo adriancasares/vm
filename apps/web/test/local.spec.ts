@@ -277,6 +277,8 @@ test("both galleries reserve two lines and reveal the owner's actions without mo
   await mine.getByRole("link", { name: title, exact: true }).focus();
   await expect(tools).toHaveCSS("opacity", "1");
   await page.keyboard.press("Tab");
+  await expect(mine.getByRole("button", { name: "Star " + title })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(mine.getByRole("link", { name: /Edit code/ })).toBeFocused();
   await cards.last().hover();
   await cards.last().getByRole("button", { name: "Settings" }).click();
@@ -292,6 +294,66 @@ test("both galleries reserve two lines and reveal the owner's actions without mo
     await expect(touch).toHaveURL(editor);
   } finally {
     await touch.close();
+  }
+});
+
+test("stars sync between galleries, stay private and follow publication access", async ({ page, browser, baseURL }) => {
+  const stamp = Date.now();
+  const shared = "Shared " + stamp;
+  const draft = "Draft " + stamp;
+  await signIn(page, "star_owner_" + stamp);
+  async function createCard(title: string) {
+    const res = await page.request.post("/api/v1/artifacts", {
+      data: { title, files: { "model.tsx": "export default () => null" } },
+    });
+    expect(res.status()).toBe(201);
+    return (await res.json()).id;
+  }
+  const id = await createCard(shared);
+  const publish = "/api/v1/artifacts/" + id + "/publish";
+  expect((await page.request.post(publish, { data: { visibility: "public" } })).ok()).toBe(true);
+  await createCard(draft);
+  await page.goto("/");
+  const mine = page.getByRole("region", { name: "Your artifacts" });
+  const all = page.getByRole("region", { name: "All artifacts" });
+  const saved = page.getByRole("region", { name: "Starred artifacts" });
+  const button = { name: "Star " + shared, exact: true };
+  await all.getByRole("button", button).click();
+  await expect(mine.getByRole("button", button)).toHaveAttribute("aria-pressed", "true");
+  await expect(mine.getByRole("button", button)).toBeEnabled();
+  const starDraft = mine.getByRole("button", { name: "Star " + draft });
+  await starDraft.click();
+  await expect(starDraft).toHaveAttribute("aria-pressed", "true");
+  await expect(starDraft).toBeEnabled();
+  await page.reload();
+  await expect(starDraft).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Starred" }).click();
+  await expect(saved.getByRole("article")).toHaveCount(2);
+  await saved.getByRole("button", button).click();
+  await expect(saved.getByRole("article")).toHaveCount(1);
+  await expect(mine.getByRole("button", button)).toHaveAttribute("aria-pressed", "false");
+  await saved.getByRole("link", { name: "Show all" }).click();
+  await expect(all.getByRole("button", button)).toHaveAttribute("aria-pressed", "false");
+
+  const reader = await browser.newPage({ baseURL, hasTouch: true, viewport: { width: 375, height: 812 } });
+  try {
+    await reader.goto("/");
+    await expect(reader.getByRole("button", button)).toHaveCount(0);
+    await signIn(reader, "star_reader_" + stamp);
+    const toggle = reader.getByRole("button", button);
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).toBeEnabled();
+    await reader.getByRole("link", { name: "Starred" }).tap();
+    await expect(reader.getByRole("region", { name: "Starred artifacts" }).getByRole("article")).toHaveCount(1);
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(reader.getByText(draft)).toHaveCount(0);
+    expect((await page.request.post(publish, { data: { visibility: "private" } })).ok()).toBe(true);
+    const response = await reader.reload();
+    expect(await response!.text()).not.toContain(shared);
+    await expect(reader.getByText("Select the star on any card to save it here.")).toBeVisible();
+  } finally {
+    await reader.close();
   }
 });
 

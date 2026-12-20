@@ -26,6 +26,7 @@ separate domain — never folded in here).
 | Route | What |
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
+| `/?starred=1#all` | Your starred artifacts, newest star first |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
 | `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
@@ -69,6 +70,12 @@ Cards reserve two lines for the description, including in the publication
 preview. Longer descriptions stay saved in full. Click a card to view it.
 Hover or focus a card to see its actions. On touchscreens, tap **•••**
 on your cards to edit, publish or open settings in either gallery.
+
+Sign in and select the star beside a title to save a card. Choose **Starred**
+beside **All artifacts** to see your saved cards, including your own drafts.
+Stars are private to your account. If someone else's artifact leaves the
+public gallery, it also disappears from your starred list. Run the local
+migrations to add the `artifact_star` table.
 
 Open your account menu to access **Markets**, create an API key or sign out.
 

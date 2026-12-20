@@ -39,12 +39,20 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const caller = await getCaller(request, s);
   const mine = paging(url.searchParams.get("mine"), 4);
   const all = paging(url.searchParams.get("page"), 20);
-  const [owned, published] = await Promise.all([
+  const starredOnly = !!caller && url.searchParams.get("starred") === "1";
+  const [owned, gallery] = await Promise.all([
     caller && s.store.listArtifactsByOwner(caller.user.id, mine.options),
-    s.store.listPublicArtifacts({ ...all.options, viewerId: caller?.user.id }),
+    starredOnly
+      ? s.store.listStarredArtifacts(caller.user.id, all.options)
+      : s.store.listPublicArtifacts({ ...all.options, viewerId: caller?.user.id }),
   ]);
 
+  const starredIds = caller ? await s.store.starredIds(caller.user.id,
+    [...(owned ?? []), ...gallery].map(item => item.id)) : [];
+
   return {
+    starredOnly,
+    starredIds,
     account: libraryAccount(s.env, caller),
     editor: !!caller && !!localFrameUrl(s),
     mine: owned && {
@@ -58,8 +66,8 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     },
     all: {
       page: all.page,
-      more: published.length > all.size,
-      items: published.slice(0, all.size).map(({ id, title, revisionAt, presentation, author, ownerSettings }) => ({
+      more: gallery.length > all.size,
+      items: gallery.slice(0, all.size).map(({ id, title, revisionAt, presentation, author, ownerSettings }) => ({
         id, title, presentation, author, date: revisionAt, settings: ownerSettings,
       })),
     },
@@ -98,6 +106,15 @@ export async function action({ request, context }: Route.ActionArgs) {
     case "sign-out": {
       const res = await s.auth.api.signOut({ headers: request.headers, asResponse: true });
       return redirectWithCookies("/", res);
+    }
+    case "star":
+    case "unstar": {
+      const caller = await getCaller(request, s);
+      if (!caller) return data({ starError: "Sign in again to save stars." }, { status: 401 });
+      const id = String(form.get("id"));
+      const ok = await s.store.setStarred(caller.user.id, id, form.get("intent") === "star");
+      if (!ok) return data({ starError: "This artifact is no longer available." }, { status: 404 });
+      return { saved: true };
     }
     case "create-key": {
       const caller = await getCaller(request, s);
@@ -201,6 +218,30 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
   );
 }
 
+function StarIcon() {
+  return <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8"
+    strokeLinejoin="round" fill="none" aria-hidden="true">
+    <path d="m12 2 3.1 6.5 7.1 1-5.1 5 1.2 7.1-6.3-3.4-6.3 3.4 1.2-7.1-5.1-5 7.1-1Z" />
+  </svg>;
+}
+
+function StarButton({ id, title, saved }: { id: string; title: string; saved: boolean }) {
+  // Both copies of a card share the pending toggle.
+  const star = useFetcher<typeof action>({ key: "star-" + id });
+  const pending = star.state !== "idle";
+  const selected = pending ? star.formData?.get("intent") === "star" : saved;
+  return <star.Form method="post" preventScrollReset>
+    <input type="hidden" name="id" value={id} />
+    <button type="submit" name="intent" value={selected ? "unstar" : "star"} className="card-star"
+      aria-label={`Star ${title}`} aria-pressed={selected} disabled={pending}
+      title={selected ? "Remove from starred" : "Add to starred"}>
+      <StarIcon />
+    </button>
+    {!pending && star.data && "starError" in star.data &&
+      <span className="star-error" role="alert">{star.data.starError}</span>}
+  </star.Form>;
+}
+
 type Library = Route.ComponentProps["loaderData"];
 
 function Gallery({ collection, library, onPublish }: {
@@ -209,19 +250,20 @@ function Gallery({ collection, library, onPublish }: {
   onPublish: (artifact: Publication) => void;
 }) {
   const [creating, setCreating] = useState(false);
-  const { editor, mine, all } = library;
+  const { editor, mine, all, starredOnly, starredIds } = library;
   const list = library[collection];
   if (!list) return null;
   const { items, page, more } = list;
   const personal = collection === "mine";
-  const title = personal ? "Your artifacts" : "All artifacts";
+  const title = personal ? "Your artifacts" : starredOnly ? "Starred artifacts" : "All artifacts";
   const Heading = personal || !mine ? "h1" : "h2";
 
-  function pageLink(next: number) {
+  function pageLink(next: number, starred = starredOnly) {
     const params = new URLSearchParams();
     const ownerPage = personal ? next : mine?.page;
     const publicPage = personal ? all.page : next;
     if (ownerPage && ownerPage > 1) params.set("mine", String(ownerPage));
+    if (starred) params.set("starred", "1");
     if (publicPage > 1) params.set("page", String(publicPage));
     return "/" + (params.size ? "?" + params : "") + (personal ? "" : "#all");
   }
@@ -230,6 +272,9 @@ function Gallery({ collection, library, onPublish }: {
     <section className="gallery" id={collection} aria-label={title}>
       <div className="section-heading">
         <Heading>{title}</Heading>
+        {!personal && mine && <Link className="star-filter" to={pageLink(1, !starredOnly)}>
+          <StarIcon />{starredOnly ? "Show all" : "Starred"}
+        </Link>}
         {personal && <button className="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -244,7 +289,8 @@ function Gallery({ collection, library, onPublish }: {
             <li key={id}>
               <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
                 image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}
-                publication={settings}>
+                publication={settings}
+                star={mine && <StarButton id={id} title={title} saved={starredIds.includes(id)} />}>
                 {settings && editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m15 5 4 4M4 16l-1 5 5-1L21 7l-4-4Z" />
@@ -267,7 +313,7 @@ function Gallery({ collection, library, onPublish }: {
       ) : (
         <p className="empty-list muted">{page > 1 ? "No more artifacts." : personal
           ? "Create your first artifact to see it here."
-          : "No public artifacts yet."}</p>
+          : starredOnly ? "Select the star on any card to save it here." : "No public artifacts yet."}</p>
       )}
       {(page > 1 || more) && <nav className="pagination" aria-label={title + " pages"}>
         {page > 1 && <Link to={pageLink(page - 1)}>← Previous</Link>}

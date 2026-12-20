@@ -15,6 +15,7 @@ interface CardProps {
   icon?: StateIcon;
   image?: string;
   date?: number;
+  star?: ReactNode;
   children?: ReactNode;
 }
 
@@ -22,7 +23,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 
-export function ArtifactCard({ id, title, author, publication, description, icon, image, date, children }: CardProps) {
+export function ArtifactCard({ id, title, author, publication, description, icon, image, date, star, children }: CardProps) {
   const published = publication?.publishedHash;
   const changed = published && publication.draftHash !== published;
   const tint = icon ? colors[icon.color as keyof typeof colors] : "#99c8aa";
@@ -42,7 +43,10 @@ export function ArtifactCard({ id, title, author, publication, description, icon
       {published ? "Published" : "Draft"}
     </span>}
     <div className="card-caption">
-      <h2 title={title}>{id ? <Link to={viewerPath(id)}>{title}</Link> : title || "Untitled"}</h2>
+      <div className="card-title">
+        <h2 title={title}>{id ? <Link to={viewerPath(id)}>{title}</Link> : title || "Untitled"}</h2>
+        {star}
+      </div>
       <p>{description}</p>
       <div className="byline">
         {icon && image && <StateAvatar icon={icon} size={22} />}
