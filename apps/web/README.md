@@ -337,7 +337,9 @@ GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
 read), `BETTER_AUTH_SECRET`, and optionally `GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET` (prod redirect URI
 `https://models-web.adrianfcasares.workers.dev/api/auth/callback/google`).
-Without Google, prod has no sign-in; dev sign-in never runs off localhost.
+Without Google, production has no sign-in. Dev sign-in only runs on localhost.
+Set the optional `POLYMARKET_OWNER_EMAIL` secret to the one verified Google
+email allowed to look up events and use live prices.
 
 ## Planned host responsibilities
 
@@ -459,12 +461,13 @@ export default function Model() {
 }
 ```
 
-Set `MODEL_MARKET_PROVIDER=polymarket` in the host's `.dev.vars` or Worker
-environment only if authorized for the intended use, including access
-by model code and signed-in viewers. This enables the feed for **all
-signed-in viewers on that host**. The default is off. Publishing a model
-does not grant access. Credentials stay on the host. The host rechecks
-the session on each read, on open and once a minute while visible.
+The production configuration sets `MODEL_MARKET_PROVIDER=polymarket`.
+Hosted reads and event lookup also require a verified browser session
+matching the `POLYMARKET_OWNER_EMAIL` secret. Omitting the secret disables
+hosted access for everyone. On localhost only, setting the provider in
+`.dev.vars` without an owner allows synthetic dev accounts to test it.
+Only enable this for authorized use. Publishing a model grants no access
+to prices. The host checks the viewer on open and once a minute while visible.
 `useMarket` exposes bid, ask, midpoint, status and time checked. A failed
 refresh or an expired check clears the live price. The static playground
 has no market transport.
@@ -478,9 +481,10 @@ Only enable providers for uses covered by your permissions. See the
 [provider notes](app/server/markets/README.md). To enable an authorized
 source, set `MARKET_DATA_PROVIDERS` in the host's local `.dev.vars` or Worker
 environment to a comma-separated selection of `kalshi` and `polymarket`.
-An unset or empty value disables comparison requests. This is a host-wide
-setting for signed-in users. Keep it empty on shared installations unless
-the provider allows that use.
+An unset or empty value disables comparison requests. The same owner check
+applies to Polymarket here. Enabling Kalshi allows all signed-in viewers
+to request Kalshi prices, so leave it disabled on shared installations
+unless the provider allows that use.
 
 Enter a Kalshi binary market ticker and/or the decimal token ID of a
 Polymarket outcome. Check the contract terms yourself before comparing.

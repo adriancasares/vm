@@ -83,6 +83,7 @@ jobs:
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          POLYMARKET_OWNER_EMAIL: ${{ secrets.POLYMARKET_OWNER_EMAIL }}
         run: |
-          jq -n 'env | {BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET} | with_entries(select(.value != null and .value != ""))' > "$RUNNER_TEMP/secrets.json"
+          jq -n 'env | {BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, POLYMARKET_OWNER_EMAIL} | with_entries(select(.value != null and .value != ""))' > "$RUNNER_TEMP/secrets.json"
           pnpm exec wrangler deploy --secrets-file "$RUNNER_TEMP/secrets.json"

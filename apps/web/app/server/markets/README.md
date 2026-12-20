@@ -32,8 +32,10 @@ any necessary permissions before connecting a live transport.
 The authenticated host checks two independent settings. The comparison
 page uses `MARKET_DATA_PROVIDERS`. Model reads at `POST /api/v1/markets/input`
 require `MODEL_MARKET_PROVIDER=polymarket` and a browser session on every
-request. Leave it unset unless your permissions cover usage by models and
-their signed-in viewers. Publishing a model grants no access to a feed.
+request. On hosted deployments both routes and event lookup restrict
+Polymarket to one verified email set by the `POLYMARKET_OWNER_EMAIL`
+secret. Without it, Polymarket is unavailable except in local development.
+Publishing a model grants no access to a feed.
 
 When model reads are enabled, authors can also paste a Polymarket event
 link. The host extracts the slug for [Get event by slug](https://docs.polymarket.com/api-reference/events/get-event-by-slug)

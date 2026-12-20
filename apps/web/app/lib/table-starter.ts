@@ -34,7 +34,7 @@ function marketModel(name: string) {
   const weight = manual ?? quote?.midpoint ?? 0.5;
   const pct = (n: number) => +(n * 100).toFixed(2) + "%";
   const note = {
-    disabled: "Live input disabled on this host",
+    disabled: "Live input unavailable for this account",
     "sign-in": "Sign in to use live prices",
     unavailable: "Price unavailable",
     incomplete: "No two-sided quote",
