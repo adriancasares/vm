@@ -36,3 +36,18 @@ it("enables a personal file picker only for starters without a public file", asy
     }
   }
 });
+
+it("compiles both market starters with a named outcome and only the intended file access", async () => {
+  const market = { name: "outcome", tokenId: "1234567890123456789012345" };
+  for (const id of [undefined, "a1234567890b"]) {
+    const entry = "model.tsx";
+    const result = await compile({ [entry]: stateMapStarter(id, market) }, { entry });
+    expect(result).toMatchObject({ ok: true, draft: { market } });
+    if (result.ok) {
+      expect(result.usedExports).toContain("@models/ui/useMarket");
+      expect(result.usedExports.filter(path => path.startsWith("@models/data/"))).toEqual([
+        id ? "@models/data/publicTable" : "@models/data/selectedTable",
+      ]);
+    }
+  }
+});

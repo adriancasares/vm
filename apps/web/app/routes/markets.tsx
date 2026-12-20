@@ -1,19 +1,49 @@
 import { LibraryHeader } from "../LibraryHeader";
 import { useEffect, useState } from "react";
-import { redirect } from "react-router";
+import { data, redirect, useFetcher } from "react-router";
 import { enabledMarkets, type QuoteResult } from "../server/api/quotes";
 import { getServices } from "../server/context";
-import type { Provider, Quote } from "../server/markets";
-import { getCaller, libraryAccount } from "../server/session";
+import { validMarketId, type Provider, type Quote } from "../server/markets";
+import { stateMapStarter } from "../lib/table-starter";
+import { editorPath } from "../lib/urls";
+import { createArtifactFor } from "../server/api/artifacts";
+import { sandboxFrameUrl } from "../server/sandbox";
+import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/markets";
 import "./markets.css";
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
-export async function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
   if (caller?.via !== "cookie") throw redirect("/");
-  return { account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env) };
+  const id = url.searchParams.get("dataset");
+  const file = id ? (await s.store.datasets.get(id))?.file : undefined;
+  if (id && !file) throw data("Public dataset unavailable", { status: 404 });
+  return {
+    account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env),
+    editor: !!sandboxFrameUrl(s), live: s.env.MODEL_MARKET_PROVIDER === "polymarket",
+    dataset: file && { id: file.id, name: file.name },
+  };
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  const s = getServices(context);
+  const caller = await getCaller(request, s);
+  if (caller?.via !== "cookie" || !sandboxFrameUrl(s)) throw redirect("/");
+  try { checkCsrf(request, s.env); } catch { throw data("Invalid origin", { status: 403 }); }
+  const form = await request.formData();
+  const tokenId = String(form.get("tokenId") ?? "").trim();
+  const name = String(form.get("name") ?? "").trim();
+  if (!validMarketId("polymarket", tokenId)) return { error: "Enter a valid decimal outcome token ID." };
+  if (!/^[A-Za-z][\w-]{0,39}$/.test(name)) return { error: "Start the input name with a letter. Use up to 40 letters, numbers, underscores or hyphens." };
+  const id = String(form.get("dataset") ?? "");
+  if (id && !await s.store.datasets.get(id)) return { error: "This dataset is no longer public." };
+  const artifact = await createArtifactFor(s, caller.user.id, {
+    title: "Polymarket · " + name, visibility: "private",
+    files: { "model.tsx": stateMapStarter(id || undefined, { name, tokenId }) },
+  });
+  return redirect(editorPath(artifact.id));
 }
 
 const providers = { kalshi: "Kalshi", polymarket: "Polymarket" };
@@ -94,7 +124,8 @@ function Watch({ selection, auto }: { selection: Selection; auto: boolean }) {
   return <section aria-busy={busy}>{results ? <Prices quotes={results} /> : <p role="status">Checking prices…</p>}</section>;
 }
 
-export default function Markets({ loaderData: { enabled, account } }: Route.ComponentProps) {
+export default function Markets({ loaderData: { enabled, account, editor, live, dataset } }: Route.ComponentProps) {
+  const create = useFetcher<typeof action>();
   const [selection, setSelection] = useState<Selection>();
   const [auto, setAuto] = useState(false);
   const [error, setError] = useState("");
@@ -102,6 +133,25 @@ export default function Markets({ loaderData: { enabled, account } }: Route.Comp
     <title>Markets · Models</title>
     <LibraryHeader {...account} />
     <h1>Market prices</h1>
+    {editor && <section className="market-starter">
+      <h2>Use Polymarket in a model</h2>
+      <p>Choose one outcome by its decimal token ID. The starter uses its midpoint as a weight you can adjust.
+        {dataset ? <> Blend two columns from <strong>{dataset.name}</strong>.</>
+          : " Optionally attach a state table with two scenario columns in the editor."}</p>
+      <p className="market-access">{live ? "Signed-in readers get price updates every minute."
+        : "Live model prices are disabled on this host. You can still build with a manual weight."}</p>
+      <create.Form method="post" className="create">
+        {dataset && <input type="hidden" name="dataset" value={dataset.id} />}
+        <label>Outcome token ID<input name="tokenId" inputMode="numeric" required maxLength={78}
+          placeholder="Paste the outcome’s token ID" autoComplete="off" /></label>
+        <label>Input name<input name="name" defaultValue="weight" maxLength={40} required /></label>
+        <div className="row">
+          <button className="primary" disabled={create.state !== "idle"}>Create private model</button>
+          {create.data?.error && <span role="alert">{create.data.error}</span>}
+        </div>
+      </create.Form>
+    </section>}
+    <h2>Compare prices</h2>
     <p className="muted">Compare the same outcome across exchanges. Check the question, deadline and settlement rules on both.</p>
     {enabled.length > 0 && <form className="create" onSubmit={event => {
       event.preventDefault();
@@ -126,7 +176,7 @@ export default function Markets({ loaderData: { enabled, account } }: Route.Comp
     {error && <p role="alert">{error}</p>}
     {selection ? <Watch selection={selection} auto={auto} /> : <>
       <p className="example-note"><strong>Simulated prices</strong> · {enabled.length
-        ? "Enter a market above to see current quotes." : "Live feeds are disabled on this host."}</p>
+        ? "Enter a market above to see current quotes." : "Live comparisons are disabled on this host."}</p>
       <Prices quotes={example} />
     </>}
     <p className="muted">The midpoint is halfway between the highest bid and lowest ask. The spread is the difference.

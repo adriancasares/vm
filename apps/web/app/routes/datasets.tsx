@@ -131,6 +131,8 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
               <button type="submit">Use in new model</button>
               {file.columns >= 2 && <button type="submit" name="starter" value="state-map">Map by state</button>}
             </Form>}
+            {loaderData.editor && file.columns >= 3 &&
+              <Link to={file.status === "public" ? "/markets?dataset=" + file.id : "/markets"}>Blend with Polymarket</Link>}
             {mine && <>
               <button disabled={busy} onClick={() => toggle(file)}>{file.status === "private" ? "Publish" : "Make private"}</button>
               <button disabled={busy} onClick={() => {

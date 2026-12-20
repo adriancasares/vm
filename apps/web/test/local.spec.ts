@@ -736,3 +736,58 @@ test("state map joins personal and public files by ID and updates without anothe
     for (const id of files) await page.request.delete("/api/v1/datasets/" + id);
   }
 });
+
+test("a published model blends a public table with new quotes without overwriting manual weights", async ({ page, browser }) => {
+  await signIn(page, "weight_" + Date.now());
+  const data = await page.request.post("/api/v1/datasets?name=projections.csv", {
+    data: "state,outcome,otherwise\nAL,100,0\nKS,0,100",
+  });
+  const { id } = await data.json();
+  const file = "/api/v1/datasets/" + id;
+  const token = "12345678901234567890123456789";
+  const reader = await browser.newPage();
+  try {
+    expect((await page.request.patch(file, { data: { status: "public" } })).ok()).toBe(true);
+    await page.goto("/datasets");
+    await page.getByRole("link", { name: "Blend with Polymarket" }).click();
+    await page.getByLabel("Outcome token ID", { exact: true }).fill(token);
+    await page.getByLabel("Input name").fill("forecast");
+    // Intercept only the host quote endpoint. Publication and file reads use real local bindings.
+    let ask = 0.5;
+    await page.route("**/api/v1/markets/input", async route => {
+      expect(route.request().postDataJSON()).toEqual({ polymarket: token });
+      await route.fulfill({ json: [{ provider: "polymarket", id: token, bid: 0.3, ask, checkedAt: Date.now(), unavailable: false }] });
+    });
+    await page.getByRole("button", { name: "Create private model" }).click();
+    await page.waitForURL("**/edit/*");
+    const model = page.url().split("/").pop();
+    const frame = page.frameLocator("iframe:visible");
+    await expect(frame.getByText("Outcome weight · 40%")).toBeVisible();
+    await expect(page.locator(".cm-content")).toContainText("// @market forecast polymarket " + token);
+    const publish = await page.request.post("/api/v1/artifacts/" + model + "/publish", { data: { visibility: "unlisted" } });
+    expect(publish.ok()).toBe(true);
+    const viewer = "/m/" + model + "?lite";
+    await page.clock.install();
+    await page.goto(viewer);
+    await expect(frame.getByText("Outcome weight · 40%")).toBeVisible();
+    const alabama = frame.locator('path[data-id="01"]');
+    await expect(alabama).toBeVisible();
+    const low = await alabama.getAttribute("fill");
+    await frame.getByRole("slider", { name: "Outcome weight" }).press("End");
+    await expect(frame.getByText("Outcome weight · 100%")).toBeVisible();
+    await expect(alabama).not.toHaveAttribute("fill", low!);
+    ask = 0.9;
+    await page.clock.fastForward(61_000);
+    await expect(frame.getByText(/Midpoint 60%/)).toBeVisible();
+    await expect(frame.getByText("Outcome weight · 100%")).toBeVisible();
+    await frame.getByRole("button", { name: "Follow market" }).click();
+    await expect(frame.getByText("Outcome weight · 60%")).toBeVisible();
+    await reader.goto(viewer);
+    const anonymous = reader.frameLocator("iframe:visible");
+    await expect(anonymous.getByText(/Sign in to use live prices/)).toBeVisible();
+    await expect(anonymous.getByText("Outcome weight · 50%")).toBeVisible();
+  } finally {
+    await reader.close();
+    await page.request.delete(file);
+  }
+});
