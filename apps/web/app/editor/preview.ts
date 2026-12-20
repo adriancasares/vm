@@ -1,3 +1,4 @@
+import { watchMarket } from "./market";
 import { compile, type CompileResult } from "@models/compile";
 import type { FrameToHost, HostToFrame, ParamSchema, ParamValue } from "@models/protocol";
 
@@ -50,6 +51,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx") {
+  let stopMarket: (() => void) | undefined;
   let inputId: string | undefined;
   let revision = 0;
   let pending: ReturnType<typeof frame> | undefined;
@@ -64,6 +66,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
 
   function capture() {
     return new Promise<Blob>((resolve, reject) => {
+      if (stopMarket) return reject(Error("Use a custom thumbnail for models with a market input."));
       if (inputId) return reject(Error("Disconnect your personal dataset before capturing a thumbnail."));
       if (!current || active !== revision || finish) return reject(Error("Wait for a live preview before capturing."));
       const timeout = window.setTimeout(() => finish?.(null), 10000);
@@ -76,6 +79,13 @@ export function playground(container: HTMLElement, status: (value: Status, error
       };
       current.send({ v: 1, type: "capture", requestId: active, captureId: ++captureId });
     });
+  }
+
+  function closeCurrent() {
+    stopMarket?.();
+    stopMarket = undefined;
+    current?.close();
+    current = undefined;
   }
 
   function cancel() {
@@ -146,11 +156,18 @@ export function playground(container: HTMLElement, status: (value: Status, error
       if (!Array.isArray(params) || params.length > 50 || !params.every(validSchema)) return fail("Invalid control declaration.");
       if (candidate === pending) {
         window.clearTimeout(timer);
-        current?.close();
+        closeCurrent();
         current = candidate;
         pending = undefined;
         active = requestId;
         current.show();
+        const market = result.draft.market;
+        // The standalone playground has no authenticated host or market API.
+        if (market && !frameSrc.startsWith("/")) {
+          stopMarket = watchMarket(market.tokenId, snapshot => {
+            candidate.send({ v: 1, type: "market", requestId, name: market.name, snapshot });
+          });
+        }
         status("Live");
       }
       schema = params;
@@ -165,8 +182,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
     set, run, capture,
     selectInput(id: string | undefined, source: string | CompileResult) {
       // Detaching must remove the old view even when the next compile fails.
-      current?.close();
-      current = undefined;
+      closeCurrent();
       inputId = id;
       void run(source);
     },
@@ -176,6 +192,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
       if (auto) timer = window.setTimeout(() => void run(source), 450);
     },
     reset(source: string) { values = {}; void run(source); },
-    destroy() { cancel(); current?.close(); },
+    destroy() { cancel(); closeCurrent(); },
   };
 }
