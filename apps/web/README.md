@@ -93,21 +93,24 @@ Open your account menu to access **Markets**, manage agent access or sign out.
 
 ## Agent access
 
-**Already chatting?** Open the single-file editor and choose **Ask chat**
-beside the filename. For a new model choose **New artifact → Blank file**
-first. Describe the change or leave it blank to use the conversation so
-far. Review the prompt for secrets, copy it and paste it into your existing
-conversation. It includes the current source and unsaved edits. It leaves
-out selected datasets, cookies and account tokens. Anything embedded in
-the source is included.
+**Already chatting?** In the single-file editor choose **Ask chat → Copy
+instructions** and paste into your current conversation. For a new model,
+start with **New artifact → Blank file**. The instructions use the context
+of the conversation. Keep the dialog open until the suggestion arrives.
 
-Keep the dialog open. A chat with HTTP or browser tools can send one
-suggestion directly via the [reply endpoint](#one-time-chat-replies) or
-`/reply`. Hosted chats need a reachable host. If tools are unavailable or
-the host is local, paste the returned TSX block into the dialog. Review
-the file, then choose **Apply to editor** to replace the code in one
-undoable edit. Auto-run previews it in the sandbox. Save and publish
-separately. Disconnect private input before using this feature.
+Copying creates a temporary snapshot, including unsaved edits. The text on
+the clipboard contains a one-time reply code. It excludes the source, data
+files, cookies and account tokens. **Anyone who gets the unused code can
+load the snapshot once**, so check for secrets first. The code stops working
+after that exchange. A chat may retain the source it reads. Close the dialog
+to cancel access. Disconnect private input before using this feature.
+
+A chat with HTTP or browser tools can use the [reply endpoint](#one-time-chat-replies)
+or `/reply` to suggest one change within 15 minutes. Hosted chats need a
+reachable host. If tools are unavailable, you can share source separately
+and paste the returned TSX block into the dialog. Review the file, then
+choose **Apply to editor** to replace the code in one undoable edit. Auto-run
+previews it in the sandbox. Save and publish separately.
 
 ### Persistent connections
 

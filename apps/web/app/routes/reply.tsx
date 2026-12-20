@@ -3,35 +3,55 @@ import "../editor/chat.css";
 
 export const meta = () => [{ title: "Send a suggestion · Models" }, { name: "robots", content: "noindex" }];
 
+type Snapshot = { entry: string; source: string; replyToken: string };
+
 export default function Reply() {
+  const [file, setFile] = useState<Snapshot>();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(true);
-  useEffect(() => setBusy(false), []);
   const [error, setError] = useState("");
-  async function send(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => setBusy(false), []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setBusy(true);
+    setError("");
     try {
       const response = await fetch("/api/v1/chat", {
-        method: "PUT", credentials: "omit", headers: { "X-Reply-Code": String(form.get("code")).trim() },
-        body: String(form.get("source")),
+        credentials: "omit", redirect: "error",
+        ...(file ? {
+          method: "PUT", headers: { "X-Reply-Token": file.replyToken }, body: String(form.get("source")),
+        } : {
+          method: "POST", headers: { "X-Reply-Code": String(form.get("code")).trim() },
+        }),
       });
-      if (response.ok) setSent(true);
-      else setError((await response.json() as { error: { message: string } }).error.message);
-    } catch { setError("Couldn’t confirm delivery. Return the complete file in the chat."); }
-    finally { setBusy(false); }
+      if (!response.ok) setError((await response.json() as { error: { message: string } }).error.message);
+      else if (!file) setFile(await response.json() as Snapshot);
+      else {
+        setFile(undefined);
+        setSent(true);
+      }
+    } catch {
+      setError(file ? "Couldn’t confirm delivery. Return the complete file in the chat."
+        : "Couldn’t load the file. If the code was used, ask for fresh instructions.");
+    } finally { setBusy(false); }
   }
+
   return <main>
     <div className="chat-box">
       <h1>Send a model suggestion</h1>
       {sent ? <p role="status">Suggestion sent for review. The draft is unchanged.</p> : <>
-        <p>Send one complete source file to the owner’s open editor. No sign-in required.</p>
-        <form method="post" onSubmit={send}>
-          <label>Reply code<input disabled={busy} name="code" required autoComplete="off" spellCheck={false} /></label>
-          <label>Proposed file<textarea disabled={busy} name="source" required spellCheck={false} rows={12} /></label>
+        <p>{file ? "Edit " + file.entry + " here. Reloading loses your chance to reply."
+          : "Use the code once to load the current file and suggest an edit. No sign-in required."}</p>
+        <form method="post" autoComplete="off" onSubmit={submit}>
+          {file ? <label>Proposed file
+            <textarea disabled={busy} name="source" defaultValue={file.source} required spellCheck={false} rows={12} />
+          </label> : <label>Reply code
+            <input disabled={busy} name="code" required spellCheck={false} />
+          </label>}
           {error && <p role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>Send suggestion</button>
+          <button className="primary" disabled={busy}>{file ? "Send suggestion" : "Load file"}</button>
         </form>
       </>}
     </div>
