@@ -202,13 +202,14 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const created = await createArtifact(
       req("POST", "/api/v1/artifacts", {
         headers: bearer,
-        body: { title: "Swing", visibility: "public", files: { "model.tsx": "export default () => null" } },
+        body: { title: "Swing", description: "  First line\nSecond line  ", visibility: "public", files: { "model.tsx": "export default () => null" } },
       }),
       s,
     );
     expect(created.status).toBe(201);
     const meta = (await created.json()) as ArtifactMeta;
     expect(meta).toMatchObject({ title: "Swing", visibility: "public", entry: "model.tsx", files: ["model.tsx"] });
+    expect(meta.presentation).toEqual({ description: "First line\nSecond line" });
     expect(meta.draftHash).toMatch(/^[0-9a-f]{64}$/);
     expect(meta.publishedHash).toBeNull();
 
@@ -338,6 +339,8 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const before = (await s.store.listArtifactsByOwner(devUserId)).length;
     const bad = await createArtifact(req("POST", "/x", { headers: bearer, body: { files: { "/abs": "x" } } }), s);
     expect(bad.status).toBe(400);
+    const tooLong = await createArtifact(req("POST", "/x", { headers: bearer, body: { description: "x".repeat(241) } }), s);
+    expect(tooLong.status).toBe(400);
     expect((await s.store.listArtifactsByOwner(devUserId)).length).toBe(before);
     expect(await errorCode(await createArtifact(req("POST", "/x", { headers: bearer, body: { visibility: "x" } }), s))).toBe(
       "invalid_visibility",

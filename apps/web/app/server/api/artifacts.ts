@@ -2,7 +2,7 @@ import type { ArtifactMeta, Revision } from "@models/protocol";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
 import type { Services } from "../services";
 import { getCaller, requireUser } from "../session";
-import { publication, thumbnailKey } from "./presentation";
+import { cardDescription, publication, thumbnailKey } from "./presentation";
 import { DEFAULTS, LIMITS, optionalString, optionalVisibility, validateFiles, validatePath } from "./validate";
 
 // Handlers are `(request, services, …params) => Response` so tests can call
@@ -81,19 +81,20 @@ async function saveFiles(
  */
 export async function createArtifactFor(s: Services, userId: string, body: Record<string, unknown>): Promise<ArtifactMeta> {
   const title = optionalString(body.title, "title", LIMITS.maxTitleLength) ?? DEFAULTS.title;
+  const description = cardDescription(body.description);
   const visibility = optionalVisibility(body.visibility) ?? DEFAULTS.visibility;
   const runtime = optionalString(body.runtime, "runtime", 50) ?? DEFAULTS.runtime;
   const entry = body.entry === undefined ? DEFAULTS.entry : validatePath(body.entry, "entry");
   // Validate before creating anything so a bad request leaves no artifact behind.
   const files = body.files === undefined ? undefined : validateFiles(body.files, entry);
 
-  const artifact = await s.store.createArtifact({ ownerId: userId, title, visibility, runtime, entry });
+  const artifact = await s.store.createArtifact({ ownerId: userId, title, description, visibility, runtime, entry });
   if (!files) return artifact;
   await saveFiles(s, artifact.id, userId, files, "Initial revision");
   return (await s.store.getArtifact(artifact.id))!;
 }
 
-/** `POST /api/v1/artifacts` `{ title?, visibility?, runtime?, entry?, files? }` → 201 `ArtifactMeta`. */
+/** `POST /api/v1/artifacts` `{ title?, description?, visibility?, runtime?, entry?, files? }` → 201 `ArtifactMeta`. */
 export function createArtifact(request: Request, s: Services): Promise<Response> {
   return handle(async () => {
     const { user } = await requireUser(request, s);

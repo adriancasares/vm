@@ -12,6 +12,7 @@ export class NotFoundError extends Error {
 export interface CreateArtifactInput {
   ownerId: string;
   title: string;
+  description?: string;
   visibility?: Visibility;
   runtime: string;
   entry: string;
@@ -144,6 +145,7 @@ export function createStore(db: Kysely<Database>): Store {
           id,
           owner_id: input.ownerId,
           title: input.title,
+          presentation: input.description ? JSON.stringify({ description: input.description }) : null,
           visibility: input.visibility ?? "private",
           runtime: input.runtime,
           entry: input.entry,

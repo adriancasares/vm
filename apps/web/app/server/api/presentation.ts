@@ -42,6 +42,10 @@ function png(value: unknown) {
   return bytes.buffer;
 }
 
+export function cardDescription(value: unknown) {
+  return optionalString(value, "description", descriptionLimit)?.trim() || undefined;
+}
+
 export async function publication(s: Services, artifact: ArtifactMeta, hash: string,
                                   body: Record<string, unknown>): Promise<PublishChanges> {
   const title = optionalString(body.title, "title", LIMITS.maxTitleLength)?.trim();
@@ -53,7 +57,7 @@ export async function publication(s: Services, artifact: ArtifactMeta, hash: str
 
   const card = { ...artifact.presentation };
   if (body.description !== undefined) {
-    card.description = optionalString(body.description, "description", descriptionLimit)?.trim() || undefined;
+    card.description = cardDescription(body.description);
   }
   if (body.icon !== undefined) card.icon = body.icon === null ? undefined : stateIcon(body.icon);
   if (body.thumbnail === null) delete card.thumbnail;

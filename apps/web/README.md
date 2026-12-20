@@ -32,7 +32,7 @@ separate domain — never folded in here).
 | `/edit/:id` | Local owner-only editor with live preview, draft saves and thumbnail capture |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
-| `/api/v1/artifacts` | `POST` create |
+| `/api/v1/artifacts` | `POST` create with optional `description` |
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
 | `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
 | `/api/v1/artifacts/:id/publish` | `POST` point `published_hash` at a revision |
@@ -130,7 +130,8 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
 Open http://localhost:2700 and sign in. Choose **New artifact** to enter
-a title, set visibility and pick a starter. Options include **State swing**,
+a title, add an optional description (up to 240 characters), set visibility
+and pick a starter. Options include **State swing**,
 **Boundary atlas**, a blank file and your own pasted code.
 **Create** opens the editor. **Edit code** reopens the latest draft from
 the dashboard or viewer. Only the owner can load the editor.

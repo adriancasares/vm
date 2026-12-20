@@ -169,12 +169,14 @@ test("main navigation and creation fit on a phone and reset after cancellation",
   await open.click();
   const dialog = page.getByRole("dialog", { name: "New artifact" });
   await dialog.getByLabel("Title").fill("Discard me");
+  await dialog.getByLabel("Description").fill("Optional text");
   await dialog.getByLabel("Start from").selectOption("custom");
   expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
   await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
   await open.click();
   await expect(dialog.getByLabel("Title")).toHaveValue("");
+  await expect(dialog.getByLabel("Description")).toHaveValue("");
   await expect(dialog.getByLabel("Visibility")).toHaveValue("private");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);

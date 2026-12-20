@@ -4,6 +4,7 @@ import { LibraryHeader } from "../LibraryHeader";
 import { tableStarter } from "../lib/table-starter";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { ArtifactCard } from "../publish/ArtifactCard";
+import { descriptionLimit } from "../publish/options";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
 import { createApiKeyFor } from "../server/api/keys";
@@ -129,6 +130,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       try {
         const artifact = await createArtifactFor(s, caller.user.id, {
           title: String(form.get("title") ?? "").trim() || undefined,
+          description: form.get("description"),
           visibility: form.get("visibility") ?? undefined,
           files: source.trim() ? { "model.tsx": source } : undefined,
         });
@@ -157,6 +159,10 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
         <label>
           Title
           <input name="title" placeholder="Untitled" maxLength={200} />
+        </label>
+        <label>
+          Description
+          <textarea name="description" rows={2} maxLength={descriptionLimit} placeholder="Optional" />
         </label>
         <label>
           Visibility
