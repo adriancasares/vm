@@ -1,17 +1,15 @@
+import { useEffect, useRef, useState } from "react";
+import { data, Link, redirect, useFetcher, useRevalidator } from "react-router";
+import { LibraryHeader } from "../LibraryHeader";
 import { tableStarter } from "../lib/table-starter";
-import { typography } from "@models/ui";
-import { useState } from "react";
-import { data, Form, Link, redirect, useRevalidator } from "react-router";
-import { localIdPattern } from "../lib/local-user";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { ArtifactCard } from "../publish/ArtifactCard";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
 import { createApiKeyFor } from "../server/api/keys";
-import { hasGoogle, isDevSignInEnabled } from "../server/auth";
 import { getServices, localFrameUrl } from "../server/context";
 import { ApiError } from "../server/http";
-import { checkCsrf, getCaller } from "../server/session";
+import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
 
@@ -25,38 +23,45 @@ const STARTER = `export default function Model() {
 // The same URL can return either a public list or private account data.
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 
-const pageSize = 20;
+function paging(value: string | null, size: number) {
+  const n = Number(value);
+  const page = n > 0 && Number.isInteger(n) && Number.isSafeInteger(n * size) ? n : 1;
+  return { page, size, options: { limit: size + 1, offset: (page - 1) * size } };
+}
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.mine ? "Your artifacts · Models" : "Public artifacts · Models" }];
+export function meta() {
+  return [{ title: "Artifacts · Models" }];
 }
 
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const requested = Number(url.searchParams.get("page"));
-  const page = Number.isSafeInteger(requested * pageSize) && Number.isInteger(requested) && requested > 0 ? requested : 1;
-  const opts = { limit: pageSize + 1, offset: (page - 1) * pageSize };
-  const mine = caller !== null && url.searchParams.get("view") !== "public";
-  const items = mine
-    ? (await s.store.listArtifactsByOwner(caller.user.id, opts)).map(
+  const mine = paging(url.searchParams.get("mine"), 3);
+  const all = paging(url.searchParams.get("page"), 20);
+  const [owned, published] = await Promise.all([
+    caller && s.store.listArtifactsByOwner(caller.user.id, mine.options),
+    s.store.listPublicArtifacts(all.options),
+  ]);
+
+  return {
+    account: libraryAccount(s.env, caller),
+    editor: !!caller && !!localFrameUrl(s),
+    mine: owned && {
+      page: mine.page,
+      more: owned.length > mine.size,
+      items: owned.slice(0, mine.size).map(
         ({ id, title, visibility, publishedHash, draftHash, updatedAt, presentation }) => ({
           id, title, presentation, date: updatedAt, author: null, settings: { visibility, draftHash, publishedHash },
         }),
-      )
-    : (await s.store.listPublicArtifacts(opts)).map(({ id, title, revisionAt, presentation, author }) => ({
+      ),
+    },
+    all: {
+      page: all.page,
+      more: published.length > all.size,
+      items: published.slice(0, all.size).map(({ id, title, revisionAt, presentation, author }) => ({
         id, title, presentation, author, date: revisionAt, settings: null,
-      }));
-
-  return {
-    user: caller ? { name: isDevSignInEnabled(s.env) ? caller.user.email.split("@")[0] : caller.user.name } : null,
-    mine,
-    editor: mine && !!localFrameUrl(s),
-    artifacts: items.slice(0, pageSize),
-    page,
-    hasMore: items.length > pageSize,
-    google: !caller && hasGoogle(s.env),
-    devSignIn: !caller && isDevSignInEnabled(s.env),
+      })),
+    },
   };
 }
 
@@ -138,11 +143,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 }
 
-function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "actionData" | "loaderData">) {
+function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const create = useFetcher<typeof action>();
+  const busy = create.state !== "idle";
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
   return (
-    <aside id="new-artifact" className="workspace-tools">
-      <h2 style={typography.heading}>New artifact</h2>
-      <Form method="post" className="create">
+    <dialog ref={dialog} className="new-artifact" aria-labelledby="create-heading"
+      onClose={onClose} onCancel={e => { if (busy) e.preventDefault(); }}>
+      <h2 id="create-heading">New artifact</h2>
+      <create.Form method="post" className="create">
         <label>
           Title
           <input name="title" placeholder="Untitled" maxLength={200} />
@@ -155,7 +166,7 @@ function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "
             <option value="public">Public — listed once published</option>
           </select>
         </label>
-        {loaderData.editor && (
+        {editor && (
           <label>
             Start from
             <select name="starter" defaultValue="hello">
@@ -170,174 +181,107 @@ function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "
         )}
         <label className="custom-source">
           model.tsx
-          <textarea name="source" rows={6} spellCheck={false} defaultValue={loaderData.editor ? "" : STARTER} />
+          <textarea name="source" rows={6} spellCheck={false} defaultValue={editor ? "" : STARTER} />
         </label>
-        {actionData && "createError" in actionData && <p className="error">{actionData.createError}</p>}
-        <div>
-          <button className="primary" type="submit" name="intent" value="create">
-            Create
+        {create.data && "createError" in create.data && <p role="alert" className="error">{create.data.createError}</p>}
+        <div className="row">
+          <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button className="primary" disabled={busy} type="submit" name="intent" value="create">
+            {busy ? "Creating…" : "Create"}
           </button>
         </div>
-      </Form>
-
-      <details open={Boolean(actionData && "apiKey" in actionData)}>
-        <summary>API key</summary>
-        <p className="muted">
-          Agents can send <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>.
-        </p>
-        {actionData && "apiKey" in actionData ? (
-          <p className="secret">
-            Copy this key now. It appears only once.
-            <br />
-            <code>{actionData.apiKey}</code>
-          </p>
-        ) : (
-          <Form method="post">
-            <button type="submit" name="intent" value="create-key">
-              Create API key
-            </button>
-          </Form>
-        )}
-      </details>
-    </aside>
+      </create.Form>
+    </dialog>
   );
 }
 
-function Masthead({ user, devSignIn, google, mine }: Route.ComponentProps["loaderData"]) {
+type Library = Route.ComponentProps["loaderData"];
+
+function Gallery({ collection, library, onPublish }: {
+  collection: "mine" | "all";
+  library: Library;
+  onPublish: (artifact: Publication) => void;
+}) {
+  const [creating, setCreating] = useState(false);
+  const { editor, mine, all } = library;
+  const list = library[collection];
+  if (!list) return null;
+  const { items, page, more } = list;
+  const personal = collection === "mine";
+  const title = personal ? "Your artifacts" : "All artifacts";
+  const Heading = personal || !mine ? "h1" : "h2";
+
+  function pageLink(next: number) {
+    const params = new URLSearchParams();
+    const ownerPage = personal ? next : mine?.page;
+    const publicPage = personal ? all.page : next;
+    if (ownerPage && ownerPage > 1) params.set("mine", String(ownerPage));
+    if (publicPage > 1) params.set("page", String(publicPage));
+    return "/" + (params.size ? "?" + params : "") + (personal ? "" : "#all");
+  }
+
   return (
-    <header className="masthead">
-      <Link className="wordmark" to="/">
-        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
-          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
-        </svg>
-        Models
-      </Link>
-      {user && (
-        <>
-          <nav aria-label="Collections">
-            <Link to="/" aria-current={mine ? "page" : undefined}>Your artifacts</Link>
-            <Link to="/?view=public" aria-current={!mine ? "page" : undefined}>Public artifacts</Link>
-            <Link to="/datasets">Datasets</Link>
-            <Link to="/markets">Markets</Link>
-            {mine && <a className="create-link" href="#new-artifact">New artifact</a>}
-          </nav>
-          <Form method="post" reloadDocument className="row">
-            <span className="muted">{user.name}</span>
-            <button type="submit" name="intent" value="sign-out">Sign out</button>
-          </Form>
-        </>
+    <section className="gallery" id={collection} aria-label={title}>
+      <div className="section-heading">
+        <Heading>{title}</Heading>
+        {personal && <button className="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          New artifact
+        </button>}
+      </div>
+      {creating && <NewArtifact editor={editor} onClose={() => setCreating(false)} />}
+      {items.length ? (
+        <ul className="artifacts">
+          {items.map(({ id, title, presentation, date, author, settings }) => (
+            <li key={id}>
+              <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
+                image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}>
+                {settings && <div className="card-tools">
+                  <div className="row">
+                    {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
+                      <span className="badge">{settings.publishedHash ? "New draft" : "Draft"}</span>}
+                    <span className="badge">{settings.visibility}</span>
+                  </div>
+                  {editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>Edit code</Link>}
+                  {(settings.draftHash || settings.publishedHash) &&
+                    <button type="button" onClick={() => onPublish({ id, title, presentation, ...settings })}>
+                      {settings.publishedHash ? "Settings" : "Publish"}
+                    </button>}
+                </div>}
+              </ArtifactCard>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="empty-list muted">{page > 1 ? "No more artifacts." : personal
+          ? "Create your first artifact to see it here."
+          : "No public artifacts yet."}</p>
       )}
-      {!user && <Link to="/datasets">Public datasets</Link>}
-      {google && (
-        <Form method="post" reloadDocument>
-          <button className="primary" type="submit" name="intent" value="google">Sign in with Google</button>
-        </Form>
-      )}
-      {devSignIn && (
-        <form className="local-login" method="post" action="/api/dev/sign-in">
-          <label>
-            Local user ID
-            <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
-              autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
-              title="Use letters, numbers, underscores or hyphens." />
-          </label>
-          <button className="primary" type="submit">Sign in locally</button>
-          <small id="local-help" className="muted">Anyone on this machine can use this test account.</small>
-        </form>
-      )}
-      {!user && !google && !devSignIn && <span className="muted">Sign-in isn’t configured.</span>}
-    </header>
+      {(page > 1 || more) && <nav className="pagination" aria-label={title + " pages"}>
+        {page > 1 && <Link to={pageLink(page - 1)}>← Previous</Link>}
+        <span>Page {page}</span>
+        {more && <Link to={pageLink(page + 1)}>Next →</Link>}
+      </nav>}
+    </section>
   );
 }
 
-// Decorative contours, independent of the map runtime and geographic data.
-function Contours() {
-  return (
-    <svg className="contours" viewBox="0 0 500 240" fill="none" aria-hidden="true">
-      <defs>
-        <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
-          <path d="M0 0H56M0 0V56" stroke="currentColor" strokeOpacity=".25" />
-        </pattern>
-      </defs>
-      <path fill="url(#grid)" d="M0 0H500V240H0z" />
-      {Array.from({ length: 33 }, (_, i) => (
-        <path key={i} transform={`translate(${i * 8 - 110} ${i * 8 - 140})`}
-          d="M-40 320C180 322 81 139 249 156S367 68 435 13Q504 -43 678 -29"
-          stroke="currentColor" strokeWidth={i % 5 ? 0.8 : 1.6} opacity={i % 5 ? 0.48 : 0.9} />
-      ))}
-      <path d="M184 240V169L352 84H500" stroke="#edb97e" strokeDasharray="4 5" />
-      {[[184, 169], [352, 84]].map(([cx, cy]) => (
-        <g key={cx} stroke="#f4ca94">
-          <circle cx={cx} cy={cy} r="10" />
-          <circle cx={cx} cy={cy} r="4" fill="#f4ca94" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-export default function Home({ loaderData, actionData }: Route.ComponentProps) {
-  const { artifacts, mine, page, hasMore } = loaderData;
+export default function Home({ loaderData }: Route.ComponentProps) {
+  const { account, editor } = loaderData;
   const [panel, setPanel] = useState<Publication>();
   const { revalidate } = useRevalidator();
-  const pageLink = (n: number) => `/?${mine ? "" : "view=public&"}page=${n}`;
-
   return (
     <main className="library">
-      <Masthead {...loaderData} />
-      {panel && loaderData.user && <PublishDialog artifact={panel} author={loaderData.user.name}
-        editor={loaderData.editor} onClose={updated => {
+      <LibraryHeader {...account} />
+      <Gallery collection="mine" library={loaderData} onPublish={setPanel} />
+      <Gallery collection="all" library={loaderData} onPublish={setPanel} />
+      {panel && account.user && <PublishDialog artifact={panel} author={account.user.name}
+        editor={editor} onClose={updated => {
           setPanel(undefined);
           if (updated) void revalidate();
         }} />}
-      <div className="cover">
-        <Contours />
-        <h1 style={typography.display}>{mine ? "Your artifacts" : "Public artifacts"}</h1>
-        <p style={typography.body}>{mine
-          ? "Manage your drafts and published models."
-          : "Explore interactive election models shared by the community."}</p>
-      </div>
-      <div className={mine ? "library-workspace" : undefined}>
-        <section aria-label="Artifacts">
-          {artifacts.length ? (
-            <ul className="artifacts">
-              {artifacts.map(({ id, title, presentation, date, author, settings }) => (
-                <li key={id}>
-                  <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
-                    image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}>
-                    {settings && <div className="card-tools">
-                      <div className="row">
-                        {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
-                          <span className="badge">{settings.publishedHash ? "New draft" : "Draft"}</span>}
-                        <span className="badge">{settings.visibility}</span>
-                      </div>
-                      {loaderData.editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>Edit code</Link>}
-                      {(settings.draftHash || settings.publishedHash) &&
-                        <button type="button" onClick={() => setPanel({ id, title, presentation, ...settings })}>
-                          {settings.publishedHash ? "Settings" : "Publish"}
-                        </button>}
-                    </div>}
-                  </ArtifactCard>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="empty-list">
-              <h2 style={typography.heading}>{page > 1 ? "No more artifacts" : mine ? "No artifacts yet" : "No public artifacts yet"}</h2>
-              {page === 1 && <p className="muted">{mine
-                ? "Create an artifact to start your collection."
-                : "Published models appear here when their authors make them public."}</p>}
-            </div>
-          )}
-          {(page > 1 || hasMore) && <nav className="pagination" aria-label="Artifact pages">
-            {page > 1 && <Link to={pageLink(page - 1)}>← Previous</Link>}
-            <span>Page {page}</span>
-            {hasMore && <Link to={pageLink(page + 1)}>Next →</Link>}
-          </nav>}
-        </section>
-        {mine && <WorkspaceTools actionData={actionData} loaderData={loaderData} />}
-      </div>
     </main>
   );
 }

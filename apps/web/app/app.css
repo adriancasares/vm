@@ -101,7 +101,7 @@ button, input, select, .chrome, .viewer .controls {
   margin: 0;
 }
 
-.masthead, .masthead nav, .masthead label, .wordmark, .pagination {
+.masthead, .masthead nav, .wordmark, .pagination {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -109,23 +109,22 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 .masthead {
-  min-height: 5rem;
-  padding: 1rem 0;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  font-size: 0.875rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  min-height: 4.25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: .9rem;
+  font-weight: 650;
+  gap: clamp(1rem, 4vw, 3rem);
 }
 
-.masthead a {
-  text-decoration: none;
-}
-
+.masthead a { text-decoration: none; }
+.masthead nav { margin-right: auto; gap: 1.5rem; align-self: stretch; }
 .masthead nav a {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
   color: var(--muted);
-  padding-block: 0.5rem;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
 }
 
 .masthead nav a:is([aria-current], :hover) {
@@ -134,54 +133,85 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 .wordmark {
-  gap: 0.45rem;
-  font-size: 1.6rem;
+  gap: .45rem;
+  font-size: 1.35rem;
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: -.05em;
 }
 
-.local-login {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.35rem 0.65rem;
-}
-
-.local-login label { gap: 0.65rem; }
-.local-login input { width: 6rem; min-width: 0; }
-.local-login small { grid-column: 1 / -1; text-align: end; font-weight: 500; }
-
-.library button { font-weight: 650; padding: 0.5rem 1rem; }
+.library button { font-weight: 650; padding: .5rem 1rem; }
 .library button:hover { border-color: var(--accent); }
 .library .primary { background: #245946; border-color: #245946; color: white; }
 .library .primary:hover { background: #183f32; }
+.library .account-toggle {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  max-width: 13rem;
+  background: transparent;
+  border-color: transparent;
+  padding-inline: .5rem;
+}
+.account-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-toggle svg { flex: none; }
 
-.cover {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: #153f35;
-  color: #fffdf2;
-  border-radius: 0.875rem;
-  padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3.5rem);
-  margin-bottom: 2.5rem;
+.account-panel, .new-artifact {
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: .9rem;
+  border: 1px solid var(--line);
+  padding: 1.25rem;
+  box-shadow: 0 12px 40px #102b241c;
+  max-width: calc(100vw - 2rem);
 }
 
-.cover p {
-  margin-top: 0.6rem;
-  color: #d6e8dc;
-  max-width: 58%;
-  text-wrap: balance;
-}
-
-.contours {
+.masthead [popovertarget] { anchor-name: --account-toggle; }
+.account-panel {
   position: absolute;
-  z-index: -1;
-  top: 0;
-  right: 0;
-  height: 100%;
-  color: #93cab0;
-  mask-image: linear-gradient(to right, transparent, black 40%);
+  position-anchor: --account-toggle;
+  inset: 4rem 5vw auto auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  margin: .4rem 0 0;
+  width: 16rem;
+  overflow-wrap: anywhere;
 }
+
+.account-panel:popover-open { display: grid; gap: 1rem; }
+.account-panel summary { cursor: pointer; }
+.account-panel details p { margin-block: .75rem; font-weight: 400; }
+.account-panel a:hover, .account-panel summary:hover { text-decoration: underline; }
+.local-login label { display: grid; gap: .35rem; }
+.local-login small { font-weight: 500; }
+
+.gallery, .dataset-heading { margin-top: clamp(1.5rem, 4vw, 2.5rem); scroll-margin-top: 1.5rem; }
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font: 650 .9rem var(--models-font-sans);
+}
+.section-heading :is(h1, h2) {
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+}
+.section-heading button { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+.gallery .section-heading { margin-bottom: 1.25rem; }
+.gallery .empty-list {
+  padding: 2rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: .8rem;
+}
+
+body:has(.new-artifact[open]) { overflow: hidden; }
+.new-artifact { width: 27rem; padding: clamp(1.25rem, 4vw, 2rem); }
+.new-artifact::backdrop { background: #0e231f80; backdrop-filter: blur(5px); }
+.new-artifact h2 { font-size: 1.45rem; letter-spacing: -.04em; }
+.new-artifact .row { justify-content: flex-end; margin-top: .5rem; }
 
 .library-workspace {
   display: grid;
@@ -198,13 +228,7 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 .empty-list p { margin-top: 0.5rem; }
-.create-link { display: none; }
-.workspace-tools { min-width: 0; scroll-margin-top: 1rem; }
-.workspace-tools details { margin-block: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.workspace-tools summary { font: 650 0.9rem var(--models-font-sans); cursor: pointer; }
-.workspace-tools details p { margin-block: 0.75rem; font-size: 0.9rem; }
 
-/* Home: new-artifact form. */
 .create {
   margin-top: 1rem;
   display: grid;
@@ -244,20 +268,16 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 @media (max-width: 850px) {
-  .masthead nav { flex-wrap: wrap; gap: 0.25rem 1rem; }
-  .masthead nav .create-link { display: inline; color: var(--accent); }
   .library-workspace { grid-template-columns: minmax(0, 1fr); }
-  .contours { right: -12%; mask-image: linear-gradient(to right, transparent 25%, black 65%); }
 }
 
 @media (max-width: 680px) {
-  .masthead nav { order: 1; width: 100%; }
-  .local-login { width: 100%; }
-  .local-login input { width: 0; flex: 1; }
-  .local-login small { text-align: start; }
-  .cover { margin-bottom: 1.5rem; }
-  .cover p { max-width: 100%; }
-  .contours { opacity: 0.32; right: -45%; }
+  .masthead { gap: .5rem; min-height: 3.75rem; }
+  .wordmark { font-size: 0; gap: 0; }
+  .masthead nav { gap: 1rem; margin-left: .5rem; }
+  .masthead > .muted, .masthead > form:not([popover]) { text-align: end; font-size: .75rem; }
+  .library .masthead button, .library .section-heading button { padding: .5rem .65rem; font-size: .8rem; }
+  .section-heading { font-size: .8rem; }
 }
 
 .error {

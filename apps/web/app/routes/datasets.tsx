@@ -1,10 +1,11 @@
+import { LibraryHeader } from "../LibraryHeader";
 import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
 import { Form, Link, useNavigate, useRevalidator } from "react-router";
 import { fileLimit, MiB, storageLimit, type DatasetFile } from "../lib/datasets";
 import { parseTable, type TableInput } from "../lib/table";
 import { getServices, localFrameUrl } from "../server/context";
-import { getCaller } from "../server/session";
+import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/datasets";
 import "./datasets.css";
 
@@ -20,7 +21,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     s.store.datasets.list(mine ? caller.user.id : null, (page - 1) * pageSize, pageSize + 1),
     caller ? s.store.datasets.usage(caller.user.id) : 0,
   ]);
-  return { editor: !!caller && !!localFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page, signedIn: !!caller };
+  return { account: libraryAccount(s.env, caller), editor: !!caller && !!localFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
 }
 
 function size(bytes: number) {
@@ -53,7 +54,8 @@ function FilePreview({ file }: { file: DatasetFile }) {
 }
 
 export default function Datasets({ loaderData }: Route.ComponentProps) {
-  const { items, mine, signedIn, used, page, more } = loaderData;
+  const { items, mine, account, used, page, more } = loaderData;
+  const signedIn = !!account.user;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -97,16 +99,14 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
 
   return <main className="library datasets">
     <title>Datasets · Models</title>
-    <header className="masthead">
-      <Link className="wordmark" to="/">Models</Link>
-      <nav aria-label="Collections">
-        <Link to="/">{signedIn ? "Your artifacts" : "Public artifacts"}</Link>
-        {signedIn && <Link to="/datasets" aria-current={mine ? "page" : undefined}>Your datasets</Link>}
-        <Link to="/datasets?view=public" aria-current={!mine ? "page" : undefined}>Public datasets</Link>
-      </nav>
-    </header>
+    <LibraryHeader {...account} />
     <div className="dataset-heading">
-      <h1>{mine ? "Your datasets" : "Public datasets"}</h1>
+      <div className="section-heading">
+        <h1>{mine ? "Your datasets" : "Public datasets"}</h1>
+        {signedIn && <Link to={mine ? "/datasets?view=public" : "/datasets"}>
+          {mine ? "Public datasets" : "Your datasets"} →
+        </Link>}
+      </div>
       <p className="muted">{mine ? "Files start private. You decide which ones to share."
         : "Explore tables published by the community. Anyone can download these files."}</p>
     </div>

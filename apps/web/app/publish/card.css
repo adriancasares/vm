@@ -5,7 +5,6 @@
   list-style: none;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.library-workspace .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .artifacts li { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .artifact-card {
   position: relative;
@@ -52,6 +51,31 @@
 .card-tools a, .library .card-tools button { position: relative; }
 .card-tools a { text-underline-offset: 3px; }
 .library .card-tools button { font-size: inherit; padding: .35rem .7rem; }
-.card-tools .row { margin-right: auto; text-transform: capitalize; }
+.card-tools .row { gap: .3rem; margin-right: auto; text-transform: capitalize; }
+.card-tools .badge { padding-inline: .35rem; font-size: .75rem; }
 @media (max-width: 980px) { .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .artifacts, .library-workspace .artifacts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .artifacts { grid-template-columns: minmax(0, 1fr); } }
+
+#mine .artifact-card {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  column-gap: .85rem;
+  padding: 1rem 1rem .75rem;
+  border-radius: .85rem;
+}
+#mine .card-image { align-self: center; border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; }
+#mine .card-image svg { max-width: 80%; }
+#mine .card-image svg:not(.state-avatar) { width: 2rem; }
+#mine .card-caption { padding: 0; }
+#mine .card-caption .state-avatar, #mine .artifact-card p { display: none; }
+#mine .card-tools { grid-column: 1 / -1; padding: .75rem 0 0; margin-top: .85rem; }
+@media (max-width: 1140px) {
+  #mine .artifacts { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  #mine .artifact-card { padding: .75rem; grid-template-columns: 5rem minmax(0, 1fr); }
+  #mine .card-tools { margin-top: .65rem; padding-top: .65rem; }
+}
+@media (min-width: 680px) and (max-width: 1140px) {
+  #mine .artifact-card { grid-template-columns: 5rem minmax(0, 1fr) auto; }
+  #mine .card-tools { grid-column: 3; margin: 0; border: 0; padding: 0; }
+}

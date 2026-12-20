@@ -25,8 +25,9 @@ separate domain — never folded in here).
 
 | Route | What |
 |---|---|
-| `/` | Public artifacts for visitors, your own drafts and published artifacts after sign-in |
-| `/?view=public` | Public artifacts, including while signed in |
+| `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
+| `/datasets` | Your files after sign-in, public files for visitors |
+| `/datasets?view=public` | Public files for everyone |
 | `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
 | `/edit/:id` | Local owner-only editor with live preview, draft saves and thumbnail capture |
 | `/explore` | Data explorer (later) |
@@ -59,9 +60,12 @@ the small SVG outlines from `apps/web` with
 
 The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
-not change the public order. The account view sorts by last update. Both
-views use `?page=2` for the next 20 items. Creating a public artifact
-still requires a separate publish before it appears publicly.
+not change the public order. **All artifacts** shows 20 items per page
+(`?page=2`). **Your artifacts** shows your three most recently updated
+items above the public gallery. Page through older work independently
+with `?mine=2`. Your own public releases can appear in both sections.
+
+Open your account menu to access **Markets**, create an API key or sign out.
 
 ## Publishing
 
@@ -107,7 +111,7 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 - Session cookie lives on `models.app` only. The sandbox domain never sees cookies.
 - Cookie cache (`jwe`) means most requests verify without D1; revocation lag ≤ cache max age.
 - Agents: API keys (Better Auth `apiKey` plugin) as `Authorization: Bearer`.
-- Dev: if Google credentials are absent, enter a **Local user ID** on
+- Dev: if Google credentials are absent, choose **Sign in** and enter a **Local user ID** on
   `http://localhost:2700`. Each ID creates or reopens a local test account.
   Use `dev` for the original account or separate browser profiles with IDs like
   `alice` and `bob` to test sharing. IDs are case-insensitive and accept 1–32
@@ -125,8 +129,9 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 ## Local editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
-Open http://localhost:2700 and sign in. Choose **State swing**, **Boundary
-atlas**, the starter component, a blank file or your own pasted code.
+Open http://localhost:2700 and sign in. Choose **New artifact** to enter
+a title, set visibility and pick a starter. Options include **State swing**,
+**Boundary atlas**, a blank file and your own pasted code.
 **Create** opens the editor. **Edit code** reopens the latest draft from
 the dashboard or viewer. Only the owner can load the editor.
 

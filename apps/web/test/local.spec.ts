@@ -2,12 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function signIn(page: Page, userId: string) {
   await page.goto("/");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Local user ID").fill(userId);
   await page.getByRole("button", { name: "Sign in locally" }).click();
   await expect(page.getByText(userId.toLowerCase(), { exact: true })).toBeVisible();
 }
 
-async function create(page: Page, starter = "hello", source?: string) {
+async function create(page: Page, starter = "hello", source?: string, visibility = "private") {
+  await page.getByRole("button", { name: "New artifact" }).click();
+  await page.getByLabel("Visibility").selectOption(visibility);
   await page.getByLabel("Start from").selectOption(starter);
   await page.getByLabel("Title").fill("Browser test");
   if (source) await page.locator('textarea[name="source"]').fill(source);
@@ -54,8 +57,7 @@ test("the saved swingometer loads synthetic data and responds to host controls",
 
 test("unlisted viewers see only the published revision", async ({ page, browser }) => {
   await signIn(page, "preview_publisher");
-  await page.getByLabel("Visibility").selectOption("unlisted");
-  const editor = await create(page);
+  const editor = await create(page, "hello", undefined, "unlisted");
   const url = editor.replace("/edit/", "/m/");
   await page.goto(url);
   const api = "/api/v1/artifacts/" + url.split("/").pop();
@@ -150,7 +152,42 @@ test("a failed save leaves the current code available to retry", async ({ page }
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("the public index excludes drafts and links, and sign-in opens only my collection", async ({ page, browser, baseURL }) => {
+test("main navigation and creation fit on a phone and reset after cancellation", async ({ page }) => {
+  const name = "mobile_" + Date.now();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, name);
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets"]);
+  await main.getByText("Datasets").click();
+  await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Public datasets" }).click();
+  await expect(page.getByRole("heading", { name: "Public datasets", exact: true })).toBeVisible();
+  await main.getByText("Artifacts").click();
+  await expect(main.getByText("Artifacts")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("Title")).toHaveCount(0);
+  const open = page.getByRole("button", { name: "New artifact" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "New artifact" });
+  await dialog.getByLabel("Title").fill("Discard me");
+  await dialog.getByLabel("Start from").selectOption("custom");
+  expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(dialog.getByLabel("Title")).toHaveValue("");
+  await expect(dialog.getByLabel("Visibility")).toHaveValue("private");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name }).click();
+  await page.getByRole("link", { name: "Markets" }).click();
+  await expect(page.getByRole("heading", { name: "Market prices" })).toBeVisible();
+  await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New artifact" })).toHaveCount(0);
+});
+
+test("personal and public artifacts share a page without exposing drafts or unlisted models", async ({ page, browser, baseURL }) => {
   const suffix = Date.now();
   await signIn(page, "gallery_" + suffix);
   const titles = ["Published", "Private", "Unlisted", "Unpublished"].map(name => name + " " + suffix);
@@ -165,14 +202,24 @@ test("the public index excludes drafts and links, and sign-in opens only my coll
     if (i !== 3) expect((await page.request.post(`/api/v1/artifacts/${id}/publish`, { data: {} })).ok()).toBe(true);
   }
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Your artifacts" })).toBeVisible();
-  for (const title of titles) await expect(page.getByText(title, { exact: true })).toBeVisible();
+  const mine = page.getByRole("region", { name: "Your artifacts" });
+  const all = page.getByRole("region", { name: "All artifacts" });
+  await expect(mine.getByRole("article")).toHaveCount(3);
+  await expect(all.getByRole("link", { name: titles[0] })).toBeVisible();
+  for (const title of titles.slice(1)) await expect(all.getByText(title)).toHaveCount(0);
+  const cardTitles = mine.getByRole("article").getByRole("heading");
+  const first = await cardTitles.allTextContents();
+  await mine.getByRole("link", { name: /Next/ }).click();
+  await expect(mine.getByRole("article")).toHaveCount(1);
+  expect(first.concat(await cardTitles.allTextContents()).sort()).toEqual([...titles].sort());
+  await expect(all.getByRole("link", { name: titles[0] })).toBeVisible();
 
   const visitor = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
   try {
     const response = await visitor.goto("/");
     const html = await response!.text();
-    await expect(visitor.getByRole("heading", { name: "Public artifacts" })).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "All artifacts" })).toBeVisible();
+    await expect(visitor.getByRole("region", { name: "Your artifacts" })).toHaveCount(0);
     await expect(visitor.getByRole("link", { name: titles[0] })).toHaveAttribute("href", "/m/" + ids[0]);
     for (const value of [...titles.slice(1), ...ids.slice(1)]) expect(html).not.toContain(value);
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
@@ -182,9 +229,8 @@ test("the public index excludes drafts and links, and sign-in opens only my coll
 
   await page.context().clearCookies();
   await signIn(page, "reader_" + suffix);
-  await expect(page.getByText(titles[0])).toHaveCount(0);
-  await page.getByRole("link", { name: "Public artifacts" }).click();
-  await expect(page.getByText(titles[0])).toBeVisible();
+  await expect(mine.getByRole("article")).toHaveCount(0);
+  await expect(all.getByText(titles[0])).toBeVisible();
   for (const title of titles.slice(1)) await expect(page.getByText(title)).toHaveCount(0);
 });
 
@@ -295,10 +341,11 @@ test("upload a cover from the dashboard, cancel, and retry a failed publication"
   await signIn(page, "cover_" + Date.now());
   await create(page);
   await page.goto("/");
-  const open = page.getByRole("article").getByRole("button", { name: "Publish" });
+  const card = page.getByRole("region", { name: "Your artifacts" }).getByRole("article");
+  const open = card.getByRole("button", { name: "Publish" });
   const panel = page.getByRole("dialog");
   const upload = panel.getByLabel("Thumbnail file");
-  const image = { name: "cover.png", mimeType: "image/png", buffer: await page.locator(".cover").screenshot() };
+  const image = { name: "cover.png", mimeType: "image/png", buffer: await card.screenshot() };
   await open.click();
   await panel.getByLabel("Name", { exact: true }).fill("Cancelled");
   await upload.setInputFiles(image);
@@ -318,7 +365,7 @@ test("upload a cover from the dashboard, cancel, and retry a failed publication"
   await expect(panel.getByLabel("Zoom")).toHaveValue("1.01");
   await publish.click();
   await panel.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", /\/thumbnail\//);
+  await expect(card.locator("img")).toHaveAttribute("src", /\/thumbnail\//);
 });
 
 test("lite saved artifacts render and focus without loading WebGL", async ({ page }) => {

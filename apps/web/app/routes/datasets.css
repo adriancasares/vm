@@ -1,5 +1,5 @@
-.datasets .dataset-heading { margin: 1.5rem 0 2rem; }
-.datasets .dataset-heading h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.045em; }
+.datasets .dataset-heading { margin-bottom: 1.5rem; }
+.datasets .dataset-heading p { margin-top: .5rem; }
 .datasets .error { margin-bottom: 1rem; }
 .datasets h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
 .datasets article { padding: 1.25rem 0; border-top: 1px solid var(--line); }

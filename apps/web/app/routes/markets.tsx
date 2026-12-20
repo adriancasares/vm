@@ -1,9 +1,10 @@
+import { LibraryHeader } from "../LibraryHeader";
 import { useEffect, useState } from "react";
-import { Link, redirect } from "react-router";
+import { redirect } from "react-router";
 import { enabledMarkets, type QuoteResult } from "../server/api/quotes";
 import { getServices } from "../server/context";
 import type { Provider, Quote } from "../server/markets";
-import { getCaller } from "../server/session";
+import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/markets";
 import "./markets.css";
 
@@ -12,7 +13,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
   if (caller?.via !== "cookie") throw redirect("/");
-  return { enabled: enabledMarkets(s.env) };
+  return { account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env) };
 }
 
 const providers = { kalshi: "Kalshi", polymarket: "Polymarket" };
@@ -93,19 +94,13 @@ function Watch({ selection, auto }: { selection: Selection; auto: boolean }) {
   return <section aria-busy={busy}>{results ? <Prices quotes={results} /> : <p role="status">Checking prices…</p>}</section>;
 }
 
-export default function Markets({ loaderData: { enabled } }: Route.ComponentProps) {
+export default function Markets({ loaderData: { enabled, account } }: Route.ComponentProps) {
   const [selection, setSelection] = useState<Selection>();
   const [auto, setAuto] = useState(false);
   const [error, setError] = useState("");
   return <main className="library markets">
     <title>Markets · Models</title>
-    <header className="masthead">
-      <Link className="wordmark" to="/">Models</Link>
-      <nav aria-label="Collections">
-        <Link to="/">Your artifacts</Link><Link to="/datasets">Datasets</Link>
-        <Link to="/markets" aria-current="page">Markets</Link>
-      </nav>
-    </header>
+    <LibraryHeader {...account} />
     <h1>Market prices</h1>
     <p className="muted">Compare the same outcome across exchanges. Check the question, deadline and settlement rules on both.</p>
     {enabled.length > 0 && <form className="create" onSubmit={event => {

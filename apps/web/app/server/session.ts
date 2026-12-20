@@ -1,4 +1,4 @@
-import { type AuthEnv, type AuthUser, bearerToken, getUser } from "./auth";
+import { type AuthEnv, type AuthUser, bearerToken, getUser, hasGoogle, isDevSignInEnabled } from "./auth";
 import { forbidden, unauthorized } from "./http";
 import type { Services } from "./services";
 
@@ -6,6 +6,16 @@ export interface Caller {
   user: AuthUser;
   /** How the request authenticated. Bearer requests carry no ambient credentials. */
   via: "bearer" | "cookie";
+}
+
+/** Only send the display name and available sign-in options to the library header. */
+export function libraryAccount(env: AuthEnv, caller: Caller | null) {
+  const local = isDevSignInEnabled(env);
+  return {
+    user: caller ? { name: local ? caller.user.email.split("@")[0] : caller.user.name } : null,
+    google: !caller && hasGoogle(env),
+    devSignIn: !caller && local,
+  };
 }
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
