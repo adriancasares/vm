@@ -1,3 +1,4 @@
+import { marketQuotes } from "../app/server/api/quotes";
 import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
 import { fileLimit, storageLimit } from "../app/lib/datasets";
 import type { Kysely } from "kysely";
@@ -86,6 +87,29 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
 
   const upload = (name: string, body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string>) =>
     uploadDataset(new Request(ORIGIN + "/api/v1/datasets?name=" + name, { method: "POST", headers, body }), s);
+
+  it("restricts quotes to signed-in viewers and enabled sources before requesting any data", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ asset_id: "14", asks: [], bids: [] }));
+    const quotes = (body: unknown, headers: Record<string,string> = { cookie, origin: ORIGIN }, allow = "polymarket") =>
+      marketQuotes(req("POST", "/api/v1/markets", { body, headers }), {
+        ...s, env: { ...env, MARKET_DATA_PROVIDERS: allow },
+      }, fetcher);
+    const body = { polymarket: "14" };
+    expect((await quotes(body, {})).status).toBe(401);
+    expect((await quotes(body, bearer)).status).toBe(403);
+    expect((await quotes(body, { cookie, origin: "null" })).status).toBe(403);
+    expect((await quotes(body, undefined, "")).status).toBe(403);
+    expect((await quotes({ ...body, kalshi: "EXAMPLE" })).status).toBe(403);
+    expect((await quotes({ polymarket: "https://example.test" })).status).toBe(400);
+    expect((await quotes({ url: "https://example.test" })).status).toBe(400);
+    expect(fetcher).not.toHaveBeenCalled();
+    const response = await quotes(body);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(await response.json()).toMatchObject([{ provider: "polymarket", id: "14", unavailable: false, bid: null, ask: null }]);
+    fetcher.mockRejectedValueOnce(new Error("provider not available"));
+    const error = await quotes(body);
+    expect(await error.json()).toMatchObject([{ provider: "polymarket", unavailable: true }]);
+  });
 
   it("keeps uploads private until published, enforces ownership, and frees storage", async () => {
     const text = "id,city\n01,Montréal";

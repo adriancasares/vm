@@ -262,3 +262,26 @@ null. The host grants each local preview one read of the chosen file for
 30 seconds. The sandbox fetches it directly without cookies. Public reads
 ignore account credentials. No file bytes travel over the preview port.
 The static playground has neither file helper nor access to these routes.
+
+## Private market comparison
+
+After signing in, open **Markets** at `/markets`. The included prices are
+simulated. The page is read-only and does not store prices, access accounts
+on either exchange, publish quotes or pass them to artifact code.
+
+Only enable providers for uses covered by your permissions. See the
+[provider notes](app/server/markets/README.md). To enable an authorized
+source, set `MARKET_DATA_PROVIDERS` in the host's local `.dev.vars` or Worker
+environment to a comma-separated selection of `kalshi` and `polymarket`.
+An unset or empty value disables external requests. This is a host-wide
+setting for signed-in users. Keep it empty on shared installations unless
+the provider allows that use.
+
+Enter a Kalshi binary market ticker and/or the decimal token ID of a
+Polymarket outcome. Check the contract terms yourself before comparing.
+**Check prices** requests a snapshot. Optional one-minute polling uses
+the last submitted IDs and skips hidden tabs. **Clear** stops it. The
+timestamp records when Models checked, not when the last trade happened.
+The page shows missing sides and provider errors separately. The endpoint
+requires a browser session and only calls the hardcoded quote APIs. The
+UI polling interval is not a server-side rate limit.

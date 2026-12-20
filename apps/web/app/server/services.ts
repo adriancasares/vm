@@ -6,6 +6,7 @@ import { createStore, type Store } from "./store/store";
 /** The slice of the Worker env the server code reads (Workers' `Env` satisfies it). */
 export interface ServiceEnv extends AuthEnv {
   USERCONTENT_ORIGIN: string;
+  MARKET_DATA_PROVIDERS?: string;
 }
 
 /**
