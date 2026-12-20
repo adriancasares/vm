@@ -75,7 +75,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
       const a = await store.createArtifact({ ...base, title, visibility, ownerId: title });
       const r = await store.saveRevision(a.id, title, { "main.ts": "v1" });
       if (publish) await store.publish(a.id, r.hash);
-      return { id: a.id, title, author: null, revisionAt: r.createdAt };
+      return { id: a.id, title, author: null, revisionAt: r.createdAt, starred: false };
     }
     await make("private", "private");
     await make("link", "unlisted");
@@ -108,8 +108,8 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     await store.publish(shared.id, revision.hash);
     expect(await store.setStarred("stars", shared.id, true)).toBe(true);
     await store.setStarred("stars", draft.id, true);
-    expect(await store.starredIds("stars", [shared.id])).toEqual([shared.id]);
-    expect(await store.starredIds("reader", [shared.id])).toEqual([]);
+    expect((await store.listPublicArtifacts({ viewerId: "stars" })).find(a => a.id === shared.id)?.starred).toBe(true);
+    expect((await store.listPublicArtifacts({ viewerId: "reader" })).every(a => !a.starred)).toBe(true);
     expect(await store.listStarredArtifacts("reader")).toEqual([]);
     const saved = await store.listStarredArtifacts("stars");
     expect(saved.map(item => item.id)).toEqual([shared.id, draft.id]);
@@ -126,6 +126,31 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     await store.setStarred("stars", draft.id, false);
     await store.setStarred("stars", draft.id, false);
     expect(await store.listStarredArtifacts("stars")).toEqual([]);
+  });
+
+  it("puts stars first before paging, keeping each group's date order", async () => {
+    const owner = "star-sort";
+    async function release() {
+      await sleep(3);
+      const item = await store.createArtifact({ ...base, ownerId: owner, visibility: "public" });
+      const revision = await store.saveRevision(item.id, owner, { "main.ts": "v1" });
+      await store.publish(item.id, revision.hash);
+      return item.id;
+    }
+    const oldest = await release();
+    const middle = await release();
+    const latest = await release();
+    await store.setStarred(owner, middle, true);
+    await store.setStarred(owner, oldest, true);
+    const ids = (cards: { id: string }[]) => cards.map(item => item.id);
+    expect(ids(await store.listArtifactsByOwner(owner))).toEqual([middle, oldest, latest]);
+    expect(ids(await store.listPublicArtifacts({ viewerId: owner, limit: 2 }))).toEqual([middle, oldest]);
+    expect(ids(await store.listPublicArtifacts({ viewerId: owner, limit: 1, offset: 2 }))).toEqual([latest]);
+    expect(ids(await store.listPublicArtifacts({ limit: 3 }))).toEqual([latest, middle, oldest]);
+    expect(ids(await store.listPublicArtifacts({ viewerId: "other", limit: 1 }))).toEqual([latest]);
+    await store.setStarred(owner, middle, false);
+    expect(ids(await store.listArtifactsByOwner(owner, { limit: 1 }))).toEqual([oldest]);
+    expect(ids(await store.listPublicArtifacts({ viewerId: owner, limit: 2 }))).toEqual([oldest, latest]);
   });
 
   it("hashes deterministically, independent of key order", async () => {

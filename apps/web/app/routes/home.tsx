@@ -47,28 +47,24 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
       : s.store.listPublicArtifacts({ ...all.options, viewerId: caller?.user.id }),
   ]);
 
-  const starredIds = caller ? await s.store.starredIds(caller.user.id,
-    [...(owned ?? []), ...gallery].map(item => item.id)) : [];
-
   return {
     starredOnly,
-    starredIds,
     account: libraryAccount(s.env, caller),
     editor: !!caller && !!localFrameUrl(s),
     mine: owned && {
       page: mine.page,
       more: owned.length > mine.size,
       items: owned.slice(0, mine.size).map(
-        ({ id, title, visibility, publishedHash, draftHash, updatedAt, presentation }) => ({
-          id, title, presentation, date: updatedAt, author: null, settings: { visibility, draftHash, publishedHash },
+        ({ id, title, visibility, publishedHash, draftHash, updatedAt, presentation, starred }) => ({
+          id, title, presentation, starred, date: updatedAt, author: null, settings: { visibility, draftHash, publishedHash },
         }),
       ),
     },
     all: {
       page: all.page,
       more: gallery.length > all.size,
-      items: gallery.slice(0, all.size).map(({ id, title, revisionAt, presentation, author, ownerSettings }) => ({
-        id, title, presentation, author, date: revisionAt, settings: ownerSettings,
+      items: gallery.slice(0, all.size).map(({ id, title, revisionAt, presentation, author, ownerSettings, starred }) => ({
+        id, title, presentation, author, starred, date: revisionAt, settings: ownerSettings,
       })),
     },
   };
@@ -250,7 +246,7 @@ function Gallery({ collection, library, onPublish }: {
   onPublish: (artifact: Publication) => void;
 }) {
   const [creating, setCreating] = useState(false);
-  const { editor, mine, all, starredOnly, starredIds } = library;
+  const { editor, mine, all, starredOnly } = library;
   const list = library[collection];
   if (!list) return null;
   const { items, page, more } = list;
@@ -285,12 +281,12 @@ function Gallery({ collection, library, onPublish }: {
       {creating && <NewArtifact editor={editor} onClose={() => setCreating(false)} />}
       {items.length ? (
         <ul className="artifacts">
-          {items.map(({ id, title, presentation, date, author, settings }) => (
+          {items.map(({ id, title, presentation, date, author, settings, starred }) => (
             <li key={id}>
               <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
                 image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}
                 publication={settings}
-                star={mine && <StarButton id={id} title={title} saved={starredIds.includes(id)} />}>
+                star={mine && <StarButton id={id} title={title} saved={starred} />}>
                 {settings && editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m15 5 4 4M4 16l-1 5 5-1L21 7l-4-4Z" />

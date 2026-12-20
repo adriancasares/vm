@@ -318,14 +318,18 @@ test("stars sync between galleries, stay private and follow publication access",
   const all = page.getByRole("region", { name: "All artifacts" });
   const saved = page.getByRole("region", { name: "Starred artifacts" });
   const button = { name: "Star " + shared, exact: true };
+  const first = mine.getByRole("article").first().getByRole("heading");
+  await expect(first).toHaveText(draft);
   await all.getByRole("button", button).click();
   await expect(mine.getByRole("button", button)).toHaveAttribute("aria-pressed", "true");
   await expect(mine.getByRole("button", button)).toBeEnabled();
+  await expect(first).toHaveText(shared);
   const starDraft = mine.getByRole("button", { name: "Star " + draft });
   await starDraft.click();
   await expect(starDraft).toHaveAttribute("aria-pressed", "true");
   await expect(starDraft).toBeEnabled();
   await page.reload();
+  await expect(first).toHaveText(draft);
   await expect(starDraft).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Starred" }).click();
   await expect(saved.getByRole("article")).toHaveCount(2);

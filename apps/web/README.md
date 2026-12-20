@@ -62,8 +62,9 @@ the small SVG outlines from `apps/web` with
 The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. **All artifacts** shows 20 items per page
-(`?page=2`). **Your artifacts** shows your four most recently updated
-items above the public gallery. Page through older work independently
+(`?page=2`). **Your artifacts** shows four items above the public gallery.
+Both galleries put your stars first before pagination. Within each group,
+your own cards sort by last update and public cards by publication date. Page through older work independently
 with `?mine=2`. Your own public releases can appear in both sections.
 
 Cards reserve two lines for the description, including in the publication

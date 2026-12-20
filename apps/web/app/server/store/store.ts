@@ -24,6 +24,7 @@ export type PublishChanges = Partial<Pick<ArtifactMeta, "title" | "visibility" |
 interface Page { limit?: number; offset?: number }
 
 interface GalleryArtifact {
+  starred: boolean;
   id: string;
   title: string;
   revisionAt: number;
@@ -36,13 +37,12 @@ export interface Store {
   datasets: ReturnType<typeof datasetStore>;
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
-  /** Only published revisions of public artifacts, newest revision first. */
+  /** Public releases ordered by the viewer’s stars, then publication date. */
   listPublicArtifacts(opts?: Page & { viewerId?: string }): Promise<GalleryArtifact[]>;
   listStarredArtifacts(userId: string, opts?: Page): Promise<GalleryArtifact[]>;
-  starredIds(userId: string, ids: string[]): Promise<string[]>;
   setStarred(userId: string, id: string, starred: boolean): Promise<boolean>;
-  /** Most recently updated first. */
-  listArtifactsByOwner(ownerId: string, opts?: Page): Promise<ArtifactMeta[]>;
+  /** Starred first, then most recently updated. */
+  listArtifactsByOwner(ownerId: string, opts?: Page): Promise<(ArtifactMeta & { starred: boolean })[]>;
   saveRevision(
     artifactId: string,
     authorId: string,
@@ -148,22 +148,26 @@ export function createStore(db: Kysely<Database>): Store {
         .onRef("revision.artifact_id", "=", "artifact.id")
         .onRef("revision.hash", "=", "artifact.published_hash"))
       .leftJoin("user", "user.id", "artifact.owner_id")
-      .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author",
+      .leftJoin("artifact_star", join => join.onRef("artifact_star.artifact_id", "=", "artifact.id")
+        .on("artifact_star.user_id", "=", viewerId ?? ""))
+      .select(["artifact_star.created_at as starred_at", "artifact.id", "artifact.title", "artifact.presentation",
+        "revision.created_at", "user.name as author",
         "artifact.owner_id", "artifact.visibility", "artifact.draft_hash", "artifact.published_hash", "artifact.updated_at"]);
 
     // A star never grants access. Check current visibility before paging, even for old stars.
     const query = starred && viewerId
-      ? cards.innerJoin("artifact_star", "artifact_star.artifact_id", "artifact.id")
-          .where("artifact_star.user_id", "=", viewerId)
+      ? cards.where("artifact_star.user_id", "is not", null)
           .where(eb => eb.or([eb("artifact.owner_id", "=", viewerId),
             eb.and([eb("artifact.visibility", "=", "public"), eb("revision.hash", "is not", null)])]))
           .orderBy("artifact_star.created_at", "desc")
       : cards.where("artifact.visibility", "=", "public").where("revision.hash", "is not", null)
+          .orderBy(eb => eb("artifact_star.user_id", "is not", null), "desc")
           .orderBy("revision.created_at", "desc");
     const rows = await query.orderBy("artifact.id", "asc")
       .limit(opts?.limit ?? 100).offset(opts?.offset ?? 0).execute();
     return rows.map(row => ({
       id: row.id, title: row.title, author: row.author, ...card(row.presentation),
+      starred: row.starred_at !== null,
       revisionAt: toMs(row.created_at ?? row.updated_at),
       ...(row.owner_id === viewerId && {
         ownerSettings: { visibility: row.visibility, draftHash: row.draft_hash, publishedHash: row.published_hash },
@@ -208,13 +212,6 @@ export function createStore(db: Kysely<Database>): Store {
       return gallery(opts, userId, true);
     },
 
-    async starredIds(userId, ids) {
-      if (!ids.length) return [];
-      const rows = await db.selectFrom("artifact_star").select("artifact_id")
-        .where("user_id", "=", userId).where("artifact_id", "in", ids).execute();
-      return rows.map(row => row.artifact_id);
-    },
-
     async setStarred(userId, id, starred) {
       if (!starred) {
         await db.deleteFrom("artifact_star").where("user_id", "=", userId).where("artifact_id", "=", id).execute();
@@ -230,13 +227,17 @@ export function createStore(db: Kysely<Database>): Store {
 
     async listArtifactsByOwner(ownerId, opts) {
       const rows = await selectArtifacts()
+        .leftJoin("artifact_star", join => join.onRef("artifact_star.artifact_id", "=", "artifact.id")
+          .onRef("artifact_star.user_id", "=", "artifact.owner_id"))
+        .select("artifact_star.created_at as starred_at")
         .where("artifact.owner_id", "=", ownerId)
+        .orderBy(eb => eb("artifact_star.user_id", "is not", null), "desc")
         .orderBy("artifact.updated_at", "desc")
         .orderBy("artifact.id", "asc")
         .limit(opts?.limit ?? 100)
         .offset(opts?.offset ?? 0)
         .execute();
-      return rows.map(toArtifact);
+      return rows.map(row => ({ ...toArtifact(row), starred: row.starred_at !== null }));
     },
 
     /**
