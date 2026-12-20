@@ -67,7 +67,7 @@ test("an open editor keeps unsaved text when an agent advances the draft", async
   expect((await remote.json()).files).toEqual(files("Agent"));
 });
 
-test("one pasted prompt lets a signed-out chat propose an edit for review", async ({ page, browser, baseURL }) => {
+test("copied instructions let a signed-out chat load one snapshot and propose an edit", async ({ page, browser, baseURL }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.request.post("/api/dev/sign-in", { data: { userId: "prompt_" + Date.now() } });
   const initial = "export default () => <h1>Start</h1>";
@@ -79,12 +79,13 @@ test("one pasted prompt lets a signed-out chat propose an edit for review", asyn
   await editor.press("ControlOrMeta+a");
   await page.keyboard.insertText(initial.replace("Start", "Unsaved"));
   await page.getByRole("button", { name: "Ask chat" }).click();
-  await page.getByLabel("What should change?").fill("Make this a forecast");
-  await page.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(page.getByLabel("What should change?")).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy instructions" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect(prompt).toContain("Make this a forecast");
-  expect(prompt).toContain("Unsaved");
+  expect(prompt).toContain("what we've discussed");
+  expect(prompt).not.toContain("Unsaved");
+  expect(prompt).not.toContain(id);
   expect(prompt).not.toContain("mdl_agent_");
   const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
   const suggestion = initial.replace("Start", "Forecast");
@@ -92,6 +93,15 @@ test("one pasted prompt lets a signed-out chat propose an edit for review", asyn
   try {
     await chat.goto(baseURL + "/reply");
     await chat.getByLabel("Reply code").fill(code);
+    await chat.getByRole("button", { name: "Load file" }).click();
+    await expect(chat.getByLabel("Proposed file")).toHaveValue(initial.replace("Start", "Unsaved"));
+    await expect(chat.getByLabel("Reply code")).toHaveCount(0);
+    const replay = await chat.request.post(baseURL + "/api/v1/chat", { headers: { "X-Reply-Code": code } });
+    expect(replay.status()).toBe(404);
+    await page.bringToFront();
+    await expect(page.getByText(/File loaded/)).toBeVisible();
+    await expect(page.getByLabel("Chat instructions")).toHaveCount(0);
+    await chat.bringToFront();
     await chat.getByLabel("Proposed file").fill(suggestion);
     await chat.getByRole("button", { name: "Send suggestion" }).click();
     await expect(chat.getByText(/Suggestion sent/)).toBeVisible();
@@ -110,12 +120,14 @@ test("one pasted prompt lets a signed-out chat propose an edit for review", asyn
 test("blank files can start from a text-only chat without a connection", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "offline_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.route("**/api/v1/chat", route => route.abort());
   await page.goto("/edit/" + id);
   await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByRole("button", { name: "Copy instructions" }).click();
   await expect(page.getByText(/Direct replies unavailable/)).toBeVisible();
-  await page.getByText("Review prompt").click();
-  const prompt = await page.getByLabel("Chat prompt").inputValue();
+  await expect(page.getByText(/Copy the selected instructions/)).toBeVisible();
+  const prompt = await page.getByLabel("Chat instructions").inputValue();
   expect(prompt).toContain("Create my Models file");
   expect(prompt).not.toContain("X-Reply-Code");
   const source = "export default () => <h1>New forecast</h1>";
@@ -126,4 +138,30 @@ test("blank files can start from a text-only chat without a connection", async (
   await expect(page.getByText("Draft saved")).toBeVisible();
   await page.reload();
   await expect(page.locator(".cm-content")).toHaveText(source);
+});
+
+test("opening the dialog shares nothing and closing it cancels an unused code", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.request.post("/api/dev/sign-in", { data: { userId: "cancel_" + Date.now() } });
+  const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
+  const path = "/api/v1/chat";
+  let opens = 0;
+  page.on("request", request => {
+    if (request.url().endsWith(path) && request.method() === "POST") opens++;
+  });
+  await page.goto("/edit/" + id);
+  await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByText("Review instructions").click();
+  await expect(page.getByLabel("Chat instructions")).toHaveValue(/\[one-time code\]/);
+  expect(opens).toBe(0);
+  await page.getByRole("button", { name: "Copy instructions" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(opens).toBe(1);
+  const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
+  const closed = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === "DELETE");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  expect((await closed).status()).toBe(204);
+  const replay = await page.request.post(path, { headers: { "X-Reply-Code": code } });
+  expect(replay.status()).toBe(404);
 });
