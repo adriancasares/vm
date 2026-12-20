@@ -1,8 +1,10 @@
 import { typography } from "@models/ui";
-import { data, Form, Link, redirect } from "react-router";
+import { useState } from "react";
+import { data, Form, Link, redirect, useRevalidator } from "react-router";
 import { localIdPattern } from "../lib/local-user";
-import { ArtifactCard } from "../publish/ArtifactCard";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
+import { ArtifactCard } from "../publish/ArtifactCard";
+import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
 import { createApiKeyFor } from "../server/api/keys";
 import { hasGoogle, isDevSignInEnabled } from "../server/auth";
@@ -259,11 +261,18 @@ function Contours() {
 
 export default function Home({ loaderData, actionData }: Route.ComponentProps) {
   const { artifacts, mine, page, hasMore } = loaderData;
+  const [panel, setPanel] = useState<Publication>();
+  const { revalidate } = useRevalidator();
   const pageLink = (n: number) => `/?${mine ? "" : "view=public&"}page=${n}`;
 
   return (
     <main className="library">
       <Masthead {...loaderData} />
+      {panel && loaderData.user && <PublishDialog artifact={panel} author={loaderData.user.name}
+        editor={loaderData.editor} onClose={updated => {
+          setPanel(undefined);
+          if (updated) void revalidate();
+        }} />}
       <div className="cover">
         <Contours />
         <h1 style={typography.display}>{mine ? "Your artifacts" : "Public artifacts"}</h1>
@@ -286,6 +295,10 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
                         <span className="badge">{settings.visibility}</span>
                       </div>
                       {loaderData.editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>Edit code</Link>}
+                      {(settings.draftHash || settings.publishedHash) &&
+                        <button type="button" onClick={() => setPanel({ id, title, presentation, ...settings })}>
+                          {settings.publishedHash ? "Settings" : "Publish"}
+                        </button>}
                     </div>}
                   </ArtifactCard>
                 </li>

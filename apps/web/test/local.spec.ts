@@ -187,3 +187,127 @@ test("the public index excludes drafts and links, and sign-in opens only my coll
   await expect(page.getByText(titles[0])).toBeVisible();
   for (const title of titles.slice(1)) await expect(page.getByText(title)).toHaveCount(0);
 });
+
+test("publish a captured map and avatar, then change its card without releasing new code", async ({ page, browser, baseURL }) => {
+  const suffix = Date.now();
+  const user = "publish_" + suffix;
+  const title = "State swing " + suffix;
+  await signIn(page, user);
+  const editor = await create(page, "swing");
+  const reader = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    const preview = page.frameLocator("iframe");
+    await expect(preview.getByText("23 Democratic")).toBeVisible();
+    await expect(preview.locator("canvas")).toBeVisible();
+    const panel = page.getByRole("dialog");
+    const button = (name: string) => panel.getByRole("button", { name, exact: true });
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await panel.getByLabel("Name", { exact: true }).fill(title);
+    await panel.getByLabel("Description").fill("A synthetic test map.");
+    await panel.getByLabel("Visibility").selectOption("public");
+    await panel.getByLabel("State", { exact: true }).selectOption("WA");
+    await button("iris").click();
+    await button("Cool").click();
+    await button("Capture thumbnail").click();
+    await expect(button("Retake")).toBeVisible();
+    await panel.getByLabel("Zoom").press("ArrowRight");
+    await button("Publish").click();
+    await expect(button("Copy link")).toBeVisible();
+    await button("Done").click();
+
+    await reader.goto("/");
+    const card = reader.getByRole("article").filter({ hasText: title });
+    await expect(card.getByText(user)).toBeVisible();
+    await expect(card.getByText("A synthetic test map.")).toBeVisible();
+    await expect(card.getByRole("img", { name: "WA · Cool · iris" })).toBeVisible();
+    const image = card.locator("img");
+    const src = await image.evaluate((node: HTMLImageElement) => node.src);
+    // A DOM-only screenshot can look successful while missing the WebGL layer.
+    const pixels = await image.evaluate(async (node: HTMLImageElement) => {
+      await node.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 450;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(node, 0, 0);
+      const { data } = ctx.getImageData(0, 0, 800, 450);
+      let red = 0, blue = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] - data[i + 2] > 60) red++;
+        if (data[i + 2] - data[i] > 60) blue++;
+      }
+      return { red, blue };
+    });
+    expect(pixels.red).toBeGreaterThan(5000);
+    expect(pixels.blue).toBeGreaterThan(5000);
+    await card.getByRole("link", { name: title }).click();
+    await expect(reader.locator('meta[property="og:image"]')).toHaveAttribute("content", src);
+    await expect(reader.locator('meta[name="description"]')).toHaveAttribute("content", "A synthetic test map.");
+
+    await replaceCode(page, "export default () => <h1>Unpublished changes</h1>");
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved")).toBeVisible();
+    const api = "/api/v1/artifacts/" + editor.split("/").pop();
+    const { artifact: before } = await (await page.request.get(api)).json();
+    await page.goto("/");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(panel.getByLabel("Version")).toHaveValue(before.publishedHash);
+    await expect(button("Cool")).toHaveAttribute("aria-pressed", "true");
+    expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    await panel.getByLabel("Visibility").selectOption("private");
+    await panel.getByLabel("State avatar").uncheck();
+    await button("Remove").click();
+    await button("Update publication").click();
+    await expect(button("Done")).toBeVisible();
+    await expect(button("Copy link")).toHaveCount(0);
+    await button("Done").click();
+    await expect(page.getByText("New draft")).toBeVisible();
+    expect((await reader.request.get(src)).status()).toBe(404);
+    const { artifact: after } = await (await page.request.get(api)).json();
+    expect(after.publishedHash).toBe(before.publishedHash);
+    expect(after.draftHash).not.toBe(after.publishedHash);
+    expect(after.presentation).toEqual({ description: "A synthetic test map." });
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await panel.getByLabel("Version").selectOption(after.draftHash);
+    await button("Publish").click();
+    await button("Done").click();
+    await expect(page.getByText("New draft")).toHaveCount(0);
+    const { artifact } = await (await page.request.get(api)).json();
+    expect(artifact.publishedHash).toBe(after.draftHash);
+  } finally {
+    await reader.close();
+  }
+});
+
+test("upload a cover from the dashboard, cancel, and retry a failed publication", async ({ page }) => {
+  await signIn(page, "cover_" + Date.now());
+  await create(page);
+  await page.goto("/");
+  const open = page.getByRole("article").getByRole("button", { name: "Publish" });
+  const panel = page.getByRole("dialog");
+  const upload = panel.getByLabel("Thumbnail file");
+  const image = { name: "cover.png", mimeType: "image/png", buffer: await page.locator(".cover").screenshot() };
+  await open.click();
+  await panel.getByLabel("Name", { exact: true }).fill("Cancelled");
+  await upload.setInputFiles(image);
+  await expect(panel.getByLabel("Zoom")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await open.click();
+  await expect(panel.getByLabel("Name", { exact: true })).toHaveValue("Browser test");
+  await expect(panel.locator("img")).toHaveCount(0);
+  await upload.setInputFiles(image);
+  await panel.getByLabel("Zoom").press("ArrowRight");
+  await page.route("**/api/v1/artifacts/*/publish", route => route.fulfill({
+    status: 503, json: { error: { message: "Storage unavailable" } },
+  }), { times: 1 });
+  const publish = panel.getByRole("button", { name: "Publish", exact: true });
+  await publish.click();
+  await expect(panel.getByRole("alert")).toHaveText("Storage unavailable");
+  await expect(panel.getByLabel("Zoom")).toHaveValue("1.01");
+  await publish.click();
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", /\/thumbnail\//);
+});

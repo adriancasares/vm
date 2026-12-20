@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { data, useBlocker } from "react-router";
+import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { viewerPath } from "../lib/urls";
 import { getServices, localFrameUrl } from "../server/context";
 import type { ErrorBody } from "../server/http";
@@ -28,7 +29,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
   return {
     unsupported: false as const, id, title, entry, visibility, frameSrc,
-    source: files[entry] ?? "", published: !!publishedHash,
+    source: files[entry] ?? "", publishedHash, draftHash, presentation: artifact.presentation, author: caller.user.name,
   };
 }
 
@@ -45,8 +46,11 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
   </Suspense>;
 }
 
-function Draft({ id, title, entry, source, frameSrc, visibility, published }:
+function Draft({ entry, source, frameSrc, author, ...initial }:
   Extract<Route.ComponentProps["loaderData"], { unsupported: false }>) {
+  const [artifact, setArtifact] = useState<Publication>(initial);
+  const { id, title, visibility, publishedHash } = artifact;
+  const [panel, setPanel] = useState<{ capture: () => Promise<Blob> }>();
   const [text, setText] = useState(source);
   const [saved, setSaved] = useState(source);
   const [saving, setSaving] = useState(false);
@@ -75,6 +79,8 @@ function Draft({ id, title, entry, source, frameSrc, visibility, published }:
         return;
       }
       // The editor stays live during a save. Later edits remain unsaved.
+      const { hash } = await res.json() as { hash: string };
+      setArtifact(prev => ({ ...prev, draftHash: hash }));
       setSaved(text);
     } catch {
       setError("Could not save the draft. Try again.");
@@ -110,15 +116,26 @@ function Draft({ id, title, entry, source, frameSrc, visibility, published }:
         <a className="home-link" href="/">My artifacts</a>
         <span className="page" title={title}>{title}</span>
       </>}
-      actions={<button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
-        {saving ? "Saving…" : "Save draft"}
-      </button>}
+      actions={capture => <>
+        <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
+          {saving ? "Saving…" : "Save draft"}
+        </button>
+        <button disabled={dirty || saving || !artifact.draftHash}
+          title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
+          onClick={() => setPanel({ capture })}>Publish</button>
+      </>}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
       previewLink={<a href={viewerPath(id)} target="_blank" rel="noopener">
-        {published ? "View published" : "View saved"} ↗
+        {publishedHash ? "View published" : "View saved"} ↗
       </a>}
       previewInfo={`Draft · ${visibility}`}
     />
+    {panel && <PublishDialog artifact={artifact} author={author} capture={panel.capture}
+      onClose={updated => {
+        if (updated) setArtifact(prev => ({ ...prev, title: updated.title, visibility: updated.visibility,
+          presentation: updated.presentation, publishedHash: updated.publishedHash }));
+        setPanel(undefined);
+      }} />}
     {error && <div className="save-error" role="alert">
       {error}
       <button onClick={() => setError("")}>Dismiss</button>

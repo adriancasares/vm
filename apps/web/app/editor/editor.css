@@ -6,10 +6,16 @@ body { margin: 0; }
   header,.toolbar,.foot,.actions,.brand,.title,button,label,.file{display:flex;align-items:center;gap:10px}
   header{height:72px;flex:none;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);gap:18px}
   .brand{font-size:22px;letter-spacing:-1px;font-weight:700;gap:8px}
-  .page{color:var(--muted);border-left:1px solid var(--line);padding-left:18px;font-weight:500}
+  .page{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);border-left:1px solid var(--line);padding-left:18px;font-weight:500}
   button,select{min-height:34px;padding:6px 13px;border:1px solid #d7dcd7;border-radius:7px;background:white;color:inherit;font:inherit;cursor:pointer}
   select{background:#f6f7f4;max-width:100%}
-  .actions{margin-left:auto}
+  .actions{margin-left:auto;flex:none}
+  button:disabled{opacity:.55;cursor:default}
+  .home-link{white-space:nowrap}
+  @media(max-width:520px){
+    header:has(.home-link) .brand{display:none}
+    header:has(.home-link) .actions{flex-wrap:wrap;flex-shrink:1}
+  }
   .actions a{font-weight:500;color:var(--green);text-underline-offset:3px}
   button:hover,select:hover{background:#f0f4ef}
   button.run{background:var(--green);border-color:var(--green);color:white;padding-inline:18px;font-weight:550}

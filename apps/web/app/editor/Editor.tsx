@@ -13,7 +13,7 @@ interface EditorProps {
   frameSrc?: string;
   onChange: (source: string) => void;
   heading: ReactNode;
-  actions?: ReactNode;
+  actions?: (capture: () => Promise<Blob>) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
   previewInfo: ReactNode;
@@ -64,6 +64,7 @@ export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange,
     if (initial.current.trim()) void session.run(initial.current);
     else setStatus("Editing");
     function key(event: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
         event.preventDefault();
         run();
@@ -98,7 +99,7 @@ export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange,
       {heading}
       <div className="actions">
         {resetSource !== undefined && <button onClick={reset}>Reset</button>}
-        {actions}
+        {actions?.(() => player.current!.capture())}
         <button className="run" onClick={run} title="Run (⌘/Ctrl + Enter)">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 1v10l9-5Z"/></svg>
           Run

@@ -28,7 +28,7 @@ separate domain — never folded in here).
 | `/` | Public artifacts for visitors, your own drafts and published artifacts after sign-in |
 | `/?view=public` | Public artifacts, including while signed in |
 | `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
-| `/edit/:id` | Local owner-only editor with live preview and draft saves |
+| `/edit/:id` | Local owner-only editor with live preview, draft saves and thumbnail capture |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
 | `/api/v1/artifacts` | `POST` create |
@@ -61,7 +61,23 @@ The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. The account view sorts by last update. Both
 views use `?page=2` for the next 20 items. Creating a public artifact
-still requires a separate publish via the API before it appears publicly.
+still requires a separate publish before it appears publicly.
+
+## Publishing
+
+Choose **Publish** on a saved draft in the editor or in **Your artifacts**.
+Use **Settings** on a published card to update the name, description,
+visibility, thumbnail or state avatar. When a newer draft exists, choose
+**Publish saved draft** to release it. The default keeps the published code.
+
+In the local editor, adjust the live model first, then choose **Capture
+thumbnail** in the dialog. The sandbox sends an image of the preview over
+the existing port. Review the result, especially with animated content or
+WebGL. Capture is best effort. It doesn't change the initial model parameters.
+Both entry points also accept paste or upload. Zoom and position the image,
+then publish to save the card. Without a thumbnail, the avatar or Models
+mark fills the cover. The public and unlisted viewers use saved thumbnails
+for link previews.
 
 Publishing accepts optional `title`, `visibility`, `description` (240 characters),
 `icon` (e.g. `{ "state": "TX", "face": "Wink", "color": "mint" }`) and
@@ -111,7 +127,7 @@ the dashboard or viewer. Only the owner can load the editor.
 
 Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 **Save draft** (Cmd/Ctrl+S) writes the current single file through the files
-API. It works even with a compile error. Only an explicit API publish changes
+API. It works even with a compile error. Only an explicit publish changes
 what other readers see. Multi-file artifacts still require the files API.
 
 The dev command builds the sandbox and synthetic data before starting both servers. Restart it
