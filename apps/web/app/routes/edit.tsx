@@ -72,7 +72,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
       const res = await fetch(`/api/v1/artifacts/${encodeURIComponent(id)}/files`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ files: { [entry]: text } }),
+        body: JSON.stringify({ baseHash: artifact.draftHash, files: { [entry]: text } }),
       });
       if (!res.ok) {
         const body = await res.json() as ErrorBody;
@@ -88,7 +88,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
     } finally {
       setSaving(false);
     }
-  }, [id, entry, text, dirty, saving]);
+  }, [id, entry, text, dirty, saving, artifact.draftHash]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

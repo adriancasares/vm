@@ -56,14 +56,15 @@ export const r2Key = (id: string, hash: string, path: string) => `artifacts/${id
  * The R2 writes come after the D1 save; content addressing makes a retry
  * converge, and existing objects are skipped.
  */
-async function saveFiles(
+export async function saveFiles(
   s: Services,
   artifactId: string,
   authorId: string,
   files: Record<string, string>,
   message: string | undefined,
+  baseHash?: string | null,
 ): Promise<Revision> {
-  const revision = await s.store.saveRevision(artifactId, authorId, files, message ?? null);
+  const revision = await s.store.saveRevision(artifactId, authorId, files, message ?? null, baseHash);
   await Promise.all(
     Object.entries(files).map(async ([path, source]) => {
       const key = r2Key(artifactId, revision.hash, path);
@@ -79,7 +80,7 @@ async function saveFiles(
  * as the first revision when given. Shared by the API and the home page form.
  * Throws `ApiError` (400) on invalid input, before anything is written.
  */
-export async function createArtifactFor(s: Services, userId: string, body: Record<string, unknown>): Promise<ArtifactMeta> {
+export async function createArtifactFor(s: Services, userId: string, body: Record<string, unknown>, reservedId?: string): Promise<ArtifactMeta> {
   const title = optionalString(body.title, "title", LIMITS.maxTitleLength) ?? DEFAULTS.title;
   const description = cardDescription(body.description);
   const visibility = optionalVisibility(body.visibility) ?? DEFAULTS.visibility;
@@ -88,9 +89,9 @@ export async function createArtifactFor(s: Services, userId: string, body: Recor
   // Validate before creating anything so a bad request leaves no artifact behind.
   const files = body.files === undefined ? undefined : validateFiles(body.files, entry);
 
-  const artifact = await s.store.createArtifact({ ownerId: userId, title, description, visibility, runtime, entry });
+  const artifact = await s.store.createArtifact({ reservedId, ownerId: userId, title, description, visibility, runtime, entry });
   if (!files) return artifact;
-  await saveFiles(s, artifact.id, userId, files, "Initial revision");
+  await saveFiles(s, artifact.id, userId, files, "Initial revision", null);
   return (await s.store.getArtifact(artifact.id))!;
 }
 
@@ -127,7 +128,8 @@ export function putFiles(request: Request, s: Services, id: string): Promise<Res
     const body = await readJson(request);
     const files = validateFiles(body.files, artifact.entry);
     const message = optionalString(body.message, "message", LIMITS.maxMessageLength);
-    const revision = await saveFiles(s, id, user.id, files, message);
+    const baseHash = body.baseHash === null ? null : optionalString(body.baseHash, "baseHash", 64);
+    const revision = await saveFiles(s, id, user.id, files, message, baseHash);
     const updated = (await s.store.getArtifact(id))!;
     return Response.json({ hash: revision.hash, artifact: updated });
   });

@@ -159,6 +159,11 @@ Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 API. It works even with a compile error. Only an explicit publish changes
 what other readers see. Multi-file artifacts still require the files API.
 
+The editor sends the saved draft hash as `baseHash` on PUT (null for an
+empty artifact). A 409 keeps local edits in the editor if another writer
+saved first. Copy your changes before reloading to merge them. Existing
+clients that omit the field retain unconditional saves.
+
 The dev command builds the sandbox and synthetic data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 

@@ -9,7 +9,13 @@ export class NotFoundError extends Error {
   override name = "NotFoundError";
 }
 
+export class DraftConflict extends Error {
+  override name = "DraftConflict";
+}
+
 export interface CreateArtifactInput {
+  /** A server-generated slot for a single-use creation grant. Never taken from the request. */
+  reservedId?: string;
   ownerId: string;
   title: string;
   description?: string;
@@ -48,6 +54,7 @@ export interface Store {
     authorId: string,
     files: Record<string, string>,
     message?: string | null,
+    baseHash?: string | null,
   ): Promise<Revision>;
   getRevision(artifactId: string, hash: string): Promise<Revision | null>;
   /** path → source. Empty object if the revision doesn't exist. */
@@ -179,8 +186,8 @@ export function createStore(db: Kysely<Database>): Store {
     datasets: datasetStore(db),
     async createArtifact(input) {
       const now = Date.now();
-      const id = newId();
-      await db
+      const id = input.reservedId ?? newId();
+      const inserted = await db
         .insertInto("artifact")
         .values({
           id,
@@ -196,7 +203,10 @@ export function createStore(db: Kysely<Database>): Store {
           created_at: now,
           updated_at: now,
         })
-        .execute();
+        .onConflict(oc => oc.column("id").doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      if (!inserted) throw new DraftConflict("This model already exists. Read it before editing.");
       const created = await getArtifact(id);
       if (!created) throw new Error(`artifact ${id} vanished after insert`);
       return created;
@@ -251,13 +261,16 @@ export function createStore(db: Kysely<Database>): Store {
      * Saving content whose hash already exists skips 1–2 and just moves the
      * draft pointer (e.g. reverting to an earlier revision).
      */
-    async saveRevision(artifactId, authorId, files, message) {
-      const exists = await db
+    async saveRevision(artifactId, authorId, files, message, baseHash) {
+      const current = await db
         .selectFrom("artifact")
-        .select("id")
+        .select("draft_hash")
         .where("id", "=", artifactId)
         .executeTakeFirst();
-      if (!exists) throw new NotFoundError(`artifact ${artifactId} not found`);
+      if (!current) throw new NotFoundError(`artifact ${artifactId} not found`);
+
+      const conflict = "The draft changed. Read the latest version and merge your changes before saving.";
+      if (baseHash !== undefined && baseHash !== current.draft_hash) throw new DraftConflict(conflict);
 
       const hash = await hashFiles(files);
       let revision = await getRevision(artifactId, hash);
@@ -291,11 +304,15 @@ export function createStore(db: Kysely<Database>): Store {
         if (!revision) throw new Error(`revision ${hash} vanished after insert`);
       }
 
-      await db
-        .updateTable("artifact")
+      // Check again atomically. A concurrent loser may leave a complete
+      // revision in history, but can never overwrite the winning draft.
+      let update = db.updateTable("artifact")
         .set({ draft_hash: hash, updated_at: now })
-        .where("id", "=", artifactId)
-        .execute();
+        .where("id", "=", artifactId);
+      if (baseHash !== undefined) {
+        update = update.where("draft_hash", baseHash === null ? "is" : "=", baseHash);
+      }
+      if (!(await update.returning("id").executeTakeFirst())) throw new DraftConflict(conflict);
       return revision;
     },
 

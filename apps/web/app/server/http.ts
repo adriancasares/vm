@@ -1,4 +1,4 @@
-import { NotFoundError } from "./store/store";
+import { DraftConflict, NotFoundError } from "./store/store";
 
 /** JSON error body for every `/api` failure: `{ error: { code, message } }`. */
 export interface ErrorBody {
@@ -32,6 +32,7 @@ export function errorResponse(status: number, code: string, message: string, ini
 export function toErrorResponse(err: unknown): Response {
   if (err instanceof Response) return err;
   if (err instanceof ApiError) return errorResponse(err.status, err.code, err.message);
+  if (err instanceof DraftConflict) return errorResponse(409, "draft_conflict", err.message);
   if (err instanceof NotFoundError) return errorResponse(404, "not_found", "Not found");
   console.error(err);
   return errorResponse(500, "internal", "Internal server error");
