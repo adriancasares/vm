@@ -67,7 +67,18 @@ export interface DatasetTable {
   created_at: Millis;
 }
 
+export type ModelScope = "read" | "edit" | "create";
+
 export interface Database {
+  agent_code: {
+    digest: string;
+    challenge: string;
+    resource: string;
+    owner_id: string;
+    artifact_id: string;
+    scope: ModelScope;
+    expires: Millis;
+  };
   dataset: DatasetTable;
   dataset_input: { ticket: string; owner_id: string; dataset_id: string; expires: Millis };
   artifact: ArtifactTable;

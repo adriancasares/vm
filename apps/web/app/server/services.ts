@@ -7,6 +7,7 @@ import { createStore, type Store } from "./store/store";
 export interface ServiceEnv extends AuthEnv {
   USERCONTENT_ORIGIN: string;
   MARKET_DATA_PROVIDERS?: string;
+  CHATGPT_CLIENT_SECRET?: string;
 }
 
 /**

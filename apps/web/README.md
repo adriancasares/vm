@@ -96,7 +96,8 @@ the launching environment and copy the config into `~/.codex/config.toml`
 or `.mcp.json` respectively. Keep the token out of chat, URLs and Git.
 For [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities),
 add a personal custom web connector for the deployed HTTPS `/mcp` endpoint
-using the Authorization request header with value `Bearer <token>`. Avoid
+using API key authentication. Choose **Authorization: Bearer** and paste
+only the token when the client adds the Bearer prefix. Avoid
 sharing a fixed credential across a workspace.
 
 The stateless Streamable HTTP endpoint checks each call and exposes
@@ -123,6 +124,31 @@ Browser sessions manage grants at `/api/v1/keys`. POST requires `scope`
 takes `{"id":"<key ID>"}`. Pre-existing unscoped API keys retain account
 access to the older APIs until revoked. Replace those keys where possible.
 The host no longer issues unscoped keys.
+
+### ChatGPT via OAuth
+
+[ChatGPT’s MCP authentication guide](https://developers.openai.com/plugins/build/auth)
+describes the predefined OAuth client and stable callback used here. On
+an authenticated public HTTPS host, apply the D1 migrations (including
+`0007_agent_codes`). Generate a separate client secret with
+`openssl rand -hex 32` and store it as the Worker secret
+`CHATGPT_CLIENT_SECRET`. Keep it separate from the Better Auth secret.
+OAuth discovery stays disabled unless the origin uses HTTPS and the
+secret is 64 lowercase hex characters.
+
+In ChatGPT’s custom MCP plugin setup, use the host’s `/mcp` URL, OAuth
+with predefined client ID `models-chatgpt`, and that same client secret.
+Check that the callback shown is exactly
+`https://chatgpt.com/connector_platform_oauth_redirect`. Only this callback
+is accepted. Availability and write permissions depend on your workspace.
+
+When connecting, sign in to Models and approve the model and access level.
+This flow requires no manual API key. OAuth uses authorization codes with
+S256 PKCE, issuer identification and the exact `/mcp` resource. The
+one-time code expires after two minutes. Access lasts seven days without
+automatic refresh. Reconnect to renew or change the model, and revoke
+previous connections from **Agent access**. The server checks permissions
+on every call, even if a client has cached its tool list.
 
 ## Publishing
 

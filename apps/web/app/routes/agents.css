@@ -19,3 +19,4 @@
 .agent-key { display: flex; align-items: center; gap: 1rem; justify-content: space-between; border-top: 1px solid var(--line); padding: 1rem 0; overflow-wrap: anywhere; }
 .agent-key button { flex: none; }
 @media (max-width: 730px) { .agent-grid { grid-template-columns: minmax(0, 1fr); } }
+.agents.consent { max-width: 28rem; display: grid; gap: 1rem; }

@@ -1,3 +1,4 @@
+import { m0007_agent_codes } from "./0007_agent_codes";
 import type { Kysely } from "kysely";
 import { type Migration, type MigrationResultSet, Migrator } from "kysely/migration";
 import { m0006_artifact_stars } from "./0006_artifact_stars";
@@ -26,6 +27,7 @@ export const migrations: Record<string, Migration> = {
   "0004_datasets": m0004_datasets,
   "0005_dataset_inputs": m0005_dataset_inputs,
   "0006_artifact_stars": m0006_artifact_stars,
+  "0007_agent_codes": m0007_agent_codes,
 };
 
 /**

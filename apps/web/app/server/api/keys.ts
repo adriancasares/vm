@@ -3,6 +3,7 @@ import { bearerToken } from "../auth";
 import { badRequest, handle, notFound, readJson, unauthorized } from "../http";
 import type { Services } from "../services";
 import { requireUser } from "../session";
+import type { ModelScope } from "../store/schema";
 import { newId } from "../store/id";
 
 const scope = z.enum(["read", "edit", "create"]);
@@ -12,7 +13,7 @@ const options = z.strictObject({
   artifactId: z.string().min(1).optional(),
   name: z.string().trim().min(1).max(32).default("Agent"),
 });
-export type Grant = { ownerId: string; scope: z.infer<typeof scope>; artifactId: string };
+export type Grant = { ownerId: string; scope: ModelScope; artifactId: string };
 export const lifetime = 7 * 86400;
 
 export async function grantFor(s: Services, ownerId: string, body: unknown) {
@@ -28,10 +29,10 @@ export async function grantFor(s: Services, ownerId: string, body: unknown) {
   return { ownerId, scope, artifactId, name };
 }
 
-export async function issueKey(s: Services, grant: Grant, name: string) {
+export async function issueKey(s: Services, grant: Grant, name: string, mcpOnly = false) {
   const { ownerId, scope, artifactId } = grant;
   const created = await s.auth.api.createApiKey({ body: {
-    userId: ownerId, name, prefix: "mdl_agent_", expiresIn: lifetime,
+    userId: ownerId, name, prefix: mcpOnly ? "mdl_agent_oauth_" : "mdl_agent_", expiresIn: lifetime,
     permissions: { model: [scope, artifactId] },
   } });
   return {
@@ -40,9 +41,10 @@ export async function issueKey(s: Services, grant: Grant, name: string) {
   };
 }
 
-export async function requireGrant(request: Request, s: Services): Promise<Grant> {
+export async function requireGrant(request: Request, s: Services, mcp = false): Promise<Grant> {
   const key = bearerToken(request.headers);
   if (!key?.startsWith("mdl_agent_")) throw unauthorized("Provide a model token.");
+  if (!mcp && key.startsWith("mdl_agent_oauth_")) throw unauthorized("This token is for MCP only.");
   const result = await s.auth.api.verifyApiKey({ body: { key } }).catch(() => null);
   const parsed = permissions.safeParse(result?.key?.permissions);
   if (!result?.valid || !result.key || !parsed.success) throw unauthorized("Invalid or expired model token.");

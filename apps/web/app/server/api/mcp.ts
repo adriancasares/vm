@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { forbidden, handle, methodNotAllowed, toErrorResponse, type ErrorBody } from "../http";
 import type { Services } from "../services";
 import { requireGrant } from "./keys";
+import { oauthConfig } from "./oauth";
 import { createInput, modelActions, saveInput } from "./model";
 
 async function tool(run: () => Promise<unknown>) {
@@ -18,7 +19,7 @@ export async function mcp(request: Request, s: Services) {
   const response = await handle(async () => {
     const origin = request.headers.get("origin");
     if (origin !== null && origin !== new URL(s.env.BETTER_AUTH_URL).origin) throw forbidden("Unexpected origin.");
-    const grant = await requireGrant(request, s);
+    const grant = await requireGrant(request, s, true);
     if (request.method !== "POST") return methodNotAllowed("POST");
 
     // No session state or credentials survive the request, including tool discovery.
@@ -52,6 +53,9 @@ export async function mcp(request: Request, s: Services) {
     }
   });
   response.headers.set("Cache-Control", "private, no-store");
-  if (response.status === 401) response.headers.set("WWW-Authenticate", "Bearer");
+  if (response.status === 401) {
+    const config = oauthConfig(s.env);
+    response.headers.set("WWW-Authenticate", config ? `Bearer resource_metadata="${config.metadata}"` : "Bearer");
+  }
   return response;
 }

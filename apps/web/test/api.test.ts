@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { consent, discovery, exchange } from "../app/server/api/oauth";
 import { marketQuotes } from "../app/server/api/quotes";
 import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
 import { fileLimit, storageLimit } from "../app/lib/datasets";
@@ -179,6 +181,67 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     });
     const denied = await rpc("tools/call", { name: "save_model", arguments: {} }, reader.headers);
     expect(await denied.text()).toContain("save_model");
+  });
+
+  it("limits ChatGPT OAuth to an approved model, one code exchange and the MCP audience", async () => {
+    const issuer = "https://models.example";
+    const secret = "a".repeat(64);
+    const service = { ...s, env: { ...env, BETTER_AUTH_URL: issuer, CHATGPT_CLIENT_SECRET: secret } };
+    const resource = issuer + "/mcp";
+    const client_id = "models-chatgpt";
+    const redirect_uri = "https://chatgpt.com/connector_platform_oauth_redirect";
+    const code_verifier = "v".repeat(48);
+    const code_challenge = createHash("sha256").update(code_verifier).digest("base64url");
+    const params = { client_id, redirect_uri, resource, scope: "model", response_type: "code",
+      code_challenge_method: "S256", code_challenge, state: "random-client-state" };
+    const target = await s.store.createArtifact({ ownerId: devUserId, title: "Private", entry: "model.tsx", runtime: "v0" });
+    const authorize = (query = params, origin = issuer, decision = "allow") =>
+      consent(new Request(issuer + "/oauth/authorize?" + new URLSearchParams(query), {
+        method: "POST", headers: { cookie, origin },
+        body: new URLSearchParams({ decision, scope: "read", artifactId: target.id, account: devUserId }),
+      }), service);
+    const rpc = (token?: string) => mcp(new Request(resource, {
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream",
+        ...(token && { authorization: "Bearer " + token }) },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }), service);
+    expect(discovery(env, true).status).toBe(404);
+    expect(await discovery(service.env, false).json()).toMatchObject({ resource, authorization_servers: [issuer] });
+    expect((await rpc()).headers.get("www-authenticate")).toContain(issuer + "/.well-known/oauth-protected-resource/mcp");
+    expect((await authorize({ ...params, redirect_uri: redirect_uri + "/fake" })).status).toBe(400);
+    expect((await authorize({ ...params, code_challenge_method: "plain" })).status).toBe(400);
+    expect((await authorize({ ...params, resource: issuer + "/api/v1/model" })).status).toBe(400);
+    expect((await authorize(params, "https://elsewhere.example")).status).toBe(403);
+    const denied = await authorize(params, issuer, "deny");
+    expect(denied.headers.get("location")).toContain("error=access_denied");
+    expect(denied.headers.get("location")).not.toContain("code=");
+    const redirect = await authorize();
+    expect(redirect.status).toBe(303);
+    const location = new URL(redirect.headers.get("location")!);
+    expect(location.origin + location.pathname).toBe(redirect_uri);
+    expect(location.searchParams.get("iss")).toBe(issuer);
+    expect(location.searchParams.get("state")).toBe(params.state);
+    const code = location.searchParams.get("code")!;
+    const redeem = (extra: Record<string, string> = {}) => exchange(new Request(issuer + "/oauth/token", {
+      method: "POST", body: new URLSearchParams({ client_id, client_secret: secret, redirect_uri, resource,
+        code, code_verifier, grant_type: "authorization_code", ...extra }),
+    }), service);
+    expect((await redeem({ client_secret: "b".repeat(64) })).status).toBe(400);
+    expect((await redeem({ code_verifier: "w".repeat(48) })).status).toBe(400);
+    expect((await redeem({ resource: issuer })).status).toBe(400);
+    const responses = await Promise.all([redeem(), redeem()]);
+    expect(responses.map(r => r.status).sort()).toEqual([200, 400]);
+    const { access_token } = await responses.find(r => r.ok)!.json() as { access_token: string };
+    const headers = { authorization: "Bearer " + access_token };
+    expect((await modelApi(req("GET", "/", { headers }), s)).status).toBe(401);
+    expect(await (await rpc(access_token)).json()).toMatchObject({ result: { tools: [{ name: "read_model" }] } });
+    const keys = await listKeys(req("GET", "/", { headers: { cookie } }), s);
+    expect(keys).toContainEqual(expect.objectContaining({ name: "ChatGPT", artifactId: target.id, scope: "read" }));
+    const expired = new URL((await authorize()).headers.get("location")!).searchParams.get("code")!;
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 121000);
+    try { expect((await redeem({ code: expired })).status).toBe(400); }
+    finally { clock.mockRestore(); }
   });
 
   it("restricts quotes to signed-in viewers and enabled sources before requesting any data", async () => {

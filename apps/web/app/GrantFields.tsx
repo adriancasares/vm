@@ -1,0 +1,23 @@
+import { useState } from "react";
+
+export const labels = { read: "Read draft", edit: "Read and edit draft", create: "Create one private model and edit it" };
+
+export function GrantFields({ models }: { models: { id: string; title: string }[] }) {
+  const [access, setAccess] = useState(models.length ? "read" : "create");
+  return <>
+    <label>Access
+      <select name="scope" value={access} onChange={e => setAccess(e.target.value)}>
+        {Object.entries(labels).map(([value, text]) =>
+          <option key={value} value={value} disabled={!models.length && value !== "create"}>{text}</option>)}
+      </select>
+    </label>
+    {access !== "create" && <label>Model
+      <select name="artifactId" required defaultValue="">
+        <option value="" disabled>Select a model</option>
+        {models.map(m => <option key={m.id} value={m.id}>{m.title} · {m.id}</option>)}
+      </select>
+    </label>}
+    <p className="muted">Access lasts seven days. The agent can see all saved source files for this model.
+      Only you can publish. Review edits before connecting private data.</p>
+  </>;
+}

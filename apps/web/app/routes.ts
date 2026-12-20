@@ -22,6 +22,9 @@ export default [
   route("api/v1/inputs/:id", "routes/api.v1.inputs.$id.ts"),
   route("api/v1/keys", "routes/api.v1.keys.ts"),
   route("api/v1/model", "routes/api.v1.model.ts"),
+  route(".well-known/*", "routes/oauth.discovery.ts"),
+  route("oauth/authorize", "routes/oauth.authorize.tsx"),
+  route("oauth/token", "routes/oauth.token.ts"),
   route("mcp", "routes/mcp.ts"),
   route("agents", "routes/agents.tsx"),
   // JSON 404 for anything else under /api instead of the HTML error page.

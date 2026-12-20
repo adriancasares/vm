@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { redirect, useRevalidator } from "react-router";
+import { GrantFields, labels } from "../GrantFields";
+import { oauthConfig } from "../server/api/oauth";
 import { LibraryHeader } from "../LibraryHeader";
 import { listKeys } from "../server/api/keys";
 import { getServices } from "../server/context";
@@ -16,29 +18,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [models, keys] = await Promise.all([
     s.store.modelChoices(caller.user.id), listKeys(request, s),
   ]);
-  return { account: libraryAccount(s.env, caller), models, keys, origin: new URL(s.env.BETTER_AUTH_URL).origin };
-}
-
-const labels = { read: "Read draft", edit: "Read and edit draft", create: "Create one private model and edit it" };
-
-export function GrantFields({ models }: { models: { id: string; title: string }[] }) {
-  const [access, setAccess] = useState(models.length ? "read" : "create");
-  return <>
-    <label>Access
-      <select name="scope" value={access} onChange={e => setAccess(e.target.value)}>
-        {Object.entries(labels).map(([value, text]) =>
-          <option key={value} value={value} disabled={!models.length && value !== "create"}>{text}</option>)}
-      </select>
-    </label>
-    {access !== "create" && <label>Model
-      <select name="artifactId" required defaultValue="">
-        <option value="" disabled>Select a model</option>
-        {models.map(m => <option key={m.id} value={m.id}>{m.title} · {m.id}</option>)}
-      </select>
-    </label>}
-    <p className="muted">Access lasts seven days. The agent can see all saved source files for this model.
-      Only you can publish. Review edits before connecting private data.</p>
-  </>;
+  return { account: libraryAccount(s.env, caller), models, keys, chatgpt: !!oauthConfig(s.env), origin: new URL(s.env.BETTER_AUTH_URL).origin };
 }
 
 function Copy({ value }: { value: string }) {
@@ -50,7 +30,7 @@ function Copy({ value }: { value: string }) {
   }}>{status}</button>;
 }
 
-function Setup({ origin }: { origin: string }) {
+function Setup({ origin, chatgpt }: { origin: string; chatgpt: boolean }) {
   const url = origin + "/mcp";
   const clients = {
     Codex: ["Set MODELS_TOKEN in the environment that launches Codex. Add this to ~/.codex/config.toml.",
@@ -59,7 +39,10 @@ url = "${url}"
 bearer_token_env_var = "MODELS_TOKEN"`],
     "Claude Code": ["Set MODELS_TOKEN before starting Claude Code. Merge this into your project’s .mcp.json.",
       JSON.stringify({ mcpServers: { models: { type: "http", url, headers: { Authorization: "Bearer ${MODELS_TOKEN}" } } } }, null, 2)],
-    Claude: ["In Connectors, add a custom web connector. Use the URL below and set the Authorization header to Bearer followed by a space and the token. Use a personal connection. Claude needs a publicly reachable HTTPS host.", url],
+    Claude: ["In Connectors, add a custom web connector. Choose API key and send as Authorization: Bearer. Paste only your token. Use a personal connection and a publicly reachable HTTPS URL.", url],
+    ChatGPT: [chatgpt
+      ? "Use the Models plugin in ChatGPT. Choose Connect, then approve access to one model here. No manual token needed."
+      : "ChatGPT needs a public HTTPS host with OAuth configured. Ask the host operator to enable the Models plugin. Keep API tokens out of chat.", url],
     HTTP: ["Set MODELS_TOKEN and read the draft. POST creates a model with title and files. PATCH saves changed files with baseHash set to the draftHash you read.",
       `curl -H "Authorization: Bearer $MODELS_TOKEN" ${origin}/api/v1/model`],
   };
@@ -79,7 +62,7 @@ bearer_token_env_var = "MODELS_TOKEN"`],
   </section>;
 }
 
-export default function Agents({ loaderData: { account, models, keys, origin } }: Route.ComponentProps) {
+export default function Agents({ loaderData: { account, models, keys, origin, chatgpt } }: Route.ComponentProps) {
   const { revalidate } = useRevalidator();
   const [secret, setSecret] = useState<{ id: string; key: string }>();
   const [busy, setBusy] = useState(false);
@@ -125,7 +108,7 @@ export default function Agents({ loaderData: { account, models, keys, origin } }
             <div><button className="primary" disabled={busy}>Create token</button></div>
           </form>}
         </section>
-        <Setup origin={origin} />
+        <Setup origin={origin} chatgpt={chatgpt} />
       </div>
       <h2>Manage access</h2>
       {!keys.length && <p className="muted">No connections yet.</p>}
