@@ -1,4 +1,4 @@
-// The local authenticated app's @models/data entry point. The standalone
+// The authenticated app's @models/data entry point. The standalone
 // playground has no private file access and still uses the regular SDK.
 export * from "@models/data";
 import { parseTable, type TableInput } from "../lib/table";

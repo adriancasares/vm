@@ -7,7 +7,8 @@ import { ArtifactCard } from "../publish/ArtifactCard";
 import { descriptionLimit } from "../publish/options";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
-import { getServices, localFrameUrl } from "../server/context";
+import { getServices } from "../server/context";
+import { sandboxFrameUrl } from "../server/sandbox";
 import { ApiError } from "../server/http";
 import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
@@ -49,7 +50,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   return {
     starredOnly,
     account: libraryAccount(s.env, caller),
-    editor: !!caller && !!localFrameUrl(s),
+    editor: !!caller && !!sandboxFrameUrl(s),
     mine: owned && {
       page: mine.page,
       more: owned.length > mine.size,
@@ -113,7 +114,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     case "table": {
       const caller = await getCaller(request, s);
-      if (!caller || !localFrameUrl(s)) throw data("Sign in to the local editor first", { status: 401 });
+      if (!caller || !sandboxFrameUrl(s)) throw data("Sign in to the editor first", { status: 401 });
       const item = await s.store.datasets.get(String(form.get("id")), caller.user.id);
       if (!item) throw data("Dataset unavailable", { status: 404 });
       const shared = item.file.status === "public";
@@ -143,7 +144,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           visibility: form.get("visibility") ?? undefined,
           files: source.trim() ? { "model.tsx": source } : undefined,
         });
-        return redirect(localFrameUrl(s) ? editorPath(artifact.id) : viewerPath(artifact.id));
+        return redirect(sandboxFrameUrl(s) ? editorPath(artifact.id) : viewerPath(artifact.id));
       } catch (err) {
         if (err instanceof ApiError) return data({ createError: err.message }, { status: err.status });
         throw err;

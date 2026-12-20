@@ -1,11 +1,12 @@
 import { readInput } from "../server/api/datasets";
-import { getServices, localFrameUrl } from "../server/context";
+import { getServices } from "../server/context";
+import { sandboxFrameUrl } from "../server/sandbox";
 import { errorResponse, methodNotAllowed } from "../server/http";
 import type { Route } from "./+types/api.v1.inputs.$id";
 
 export function loader({ request, context, params }: Route.LoaderArgs) {
   const s = getServices(context);
-  if (!localFrameUrl(s)) return errorResponse(404, "not_found", "Not found");
+  if (!sandboxFrameUrl(s)) return errorResponse(404, "not_found", "Not found");
   return readInput(request, s, params.id);
 }
 

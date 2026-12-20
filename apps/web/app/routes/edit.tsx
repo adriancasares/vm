@@ -2,21 +2,20 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { data, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
-import { getServices, localFrameUrl } from "../server/context";
+import { getServices } from "../server/context";
+import { sandboxFrameUrl } from "../server/sandbox";
 import type { ErrorBody } from "../server/http";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/edit";
 
-const Editor = import.meta.env.DEV
-  ? lazy(async () => ({ default: (await import("../editor/Editor")).Editor }))
-  : null;
+const Editor = lazy(async () => ({ default: (await import("../editor/Editor")).Editor }));
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 
 export async function loader({ request, params, context, url }: Route.LoaderArgs) {
   const lite = url.searchParams.has("lite");
   const services = getServices(context);
-  const frameSrc = localFrameUrl(services);
+  const frameSrc = sandboxFrameUrl(services);
   const caller = await getCaller(request, services);
   if (!caller || !frameSrc) throw data("Not found", { status: 404 });
   const artifact = await services.store.getArtifact(params.id);
@@ -109,7 +108,6 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
     };
   }, [save, dirty, saving]);
 
-  if (!Editor) return null;
   return <>
     <title>{`Edit ${title} · models`}</title>
     <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}

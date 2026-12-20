@@ -69,8 +69,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build the isolated model sandbox
+        env:
+          MODELS_HOST_ORIGIN: https://models-web.adrianfcasares.workers.dev
+        run: pnpm run usercontent:build
       - run: pnpm exec wrangler d1 migrations apply models --remote --env production
       - run: pnpm run build
+      - name: Deploy the isolated model sandbox
+        run: pnpm exec wrangler deploy --config ../../workers/usercontent/wrangler.jsonc --env ""
       # Secrets live in GitHub; empty ones (e.g. Google, until configured) are skipped.
       - name: Deploy
         env:

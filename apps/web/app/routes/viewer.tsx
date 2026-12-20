@@ -4,7 +4,8 @@ import { StateAvatar } from "../publish/StateAvatar";
 import { editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
 import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
-import { getServices, localFrameUrl } from "../server/context";
+import { getServices } from "../server/context";
+import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/viewer";
 
@@ -22,7 +23,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const isOwner = artifact.ownerId === caller?.user.id;
   const hash = artifact.publishedHash ?? (isOwner ? artifact.draftHash : null);
   const lite = url.searchParams.has("lite");
-  const frame = localFrameUrl(s);
+  const frame = sandboxFrameUrl(s);
   const frameSrc = hash && frame ? previewFrameUrl(frame, lite) : null;
   // The sandbox gets only the selected module over its private MessagePort.
   let preview = null;

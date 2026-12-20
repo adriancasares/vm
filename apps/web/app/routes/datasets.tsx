@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { Form, Link, useNavigate, useRevalidator } from "react-router";
 import { fileLimit, MiB, storageLimit, type DatasetFile } from "../lib/datasets";
 import { parseTable, type TableInput } from "../lib/table";
-import { getServices, localFrameUrl } from "../server/context";
+import { getServices } from "../server/context";
+import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/datasets";
 import "./datasets.css";
@@ -21,7 +22,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     s.store.datasets.list(mine ? caller.user.id : null, (page - 1) * pageSize, pageSize + 1),
     caller ? s.store.datasets.usage(caller.user.id) : 0,
   ]);
-  return { account: libraryAccount(s.env, caller), editor: !!caller && !!localFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
+  return { account: libraryAccount(s.env, caller), editor: !!caller && !!sandboxFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
 }
 
 function size(bytes: number) {

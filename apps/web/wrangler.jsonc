@@ -46,7 +46,7 @@
         }
       ],
       "vars": {
-        // workers/usercontent isn't deployed yet; this is where it will live.
+        // Deploy workers/usercontent with BETTER_AUTH_URL as its trusted parent.
         "USERCONTENT_ORIGIN": "https://models-usercontent.adrianfcasares.workers.dev",
         "BETTER_AUTH_URL": "https://models-web.adrianfcasares.workers.dev"
       }

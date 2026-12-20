@@ -14,6 +14,8 @@
     "db:generate": "vitest run test/d1-sql.test.ts -u",
     "db:migrate:local": "wrangler d1 migrations apply models --local",
     "local:test": "playwright test --config test/local.config.ts",
+    "usercontent:build": "pnpm --filter @models/pipeline build:demo && node playground/build.mjs --usercontent",
+    "usercontent:test": "playwright test --config playground/usercontent.config.ts",
     "playground:build": "pnpm --filter @models/pipeline build:demo && node playground/build.mjs",
     "playground:dev": "wrangler dev --config playground/wrangler.jsonc --port 2710",
     "playground:test": "playwright test --config playground/playwright.config.ts"
