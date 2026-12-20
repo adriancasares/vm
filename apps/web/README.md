@@ -289,8 +289,13 @@ The host stores successful compilations in R2 at
 A compile error or failed write leaves the previous release in place.
 A legacy release without a compiled object is compiled on first view.
 The host checks access for each view. Only owners can see an unpublished
-draft. The host sends the selected module over a private MessagePort to
-an opaque-origin iframe. The separate [sandbox Worker](../../workers/usercontent/README.md)
+draft. For a successful compilation, the viewer includes an eager sandbox
+iframe in its initial HTML. The sandbox loads alongside the host scripts.
+After hydration the host connects to that same frame and sends the selected
+module over a private MessagePort. The viewer reserves space for common
+control layouts and only shows a loading message after a half-second wait.
+
+The separate [sandbox Worker](../../workers/usercontent/README.md)
 serves the SDK and synthetic data. It has no D1, R2 or auth bindings.
 The local shell uses `http://127.0.0.1:8788/frame` and accepts only
 `http://localhost:2700` as its parent.

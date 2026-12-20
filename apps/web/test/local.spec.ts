@@ -55,6 +55,75 @@ test("the saved swingometer loads synthetic data and responds to host controls",
   await expect(frame.getByText("23 Democratic")).toHaveCount(0);
 });
 
+async function holdScripts(page: Page, pattern: string) {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route(pattern, async route => {
+    if (route.request().resourceType() === "script") await wait;
+    await route.continue();
+  });
+  return release;
+}
+
+for (const width of [390, 1440]) {
+  test(`the viewer keeps the same sandbox and layout across hydration at ${width}px`, async ({ page }) => {
+    await signIn(page, "preview_early");
+    const editor = await create(page, "swing");
+    await expect(page.locator("iframe")).toBeVisible();
+    await page.setViewportSize({ width, height: 844 });
+    const url = editor.replace("/edit/", "/m/");
+    const shell = "http://127.0.0.1:8788/frame";
+    let requests = 0;
+    page.on("request", request => {
+      if (request.url() === shell) requests++;
+    });
+
+    // Hold host scripts until the cross-origin frame has already fired load.
+    const release = await holdScripts(page, "http://localhost:2700/**");
+    const loaded = page.waitForEvent("framenavigated", frame => frame.url() === shell);
+    const response = await page.goto(url, { waitUntil: "commit" });
+    const stage = page.locator(".local-preview");
+    const iframe = stage.locator("iframe");
+    try {
+      expect(await response!.text()).toContain("<iframe");
+      await (await loaded).waitForLoadState("load");
+      await expect(iframe).toHaveAttribute("loading", "eager");
+      await expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
+      await expect(stage.getByRole("status")).toHaveCount(0);
+      const before = await stage.boundingBox();
+      const original = await iframe.elementHandle();
+      release();
+      await expect(page.getByRole("slider")).toBeVisible();
+      await expect(page.frameLocator("iframe").locator("canvas")).toBeVisible();
+      expect(await original.evaluate(node => node.isConnected)).toBe(true);
+      expect(await stage.boundingBox()).toEqual(before);
+      expect(requests).toBe(1);
+    } finally {
+      release();
+    }
+  });
+}
+
+test("a slow sandbox connects after hydration without moving the model", async ({ page }) => {
+  await signIn(page, "preview_late");
+  const editor = await create(page);
+  await expect(page.locator("iframe")).toBeVisible();
+  const release = await holdScripts(page, "http://127.0.0.1:8788/frame.js");
+  await page.goto(editor.replace("/edit/", "/m/"), { waitUntil: "domcontentloaded" });
+  const stage = page.locator(".local-preview");
+  try {
+    await expect(stage.getByRole("status")).toBeVisible();
+    const before = await stage.boundingBox();
+    release();
+    await expect(page.frameLocator("iframe").getByRole("heading")).toHaveText("Hello from a model");
+    await expect(stage.getByRole("status")).toHaveCount(0);
+    expect(await stage.boundingBox()).toEqual(before);
+    await expect(page.locator(".controls")).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
 test("unlisted viewers see only the published revision", async ({ page, browser }) => {
   await signIn(page, "preview_publisher");
   const editor = await create(page, "hello", undefined, "unlisted");

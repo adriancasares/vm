@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import Preview from "../editor/LocalPreview";
 import { data } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
 import { editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
@@ -8,8 +8,6 @@ import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/viewer";
-
-const Preview = lazy(() => import("../editor/LocalPreview"));
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 
@@ -85,9 +83,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
         <span className="label-model">Model, not results</span>
       </header>
       {preview && frameSrc ? (
-        <Suspense fallback={<div className="empty">Loading preview…</div>}>
-          <Preview key={loaderData.id + loaderData.hash} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
-        </Suspense>
+        <Preview key={loaderData.id + loaderData.hash + frameSrc} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
       ) : (
         <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}

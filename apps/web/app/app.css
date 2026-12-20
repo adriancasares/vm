@@ -323,10 +323,10 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   white-space: nowrap;
 }
 
-.frame {
-  flex: 1;
-  width: 100%;
-  border: 0;
+@media (max-width: 32rem) {
+  .chrome { flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start; }
+  .chrome .row { display: contents; }
+  .chrome .label-model { margin-left: auto; }
 }
 
 .empty {
@@ -352,12 +352,28 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   border: 0;
 }
 
-.viewer > p {
-  margin: 0;
-  max-height: 30%;
+.local-preview > p {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  text-align: center;
+  max-height: 80%;
   overflow: auto;
   padding: 1rem;
   overflow-wrap: anywhere;
+}
+
+/* Reserve a typical control row (two on phones) without flashing a divider. */
+.viewer .controls:empty { visibility: hidden; }
+
+.viewer .controls:empty::before {
+  content: "";
+  height: 1lh;
+}
+
+@media (max-width: 32rem) {
+  .viewer .controls:empty::before { height: calc(2lh + 1rem); }
 }
 
 .viewer .controls,

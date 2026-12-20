@@ -1,5 +1,5 @@
 import { watchMarket } from "./market";
-import { compile, type CompileResult } from "@models/compile";
+import type { CompileResult } from "@models/compile";
 import type { FrameToHost, HostToFrame, ParamSchema, ParamValue } from "@models/protocol";
 
 export type Status = "Editing" | "Compiling" | "Loading" | "Live" | "Error";
@@ -27,25 +27,50 @@ function validSchema(item: ParamSchema) {
   return accepts(item, item.default);
 }
 
-function frame(container: HTMLElement, src: string, onMessage: (message: FrameToHost) => void) {
-  const element = document.createElement("iframe");
-  const channel = new MessageChannel();
-  element.title = "Model preview";
-  element.sandbox.add("allow-scripts");
-  element.style.visibility = "hidden";
-  element.src = src;
-  element.referrerPolicy = "no-referrer";
-  channel.port1.onmessage = event => onMessage(event.data);
-  // A sandbox without allow-same-origin has an opaque origin. Transfer only
-  // the empty port on initial load, never source code via window messages.
-  element.addEventListener("load", () => {
-    element.contentWindow?.postMessage("connect", "*", [channel.port2]);
-  }, { once: true });
-  container.appendChild(element);
+type InitialFrame = { element: HTMLIFrameElement; remove: () => void };
+
+function frame(container: HTMLElement, src: string, onMessage: (message: FrameToHost) => void, initial?: InitialFrame) {
+  const element = initial?.element ?? document.createElement("iframe");
+  const attempts = new Set<MessagePort>();
+  let port: MessagePort | undefined;
+
+  // The server-rendered frame may already have fired load before hydration.
+  // Try immediately and again on load. The runtime accepts only one port.
+  function connect() {
+    if (port || !element.contentWindow) return;
+    const { port1, port2 } = new MessageChannel();
+    attempts.add(port1);
+    port1.onmessage = ({ data }: MessageEvent<FrameToHost>) => {
+      if (!port && data?.v === 1 && data.type === "booted") {
+        port = port1;
+        for (const other of attempts) if (other !== port) other.close();
+      }
+      if (port === port1) onMessage(data);
+    };
+    // Only the empty port crosses the opaque-origin window boundary.
+    element.contentWindow.postMessage("connect", "*", [port2]);
+  }
+
+  element.addEventListener("load", connect, { once: true });
+  if (initial) {
+    connect();
+  } else {
+    element.title = "Model preview";
+    element.sandbox.add("allow-scripts");
+    element.style.visibility = "hidden";
+    element.src = src;
+    element.referrerPolicy = "no-referrer";
+    container.appendChild(element);
+  }
   return {
-    send(message: HostToFrame) { channel.port1.postMessage(message); },
-    show() { element.style.visibility = "visible"; },
-    close() { channel.port1.close(); element.remove(); },
+    send(message: HostToFrame) { port?.postMessage(message); },
+    show() { if (!initial) element.style.visibility = "visible"; },
+    close() {
+      element.removeEventListener("load", connect);
+      for (const attempt of attempts) attempt.close();
+      if (initial) initial.remove();
+      else element.remove();
+    },
   };
 }
 
@@ -104,14 +129,23 @@ export function playground(container: HTMLElement, status: (value: Status, error
     if (!fromFrame) current?.send({ v: 1, type: "params", requestId: active, values: { [name]: value } });
   }
 
-  async function run(source: string | CompileResult) {
+  async function run(source: string | CompileResult, initial?: InitialFrame) {
     cancel();
     const requestId = revision;
-    status("Compiling");
-    const result = typeof source === "string"
-      ? await compile({ [entry]: source }, { entry })
-      : source;
-    if (revision !== requestId) return;
+    let result: CompileResult;
+    if (typeof source === "string") {
+      status("Compiling");
+      try {
+        const { compile } = await import("@models/compile");
+        result = await compile({ [entry]: source }, { entry });
+      } catch {
+        if (revision === requestId) status("Error", "Could not load or run the compiler. Try again.");
+        return;
+      }
+      if (revision !== requestId) return;
+    } else {
+      result = source;
+    }
     if (!result.ok) {
       const { file, line, message } = result.diagnostics[0];
       status("Error", [file, line, message].filter(Boolean).join(" · "));
@@ -174,7 +208,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
       values = Object.fromEntries(schema.filter(s => accepts(s, values[s.name])).map(s => [s.name, values[s.name]]));
       current?.send({ v: 1, type: "params", requestId, values });
       controls(schema, values);
-    });
+    }, initial);
     pending = candidate;
   }
 
