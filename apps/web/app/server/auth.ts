@@ -21,6 +21,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  emailVerified?: boolean;
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -147,7 +148,7 @@ export async function getUser(
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
   if (!session) return null;
   const { id, email, name } = session.user;
-  return { id, email, name };
+  return { id, email, name, emailVerified: session.user.emailVerified === true };
 }
 
 /** Resolve only synthetic local identities. Better Auth owns the real user

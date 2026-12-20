@@ -1,7 +1,7 @@
 import { chatApi } from "../app/server/api/chat";
 import { createHash } from "node:crypto";
 import { consent, discovery, exchange } from "../app/server/api/oauth";
-import { marketQuotes, modelQuote } from "../app/server/api/quotes";
+import { canUseModelMarket, enabledMarkets, marketQuotes, modelQuote } from "../app/server/api/quotes";
 import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
 import { fileLimit, storageLimit } from "../app/lib/datasets";
 import type { Kysely } from "kysely";
@@ -327,6 +327,27 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 121000);
     try { expect((await redeem({ code: expired })).status).toBe(400); }
     finally { clock.mockRestore(); }
+  });
+
+  it("restricts both Polymarket transports and event lookup to a verified production owner", async () => {
+    const hosted = { ...env, BETTER_AUTH_URL: "https://models.example", MODEL_MARKET_PROVIDER: "polymarket",
+      MARKET_DATA_PROVIDERS: "polymarket", POLYMARKET_OWNER_EMAIL: "Owner@example.org" };
+    const owner = { id: "1", email: "owner@example.org", name: "Owner", emailVerified: true };
+    expect(canUseModelMarket(hosted, owner)).toBe(true);
+    expect(enabledMarkets(hosted, owner)).toEqual(["polymarket"]);
+    expect(canUseModelMarket({ ...hosted, POLYMARKET_OWNER_EMAIL: undefined }, owner)).toBe(false);
+    for (const user of [{ ...owner, emailVerified: false }, { ...owner, email: "other@example.org" }]) {
+      expect(canUseModelMarket(hosted, user)).toBe(false);
+      expect(enabledMarkets(hosted, user)).toEqual([]);
+    }
+    const transport = vi.fn<typeof fetch>();
+    for (const call of [modelQuote, marketQuotes]) {
+      const response = await call(req("POST", "/api/v1/markets", {
+        body: { polymarket: "14" }, headers: { cookie, origin: hosted.BETTER_AUTH_URL },
+      }), { ...s, env: hosted }, transport);
+      expect(response.status).toBe(403);
+    }
+    expect(transport).not.toHaveBeenCalled();
   });
 
   it("checks model feed permission separately on every cookie-authenticated read", async () => {

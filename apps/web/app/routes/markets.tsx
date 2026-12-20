@@ -1,7 +1,7 @@
 import { LibraryHeader } from "../LibraryHeader";
 import { useEffect, useState } from "react";
 import { data, redirect, useFetcher } from "react-router";
-import { enabledMarkets, type QuoteResult } from "../server/api/quotes";
+import { canUseModelMarket, enabledMarkets, type QuoteResult } from "../server/api/quotes";
 import { getServices } from "../server/context";
 import { eventOutcomes, validMarketId, type Provider, type Quote } from "../server/markets";
 import { stateMapStarter } from "../lib/table-starter";
@@ -21,8 +21,8 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const file = id ? (await s.store.datasets.get(id))?.file : undefined;
   if (id && !file) throw data("Public dataset unavailable", { status: 404 });
   return {
-    account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env),
-    editor: !!sandboxFrameUrl(s), live: s.env.MODEL_MARKET_PROVIDER === "polymarket",
+    account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env, caller.user),
+    editor: !!sandboxFrameUrl(s), live: canUseModelMarket(s.env, caller.user),
     dataset: file && { id: file.id, name: file.name },
   };
 }
@@ -34,7 +34,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   try { checkCsrf(request, s.env); } catch { throw data("Invalid origin", { status: 403 }); }
   const form = await request.formData();
   if (form.get("intent") === "lookup") {
-    if (s.env.MODEL_MARKET_PROVIDER !== "polymarket") throw data("Market lookup disabled", { status: 403 });
+    if (!canUseModelMarket(s.env, caller.user)) throw data("Market lookup disabled", { status: 403 });
     const link = String(form.get("link") ?? "").trim();
     try {
       const choices = await eventOutcomes(link, fetch);
@@ -157,8 +157,8 @@ export default function Markets({ loaderData: { enabled, account, editor, live, 
       <p>Choose one outcome. The starter uses its midpoint as a weight you can adjust.
         {dataset ? <> Blend two columns from <strong>{dataset.name}</strong>.</>
           : " Optionally attach a state table with two scenario columns in the editor."}</p>
-      <p className="market-access">{live ? "Signed-in readers get price updates every minute."
-        : "Live model prices are disabled on this host. You can still build with a manual weight."}</p>
+      <p className="market-access">{live ? "Your account can use live prices. Other readers can adjust the weight manually."
+        : "Live prices are unavailable for your account. You can still build with a manual weight."}</p>
       {live && <lookup.Form method="post" className="create">
         <label>Polymarket event link<input name="link" type="url" required disabled={!ready} value={link}
           placeholder="https://polymarket.com/event/…" onChange={e => { setLink(e.target.value); setToken(""); }} /></label>

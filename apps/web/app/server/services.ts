@@ -9,6 +9,7 @@ export interface ServiceEnv extends AuthEnv {
   MARKET_DATA_PROVIDERS?: string;
   CHATGPT_CLIENT_SECRET?: string;
   MODEL_MARKET_PROVIDER?: string;
+  POLYMARKET_OWNER_EMAIL?: string;
 }
 
 /**
