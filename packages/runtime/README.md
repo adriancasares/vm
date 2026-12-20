@@ -3,7 +3,10 @@
 The [preview runtime](src/index.tsx) boots one TSX draft per sandbox. The host
 transfers a MessagePort and stages a fresh iframe for each successful compile.
 The previous frame stays visible until the new one reports ready. Param changes
-update the mounted tree in place. See the [preview protocol](../protocol/README.md).
+update the mounted tree in place. The optional third argument to `boot`,
+`beforeReady`, runs after mount and delays the initial ready message until
+its promise resolves. The web shell uses it for fonts and SDK map draws
+with a three-second limit. See the [preview protocol](../protocol/README.md).
 
 On `capture`, the runtime loads html-to-image inside the sandbox and
 rasterizes the mounted DOM including canvas contents. This is best effort.

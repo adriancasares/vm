@@ -294,6 +294,10 @@ iframe in its initial HTML. The sandbox loads alongside the host scripts.
 After hydration the host connects to that same frame and sends the selected
 module over a private MessagePort. The viewer reserves space for common
 control layouts and only shows a loading message after a half-second wait.
+The sandbox waits for the initial fonts and the first fitted draw of each
+mounted SDK map before revealing the model with its controls. This wait
+ends after three seconds even if a font stalls or a map has no visible layers.
+Content the model fetches later can still appear after the initial render.
 
 The separate [sandbox Worker](../../workers/usercontent/README.md)
 serves the SDK and synthetic data. It has no D1, R2 or auth bindings.

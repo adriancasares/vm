@@ -1,4 +1,5 @@
 import { boot } from "@models/runtime";
+import { firstPaint } from "./first-paint";
 import { createShapeSource, MapRendererContext, ShapeSourceContext } from "@models/map";
 import { Dataset, httpSource } from "@models/data";
 
@@ -10,4 +11,4 @@ boot(async children => {
   return <MapRendererContext.Provider value={renderer}>
     <ShapeSourceContext.Provider value={shapes}>{children}</ShapeSourceContext.Provider>
   </MapRendererContext.Provider>;
-}, document.getElementById("root")!.dataset.parentOrigin || undefined);
+}, document.getElementById("root")!.dataset.parentOrigin || undefined, firstPaint);

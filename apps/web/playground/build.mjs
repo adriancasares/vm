@@ -36,7 +36,7 @@ await build({
   assetNames: "fonts/[name]-[hash]",
   entryPoints: {
     fonts: "@models/ui/fonts.css",
-    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: host ? "app/editor/file-data.ts" : "@models/data",
+    frame: "app/editor/frame.tsx", map: "app/editor/frame-map.tsx", ui: "@models/ui", data: host ? "app/editor/file-data.ts" : "@models/data",
     react: "shim:react", jsx: "shim:jsx",
   },
   plugins: [{

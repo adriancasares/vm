@@ -55,11 +55,11 @@ test("the saved swingometer loads synthetic data and responds to host controls",
   await expect(frame.getByText("23 Democratic")).toHaveCount(0);
 });
 
-async function holdScripts(page: Page, pattern: string) {
+async function holdResources(page: Page, pattern: string, type: string) {
   let release!: () => void;
   const wait = new Promise<void>(resolve => { release = resolve; });
   await page.route(pattern, async route => {
-    if (route.request().resourceType() === "script") await wait;
+    if (route.request().resourceType() === type) await wait;
     await route.continue();
   });
   return release;
@@ -79,7 +79,7 @@ for (const width of [390, 1440]) {
     });
 
     // Hold host scripts until the cross-origin frame has already fired load.
-    const release = await holdScripts(page, "http://localhost:2700/**");
+    const release = await holdResources(page, "http://localhost:2700/**", "script");
     const loaded = page.waitForEvent("framenavigated", frame => frame.url() === shell);
     const response = await page.goto(url, { waitUntil: "commit" });
     const stage = page.locator(".local-preview");
@@ -108,7 +108,7 @@ test("a slow sandbox connects after hydration without moving the model", async (
   await signIn(page, "preview_late");
   const editor = await create(page);
   await expect(page.locator("iframe")).toBeVisible();
-  const release = await holdScripts(page, "http://127.0.0.1:8788/frame.js");
+  const release = await holdResources(page, "http://127.0.0.1:8788/frame.js", "script");
   await page.goto(editor.replace("/edit/", "/m/"), { waitUntil: "domcontentloaded" });
   const stage = page.locator(".local-preview");
   try {
@@ -119,6 +119,49 @@ test("a slow sandbox connects after hydration without moving the model", async (
     await expect(stage.getByRole("status")).toHaveCount(0);
     expect(await stage.boundingBox()).toEqual(before);
     await expect(page.locator(".controls")).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
+test("the viewer keeps fallback fonts out of the first visible heading", async ({ page }) => {
+  await signIn(page, "preview_fonts");
+  const editor = await create(page);
+  await expect(page.locator("iframe")).toBeVisible();
+  const release = await holdResources(page, "http://127.0.0.1:8788/fonts/*", "font");
+  try {
+    await page.goto(editor.replace("/edit/", "/m/"));
+    const heading = page.frameLocator("iframe").locator("h1");
+    await expect(heading).toBeAttached();
+    await expect(page.locator(".local-preview [role=status]")).toBeVisible();
+    expect(await heading.evaluate(node => node.ownerDocument.fonts.status)).toBe("loading");
+    await expect(page.locator("iframe")).toBeHidden();
+    release();
+    await expect(page.locator("iframe")).toBeVisible();
+    expect(await heading.evaluate(node => node.ownerDocument.fonts.status)).toBe("loaded");
+  } finally {
+    release();
+  }
+});
+
+test("the viewer reveals the map and controls together after a delayed draw", async ({ page }) => {
+  await signIn(page, "preview_draw");
+  const editor = await create(page, "swing");
+  await expect(page.locator("iframe")).toBeVisible();
+  const release = await holdResources(page, "**/DeckRenderer-*.js", "script");
+  try {
+    await page.goto(editor.replace("/edit/", "/m/"));
+    const frame = page.frameLocator("iframe");
+    await expect(frame.getByText("Loading map…")).toBeAttached();
+    await expect(page.locator(".local-preview [role=status]")).toBeVisible();
+    await expect(page.locator("iframe")).toBeHidden();
+    await expect(page.getByRole("slider")).toHaveCount(0);
+    release();
+    await expect(page.locator("iframe")).toBeVisible();
+    await expect(page.getByRole("slider")).toBeVisible();
+    await expect(frame.getByText("Loading map…")).toHaveCount(0);
+    const canvas = frame.locator("canvas");
+    expect(await canvas.evaluate(node => node.clientWidth)).toBeGreaterThan(300);
   } finally {
     release();
   }

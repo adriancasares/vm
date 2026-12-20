@@ -50,8 +50,9 @@ async function snapshot() {
 }
 
 /** A private port is transferred once per sandbox. The parent keeps the previous
- * frame on screen until the new tree has committed its layout effects. */
-export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = new URL(document.URL).origin) {
+ * frame on screen until the new tree mounts and the shell is ready to show it. */
+export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = new URL(document.URL).origin,
+                     beforeReady?: () => Promise<void>) {
   if (window === parent) return;
   function connect(event: MessageEvent) {
     if (event.source !== parent || event.origin !== parentOrigin ||
@@ -80,7 +81,15 @@ export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = ne
         if (typeof Model !== "function") throw Error("Export a React component as the default export.");
         const content = await wrap(<Model />);
         function Mounted() {
-          useEffect(() => { if (!failed) { mountedId = requestId; session.mounted(); } }, []);
+          useEffect(() => {
+            async function ready() {
+              if (beforeReady) await beforeReady();
+              if (failed) return;
+              mountedId = requestId;
+              session.mounted();
+            }
+            void ready().catch(report);
+          }, []);
           return content;
         }
         createRoot(document.getElementById("root")!, { onUncaughtError: report }).render(<Mounted />);
