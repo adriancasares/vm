@@ -1,0 +1,30 @@
+# Read-only market quotes
+
+`fetchQuote(provider, id, fetcher)` reads one snapshot using an injected HTTP
+transport. The host is responsible for authorization, timeouts and rate limits.
+This module has no account, trading, storage, streaming or publishing behavior.
+Run `pnpm --filter web test test/markets.test.ts` for synthetic offline examples.
+
+- [Kalshi Get Market](https://docs.kalshi.com/api-reference/market/get-market)
+  takes a market ticker. The adapter accepts 1–128 uppercase ASCII letters,
+  digits, dots, underscores or hyphens, starting with a letter or digit.
+  It reads the YES dollar quotes for an
+  [active](https://docs.kalshi.com/getting_started/market_lifecycle) binary market.
+- [Polymarket Get order book](https://docs.polymarket.com/api-reference/market-data/get-order-book)
+  takes a **specific outcome token ID**. Use a positive unsigned 256-bit integer
+  in canonical decimal string form. Keep it as text throughout. The adapter
+  returns the highest bid and lowest ask with positive size for that token.
+
+Prices are numbers from 0 to 1. A side with no resting size is `null`.
+Malformed responses, mismatched identifiers, inactive Kalshi markets and
+crossed books fail the read. Neither side defaults to the last trade.
+
+## Before enabling a feed
+
+Public endpoint accessibility alone does not grant redistribution rights.
+The [Kalshi Developer Agreement, §3](https://assets.kalshi.com/Kalshi-Developer-Agreement.pdf)
+limits standard use to the member's own trading and requires prior written
+permission to share data. [Polymarket's terms](https://polymarket.com/tos)
+restrict data access and distribution for market data distributors and
+certain financial entities. Verify coverage of the intended use and obtain
+any necessary permissions before connecting a live transport.
