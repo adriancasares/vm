@@ -42,6 +42,17 @@ export const compile: Compile = async (files, { entry }) => {
     return fail("Preview needs a single .tsx, .ts, .jsx or .js entry file.");
   }
   try {
+    // Read one static binding from the first line. Model code never chooses
+    // an outbound request at runtime, even when evaluating a private file.
+    const header = files[entry].split(/\r?\n/, 1)[0].trim();
+    let market;
+    if (/^\/\/\s*@market\b/.test(header)) {
+      const match = /^\/\/\s*@market\s+([A-Za-z][\w-]{0,39})\s+polymarket\s+([1-9]\d{0,77})$/.exec(header);
+      if (!match || BigInt(match[2]) >= 2n ** 256n) {
+        return fail("Expected // @market name polymarket <outcome token ID> on line 1.", { line: 1, column: 0 });
+      }
+      market = { name: match[1], tokenId: match[2] };
+    }
     const { code } = transform(files[entry], {
       transforms: ["typescript", "jsx"], jsxRuntime: "automatic", production: true,
       keepUnusedImports: true, disableESTransforms: true,
@@ -51,7 +62,7 @@ export const compile: Compile = async (files, { entry }) => {
     const bytes = new TextEncoder().encode(JSON.stringify([[output, code]]));
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     const codeHash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
-    return { ok: true, draft: { entry: output, files: { [output]: code } }, codeHash, usedExports };
+    return { ok: true, draft: { entry: output, files: { [output]: code }, ...(market && { market }) }, codeHash, usedExports };
   } catch (error) {
     const { message, loc } = error as Error & { loc?: { line: number; column: number } };
     return fail(message, loc);

@@ -2,6 +2,7 @@
 export interface CompiledDraft {
   entry: string;
   files: Record<string, string>;
+  market?: { name: string; tokenId: string };
 }
 
 export type Theme = "light" | "dark";

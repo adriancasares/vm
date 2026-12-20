@@ -25,3 +25,17 @@ it.each(['import "other"', 'export * from "other"', 'import(name)', 'import Reac
 it("reports bad TSX on the source line", async () => {
   expect(await build("const x = 1;\nconst bad = ;")).toMatchObject({ ok: false, diagnostics: [{ line: 2 }] });
 });
+
+it("recognizes only a static first-line Polymarket binding and preserves large token IDs", async () => {
+  const tokenId = (2n ** 256n - 1n).toString();
+  const model = "export default () => <div />;";
+  expect(await build("// @market weight polymarket " + tokenId + "\r\n" + model)).toMatchObject({
+    ok: true, draft: { market: { name: "weight", tokenId } },
+  });
+  const ordinary = await build(model + "\n// @market weight polymarket 12");
+  expect(ordinary.ok && ordinary.draft.market).toBeUndefined();
+  for (const bad of ["01", "0", "https://example.com", String(2n ** 256n), "12 extra"]) {
+    expect(await build("// @market weight polymarket " + bad + "\n" + model))
+      .toMatchObject({ ok: false, diagnostics: [{ line: 1 }] });
+  }
+});

@@ -23,3 +23,10 @@ Failure returns diagnostics with source paths and optional one-based positions.
 
 Use in-memory files and, as they land, artifacts under `examples/` for tests.
 Type checking, rendering, storage and serving belong to other packages.
+
+## Static model input
+
+An optional first line such as `// @market weight polymarket 123` declares
+one outcome token (illustrative ID). Compilation preserves the decimal string
+in `draft.market`. The authenticated host checks access and sends snapshots
+to `useMarket("weight")`. The compiler never contacts a provider.

@@ -4,7 +4,7 @@ import type { FrameToHost, HostToFrame, ModelsHost } from "@models/protocol";
 
 const compiled = {
   ok: true,
-  draft: { entry: "model.js", files: { "model.js": "export default function Model() { return 'Hello' }" } },
+  draft: { market: { name: "weight", tokenId: "123" }, entry: "model.js", files: { "model.js": "export default function Model() { return 'Hello' }" } },
   codeHash: "fixture",
   usedExports: [],
 } satisfies CompileResult;
