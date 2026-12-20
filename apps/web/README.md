@@ -157,13 +157,24 @@ The host no longer issues unscoped keys.
 
 ### One-time chat replies
 
-Apply migration `0008_chat_replies`. The owner’s browser POSTs
-`{"artifactId":"…"}` to `/api/v1/chat` to open one 15-minute reply slot.
-The chat may PUT one UTF-8 source file (up to 256 KiB) using the
-`X-Reply-Code` header. This code grants no reads, saves or publishing.
-GET and DELETE require the code and the owner's browser session. Opening
-another slot for the same model invalidates the previous code. Expired
-replies become inaccessible and are removed when another slot opens.
+Apply migrations through `0009_chat_exchange`. All steps use `/api/v1/chat`.
+Keep credentials in headers and out of URLs, logs and assistant messages.
+
+1. The owner’s browser POSTs `{"artifactId":"…","source":"…"}` and receives
+   `{id, code, expires}`. Only the code goes in the instructions. The browser
+   uses its own session and `X-Reply-Id: <id>` to GET `{redeemed, source}`
+   (the suggestion, initially null) or DELETE the request.
+2. The chat POSTs with `X-Reply-Code: <code>` and an empty body. The first
+   successful exchange returns `{entry, source, replyToken}` and clears the
+   stored snapshot. Losing the response requires a fresh code.
+3. The chat PUTs one raw UTF-8 file with `X-Reply-Token: <replyToken>`.
+   Both files are limited to 256 KiB each. Neither credential grants access
+   to revisions, datasets, saving or publishing.
+
+Only digests of chat credentials are stored. Both credentials expire 15
+minutes after creation of the request. DELETE or opening a new request for
+the same model invalidates both immediately. Expired rows are inaccessible
+and cleaned up when another request opens.
 
 ### ChatGPT via OAuth
 

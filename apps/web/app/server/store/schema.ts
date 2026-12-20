@@ -70,7 +70,15 @@ export interface DatasetTable {
 export type ModelScope = "read" | "edit" | "create";
 
 export interface Database {
-  chat_reply: { artifact_id: string; owner_id: string; code: string; expires: Millis; source: string | null };
+  chat_reply: {
+    artifact_id: string;
+    owner_id: string;
+    code: string; // Session-only handle for polling and cancellation.
+    expires: Millis;
+    digest: string | null;
+    snapshot: string | null;
+    source: string | null;
+  };
   agent_code: {
     digest: string;
     challenge: string;

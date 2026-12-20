@@ -1,3 +1,4 @@
+import { m0009_chat_exchange } from "./0009_chat_exchange";
 import { m0008_chat_replies } from "./0008_chat_replies";
 import { m0007_agent_codes } from "./0007_agent_codes";
 import type { Kysely } from "kysely";
@@ -30,6 +31,7 @@ export const migrations: Record<string, Migration> = {
   "0006_artifact_stars": m0006_artifact_stars,
   "0007_agent_codes": m0007_agent_codes,
   "0008_chat_replies": m0008_chat_replies,
+  "0009_chat_exchange": m0009_chat_exchange,
 };
 
 /**
