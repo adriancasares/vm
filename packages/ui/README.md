@@ -1,9 +1,42 @@
 # @models/ui
 
 React controls and summaries for artifacts. Components use native elements
-and inline styles so the iframe needs no additional stylesheet. The only
-runtime dependency is the React peer. [Protocol](../protocol/src/preview.ts)
+and inline styles so the iframe needs no additional stylesheet. React is a peer. Font files load only when the host imports the optional font sheet. [Protocol](../protocol/src/preview.ts)
 imports are type-only.
+
+## Typography and color
+
+[Try the type pairings](http://localhost:61000/?story=ui--typography) with `pnpm stories`.
+Import `@models/ui/fonts.css` once in each document that needs web fonts.
+The sheet uses local Fontsource assets with `font-display: swap` and system
+fallbacks. It sets custom properties without styling global elements.
+Each family is distributed under the SIL Open Font License in its Fontsource package.
+
+| Role in `typography` | CSS variable | Default |
+| --- | --- | --- |
+| display | `--models-font-serif` | Crimson Text, regular through bold with italics |
+| heading, control, label, caption | `--models-font-sans` | Manrope, variable 200–800 |
+| body | `--models-font-body` | Lato, regular and bold with italics |
+| code, value | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
+
+Use the style objects directly on semantic elements. Set the variables on
+a parent to change a whole section, including nested controls. For example,
+`.compact { --models-font-sans: var(--models-font-lato); }` switches the interface to Lato.
+
+```tsx
+import { colors, typography } from '@models/ui';
+
+export function Summary() {
+  return <article style={{ ...typography.body, color: colors.ink }}>
+    <h1 style={typography.display}>Road to 270</h1>
+    <span style={typography.value}>+2.5 pp</span>
+  </article>;
+}
+```
+
+`colors` exposes ink, muted, line, accent, dem and rep with matching
+`--models-*` overrides. The sandbox provides its own document styles.
+Artifact TSX can import the JS exports without importing CSS.
 
 ## Declare a parameter
 

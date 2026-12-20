@@ -1,4 +1,5 @@
 import { useId, type CSSProperties } from 'react';
+import { colors, typography } from './theme.ts';
 import type { Param } from './param.ts';
 
 interface ControlProps<T extends number | string | boolean> {
@@ -18,10 +19,10 @@ export interface SelectProps extends ControlProps<string> {
 
 export type ToggleProps = ControlProps<boolean>;
 
-const field: CSSProperties = { display: 'grid', gap: 6, minWidth: 0, fontSize: 14, lineHeight: 1.4 };
+const field: CSSProperties = { display: 'grid', gap: 6, minWidth: 0, ...typography.control };
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10 };
-const caption: CSSProperties = { fontWeight: 550 };
-const accentColor = 'var(--models-accent, #4265b5)';
+const caption: CSSProperties = { fontWeight: 600 };
+const accentColor = colors.accent;
 
 export function Slider({ param, format = String, disabled, className, style }: SliderProps) {
   const { schema, value, setValue } = param;
@@ -31,7 +32,7 @@ export function Slider({ param, format = String, disabled, className, style }: S
     <div className={className} style={{ ...field, ...style }}>
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <label htmlFor={id} style={caption}>{schema.label ?? schema.name}</label>
-        <span aria-hidden="true" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatted}</span>
+        <span aria-hidden="true" style={{ ...typography.value, whiteSpace: 'nowrap' }}>{formatted}</span>
       </div>
       <input id={id} type="range" min={schema.min} max={schema.max} step={schema.step}
         value={value} aria-valuetext={formatted} disabled={disabled}

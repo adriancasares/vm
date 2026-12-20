@@ -7,6 +7,7 @@ change the geography, focus a state, hover a unit or turn borders off.
 
 - [Map stories](src/map.stories.tsx) cover states, counties, congressional
   districts, focus, regional overrides and input formats.
+- [Typography](http://localhost:61000/?story=ui--typography) lets you pair fonts for headlines, body, controls and data in a fictional electoral vote scenario.
 - [UI stories](src/ui.stories.tsx) cover parameter controls, majority bars
   and an interactive map with a legend and tooltip. There is no host, so
   parameters use local state.

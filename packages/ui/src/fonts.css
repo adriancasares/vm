@@ -1,0 +1,28 @@
+/* Fontsource splits these into unicode ranges. Only faces used by the page load. */
+@import '@fontsource-variable/manrope';
+@import '@fontsource/lato/400.css';
+@import '@fontsource/lato/400-italic.css';
+@import '@fontsource/lato/700.css';
+@import '@fontsource/lato/700-italic.css';
+@import '@fontsource/crimson-text/400.css';
+@import '@fontsource/crimson-text/400-italic.css';
+@import '@fontsource/crimson-text/600.css';
+@import '@fontsource/crimson-text/600-italic.css';
+@import '@fontsource/crimson-text/700.css';
+@import '@fontsource/crimson-text/700-italic.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/400-italic.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/700.css';
+
+:root {
+  --models-font-manrope: 'Manrope Variable', Manrope, system-ui, sans-serif;
+  --models-font-lato: Lato, system-ui, sans-serif;
+  --models-font-crimson: 'Crimson Text', Georgia, 'Times New Roman', serif;
+  --models-font-plex: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --models-font-sans: var(--models-font-manrope);
+  --models-font-body: var(--models-font-lato);
+  --models-font-serif: var(--models-font-crimson);
+  --models-font-mono: var(--models-font-plex);
+}

@@ -1,11 +1,11 @@
 import type { Story } from '@ladle/react';
 import { Borders, Fill, Map, STATES, marginLegend, stateName, type MapEvent } from '@models/map';
-import { ElectoralBar, Legend, SeatsBar, Segmented, Select, Slider, Toggle, Tooltip, useParam } from '@models/ui';
+import { ElectoralBar, Legend, SeatsBar, Segmented, Select, Slider, Toggle, Tooltip, typography, useParam } from '@models/ui';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { PRESIDENT_2024, PRESIDENT_2024_COUNTIES } from './fixtures/results.ts';
 
 const stack: CSSProperties = { display: 'grid', gap: 22, maxWidth: 760, marginInline: 'auto', padding: '20px 16px' };
-const heading: CSSProperties = { fontSize: 22, letterSpacing: '-0.03em', margin: 0, fontWeight: 650 };
+const heading: CSSProperties = { ...typography.heading, margin: 0 };
 const party = (v: number) => v > 0 ? 'D' : 'R';
 const swingLabel = (v: number) => v ? `${party(v)} +${Math.abs(v).toFixed(1)} pp` : 'No change';
 

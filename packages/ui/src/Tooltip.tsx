@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { colors, typography } from './theme.ts';
 
 export interface TooltipProps {
   /** Cursor coordinates relative to the nearest positioned parent. */
@@ -33,8 +34,8 @@ export function Tooltip({ x, y, children, id, className, style }: TooltipProps) 
   return (
     <div ref={ref} role="tooltip" id={id} className={className} style={{
       position: 'absolute', width: 'max-content', maxWidth: 'min(100%, 20rem)', boxSizing: 'border-box',
-      overflowWrap: 'anywhere', padding: '8px 12px', borderRadius: 6, color: '#fff', background: '#1e2430',
-      boxShadow: '0 3px 12px #13203b25', fontSize: 13, lineHeight: 1.45, fontVariantNumeric: 'tabular-nums',
+      overflowWrap: 'anywhere', padding: '8px 12px', borderRadius: 6, color: '#fff', background: colors.ink,
+      boxShadow: '0 3px 12px #13203b25', ...typography.caption, fontSize: '0.8125rem',
       zIndex: 1, ...style, pointerEvents: 'none',
     }}>
       {children}

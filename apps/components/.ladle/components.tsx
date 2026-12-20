@@ -1,3 +1,5 @@
+import '@models/ui/fonts.css';
+import { colors, typography } from '@models/ui';
 import type { GlobalProvider } from '@ladle/react';
 import { createShapeSource, ShapeSourceContext } from '@models/map';
 
@@ -7,6 +9,6 @@ const shapes = createShapeSource({ baseUrl: './' });
 
 export const Provider: GlobalProvider = ({ children }) => (
   <ShapeSourceContext.Provider value={shapes}>
-    <div style={{ font: '13px system-ui, sans-serif', color: '#2b2a27', maxWidth: 980 }}>{children}</div>
+    <div style={{ ...typography.control, color: colors.ink, maxWidth: 980 }}>{children}</div>
   </ShapeSourceContext.Provider>
 );
