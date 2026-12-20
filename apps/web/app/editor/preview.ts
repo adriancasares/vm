@@ -49,7 +49,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
 }
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
-                           controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame") {
+                           controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx") {
   let revision = 0;
   let pending: ReturnType<typeof frame> | undefined;
   let current: ReturnType<typeof frame> | undefined;
@@ -78,7 +78,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
     const requestId = revision;
     status("Compiling");
     const result = typeof source === "string"
-      ? await compile({ "model.tsx": source }, { entry: "model.tsx" })
+      ? await compile({ [entry]: source }, { entry })
       : source;
     if (revision !== requestId) return;
     if (!result.ok) {
