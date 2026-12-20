@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { data, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
-import { viewerPath } from "../lib/urls";
+import { previewFrameUrl, viewerPath } from "../lib/urls";
 import { getServices, localFrameUrl } from "../server/context";
 import type { ErrorBody } from "../server/http";
 import { getCaller } from "../server/session";
@@ -13,7 +13,8 @@ const Editor = import.meta.env.DEV
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 
-export async function loader({ request, params, context }: Route.LoaderArgs) {
+export async function loader({ request, params, context, url }: Route.LoaderArgs) {
+  const lite = url.searchParams.has("lite");
   const services = getServices(context);
   const frameSrc = localFrameUrl(services);
   const caller = await getCaller(request, services);
@@ -25,10 +26,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const files = draftHash ? await services.store.getRevisionFiles(id, draftHash) : {};
   // PUT replaces the complete file set. Never discard supporting files.
   if (draftHash && (Object.keys(files).length !== 1 || !Object.hasOwn(files, entry))) {
-    return { id, unsupported: true as const };
+    return { id, lite, unsupported: true as const };
   }
   return {
-    unsupported: false as const, id, title, entry, visibility, frameSrc,
+    unsupported: false as const, id, title, entry, visibility, lite, frameSrc: previewFrameUrl(frameSrc, lite),
     source: files[entry] ?? "", publishedHash, draftHash, presentation: artifact.presentation, author: caller.user.name,
   };
 }
@@ -38,7 +39,7 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
     return <main>
       <h1>This editor supports single-file models</h1>
       <p>Use the files API to edit a model with multiple files.</p>
-      <a href={viewerPath(loaderData.id)}>Back to viewer</a>
+      <a href={viewerPath(loaderData.id, loaderData.lite)}>Back to viewer</a>
     </main>;
   }
   return <Suspense fallback={<div className="empty">Loading editor…</div>}>
@@ -46,7 +47,7 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
   </Suspense>;
 }
 
-function Draft({ entry, source, frameSrc, author, ...initial }:
+function Draft({ entry, source, frameSrc, author, lite, ...initial }:
   Extract<Route.ComponentProps["loaderData"], { unsupported: false }>) {
   const [artifact, setArtifact] = useState<Publication>(initial);
   const { id, title, visibility, publishedHash } = artifact;
@@ -125,7 +126,7 @@ function Draft({ entry, source, frameSrc, author, ...initial }:
           onClick={() => setPanel({ capture })}>Publish</button>
       </>}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
-      previewLink={<a href={viewerPath(id)} target="_blank" rel="noopener">
+      previewLink={<a href={viewerPath(id, lite)} target="_blank" rel="noopener">
         {publishedHash ? "View published" : "View saved"} ↗
       </a>}
       previewInfo={`Draft · ${visibility}`}

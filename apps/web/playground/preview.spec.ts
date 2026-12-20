@@ -65,3 +65,48 @@ test("editor and sandbox load the local typefaces under their own policies", asy
     expect(loaded).toBe(true);
   }
 });
+
+test("lite previews switch geography and keep scoped fills, events and hatching in SVG", async ({ page }) => {
+  const gpu: string[] = [];
+  page.on("request", request => {
+    if (/\/(DeckRenderer|webgl)-/.test(request.url())) gpu.push(request.url());
+  });
+  await page.goto("/?lite");
+  await expect(page.getByRole("link", { name: /Standalone sample/ })).toHaveAttribute("href", "/swingometer?lite");
+  const preview = page.frameLocator("iframe:visible");
+  await expect(preview.locator('path[data-level="state"]')).toHaveCount(51);
+  await page.getByLabel("Example").selectOption("1");
+  await expect(preview.locator('path[data-level="cd"]').first()).toBeVisible();
+  await page.getByLabel("Boundary layer").selectOption("county");
+  await expect(preview.locator('path[data-level="county"][data-id="48201"]')).toBeVisible();
+  await expect(preview.locator("canvas")).toHaveCount(0);
+
+  await replaceCode(page, `
+    import { useState } from "react";
+    import { Map, Fill, Borders, State } from "@models/map";
+    export default function Model() {
+      const [selected, select] = useState("");
+      return <>
+        <output>{selected}</output>
+        <Map onClick={() => select("map")}>
+          <Fill values={{ KS: 0.25 }} missing="#123456" />
+          <State id="KS" onClick={e => {
+            e.stopPropagation();
+            e.preventDefault();
+            select(e.unit.id + " " + e.unit.value);
+          }}>
+            <Fill values={{ KS: 0.5 }} pattern="hatch" />
+            <Borders />
+          </State>
+        </Map>
+      </>;
+    }`);
+  const kansas = preview.locator('path[data-id="20"]');
+  await expect(kansas).toHaveAttribute("fill", /^url\(#/);
+  await expect(preview.locator("pattern")).toHaveCount(1);
+  await expect(preview.locator('path[data-id="48"]')).toHaveCSS("fill", "rgb(18, 52, 86)");
+  await kansas.click();
+  await expect(preview.locator("output")).toHaveText("20 0.5");
+  await expect(preview.locator("canvas")).toHaveCount(0);
+  expect(gpu).toEqual([]);
+});

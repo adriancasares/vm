@@ -26,5 +26,7 @@ export function ogImageUrl(hostOrigin: string, id: string, hash: string, params:
 
 export const thumbnailPath = (id: string, image: string) =>
   `/api/v1/artifacts/${encodeURIComponent(id)}/thumbnail/${encodeURIComponent(image)}`;
-export const viewerPath = (id: string) => `/m/${encodeURIComponent(id)}`;
-export const editorPath = (id: string) => `/edit/${encodeURIComponent(id)}`;
+// The local frame receives only the renderer flag, never the rest of the host URL.
+export const previewFrameUrl = (src: string, lite: boolean) => lite ? src + "#lite" : src;
+export const viewerPath = (id: string, lite = false) => `/m/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;
+export const editorPath = (id: string, lite = false) => `/edit/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;

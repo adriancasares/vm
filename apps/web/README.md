@@ -138,6 +138,12 @@ what other readers see. Multi-file artifacts still require the files API.
 The dev command builds the sandbox and synthetic data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
+Append `?lite` to `/m/:id` or `/edit/:id` for SVG-only SDK maps. The
+editor and viewer carry this flag across their links. The local frame
+receives only `#lite`, matching the production frame's fragment convention.
+The model still runs in its sandbox and fetches its usual data and shapes.
+This setting does not affect custom canvases or code outside `@models/map`.
+
 The local viewer checks access and compiles the selected single-file revision
 in the host Worker. It sends the module over a private MessagePort to an
 opaque-origin iframe at `http://127.0.0.1:8788/frame`. That static server

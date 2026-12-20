@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
-import { artifactFrameUrl, editorPath, thumbnailPath } from "../lib/urls";
+import { artifactFrameUrl, editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
 import { canRead } from "../server/api/artifacts";
 import { getServices, localFrameUrl } from "../server/context";
 import { getCaller } from "../server/session";
@@ -20,6 +20,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const hash = artifact.publishedHash ?? (isOwner ? artifact.draftHash : null);
   // Read only the revision the caller can view. The local static sandbox has
   // no D1, R2 or session access. Only compiled code crosses the frame port.
+  const lite = url.searchParams.has("lite");
   const localFrame = localFrameUrl(s);
   let preview = null;
   let frameSrc = null;
@@ -28,7 +29,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       const { compile } = await import("@models/compile");
       const files = await s.store.getRevisionFiles(artifact.id, hash);
       preview = await compile(files, { entry: artifact.entry });
-      frameSrc = localFrame;
+      frameSrc = previewFrameUrl(localFrame, lite);
     } else {
       frameSrc = artifactFrameUrl(s.env.USERCONTENT_ORIGIN, artifact.id, hash, url.searchParams);
     }
@@ -39,6 +40,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     title: artifact.title,
     visibility: artifact.visibility,
     hash,
+    lite,
     canEdit: isOwner && !!localFrame,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
@@ -78,7 +80,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           <a href="/">models</a>
           {loaderData.icon && <StateAvatar icon={loaderData.icon} size={38} />}
           <h1>{title}</h1>
-          {loaderData.canEdit && <a href={editorPath(loaderData.id)}>Edit code</a>}
+          {loaderData.canEdit && <a href={editorPath(loaderData.id, loaderData.lite)}>Edit code</a>}
           {isDraft && <span className="badge">draft (only you can see this)</span>}
         </div>
         <span className="label-model">Model, not results</span>

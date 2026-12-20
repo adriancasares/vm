@@ -320,3 +320,42 @@ test("upload a cover from the dashboard, cancel, and retry a failed publication"
   await panel.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("article").locator("img")).toHaveAttribute("src", /\/thumbnail\//);
 });
+
+test("lite saved artifacts render and focus without loading WebGL", async ({ page }) => {
+  await signIn(page, "lite_viewer");
+  const editor = await create(page, "swing");
+  await expect(page.frameLocator("iframe").locator("canvas")).toBeVisible();
+  const gpu: string[] = [];
+  page.on("request", request => {
+    if (/\/(DeckRenderer|webgl)-/.test(request.url())) gpu.push(request.url());
+  });
+  const viewer = editor.replace("/edit/", "/m/");
+  await page.goto(viewer + "?other=1&lite");
+  await expect(page.locator("iframe")).toHaveAttribute("src", "http://127.0.0.1:8788/frame#lite");
+  const frame = page.frameLocator("iframe");
+  const kansas = frame.locator('path[data-id="20"]');
+  await expect(frame.locator('path[data-level="state"]')).toHaveCount(51);
+  await expect(frame.locator("canvas")).toHaveCount(0);
+  await page.getByRole("slider").press("End");
+  await expect(frame.getByText("36 Democratic")).toBeVisible();
+  await kansas.hover();
+  await expect(frame.getByRole("tooltip")).toHaveText("Kansas · D+3.0");
+  const borders = frame.locator('path[vector-effect="non-scaling-stroke"]');
+  await expect(borders).toHaveCount(1);
+  await page.getByLabel("State borders").uncheck();
+  await expect(borders).toHaveCount(0);
+  // Focus a coastal state so a real click over water can reset the camera.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const texas = frame.locator('path[data-id="48"]');
+  const initial = (await texas.boundingBox())!.width;
+  await texas.click();
+  await expect.poll(async () => (await texas.boundingBox())!.width).toBeGreaterThan(initial * 2);
+  const box = (await texas.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.82, box.y + box.height * 0.92);
+  await expect.poll(async () => (await texas.boundingBox())!.width).toBeCloseTo(initial, 0);
+  await page.getByRole("link", { name: "Edit code" }).click();
+  await expect(page).toHaveURL(editor + "?lite");
+  await expect(kansas).toBeVisible();
+  await expect(page.getByRole("link", { name: /View saved/ })).toHaveAttribute("href", new URL(viewer).pathname + "?lite");
+  expect(gpu).toEqual([]);
+});

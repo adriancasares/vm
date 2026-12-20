@@ -6,6 +6,11 @@ Choose Boundary atlas to compare states, counties and congressional districts.
 Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
 The drafts for each example stay in the tab until refresh.
 
+Add `?lite` to the playground URL for SVG rendering across examples and
+edits. Regular artifact maps still load the geometry their layers request,
+including counties and districts. Their sandbox skips deck.gl and WebGL.
+Remove the flag and reload to return to normal rendering.
+
 ## Standalone sample
 
 Open [State swing](http://localhost:2710/swingometer) after starting Wrangler,
