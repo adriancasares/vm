@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { MapEvent } from "@models/map";
 import { Map, Fill, Borders, marginLegend, stateName } from "@models/map";
-import { Legend, Tooltip, useParam } from "@models/ui";
+import { Legend, Tooltip, typography, useParam } from "@models/ui";
 import { Dataset, httpSource } from "@models/data";
 
 const data = await Dataset.open(httpSource("/data/"));
@@ -26,9 +26,11 @@ export default function Model() {
   return (
     <main style={{ padding: "4% 5%" }}>
       <h1>State by state</h1>
-      <strong style={{ color: "#3562aa" }}>{blue} Democratic</strong>
-      {"  ·  "}{51 - blue - red} tied{"  ·  "}
-      <strong style={{ color: "#b83e37" }}>{red} Republican</strong>
+      <div style={typography.value}>
+        <strong style={{ color: "#3562aa" }}>{blue} Democratic</strong>
+        {"  ·  "}{51 - blue - red} tied{"  ·  "}
+        <strong style={{ color: "#b83e37" }}>{red} Republican</strong>
+      </div>
 
       <div style={{ position: "relative" }}>
         <Map geography="state" onHover={setHover}

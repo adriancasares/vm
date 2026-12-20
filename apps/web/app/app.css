@@ -75,8 +75,16 @@ button {
   overflow-wrap: anywhere;
 }
 
-code, pre, .viewer output {
+code, pre {
   font-family: var(--models-font-mono);
+}
+
+h1, h2, h3, h4, h5, h6, .viewer output {
+  font-family: var(--models-font-sans);
+}
+
+.viewer output {
+  font-variant-numeric: tabular-nums;
 }
 
 button, input, select, .chrome, .viewer .controls {

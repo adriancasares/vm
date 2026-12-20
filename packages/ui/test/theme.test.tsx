@@ -10,8 +10,16 @@ function Scenario() {
 it('renders scoped font roles without loading CSS or requiring a browser', () => {
   const slider = render(<Scenario />);
   expect(slider).toContain(typography.control.fontFamily);
-  expect(slider).toContain(typography.value.fontFamily);
+  expect(slider).toContain('font-variant-numeric:tabular-nums');
+  expect(slider).not.toContain(typography.code.fontFamily);
   expect(render(<Tooltip x={0} y={0}>Arizona</Tooltip>)).toContain(typography.caption.fontFamily);
+});
+
+it('uses the interface face for display and values, with separate prose and code', () => {
+  expect(typography.display.fontFamily).toContain(typography.control.fontFamily);
+  expect(typography.value.fontFamily).toBe(typography.control.fontFamily);
+  expect(typography.body.fontFamily).toContain('--models-font-body');
+  expect(typography.code.fontFamily).toContain('--models-font-mono');
 });
 
 it('keeps explicit font overrides and tabular figures in legends', () => {

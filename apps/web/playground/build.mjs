@@ -65,8 +65,10 @@ await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model preview</title><link rel="stylesheet" href="/fonts.css"><style>
 body{margin:0;font:14px/1.45 var(--models-font-body);color:#212b31}
-h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-serif);letter-spacing:-.025em;margin:0 0 12px}
-button{font:inherit;cursor:pointer}
+h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-display,var(--models-font-sans));letter-spacing:-.025em;margin:0 0 12px}
+h2,h3,h4,h5,h6,button,input,select,output{font-family:var(--models-font-sans)}
+button{font-size:inherit;cursor:pointer}
+code,pre{font-family:var(--models-font-mono)}
 </style><script type="importmap">${map}</script>
 <div id="root" data-parent-origin="${host}"></div><script type="module" src="/frame.js"></script></html>`);
 // Only public, synthetic assets. No application API, cookies or bindings.

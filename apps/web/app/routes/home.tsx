@@ -151,7 +151,7 @@ function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "
           </label>
         )}
         <label className="custom-source">
-          <code>model.tsx</code>
+          model.tsx
           <textarea name="source" rows={6} spellCheck={false} defaultValue={loaderData.editor ? "" : STARTER} />
         </label>
         {actionData && "createError" in actionData && <p className="error">{actionData.createError}</p>}
@@ -289,7 +289,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
                       {a.draft && <span className="badge">Draft</span>}
                       <span className="badge">{a.visibility}</span>
                     </span>}
-                    <time dateTime={new Date(a.date).toISOString()} style={typography.code}>{dateFormat.format(a.date)}</time>
+                    <time dateTime={new Date(a.date).toISOString()} style={typography.caption}>{dateFormat.format(a.date)}</time>
                     {loaderData.editor ? (
                       <Link className="edit-code" aria-label={`Edit code for ${a.title}`} to={editorPath(a.id)}>Edit code</Link>
                     ) : <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">

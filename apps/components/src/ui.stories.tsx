@@ -34,7 +34,7 @@ export const Majority: Story = () => {
       <Slider param={dem} />
       <h2 style={heading}>House seats</h2>
       <SeatsBar dem={217} rep={218} total={435} />
-      <small>Illustrative allocations for testing the majority threshold.</small>
+      <small style={{ fontFamily: typography.body.fontFamily }}>Illustrative allocations for testing the majority threshold.</small>
     </div>
   );
 };
@@ -62,7 +62,7 @@ export const SwingMap: Story = () => {
     <div style={stack}>
       <header>
         <h2 style={heading}>Presidential margin scenario</h2>
-        <p style={{ margin: '4px 0 0' }}>Apply a uniform shift to rounded 2024 margins. This model shows percentage points.</p>
+        <p style={{ ...typography.body, margin: '4px 0 0' }}>Apply a uniform shift to rounded 2024 margins. This model shows percentage points.</p>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', alignItems: 'center', gap: 16 }}>
         <Segmented param={level} />

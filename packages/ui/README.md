@@ -14,10 +14,14 @@ Each family is distributed under the SIL Open Font License in its Fontsource pac
 
 | Role in `typography` | CSS variable | Default |
 | --- | --- | --- |
-| display | `--models-font-serif` | Crimson Text, regular through bold with italics |
-| heading, control, label, caption | `--models-font-sans` | Manrope, variable 200–800 |
+| display | `--models-font-display` | Follows the interface font unless overridden |
+| heading, control, label, caption, value | `--models-font-sans` | Manrope, variable 200–800 |
 | body | `--models-font-body` | Lato, regular and bold with italics |
-| code, value | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
+| code | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
+
+Use Lato for prose, Manrope for headings, fixed labels and tabular
+numbers, and IBM Plex Mono for code. For a Crimson Text headline, set
+`--models-font-display: var(--models-font-serif)` on a wrapper.
 
 Use the style objects directly on semantic elements. Set the variables on
 a parent to change a whole section, including nested controls. For example,

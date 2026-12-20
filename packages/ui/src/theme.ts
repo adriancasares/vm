@@ -2,18 +2,18 @@ import type { CSSProperties } from 'react';
 
 // A frame without the optional font sheet keeps the embedding document's UI font.
 const sans = 'var(--models-font-sans, inherit)';
-const serif = 'var(--models-font-serif, Georgia, serif)';
+const display = `var(--models-font-display, ${sans})`;
 const mono = 'var(--models-font-mono, ui-monospace, monospace)';
 
 export const typography = {
-  display: { fontFamily: serif, fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 400, lineHeight: 1.04, letterSpacing: '-0.035em' },
+  display: { fontFamily: display, fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 400, lineHeight: 1.04, letterSpacing: '-0.035em' },
   heading: { fontFamily: sans, fontSize: '1.375rem', fontWeight: 700, lineHeight: 1.25, letterSpacing: '-0.03em' },
   body: { fontFamily: 'var(--models-font-body, inherit)', fontSize: '1rem', lineHeight: 1.5 },
   control: { fontFamily: sans, fontSize: '0.875rem', lineHeight: 1.4 },
   caption: { fontFamily: sans, fontSize: '0.75rem', lineHeight: 1.45, fontVariantNumeric: 'tabular-nums' },
   label: { fontFamily: sans, fontSize: '0.6875rem', fontWeight: 700, lineHeight: 1.4, letterSpacing: '0.12em', textTransform: 'uppercase' },
   code: { fontFamily: mono, fontSize: '0.8125rem', lineHeight: 1.6 },
-  value: { fontFamily: mono, fontVariantNumeric: 'tabular-nums' },
+  value: { fontFamily: sans, fontVariantNumeric: 'tabular-nums' },
 } as const satisfies Record<string, CSSProperties>;
 
 export const colors = {

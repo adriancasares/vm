@@ -14,14 +14,14 @@ const stack: CSSProperties = { display: 'grid', gap: 20, alignContent: 'start', 
 export const Typography: Story = () => {
   const sans = useParam('sans', 'Manrope', { label: 'Interface', options: names.slice(0, 2) });
   const body = useParam('body', 'Lato', { label: 'Body', options: names.slice(0, 3) });
-  const display = useParam('display', 'Crimson Text', { label: 'Headline', options: names.slice(0, 3) });
-  const mono = useParam('mono', 'IBM Plex Mono', { label: 'Data and code', options: names.slice(3) });
+  const display = useParam('display', 'Manrope', { label: 'Headline', options: names.slice(0, 3) });
+  const mono = useParam('mono', 'IBM Plex Mono', { label: 'Code', options: names.slice(3) });
   const votes = useParam('votes', 268, { label: 'Democratic votes', min: 200, max: 338 });
   const family = (name: string) => families[names.indexOf(name)];
   const theme = {
     '--models-font-sans': family(sans.value),
     '--models-font-body': family(body.value),
-    '--models-font-serif': family(display.value),
+    '--models-font-display': family(display.value),
     '--models-font-mono': family(mono.value),
   } as CSSProperties;
 
@@ -52,7 +52,7 @@ export const Typography: Story = () => {
         } satisfies Record<keyof typeof typography, string>).map(([role, text]) => (
           <div key={role} style={{ display: 'grid', gridTemplateColumns: '25% 1fr', alignItems: 'center',
             paddingBlock: 18, borderTop: '1px solid ' + colors.line, overflowWrap: 'anywhere' }}>
-            <code style={{ ...typography.code, color: colors.muted }}>{role}</code>
+            <span style={{ ...typography.caption, color: colors.muted }}>{role}</span>
             <span style={typography[role as keyof typeof typography]}>{text}</span>
           </div>
         ))}
