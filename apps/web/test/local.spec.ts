@@ -366,16 +366,26 @@ test("stars sync between galleries, stay private and follow publication access",
   await page.reload();
   await expect(first).toHaveText(draft);
   await expect(starDraft).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Starred" }).click();
+  const filter = page.getByRole("navigation", { name: "Filter artifacts" });
+  const showAll = filter.getByRole("link", { name: "All", exact: true });
+  const showStarred = filter.getByRole("link", { name: "Starred" });
+  await expect(showAll).toHaveAttribute("aria-current", "page");
+  await page.evaluate(() => window.scrollTo(0, 180));
+  const filterPosition = await filter.boundingBox();
+  await showStarred.click();
+  await expect(showStarred).toHaveAttribute("aria-current", "page");
   await expect(saved.getByRole("article")).toHaveCount(2);
+  expect(await filter.boundingBox()).toEqual(filterPosition);
   await saved.getByRole("button", button).click();
   await expect(mine.getByRole("button", button)).toHaveAttribute("aria-pressed", "false");
   await expect(saved.getByRole("button", button)).toBeEnabled();
   await expect(saved.getByRole("article")).toHaveCount(2);
   await page.reload();
   await expect(saved.getByRole("article")).toHaveCount(1);
-  await saved.getByRole("link", { name: "Show all" }).click();
+  const beforeAll = await filter.boundingBox();
+  await showAll.click();
   await expect(all.getByRole("button", button)).toHaveAttribute("aria-pressed", "false");
+  expect(await filter.boundingBox()).toEqual(beforeAll);
 
   const reader = await browser.newPage({ baseURL, hasTouch: true, viewport: { width: 375, height: 812 } });
   try {
@@ -389,8 +399,11 @@ test("stars sync between galleries, stay private and follow publication access",
     await expect(toggle).toBeEnabled();
     await expect(toggle.locator("svg")).toHaveCSS("animation-name", "none");
     expect(await toggle.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
-    await reader.getByRole("link", { name: "Starred" }).tap();
+    const mobileFilter = reader.getByRole("navigation", { name: "Filter artifacts" });
+    const mobilePosition = await mobileFilter.boundingBox();
+    await mobileFilter.getByRole("link", { name: "Starred" }).tap();
     await expect(reader.getByRole("region", { name: "Starred artifacts" }).getByRole("article")).toHaveCount(1);
+    expect(await mobileFilter.boundingBox()).toEqual(mobilePosition);
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(reader.getByText(draft)).toHaveCount(0);
     expect((await page.request.post(publish, { data: { visibility: "private" } })).ok()).toBe(true);

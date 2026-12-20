@@ -83,8 +83,9 @@ preview. Longer descriptions stay saved in full. Click a card to view it.
 Hover or focus a card to see its actions. On touchscreens, tap **•••**
 on your cards to edit, publish or open settings in either gallery.
 
-Sign in and select the star beside a title to save a card. Choose **Starred**
-beside **All artifacts** to see your saved cards, including your own drafts.
+Sign in and select the star beside a title to save a card. Switch between
+**All** and **Starred** without losing your scroll position. **Starred**
+includes your saved public cards and your own starred drafts.
 Stars are private to your account. If someone else's artifact leaves the
 public gallery, it also disappears from your starred list. Run the local
 migrations to add the `artifact_star` table.

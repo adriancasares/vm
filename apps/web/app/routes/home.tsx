@@ -256,6 +256,8 @@ function Gallery({ collection, library, onPublish }: {
   onPublish: (artifact: Publication) => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const [minHeight, setMinHeight] = useState<string>();
+  const section = useRef<HTMLElement>(null);
   const { editor, mine, all, starredOnly } = library;
   const list = library[collection];
   if (!list) return null;
@@ -264,23 +266,34 @@ function Gallery({ collection, library, onPublish }: {
   const title = personal ? "Your artifacts" : starredOnly ? "Starred artifacts" : "All artifacts";
   const Heading = personal || !mine ? "h1" : "h2";
 
-  function pageLink(next: number, starred = starredOnly) {
+  function pageLink(next: number, filter?: boolean) {
     const params = new URLSearchParams();
     const ownerPage = personal ? next : mine?.page;
     const publicPage = personal ? all.page : next;
     if (ownerPage && ownerPage > 1) params.set("mine", String(ownerPage));
-    if (starred) params.set("starred", "1");
+    if (filter ?? starredOnly) params.set("starred", "1");
     if (publicPage > 1) params.set("page", String(publicPage));
-    return "/" + (params.size ? "?" + params : "") + (personal ? "" : "#all");
+    // Only pagination should scroll back to the gallery heading.
+    const anchor = !personal && filter === undefined ? "#all" : "";
+    return "/" + (params.size ? "?" + params : "") + anchor;
+  }
+
+  function preservePosition() {
+    // A short or empty list can otherwise force the browser to scroll up.
+    const top = section.current!.getBoundingClientRect().top;
+    setMinHeight(window.scrollY ? `calc(100dvh - ${top}px - 4rem)` : undefined);
   }
 
   return (
-    <section className="gallery" id={collection} aria-label={title}>
+    <section className="gallery" id={collection} aria-label={title} ref={section} style={{ minHeight }}>
       <div className="section-heading">
         <Heading>{title}</Heading>
-        {!personal && mine && <Link className="star-filter" to={pageLink(1, !starredOnly)}>
-          <StarIcon />{starredOnly ? "Show all" : "Starred"}
-        </Link>}
+        {!personal && mine && <nav className="star-filter" aria-label="Filter artifacts" onClick={preservePosition}>
+          <Link to={pageLink(1, false)} preventScrollReset aria-current={!starredOnly ? "page" : undefined}>All</Link>
+          <Link to={pageLink(1, true)} preventScrollReset aria-current={starredOnly ? "page" : undefined}>
+            <StarIcon />Starred
+          </Link>
+        </nav>}
         {personal && <button className="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
