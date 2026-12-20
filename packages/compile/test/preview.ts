@@ -12,6 +12,7 @@ const compiled = {
 export const edits = [
   { v: 1, type: "preview", requestId: 1, draft: compiled.draft, values: {}, mode: "light" },
   { v: 1, type: "params", requestId: 1, values: { swing: 2 } },
+  { v: 1, type: "capture", requestId: 1, captureId: 2 },
 ] satisfies HostToFrame[];
 
 export const replies = [
@@ -20,6 +21,7 @@ export const replies = [
     { name: "swing", kind: "number", default: 0, min: -10, max: 10, step: 0.5 },
   ] },
   { v: 1, type: "paramChange", requestId: 1, name: "swing", value: 3 },
+  { v: 1, type: "captured", requestId: 1, captureId: 2, image: null },
 ] satisfies FrameToHost[];
 
 // @ts-expect-error The bridge carries parameters, never a dataset.

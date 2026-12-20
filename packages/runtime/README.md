@@ -5,6 +5,11 @@ transfers a MessagePort and stages a fresh iframe for each successful compile.
 The previous frame stays visible until the new one reports ready. Param changes
 update the mounted tree in place. See the [preview protocol](../protocol/README.md).
 
+On `capture`, the runtime loads html-to-image inside the sandbox and
+rasterizes the mounted DOM including canvas contents. This is best effort.
+Unavailable images or WebGL buffers can leave gaps. The host offers upload
+as a fallback. A failed capture leaves the running model alone.
+
 The port handshake checks both the parent window and its exact origin.
 The playground defaults to the shell URL’s origin. The authenticated local
 viewer [builds a separate shell](../../apps/web/playground/build.mjs) with

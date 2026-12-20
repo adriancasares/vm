@@ -32,6 +32,7 @@ type Envelope = { v: 1; requestId: number };
 export type HostToFrame = Envelope & (
   | { type: "preview"; draft: CompiledDraft; values: Record<string, ParamValue>; mode: Theme }
   | { type: "params"; values: Record<string, ParamValue> }
+  | { type: "capture"; captureId: number }
   | { type: "theme"; mode: Theme }
 );
 
@@ -40,5 +41,6 @@ export type FrameToHost =
   | (Envelope & (
       | { type: "ready"; paramsSchema: readonly ParamSchema[] }
       | { type: "paramChange"; name: string; value: ParamValue }
+      | { type: "captured"; captureId: number; image: ArrayBuffer | null }
       | { type: "error"; message: string; file?: string; line?: number; stack?: string }
     ));

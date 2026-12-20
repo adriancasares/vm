@@ -5,6 +5,50 @@ import { bridge } from "./bridge.ts";
 
 type Preview = Extract<HostToFrame, { type: "preview" }>;
 
+// Inline only the shell fonts actually loaded. Resolving relative CSS URLs
+// through a temporary <base> (the library default) violates our frame CSP.
+async function loadedFonts() {
+  const sheet = document.querySelector<HTMLLinkElement>('link[href="/fonts.css"]')?.sheet;
+  if (!sheet?.href) return "";
+  const loaded: FontFace[] = [];
+  document.fonts.forEach(font => { if (font.status === "loaded") loaded.push(font); });
+  const rules = Array.from(sheet.cssRules).filter(rule => rule instanceof CSSFontFaceRule);
+  const css = await Promise.all(rules.map(async rule => {
+    const style = rule.style;
+    if (!loaded.some(font => font.family === style.fontFamily.replace(/["']/g, "") &&
+        font.weight === style.fontWeight && font.style === style.fontStyle &&
+        font.unicodeRange === style.getPropertyValue("unicode-range"))) return "";
+    const path = /url\("([^"]+)"\)/.exec(rule.cssText)?.[1];
+    if (!path) return "";
+    const response = await fetch(new URL(path, sheet.href!));
+    const reader = new FileReader();
+    const data = new Promise<string>((resolve, reject) => {
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+    });
+    reader.readAsDataURL(await response.blob());
+    return rule.cssText.replace(path, await data);
+  }));
+  return css.join("\n");
+}
+
+async function snapshot() {
+  try {
+    const { toBlob } = await import("html-to-image");
+    await document.fonts.ready;
+    const root = document.getElementById("root")!;
+    const blob = await toBlob(root, {
+      backgroundColor: "#fff",
+      pixelRatio: Math.min(2, 2048 / Math.max(root.scrollWidth, root.scrollHeight)),
+      fontEmbedCSS: await loadedFonts(),
+      filter: node => node.getAttribute?.("role") !== "tooltip",
+    });
+    return blob ? await blob.arrayBuffer() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A private port is transferred once per sandbox. The parent keeps the previous
  * frame on screen until the new tree has committed its layout effects. */
 export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = new URL(document.URL).origin) {
@@ -17,6 +61,7 @@ export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = ne
     const send = (message: FrameToHost) => port.postMessage(message);
     let model: ReturnType<typeof bridge> | undefined;
 
+    let mountedId: number | undefined;
     async function preview(input: Preview) {
       const { draft, requestId } = input;
       const session = bridge(input, send);
@@ -35,7 +80,7 @@ export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = ne
         if (typeof Model !== "function") throw Error("Export a React component as the default export.");
         const content = await wrap(<Model />);
         function Mounted() {
-          useEffect(() => { if (!failed) session.mounted(); }, []);
+          useEffect(() => { if (!failed) { mountedId = requestId; session.mounted(); } }, []);
           return content;
         }
         createRoot(document.getElementById("root")!, { onUncaughtError: report }).render(<Mounted />);
@@ -49,7 +94,12 @@ export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = ne
     port.onmessage = ({ data }: MessageEvent<HostToFrame>) => {
       if (data?.v !== 1) return;
       if (data.type === "preview" && !model) void preview(data);
-      else model?.receive(data);
+      else if (data.type === "capture") {
+        const { requestId, captureId } = data;
+        if (mountedId === requestId && Number.isSafeInteger(captureId)) {
+          void snapshot().then(image => send({ v: 1, type: "captured", requestId, captureId, image }));
+        }
+      } else model?.receive(data);
     };
     send({ v: 1, type: "booted" });
   }

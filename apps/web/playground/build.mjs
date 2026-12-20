@@ -63,7 +63,7 @@ const map = JSON.stringify({ imports });
 const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Model preview</title><link rel="stylesheet" href="/fonts.css"><style>
+<title>Model preview</title><link crossorigin="anonymous" rel="stylesheet" href="/fonts.css"><style>
 body{margin:0;font:14px/1.45 var(--models-font-body);color:#212b31}
 h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-display,var(--models-font-sans));letter-spacing:-.025em;margin:0 0 12px}
 h2,h3,h4,h5,h6,button,input,select,output{font-family:var(--models-font-sans)}

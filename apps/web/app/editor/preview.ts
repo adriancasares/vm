@@ -58,7 +58,26 @@ export function playground(container: HTMLElement, status: (value: Status, error
   let values: Values = {};
   let timer: number;
 
+  let captureId = 0;
+  let finish: ((image: ArrayBuffer | null) => void) | undefined;
+
+  function capture() {
+    return new Promise<Blob>((resolve, reject) => {
+      if (!current || active !== revision || finish) return reject(Error("Wait for a live preview before capturing."));
+      const timeout = window.setTimeout(() => finish?.(null), 10000);
+      finish = image => {
+        window.clearTimeout(timeout);
+        finish = undefined;
+        if (image instanceof ArrayBuffer && image.byteLength > 0 && image.byteLength <= 16_000_000) {
+          resolve(new Blob([image], { type: "image/png" }));
+        } else reject(Error("Couldn’t capture this preview. Try uploading a screenshot."));
+      };
+      current.send({ v: 1, type: "capture", requestId: active, captureId: ++captureId });
+    });
+  }
+
   function cancel() {
+    finish?.(null);
     revision++;
     window.clearTimeout(timer);
     pending?.close();
@@ -100,6 +119,9 @@ export function playground(container: HTMLElement, status: (value: Status, error
         return;
       }
       if (message.requestId !== requestId) return;
+      if (message.type === "captured" && current === candidate && message.captureId === captureId) {
+        return finish?.(message.image);
+      }
       if (message.type === "error" && typeof message.message === "string") return fail(message.message);
       if (message.type === "paramChange" && current === candidate) return set(message.name, message.value, true);
       if (message.type !== "ready") return;
@@ -123,7 +145,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
   }
 
   return {
-    set, run,
+    set, run, capture,
     edit(source: string, auto: boolean) {
       cancel();
       status("Editing");
