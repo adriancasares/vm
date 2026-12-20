@@ -27,6 +27,7 @@ export default [
   route("oauth/authorize", "routes/oauth.authorize.tsx"),
   route("oauth/token", "routes/oauth.token.ts"),
   route("mcp", "routes/mcp.ts"),
+  route("api/v1/chat", "routes/api.v1.chat.ts"),
   route("agents", "routes/agents.tsx"),
   // JSON 404 for anything else under /api instead of the HTML error page.
   route("api/*", "routes/api.not-found.ts"),

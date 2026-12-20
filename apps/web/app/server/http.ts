@@ -65,3 +65,29 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 
 export const methodNotAllowed = (allow: string) =>
   errorResponse(405, "method_not_allowed", `Use ${allow}`, { headers: { allow } });
+
+// Bound the request even if the client omits Content-Length.
+export async function readBytes(request: Request, limit: number, tooLarge: () => ApiError) {
+  if (Number(request.headers.get("content-length")) > limit) throw tooLarge();
+  const reader = request.body?.getReader();
+  if (!reader) throw badRequest("Choose a file.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes.buffer;
+}

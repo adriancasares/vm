@@ -1,37 +1,11 @@
 import { fileLimit } from "../../lib/datasets";
 import { parseTable } from "../../lib/table";
-import { ApiError, badRequest, handle, notFound, readJson } from "../http";
+import { ApiError, badRequest, handle, notFound, readBytes, readJson } from "../http";
 import type { Services } from "../services";
 import { getCaller, requireUser } from "../session";
 
 const key = (id: string) => "datasets/" + id;
 const tooLarge = () => new ApiError(413, "file_limit", "Each file must be 10 MiB or smaller.");
-
-// Bound the request even if the client omits Content-Length.
-async function readFile(request: Request, limit = fileLimit) {
-  if (Number(request.headers.get("content-length")) > limit) throw tooLarge();
-  const reader = request.body?.getReader();
-  if (!reader) throw badRequest("Choose a file.");
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      throw tooLarge();
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes.buffer;
-}
 
 export function uploadDataset(request: Request, s: Services) {
   return handle(async () => {
@@ -40,7 +14,7 @@ export function uploadDataset(request: Request, s: Services) {
     if (!name || name.length > 200 || /[\\/\x00-\x1f\x7f]/.test(name) || !/^.+\.(csv|json)$/i.test(name)) {
       throw badRequest("Choose a CSV or JSON file with a name of 200 characters or fewer.");
     }
-    const bytes = await readFile(request);
+    const bytes = await readBytes(request, fileLimit, tooLarge);
     let table;
     try { table = parseTable(name, bytes, 0); }
     catch (error) { throw badRequest(error instanceof Error ? error.message : "Invalid dataset."); }
@@ -107,7 +81,7 @@ export function readInput(request: Request, s: Services, id: string) {
   return handle(async () => {
     const store = s.store.datasets;
     const file = request.method === "POST" && id === "selected"
-      ? await store.consumeInput(new TextDecoder().decode(await readFile(request, 32)))
+      ? await store.consumeInput(new TextDecoder().decode(await readBytes(request, 32, tooLarge)))
       : (await store.get(id))?.file;
     if (!file) throw notFound();
     const object = await s.artifacts.get(key(file.id));

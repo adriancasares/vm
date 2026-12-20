@@ -70,6 +70,7 @@ export interface DatasetTable {
 export type ModelScope = "read" | "edit" | "create";
 
 export interface Database {
+  chat_reply: { artifact_id: string; owner_id: string; code: string; expires: Millis; source: string | null };
   agent_code: {
     digest: string;
     challenge: string;
