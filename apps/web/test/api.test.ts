@@ -1,3 +1,4 @@
+import { chatApi } from "../app/server/api/chat";
 import { createHash } from "node:crypto";
 import { consent, discovery, exchange } from "../app/server/api/oauth";
 import { canUseModelMarket, enabledMarkets, marketQuotes, modelQuote } from "../app/server/api/quotes";
@@ -101,6 +102,54 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(expiresAt).toBeGreaterThan(Date.now());
     return { headers: { authorization: "Bearer " + key }, id, key };
   };
+
+  it("accepts one write-only chat reply without granting model access", async () => {
+    const input = { ownerId: devUserId, title: "Chat", runtime: "v0", entry: "model.tsx" };
+    const mine = await s.store.createArtifact(input);
+    const theirs = await s.store.createArtifact({ ...input, ownerId: "someone" });
+    const open = (artifactId = mine.id, headers: Record<string, string> = { cookie }) =>
+      chatApi(req("POST", "/api/v1/chat", { headers, body: { artifactId } }), s);
+    expect((await open(theirs.id)).status).toBe(404);
+    expect((await open(mine.id, bearer)).status).toBe(403);
+    expect((await open(mine.id, { cookie, origin: "null" })).status).toBe(403);
+    const start = async () => {
+      const res = await open();
+      expect(res.status).toBe(201);
+      return (await res.json() as { code: string }).code;
+    };
+    const send = (code: string, body: string) => chatApi(new Request(ORIGIN + "/api/v1/chat", {
+      method: "PUT", headers: { "X-Reply-Code": code }, body,
+    }), s);
+    const check = (code: string, method = "GET", headers: Record<string, string> = { cookie }) =>
+      chatApi(req(method, "/api/v1/chat", { headers: { ...headers, "X-Reply-Code": code } }), s);
+
+    const stale = await start();
+    const code = await start();
+    expect((await send(stale, "old")).status).toBe(404);
+    await check(stale, "DELETE");
+    expect((await check(code, "GET", {})).status).toBe(401);
+    expect((await check(code, "GET", bearer)).status).toBe(403);
+    const other = await devSignIn(req("POST", "/api/dev/sign-in", { body: { userId: "other-chat" } }), s);
+    const stranger = { cookie: cookieHeader(other) };
+    expect((await check(code, "GET", stranger)).status).toBe(404);
+    await check(code, "DELETE", stranger);
+    expect(await (await check(code)).json()).toEqual({ source: null });
+    expect((await send(code, " ")).status).toBe(400);
+    expect((await send(code, "x".repeat(256 * 1024 + 1))).status).toBe(413);
+    const responses = await Promise.all(["first", "second"].map(source => send(code, source)));
+    expect(responses.map(r => r.status).sort()).toEqual([200, 404]);
+    expect(await responses.find(r => r.ok)!.json()).toEqual({ sent: true });
+    const read = await check(code);
+    expect(read.headers.get("cache-control")).toContain("no-store");
+    expect(await read.json()).toEqual({ source: responses[0].ok ? "first" : "second" });
+    expect(await s.store.listRevisions(mine.id)).toEqual([]);
+    expect((await check(code, "DELETE")).status).toBe(204);
+    expect((await check(code)).status).toBe(404);
+    const expired = await start();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
+    try { expect((await send(expired, "late")).status).toBe(404); }
+    finally { clock.mockRestore(); }
+  });
 
   it("issues only explicit owner grants and isolates them from account routes", async () => {
     const existing = { ownerId: devUserId, title: "Private", runtime: "v0", entry: "model.tsx" };

@@ -36,6 +36,7 @@ separate domain — never folded in here).
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
 | `/agents` | [Agent setup and revocation](#agent-access) |
+| `/api/v1/chat` | One-time proposals for review in the editor |
 | `/api/v1/keys` | Session-only token management |
 | `/api/v1/model` | Scoped draft read, create and save |
 | `/mcp` | Streamable HTTP with the same model operations |
@@ -134,6 +135,16 @@ Browser sessions manage grants at `/api/v1/keys`. POST requires `scope`
 takes `{"id":"<key ID>"}`. Pre-existing unscoped API keys retain account
 access to the older APIs until revoked. Replace those keys where possible.
 The host no longer issues unscoped keys.
+
+### One-time chat replies
+
+Apply migration `0008_chat_replies`. The owner’s browser POSTs
+`{"artifactId":"…"}` to `/api/v1/chat` to open one 15-minute reply slot.
+The chat may PUT one UTF-8 source file (up to 256 KiB) using the
+`X-Reply-Code` header. This code grants no reads, saves or publishing.
+GET and DELETE require the code and the owner's browser session. Opening
+another slot for the same model invalidates the previous code. Expired
+replies become inaccessible and are removed when another slot opens.
 
 ### ChatGPT via OAuth
 
