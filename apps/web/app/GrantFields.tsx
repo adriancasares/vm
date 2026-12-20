@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export const labels = { read: "Read draft", edit: "Read and edit draft", create: "Create one private model and edit it" };
 
 export function GrantFields({ models }: { models: { id: string; title: string }[] }) {
+  // A selection made before hydration could reset to the default permission.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [access, setAccess] = useState(models.length ? "read" : "create");
   return <>
     <label>Access
-      <select name="scope" value={access} onChange={e => setAccess(e.target.value)}>
+      <select name="scope" disabled={!ready} value={access} onChange={e => setAccess(e.target.value)}>
         {Object.entries(labels).map(([value, text]) =>
           <option key={value} value={value} disabled={!models.length && value !== "create"}>{text}</option>)}
       </select>

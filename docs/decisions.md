@@ -87,8 +87,10 @@ URL to get the right link-preview image.
 **Runtimes are versioned bundles kept forever; artifacts store a semver range.**
 See [runtime-versioning.md](runtime-versioning.md).
 
-**No CLI for now.** Editing is through the web editor and the HTTP API (which is
-what an agent uses). A CLI or MCP server can be a thin client later.
+**Agents edit one saved draft.** The [MCP and HTTP endpoints](../apps/web/README.md#agent-access)
+share the same read, create and save operations. The grant selects the model.
+An agent must provide the draft hash it read before saving. Publishing stays
+with the owner. No separate CLI is required.
 
 ## SDK
 

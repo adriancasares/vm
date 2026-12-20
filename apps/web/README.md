@@ -33,6 +33,11 @@ separate domain — never folded in here).
 | `/edit/:id` | Local owner-only editor with live preview, draft saves and thumbnail capture |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
+| `/agents` | [Agent setup and revocation](#agent-access) |
+| `/api/v1/keys` | Session-only token management |
+| `/api/v1/model` | Scoped draft read, create and save |
+| `/mcp` | Streamable HTTP with the same model operations |
+| `/oauth/authorize`, `/oauth/token` | Optional ChatGPT connection |
 | `/api/v1/artifacts` | `POST` create with optional `description` |
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
 | `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
