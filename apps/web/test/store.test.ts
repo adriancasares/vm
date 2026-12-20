@@ -70,6 +70,27 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     expect(await store.listArtifactsByOwner("u2", { limit: 1 })).toHaveLength(1);
   });
 
+  it("lists only public, published revisions without revealing later draft activity", async () => {
+    async function make(title: string, visibility: "private" | "unlisted" | "public", publish = true) {
+      const a = await store.createArtifact({ ...base, title, visibility, ownerId: title });
+      const r = await store.saveRevision(a.id, title, { "main.ts": "v1" });
+      if (publish) await store.publish(a.id, r.hash);
+      return { id: a.id, title, revisionAt: r.createdAt };
+    }
+    await make("private", "private");
+    await make("link", "unlisted");
+    await make("draft", "public", false);
+    const first = await make("first", "public");
+    await sleep(3);
+    const second = await make("second", "public");
+    await store.saveRevision(first.id, "first", { "hidden.ts": "draft" });
+
+    expect(await store.listPublicArtifacts()).toEqual([second, first]);
+    expect(await store.listPublicArtifacts({ limit: 1, offset: 1 })).toEqual([first]);
+    expect(await store.listArtifactsByOwner("draft")).toHaveLength(1);
+    expect(await store.listArtifactsByOwner("draft", { offset: 1 })).toEqual([]);
+  });
+
   it("hashes deterministically, independent of key order", async () => {
     const h1 = await hashFiles({ "a.ts": "1", "b.ts": "2" });
     const h2 = await hashFiles({ "b.ts": "2", "a.ts": "1" });

@@ -19,8 +19,14 @@ export interface CreateArtifactInput {
 export interface Store {
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
+  /** Only published revisions of public artifacts, newest revision first. */
+  listPublicArtifacts(opts?: { limit?: number; offset?: number }): Promise<{
+    id: string;
+    title: string;
+    revisionAt: number;
+  }[]>;
   /** Most recently updated first. */
-  listArtifactsByOwner(ownerId: string, opts?: { limit?: number }): Promise<ArtifactMeta[]>;
+  listArtifactsByOwner(ownerId: string, opts?: { limit?: number; offset?: number }): Promise<ArtifactMeta[]>;
   saveRevision(
     artifactId: string,
     authorId: string,
@@ -136,12 +142,31 @@ export function createStore(db: Kysely<Database>): Store {
 
     getArtifact,
 
+    async listPublicArtifacts(opts) {
+      // Draft saves change artifact.updated_at. Keep them out of both the
+      // public metadata and the public ordering.
+      const rows = await db
+        .selectFrom("artifact")
+        .innerJoin("revision", (join) => join
+          .onRef("revision.artifact_id", "=", "artifact.id")
+          .onRef("revision.hash", "=", "artifact.published_hash"))
+        .where("artifact.visibility", "=", "public")
+        .select(["artifact.id", "artifact.title", "revision.created_at"])
+        .orderBy("revision.created_at", "desc")
+        .orderBy("artifact.id", "asc")
+        .limit(opts?.limit ?? 100)
+        .offset(opts?.offset ?? 0)
+        .execute();
+      return rows.map(({ id, title, created_at }) => ({ id, title, revisionAt: toMs(created_at) }));
+    },
+
     async listArtifactsByOwner(ownerId, opts) {
       const rows = await selectArtifacts()
         .where("artifact.owner_id", "=", ownerId)
         .orderBy("artifact.updated_at", "desc")
         .orderBy("artifact.id", "asc")
         .limit(opts?.limit ?? 100)
+        .offset(opts?.offset ?? 0)
         .execute();
       return rows.map(toArtifact);
     },
