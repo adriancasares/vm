@@ -8,8 +8,8 @@ const key = (id: string) => "datasets/" + id;
 const tooLarge = () => new ApiError(413, "file_limit", "Each file must be 10 MiB or smaller.");
 
 // Bound the request even if the client omits Content-Length.
-async function readFile(request: Request) {
-  if (Number(request.headers.get("content-length")) > fileLimit) throw tooLarge();
+async function readFile(request: Request, limit = fileLimit) {
+  if (Number(request.headers.get("content-length")) > limit) throw tooLarge();
   const reader = request.body?.getReader();
   if (!reader) throw badRequest("Choose a file.");
   const chunks: Uint8Array[] = [];
@@ -18,7 +18,7 @@ async function readFile(request: Request) {
     const { value, done } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > fileLimit) {
+    if (size > limit) {
       await reader.cancel();
       throw tooLarge();
     }
@@ -89,5 +89,36 @@ export function changeDataset(request: Request, s: Services, id: string) {
     const file = await store.visibility(user.id, id, status);
     if (!file) throw notFound();
     return Response.json(file);
+  });
+}
+
+export function issueInput(request: Request, s: Services, id: string) {
+  return handle(async () => {
+    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const ticket = await s.store.datasets.issueInput(user.id, id);
+    if (!ticket) throw notFound();
+    return new Response(ticket, { headers: { "Cache-Control": "no-store" } });
+  });
+}
+
+// The opaque sandbox fetches bytes directly. Never consult ambient credentials
+// here, even on a request from a signed-in owner.
+export function readInput(request: Request, s: Services, id: string) {
+  return handle(async () => {
+    const store = s.store.datasets;
+    const file = request.method === "POST" && id === "selected"
+      ? await store.consumeInput(new TextDecoder().decode(await readFile(request, 32)))
+      : (await store.get(id))?.file;
+    if (!file) throw notFound();
+    const object = await s.artifacts.get(key(file.id));
+    if (!object) throw notFound();
+    return new Response(await object.arrayBuffer(), { headers: {
+      "Cache-Control": "private, no-store",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "X-Table-Format",
+      "X-Table-Format": /\.csv$/i.test(file.name) ? "csv" : "json",
+      "Content-Type": "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+    } });
   });
 }

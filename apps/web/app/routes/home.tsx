@@ -1,3 +1,4 @@
+import { tableStarter } from "../lib/table-starter";
 import { typography } from "@models/ui";
 import { useState } from "react";
 import { data, Form, Link, redirect, useRevalidator } from "react-router";
@@ -98,12 +99,25 @@ export async function action({ request, context }: Route.ActionArgs) {
       const created = await createApiKeyFor(s, caller.user, "web");
       return { apiKey: created.key };
     }
+    case "table": {
+      const caller = await getCaller(request, s);
+      if (!caller || !localFrameUrl(s)) throw data("Sign in to the local editor first", { status: 401 });
+      const item = await s.store.datasets.get(String(form.get("id")), caller.user.id);
+      if (!item) throw data("Dataset unavailable", { status: 404 });
+      const shared = item.file.status === "public";
+      const artifact = await createArtifactFor(s, caller.user.id, {
+        title: shared ? item.file.name : "Personal table",
+        files: { "model.tsx": tableStarter(shared ? item.file.id : undefined) },
+      });
+      return redirect(editorPath(artifact.id));
+    }
     case "create": {
       const caller = await getCaller(request, s);
       if (!caller) throw data("Sign in first", { status: 401 });
       const starter = form.get("starter");
       const source = starter === "swing" ? swing
         : starter === "atlas" ? atlas
+        : starter === "table" ? tableStarter()
         : starter === "hello" ? STARTER
         : starter === "blank" ? ""
         : String(form.get("source") ?? "");
@@ -148,6 +162,7 @@ function WorkspaceTools({ actionData, loaderData }: Pick<Route.ComponentProps, "
               <option value="hello">Hello model</option>
               <option value="swing">State swing</option>
               <option value="atlas">Boundary atlas</option>
+              <option value="table">Personal table</option>
               <option value="blank">Blank file</option>
               <option value="custom">Paste code</option>
             </select>

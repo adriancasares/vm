@@ -112,7 +112,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
   if (!Editor) return null;
   return <>
     <title>{`Edit ${title} · models`}</title>
-    <Editor initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
+    <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
       heading={<>
         <a className="home-link" href="/">My artifacts</a>
         <span className="page" title={title}>{title}</span>

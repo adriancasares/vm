@@ -41,6 +41,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     visibility: artifact.visibility,
     hash,
     lite,
+    signedIn: !!caller,
     canEdit: isOwner && !!localFrame,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
@@ -87,7 +88,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
       </header>
       {LocalPreview && preview && frameSrc ? (
         <Suspense fallback={<div className="empty">Loading preview…</div>}>
-          <LocalPreview key={loaderData.hash} result={preview} src={frameSrc} />
+          <LocalPreview key={loaderData.id + loaderData.hash} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
         </Suspense>
       ) : frameSrc ? (
         <iframe

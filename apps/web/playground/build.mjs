@@ -28,7 +28,7 @@ await build({
   assetNames: "fonts/[name]-[hash]",
   entryPoints: {
     fonts: "@models/ui/fonts.css",
-    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: "@models/data",
+    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: localFrame ? "app/editor/file-data.ts" : "@models/data",
     react: "shim:react", jsx: "shim:jsx",
   },
   plugins: [{
@@ -82,7 +82,7 @@ await writeFile(outdir + "/_headers", `/*
 /swingometer*
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${host ? ' ' + host + '/api/v1/inputs/' : ''}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 /data/objects/*

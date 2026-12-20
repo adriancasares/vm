@@ -16,6 +16,8 @@ export default [
   route("api/v1/artifacts/:id/publish", "routes/api.v1.artifacts.$id.publish.ts"),
   route("api/v1/datasets", "routes/api.v1.datasets.ts"),
   route("api/v1/datasets/:id", "routes/api.v1.datasets.$id.ts"),
+  route("api/v1/datasets/:id/input", "routes/api.v1.datasets.$id.input.ts"),
+  route("api/v1/inputs/:id", "routes/api.v1.inputs.$id.ts"),
   route("api/v1/keys", "routes/api.v1.keys.ts"),
   // JSON 404 for anything else under /api instead of the HTML error page.
   route("api/*", "routes/api.not-found.ts"),

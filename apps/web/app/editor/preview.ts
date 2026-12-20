@@ -50,6 +50,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx") {
+  let inputId: string | undefined;
   let revision = 0;
   let pending: ReturnType<typeof frame> | undefined;
   let current: ReturnType<typeof frame> | undefined;
@@ -63,6 +64,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
 
   function capture() {
     return new Promise<Blob>((resolve, reject) => {
+      if (inputId) return reject(Error("Disconnect your personal dataset before capturing a thumbnail."));
       if (!current || active !== revision || finish) return reject(Error("Wait for a live preview before capturing."));
       const timeout = window.setTimeout(() => finish?.(null), 10000);
       finish = image => {
@@ -112,7 +114,22 @@ export function playground(container: HTMLElement, status: (value: Status, error
       status("Error", message.slice(0, 1200));
     };
     timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
-    const candidate = frame(container, frameSrc, message => {
+    let src = frameSrc;
+    if (inputId && result.usedExports.includes("@models/data/selectedTable")) {
+      try {
+        const response = await fetch("/api/v1/datasets/" + inputId + "/input", { method: "POST" });
+        if (!response.ok) throw Error();
+        const url = new URL(frameSrc);
+        const options = new URLSearchParams(url.hash.slice(1));
+        options.set("input", await response.text());
+        url.hash = options.toString();
+        src = url.href;
+      } catch {
+        return fail("Couldn’t open your dataset. Check access and select it again.");
+      }
+      if (revision !== requestId) return;
+    }
+    const candidate = frame(container, src, message => {
       if (!message || message.v !== 1 || (candidate !== current && candidate !== pending)) return;
       if (message.type === "booted") {
         if (candidate === pending) candidate.send({ v: 1, type: "preview", requestId, draft: result.draft, values, mode: "light" });
@@ -146,6 +163,13 @@ export function playground(container: HTMLElement, status: (value: Status, error
 
   return {
     set, run, capture,
+    selectInput(id: string | undefined, source: string | CompileResult) {
+      // Detaching must remove the old view even when the next compile fails.
+      current?.close();
+      current = undefined;
+      inputId = id;
+      void run(source);
+    },
     edit(source: string, auto: boolean) {
       cancel();
       status("Editing");

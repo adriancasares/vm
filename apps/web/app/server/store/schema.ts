@@ -69,6 +69,7 @@ export interface DatasetTable {
 
 export interface Database {
   dataset: DatasetTable;
+  dataset_input: { ticket: string; owner_id: string; dataset_id: string; expires: Millis };
   artifact: ArtifactTable;
   revision: RevisionTable;
   revision_file: RevisionFileTable;

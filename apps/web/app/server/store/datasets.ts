@@ -23,6 +23,27 @@ export function datasetStore(db: Kysely<Database>) {
 
   return {
     usage, remove,
+    // One read for a single chosen file. A sandbox never receives a session or a
+    // permanent link to private storage, even across repeated preview runs.
+    async issueInput(owner: string, id: string) {
+      const file = await owned(owner).where("id", "=", id).where("status", "!=", "pending")
+        .select("id").executeTakeFirst();
+      if (!file) return;
+      await db.deleteFrom("dataset_input").where("expires", "<=", Date.now()).execute();
+      const ticket = newId(32);
+      await db.insertInto("dataset_input").values({
+        ticket, owner_id: owner, dataset_id: id, expires: Date.now() + 30_000,
+      }).execute();
+      return ticket;
+    },
+    async consumeInput(ticket: string) {
+      const grant = await db.deleteFrom("dataset_input").where("ticket", "=", ticket)
+        .where("expires", ">", Date.now()).returningAll().executeTakeFirst();
+      if (!grant) return;
+      const file = await owned(grant.owner_id).where("id", "=", grant.dataset_id)
+        .where("status", "!=", "pending").selectAll().executeTakeFirst();
+      return file && metadata(file);
+    },
     // Commit the reservation *before* counting. Concurrent writers see either each
     // other's reservations or their completed uploads. Neither can overspend.
     async reserve(owner: string, file: Pick<DatasetFile, "name" | "bytes" | "rows" | "columns">) {

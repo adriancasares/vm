@@ -1,3 +1,4 @@
+import { DatasetPicker } from "./DatasetPicker";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { basicSetup } from "codemirror";
 import { EditorView } from "@codemirror/view";
@@ -9,6 +10,7 @@ import "./editor.css";
 
 interface EditorProps {
   initialSource: string;
+  allowInput?: boolean;
   entry?: string;
   frameSrc?: string;
   onChange: (source: string) => void;
@@ -20,7 +22,7 @@ interface EditorProps {
   resetSource?: string;
 }
 
-export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
+export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
                          sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -30,6 +32,7 @@ export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange,
   const automatic = useRef(true);
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();
+  const [attached, setAttached] = useState(false);
   const [full, expand] = useState(false);
   const [params, setParams] = useState<ParamSchema[]>([]);
   const [values, setValues] = useState<Record<string, ParamValue>>({});
@@ -116,6 +119,10 @@ export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange,
             else player.current?.edit(editor.current!.state.doc.toString(), false);
           }} /> Auto-run</label>
         </div>
+        {(allowInput || attached) && <DatasetPicker onSelect={id => {
+          setAttached(!!id);
+          player.current?.selectInput(id, editor.current!.state.doc.toString());
+        }} />}
         <div className="code" ref={code} />
         <div className="foot"><span>React</span><span>{sourceStatus}</span></div>
       </section>

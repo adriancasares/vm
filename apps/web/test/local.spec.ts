@@ -394,3 +394,87 @@ test("upload a private table, publish for anonymous reuse, then revoke and free 
     await expect(page.getByText("No datasets yet")).toBeVisible();
   } finally { await visitor.close(); }
 });
+
+test("personal table templates keep each viewer's data separate and public files can be reused", async ({ page, browser }) => {
+  const reader = await browser.newPage();
+  const stamp = Date.now();
+  const put = async (p: Page, name: string, csv: string) => {
+    const response = await p.request.post("/api/v1/datasets?name=" + name, { data: csv });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  };
+  await signIn(page, "owner_" + stamp);
+  await signIn(reader, "reader_" + stamp);
+  const id = await put(page, "example-" + stamp + ".csv", "id,name\n01,Owners data");
+  const other = await put(reader, "local.json", '[{"name":"Readers data"}]');
+  try {
+    await page.goto("/datasets");
+    await page.getByRole("button", { name: "Use in new model" }).click();
+    await expect(page).toHaveURL(/\/edit\/[^/]+$/);
+    const model = page.url().split("/").pop();
+    const frame = page.frameLocator("iframe:visible");
+    await expect(frame.getByText(/choose a dataset/)).toBeVisible();
+    await expect(page.locator(".cm-content")).not.toContainText(id);
+    page.on("dialog", d => void d.accept());
+    await page.getByLabel("My input").selectOption(id);
+    await expect(frame.getByText("Owners data")).toBeVisible();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByText("Live", { exact: true })).toBeVisible();
+    await expect(frame.getByText("Owners data")).toBeVisible();
+    await page.getByLabel("My input").selectOption("");
+    await expect(frame.getByText(/choose a dataset/)).toBeVisible();
+    expect((await page.request.post("/api/v1/artifacts/" + model + "/publish", { data: { visibility: "unlisted" } })).ok()).toBe(true);
+    await reader.goto("/m/" + model);
+    const view = reader.frameLocator("iframe:visible");
+    await expect(view.getByText(/choose a dataset/)).toBeVisible();
+    await expect(reader.locator('option[value="' + id + '"]')).toHaveCount(0);
+    reader.on("dialog", d => void d.accept());
+    await reader.getByLabel("My input").selectOption(other);
+    await expect(view.getByText("Readers data")).toBeVisible();
+    await reader.reload();
+    await expect(view.getByText(/choose a dataset/)).toBeVisible();
+
+    const api = "/api/v1/datasets/" + id;
+    expect((await page.request.patch(api, { data: { status: "public" } })).ok()).toBe(true);
+    await reader.goto("/datasets?view=public");
+    await reader.locator("article").filter({ hasText: "example-" + stamp }).getByRole("button", { name: "Use in new model" }).click();
+    await expect(view.getByText("Owners data")).toBeVisible();
+    await page.request.patch(api, { data: { status: "private" } });
+    await reader.reload();
+    await expect(reader.getByRole("alert")).toContainText(/dataset|fetch/i);
+  } finally {
+    await page.request.delete("/api/v1/datasets/" + id);
+    await reader.request.delete("/api/v1/datasets/" + other);
+    await reader.close();
+  }
+});
+
+test("enforce actual file and account byte limits and reclaim deleted space", async ({ page }) => {
+  await signIn(page, "limits_" + Date.now());
+  const api = "/api/v1/datasets";
+  const put = (data: Buffer | string) => page.request.post(api + "?name=limit.csv", { data });
+  const file = Buffer.alloc(10 * 1024 * 1024, "0");
+  file.write("value\n");
+  const saved = new Set<string>();
+  try {
+    expect((await put(Buffer.concat([file, Buffer.from("1")]))).status()).toBe(413);
+    for (let i = 0; i < 10; i++) {
+      const res = await put(file);
+      expect(res.status()).toBe(201);
+      const item = await res.json();
+      expect(item.bytes).toBe(file.length);
+      saved.add(item.id);
+    }
+    expect((await put("x\n1")).status()).toBe(413);
+    await page.goto("/datasets");
+    await expect(page.getByText("100 MiB of 100 MiB used")).toBeVisible();
+    const [first] = saved;
+    expect((await page.request.delete(api + "/" + first)).status()).toBe(204);
+    saved.delete(first);
+    const res = await put("x\n1");
+    expect(res.status()).toBe(201);
+    saved.add((await res.json()).id);
+  } finally {
+    for (const id of saved) await page.request.delete(api + "/" + id);
+  }
+});

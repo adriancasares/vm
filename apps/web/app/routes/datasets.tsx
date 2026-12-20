@@ -1,9 +1,9 @@
 import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Form, Link, useNavigate, useRevalidator } from "react-router";
 import { fileLimit, MiB, storageLimit, type DatasetFile } from "../lib/datasets";
 import { parseTable, type TableInput } from "../lib/table";
-import { getServices } from "../server/context";
+import { getServices, localFrameUrl } from "../server/context";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/datasets";
 import "./datasets.css";
@@ -20,7 +20,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     s.store.datasets.list(mine ? caller.user.id : null, (page - 1) * pageSize, pageSize + 1),
     caller ? s.store.datasets.usage(caller.user.id) : 0,
   ]);
-  return { items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page, signedIn: !!caller };
+  return { editor: !!caller && !!localFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page, signedIn: !!caller };
 }
 
 function size(bytes: number) {
@@ -120,8 +120,15 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
           </div>
           <p className="muted">{file.rows.toLocaleString("en-US")} rows · {file.columns} columns · {size(file.bytes)}</p>
           <FilePreview file={file} />
+          {loaderData.editor && <p className="muted">From <code>@models/data</code> use <code>{file.status === "public"
+            ? 'await publicTable("' + file.id + '")' : "await selectedTable()"}</code></p>}
           <div className="row">
             <a href={"/api/v1/datasets/" + file.id} download>Download</a>
+            {loaderData.editor && <Form method="post" action="/?index">
+              <input type="hidden" name="intent" value="table" />
+              <input type="hidden" name="id" value={file.id} />
+              <button type="submit">Use in new model</button>
+            </Form>}
             {mine && <>
               <button disabled={busy} onClick={() => toggle(file)}>{file.status === "private" ? "Publish" : "Make private"}</button>
               <button disabled={busy} onClick={() => {

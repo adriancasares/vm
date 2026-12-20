@@ -1,4 +1,4 @@
-import { changeDataset, downloadDataset, uploadDataset } from "../app/server/api/datasets";
+import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
 import { fileLimit, storageLimit } from "../app/lib/datasets";
 import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -138,6 +138,27 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
       log.mockRestore();
       put.mockRestore();
     }
+  });
+
+  it("requires the owner session for one-time file reads and ignores cookies on public inputs", async () => {
+    const bytes = '[{"value":1}]';
+    const res = await upload("input.json", bytes, bearer);
+    const { id } = await res.json() as { id: string };
+    const issue = (headers: Record<string, string>) => issueInput(req("POST", "/x", { headers }), s, id);
+    expect((await issue(bearer)).status).toBe(403);
+    expect((await issue({ cookie, origin: "null" })).status).toBe(403);
+    expect((await readInput(req("GET", "/x", { headers: { cookie } }), s, id)).status).toBe(404);
+    const ticket = await (await issue({ cookie, origin: ORIGIN })).text();
+    const consume = () => readInput(new Request(ORIGIN, { method: "POST", body: ticket }), s, "selected");
+    expect(await (await consume()).text()).toBe(bytes);
+    expect((await consume()).status).toBe(404);
+    const expired = await s.store.datasets.issueInput(devUserId, id);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+    try { expect(await s.store.datasets.consumeInput(expired!)).toBeUndefined(); }
+    finally { clock.mockRestore(); }
+    const deleted = await s.store.datasets.issueInput(devUserId, id);
+    await changeDataset(req("DELETE", "/x", { headers: bearer }), s, id);
+    expect(await s.store.datasets.consumeInput(deleted!)).toBeUndefined();
   });
 
   it("counts in-flight files and never overbooks the account, even during concurrent reservations", async () => {

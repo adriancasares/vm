@@ -398,3 +398,12 @@ button, input, select, .chrome, .viewer .controls {
 @media (max-width: 800px) {
   .model-editor .source .foot:has([aria-live]) { display: flex; }
 }
+
+.dataset-picker {
+  font: 500 .82rem var(--models-font-sans);
+  border-bottom: 1px solid var(--line);
+  padding: .6rem 1rem;
+}
+.dataset-picker label { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.dataset-picker select { max-width: min(42vw, 14rem); min-width: 0; }
+.dataset-picker a { color: inherit; }

@@ -233,3 +233,32 @@ Open **Datasets** from the workspace to see your files and storage use.
 **Preview rows** displays the first five records. **Public datasets** at
 `/datasets?view=public` is available without signing in. Only the uploader
 can publish, make private or delete a file.
+
+### Using a table in the local editor and viewer
+
+Choose **Use in new model** on a dataset. For a public file, the starter
+imports `publicTable` from `@models/data` and passes its ID. Anyone can use
+the same ID while the file stays public. Downloads and model reads check
+visibility each time. Keep a copy if you need the data after unpublishing.
+
+For a private file, the starter is a reusable template. It contains no
+filename, file ID or rows. Each signed-in viewer chooses a file under
+**My input** and confirms access. Only give data to code you trust. A model
+can read and display the entire selected file. The choice resets on reload.
+Disconnect the file to enable thumbnail capture again.
+
+```tsx
+import { selectedTable } from "@models/data";
+
+const table = await selectedTable();
+export default function Model() {
+  return <p>{table ? table.total + " rows" : "Choose a file under My input."}</p>;
+}
+```
+
+Both local helpers return a table with `columns` (names), `rows` (records)
+and `total` (row count). Without a selection, `selectedTable()` returns
+null. The host grants each local preview one read of the chosen file for
+30 seconds. The sandbox fetches it directly without cookies. Public reads
+ignore account credentials. No file bytes travel over the preview port.
+The static playground has neither file helper nor access to these routes.
