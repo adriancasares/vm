@@ -97,6 +97,37 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     expect(await store.listArtifactsByOwner("draft", { offset: 1 })).toEqual([]);
   });
 
+  it("keeps stars personal, paginates newest first and rechecks visibility", async () => {
+    const draft = await store.createArtifact({ ...base, ownerId: "stars" });
+    const shared = await store.createArtifact({ ...base, ownerId: "author", visibility: "public" });
+    expect(await store.setStarred("stars", shared.id, true)).toBe(false);
+    expect(await store.setStarred("reader", draft.id, true)).toBe(false);
+    expect(await store.setStarred("stars", draft.id, true)).toBe(true);
+    await sleep(3);
+    const revision = await store.saveRevision(shared.id, "author", { "main.ts": "one" });
+    await store.publish(shared.id, revision.hash);
+    expect(await store.setStarred("stars", shared.id, true)).toBe(true);
+    await store.setStarred("stars", draft.id, true);
+    expect(await store.starredIds("stars", [shared.id])).toEqual([shared.id]);
+    expect(await store.starredIds("reader", [shared.id])).toEqual([]);
+    expect(await store.listStarredArtifacts("reader")).toEqual([]);
+    const saved = await store.listStarredArtifacts("stars");
+    expect(saved.map(item => item.id)).toEqual([shared.id, draft.id]);
+    expect(saved[0].ownerSettings).toBeUndefined();
+    expect(saved[1].ownerSettings?.visibility).toBe("private");
+    expect(await store.listStarredArtifacts("stars", { limit: 1, offset: 1 })).toEqual([saved[1]]);
+    expect(await store.getArtifact(draft.id)).toEqual(draft);
+
+    for (const visibility of ["unlisted", "private"] as const) {
+      await store.publish(shared.id, revision.hash, { visibility });
+      expect(await store.listStarredArtifacts("stars", { limit: 1 })).toEqual([saved[1]]);
+      expect(await store.setStarred("reader", shared.id, true)).toBe(false);
+    }
+    await store.setStarred("stars", draft.id, false);
+    await store.setStarred("stars", draft.id, false);
+    expect(await store.listStarredArtifacts("stars")).toEqual([]);
+  });
+
   it("hashes deterministically, independent of key order", async () => {
     const h1 = await hashFiles({ "a.ts": "1", "b.ts": "2" });
     const h2 = await hashFiles({ "b.ts": "2", "a.ts": "1" });

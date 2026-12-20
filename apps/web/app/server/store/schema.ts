@@ -71,6 +71,7 @@ export interface Database {
   dataset: DatasetTable;
   dataset_input: { ticket: string; owner_id: string; dataset_id: string; expires: Millis };
   artifact: ArtifactTable;
+  artifact_star: { user_id: string; artifact_id: string; created_at: Millis };
   revision: RevisionTable;
   revision_file: RevisionFileTable;
   user: AuthUserTable;

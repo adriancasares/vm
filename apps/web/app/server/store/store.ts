@@ -21,21 +21,28 @@ export interface CreateArtifactInput {
 
 export type PublishChanges = Partial<Pick<ArtifactMeta, "title" | "visibility" | "presentation">>;
 
+interface Page { limit?: number; offset?: number }
+
+interface GalleryArtifact {
+  id: string;
+  title: string;
+  revisionAt: number;
+  author: string | null;
+  presentation?: Presentation;
+  ownerSettings?: Pick<ArtifactMeta, "visibility" | "draftHash" | "publishedHash">;
+}
+
 export interface Store {
   datasets: ReturnType<typeof datasetStore>;
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
   /** Only published revisions of public artifacts, newest revision first. */
-  listPublicArtifacts(opts?: { limit?: number; offset?: number; viewerId?: string }): Promise<{
-    id: string;
-    title: string;
-    revisionAt: number;
-    author: string | null;
-    presentation?: Presentation;
-    ownerSettings?: Pick<ArtifactMeta, "visibility" | "draftHash" | "publishedHash">;
-  }[]>;
+  listPublicArtifacts(opts?: Page & { viewerId?: string }): Promise<GalleryArtifact[]>;
+  listStarredArtifacts(userId: string, opts?: Page): Promise<GalleryArtifact[]>;
+  starredIds(userId: string, ids: string[]): Promise<string[]>;
+  setStarred(userId: string, id: string, starred: boolean): Promise<boolean>;
   /** Most recently updated first. */
-  listArtifactsByOwner(ownerId: string, opts?: { limit?: number; offset?: number }): Promise<ArtifactMeta[]>;
+  listArtifactsByOwner(ownerId: string, opts?: Page): Promise<ArtifactMeta[]>;
   saveRevision(
     artifactId: string,
     authorId: string,
@@ -135,6 +142,35 @@ export function createStore(db: Kysely<Database>): Store {
     return row ? toRevision(row) : null;
   };
 
+  async function gallery(opts: Page | undefined, viewerId?: string, starred = false): Promise<GalleryArtifact[]> {
+    const cards = db.selectFrom("artifact")
+      .leftJoin("revision", join => join
+        .onRef("revision.artifact_id", "=", "artifact.id")
+        .onRef("revision.hash", "=", "artifact.published_hash"))
+      .leftJoin("user", "user.id", "artifact.owner_id")
+      .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author",
+        "artifact.owner_id", "artifact.visibility", "artifact.draft_hash", "artifact.published_hash", "artifact.updated_at"]);
+
+    // A star never grants access. Check current visibility before paging, even for old stars.
+    const query = starred && viewerId
+      ? cards.innerJoin("artifact_star", "artifact_star.artifact_id", "artifact.id")
+          .where("artifact_star.user_id", "=", viewerId)
+          .where(eb => eb.or([eb("artifact.owner_id", "=", viewerId),
+            eb.and([eb("artifact.visibility", "=", "public"), eb("revision.hash", "is not", null)])]))
+          .orderBy("artifact_star.created_at", "desc")
+      : cards.where("artifact.visibility", "=", "public").where("revision.hash", "is not", null)
+          .orderBy("revision.created_at", "desc");
+    const rows = await query.orderBy("artifact.id", "asc")
+      .limit(opts?.limit ?? 100).offset(opts?.offset ?? 0).execute();
+    return rows.map(row => ({
+      id: row.id, title: row.title, author: row.author, ...card(row.presentation),
+      revisionAt: toMs(row.created_at ?? row.updated_at),
+      ...(row.owner_id === viewerId && {
+        ownerSettings: { visibility: row.visibility, draftHash: row.draft_hash, publishedHash: row.published_hash },
+      }),
+    }));
+  }
+
   return {
     datasets: datasetStore(db),
     async createArtifact(input) {
@@ -164,29 +200,32 @@ export function createStore(db: Kysely<Database>): Store {
 
     getArtifact,
 
-    async listPublicArtifacts(opts) {
-      // Draft saves change artifact.updated_at. Keep them out of both the
-      // public metadata and the public ordering.
-      const rows = await db
-        .selectFrom("artifact")
-        .innerJoin("revision", (join) => join
-          .onRef("revision.artifact_id", "=", "artifact.id")
-          .onRef("revision.hash", "=", "artifact.published_hash"))
-        .where("artifact.visibility", "=", "public")
-        .leftJoin("user", "user.id", "artifact.owner_id")
-        .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author",
-          "artifact.owner_id", "artifact.draft_hash", "artifact.published_hash"])
-        .orderBy("revision.created_at", "desc")
-        .orderBy("artifact.id", "asc")
-        .limit(opts?.limit ?? 100)
-        .offset(opts?.offset ?? 0)
-        .execute();
-      return rows.map(({ id, title, created_at, author, presentation, owner_id, draft_hash, published_hash }) => ({
-        id, title, author, revisionAt: toMs(created_at), ...card(presentation),
-        ...(owner_id === opts?.viewerId && {
-          ownerSettings: { visibility: "public" as const, draftHash: draft_hash, publishedHash: published_hash },
-        }),
-      }));
+    listPublicArtifacts(opts) {
+      return gallery(opts, opts?.viewerId);
+    },
+
+    listStarredArtifacts(userId, opts) {
+      return gallery(opts, userId, true);
+    },
+
+    async starredIds(userId, ids) {
+      if (!ids.length) return [];
+      const rows = await db.selectFrom("artifact_star").select("artifact_id")
+        .where("user_id", "=", userId).where("artifact_id", "in", ids).execute();
+      return rows.map(row => row.artifact_id);
+    },
+
+    async setStarred(userId, id, starred) {
+      if (!starred) {
+        await db.deleteFrom("artifact_star").where("user_id", "=", userId).where("artifact_id", "=", id).execute();
+        return true;
+      }
+      // Only cards in the user's own library or public gallery can be saved.
+      const item = await getArtifact(id);
+      if (!item || (item.ownerId !== userId && !(item.visibility === "public" && item.publishedHash))) return false;
+      await db.insertInto("artifact_star").values({ user_id: userId, artifact_id: id, created_at: Date.now() })
+        .onConflict(oc => oc.columns(["user_id", "artifact_id"]).doNothing()).execute();
+      return true;
     },
 
     async listArtifactsByOwner(ownerId, opts) {
