@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { consent, discovery, exchange } from "../app/server/api/oauth";
-import { marketQuotes } from "../app/server/api/quotes";
+import { marketQuotes, modelQuote } from "../app/server/api/quotes";
 import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
 import { fileLimit, storageLimit } from "../app/lib/datasets";
 import type { Kysely } from "kysely";
@@ -242,6 +242,28 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 121000);
     try { expect((await redeem({ code: expired })).status).toBe(400); }
     finally { clock.mockRestore(); }
+  });
+
+  it("checks model feed permission separately on every cookie-authenticated read", async () => {
+    const transport = vi.fn<typeof fetch>(async () => Response.json({
+      asset_id: "14", asks: [{ price: "0.55", size: "10" }], bids: [{ price: "0.45", size: "10" }],
+    }));
+    const read = (headers: Record<string, string> = { cookie, origin: ORIGIN }, provider = "polymarket", body: unknown = { polymarket: "14" }) =>
+      modelQuote(req("POST", "/api/v1/markets/input", { body, headers }), {
+        ...s, env: { ...env, MARKET_DATA_PROVIDERS: "polymarket", MODEL_MARKET_PROVIDER: provider },
+      }, transport);
+    expect((await read({})).status).toBe(401);
+    expect((await read(bearer)).status).toBe(403);
+    expect((await read({ cookie, origin: "null" })).status).toBe(403);
+    expect((await read(undefined, "")).status).toBe(403);
+    expect((await read(undefined, "kalshi", { kalshi: "TEST" })).status).toBe(403);
+    expect((await read(undefined, "polymarket", { polymarket: "https://example.org" })).status).toBe(400);
+    expect(transport).not.toHaveBeenCalled();
+    const res = await read();
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toMatchObject([{ id: "14", bid: 0.45, ask: 0.55, unavailable: false }]);
+    expect((await read({})).status).toBe(401);
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   it("restricts quotes to signed-in viewers and enabled sources before requesting any data", async () => {

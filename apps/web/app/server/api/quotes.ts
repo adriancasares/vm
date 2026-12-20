@@ -13,9 +13,18 @@ export function enabledMarkets(env: ServiceEnv) {
 export type QuoteResult = Quote & { checkedAt: number; unavailable: boolean };
 
 export function marketQuotes(request: Request, services: Services, fetcher = fetch) {
+  return quotes(request, services, enabledMarkets(services.env), fetcher);
+}
+
+// Permission to show quotes on a comparison page is independent of permission
+// to send them to model code. Check the viewer's session on every refresh.
+export function modelQuote(request: Request, services: Services, fetcher = fetch) {
+  return quotes(request, services, services.env.MODEL_MARKET_PROVIDER === "polymarket" ? ["polymarket"] : [], fetcher);
+}
+
+function quotes(request: Request, services: Services, enabled: Provider[], fetcher: typeof fetch) {
   return handle(async () => {
     await requireUser(request, services, { sessionOnly: true });
-    const enabled = enabledMarkets(services.env);
     const body = await readJson(request);
     const requests: { provider: Provider; id: string }[] = [];
     for (const [name, id] of Object.entries(body)) {

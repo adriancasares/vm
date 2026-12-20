@@ -28,3 +28,9 @@ permission to share data. [Polymarket's terms](https://polymarket.com/tos)
 restrict data access and distribution for market data distributors and
 certain financial entities. Verify coverage of the intended use and obtain
 any necessary permissions before connecting a live transport.
+
+The authenticated host checks two independent settings. The comparison
+page uses `MARKET_DATA_PROVIDERS`. Model reads at `POST /api/v1/markets/input`
+require `MODEL_MARKET_PROVIDER=polymarket` and a browser session on every
+request. Leave it unset unless your permissions cover usage by models and
+their signed-in viewers. Publishing a model grants no access to a feed.
