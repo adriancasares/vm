@@ -1,5 +1,6 @@
 import { createContext, type MiddlewareFunction, type RouterContextProvider } from "react-router";
 import type { Kysely } from "kysely";
+import { isLocalBaseURL } from "./auth";
 import { createServices, type Services } from "./services";
 import { createD1Db, type Database } from "./store";
 
@@ -38,4 +39,11 @@ export const servicesMiddleware: MiddlewareFunction<Response> = ({ context }) =>
 
 export function getServices(context: Readonly<RouterContextProvider>) {
   return context.get(servicesContext);
+}
+
+/** Only the local dev server currently ships a preview shell for drafts. */
+export function localFrameUrl({ env }: Services) {
+  return import.meta.env.DEV && isLocalBaseURL(env.BETTER_AUTH_URL)
+    ? new URL("/frame", env.USERCONTENT_ORIGIN).href
+    : null;
 }

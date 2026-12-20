@@ -109,6 +109,11 @@ button {
   padding: 0.4rem 0.5rem;
 }
 
+/* Preserve pasted code across template changes, including before hydration. */
+.create:has(select[name="starter"] option:checked:not([value="custom"])) .custom-source {
+  display: none;
+}
+
 .create textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.85rem;
@@ -205,4 +210,51 @@ button {
   gap: 1rem 2rem;
   max-height: 30%;
   overflow: auto;
+}
+
+.model-editor .home-link {
+  color: var(--green);
+  white-space: nowrap;
+  text-underline-offset: 3px;
+}
+
+.model-editor .page {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-editor header .actions {
+  flex-shrink: 0;
+}
+
+.model-editor header button:disabled {
+  cursor: default;
+  color: var(--muted);
+  background: #f5f6f5;
+}
+
+.save-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  position: fixed;
+  bottom: 1rem;
+  left: 1rem;
+  right: 1rem;
+  padding: 0.75rem;
+  color: #953421;
+  background: #fff3eb;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+
+@media (max-width: 480px) {
+  .model-editor .home-link { font-size: 12px; white-space: normal; }
+}
+
+@media (max-width: 800px) {
+  .model-editor .source .foot:has([aria-live]) { display: flex; }
 }

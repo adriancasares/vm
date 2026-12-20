@@ -1,0 +1,127 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { data, useBlocker } from "react-router";
+import { viewerPath } from "../lib/urls";
+import { getServices, localFrameUrl } from "../server/context";
+import type { ErrorBody } from "../server/http";
+import { getCaller } from "../server/session";
+import type { Route } from "./+types/edit";
+
+const Editor = import.meta.env.DEV
+  ? lazy(async () => ({ default: (await import("../editor/Editor")).Editor }))
+  : null;
+
+export const headers = () => ({ "Cache-Control": "private, no-store" });
+
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const services = getServices(context);
+  const frameSrc = localFrameUrl(services);
+  const caller = await getCaller(request, services);
+  if (!caller || !frameSrc) throw data("Not found", { status: 404 });
+  const artifact = await services.store.getArtifact(params.id);
+  if (!artifact || artifact.ownerId !== caller.user.id) throw data("Not found", { status: 404 });
+
+  const { id, title, entry, visibility, draftHash, publishedHash } = artifact;
+  const files = draftHash ? await services.store.getRevisionFiles(id, draftHash) : {};
+  // PUT replaces the complete file set. Never discard supporting files.
+  if (draftHash && (Object.keys(files).length !== 1 || !Object.hasOwn(files, entry))) {
+    return { id, unsupported: true as const };
+  }
+  return {
+    unsupported: false as const, id, title, entry, visibility, frameSrc,
+    source: files[entry] ?? "", published: !!publishedHash,
+  };
+}
+
+export default function Edit({ loaderData }: Route.ComponentProps) {
+  if (loaderData.unsupported) {
+    return <main>
+      <h1>This editor supports single-file models</h1>
+      <p>Use the files API to edit a model with multiple files.</p>
+      <a href={viewerPath(loaderData.id)}>Back to viewer</a>
+    </main>;
+  }
+  return <Suspense fallback={<div className="empty">Loading editor…</div>}>
+    <Draft key={loaderData.id} {...loaderData} />
+  </Suspense>;
+}
+
+function Draft({ id, title, entry, source, frameSrc, visibility, published }:
+  Extract<Route.ComponentProps["loaderData"], { unsupported: false }>) {
+  const [text, setText] = useState(source);
+  const [saved, setSaved] = useState(source);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const dirty = text !== saved;
+  const blocker = useBlocker(dirty || saving);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (window.confirm("Leave the editor and discard your unsaved changes?")) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+
+  const save = useCallback(async () => {
+    if (!dirty || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/v1/artifacts/${encodeURIComponent(id)}/files`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: { [entry]: text } }),
+      });
+      if (!res.ok) {
+        const body = await res.json() as ErrorBody;
+        setError(body.error?.message || "Could not save the draft.");
+        return;
+      }
+      // The editor stays live during a save. Later edits remain unsaved.
+      setSaved(text);
+    } catch {
+      setError("Could not save the draft. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }, [id, entry, text, dirty, saving]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void save();
+      }
+    }
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("keydown", onKey);
+    if (dirty || saving) window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [save, dirty, saving]);
+
+  if (!Editor) return null;
+  return <>
+    <title>{`Edit ${title} · models`}</title>
+    <Editor initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
+      heading={<>
+        <a className="home-link" href="/">My artifacts</a>
+        <span className="page" title={title}>{title}</span>
+      </>}
+      actions={<button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
+        {saving ? "Saving…" : "Save draft"}
+      </button>}
+      sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
+      previewLink={<a href={viewerPath(id)} target="_blank" rel="noopener">
+        {published ? "View published" : "View saved"} ↗
+      </a>}
+      previewInfo={`Draft · ${visibility}`}
+    />
+    {error && <div className="save-error" role="alert">
+      {error}
+      <button onClick={() => setError("")}>Dismiss</button>
+    </div>}
+  </>;
+}

@@ -25,3 +25,4 @@ export function ogImageUrl(hostOrigin: string, id: string, hash: string, params:
 }
 
 export const viewerPath = (id: string) => `/m/${encodeURIComponent(id)}`;
+export const editorPath = (id: string) => `/edit/${encodeURIComponent(id)}`;

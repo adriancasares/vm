@@ -27,7 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | Sign in, or your artifacts |
 | `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
-| `/edit/:id` | Editor (later) |
+| `/edit/:id` | Local owner-only editor with live preview and draft saves |
 | `/explore` | Data explorer (later) |
 | `/gallery` | Published artifacts (later) |
 | `/api/auth/*` | Better Auth |
@@ -72,12 +72,20 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Google redirect URI for local dev:
 `http://localhost:2700/api/auth/callback/google`.
 
-## Local viewer
+## Local editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
-Open http://localhost:2700, sign in, and create an artifact with the starter
-or paste [State swing](../../examples/swingometer/model.tsx). The dev command
-builds the sandbox and synthetic data before starting both servers. Restart it
+Open http://localhost:2700 and sign in. Choose **State swing**, **Boundary
+atlas**, the starter component, a blank file or your own pasted code.
+**Create** opens the editor. **Edit code** reopens the latest draft from
+the dashboard or viewer. Only the owner can load the editor.
+
+Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
+**Save draft** (Cmd/Ctrl+S) writes the current single file through the files
+API. It works even with a compile error. Only an explicit API publish changes
+what other readers see. Multi-file artifacts still require the files API.
+
+The dev command builds the sandbox and synthetic data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 The local viewer checks access and compiles the selected single-file revision
@@ -88,8 +96,8 @@ has no artifact files, database or auth bindings. Only the dev build accepts
 usercontent Worker and compiled revision storage.
 
 Run `pnpm --filter web local:test` with Playwright Chromium installed and
-Google credentials unset to exercise named local accounts, private and
-published previews, the swingometer and compile errors. It creates test
+Google credentials unset to exercise named local accounts, draft saves,
+private and published previews, the swingometer and compile errors. It creates test
 accounts and artifacts in the local database.
 
 ## Deploy
@@ -135,7 +143,7 @@ Better Auth (Google + dev sign-in + API keys); the `/api/v1` artifact routes;
 SSR `/` and `/m/:id`. The store hashes sources until compiled output is integrated.
 The API, store and tests share [artifact metadata](../../packages/protocol/src/artifact.ts).
 
-Out: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, forks.
+Outside the production host: editor, explore, gallery, compile, runtime, usercontent, live-edit DO, OG, forks.
 
 ## Depends on
 
