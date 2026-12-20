@@ -156,6 +156,60 @@ Google credentials unset to exercise named local accounts, draft saves,
 private and published previews, the swingometer and compile errors. It creates test
 accounts and artifacts in the local database.
 
+## Run it yourself
+
+From the repository root with Node 22.18+ and pnpm 10.14.0, run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter web db:migrate:local
+pnpm --filter web dev
+```
+
+After setup, repeat just the last command. Reapply migrations when new SQL
+files land. Open http://localhost:2700 and sign in with a local ID such as
+`dev`. The same command starts the frame on 127.0.0.1:8788. Leave that
+terminal running and press Ctrl+C to stop both. Do not expose local sign-in
+to a network. Local D1 and R2 are emulated on disk.
+
+### Host on your own Cloudflare account
+
+The production Worker supports the dataset library and authenticated pages.
+The artifact editor, preview shell and model access to uploaded tables
+still require local development. The separate static playground has no
+account storage. Running these commands will not deploy the missing sandbox.
+
+1. In `apps/web/wrangler.jsonc`, set `account_id` to your Cloudflare account.
+   From `apps/web`, run `pnpm exec wrangler login` and `pnpm exec wrangler whoami`
+   to verify the account. Use existing resources or create them with
+   `pnpm exec wrangler d1 create models` and
+   `pnpm exec wrangler r2 bucket create models-artifacts`. Replace both
+   database IDs and check both bucket names. Keep the bindings `DB` and
+   `ARTIFACTS`.
+2. Set `env.production.vars.BETTER_AUTH_URL` to your HTTPS origin and
+   `USERCONTENT_ORIGIN` to a separate domain under your control reserved
+   for sandbox content. Keep the top-level development URLs unchanged.
+   For a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
+   put `"routes": [{"pattern": "models.example.com", "custom_domain": true}]`
+   in `env.production` with your actual hostname.
+3. Register the Google OAuth callback at `<your HTTPS origin>/api/auth/callback/google`.
+   In a private JSON file outside the checkout, set `BETTER_AUTH_SECRET`
+   (generate with `openssl rand -hex 32`), `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`.
+4. From `apps/web`, [build the production environment](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+   and inspect the dry run before changing any remote resources.
+
+```sh
+CLOUDFLARE_ENV=production pnpm build
+pnpm exec wrangler deploy --config build/server/wrangler.json --dry-run
+pnpm exec wrangler d1 migrations apply models --remote --env production --config wrangler.jsonc
+pnpm exec wrangler deploy --config build/server/wrangler.json --secrets-file "$HOME/models-secrets.json"
+```
+
+Use your own secrets file path. Check `/api/health`, Google sign-in and
+`/datasets` on your domain. If using a fork, review the separate playground
+account ID and CI targets before enabling automatic deployment.
+
 ## Deploy
 
 Pushes to `main` target the [static playground](playground/README.md#deployment-targets).
