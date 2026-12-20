@@ -1,17 +1,40 @@
 # Proposed release scope and roadmap
 
-## Now — publish one working model from a file
+## Now — publish a model with file and prediction market inputs
 
-An author signs in, uploads a table, turns a column into an interactive US
-map and publishes a link. A reader opens it in a fresh browser and changes
-an assumption without installing anything.
+**The first release needs one live prediction market that model code can
+read.** An author can upload a table, select a market outcome and publish
+an interactive model. A reader opens the link and changes an assumption.
+
+For example, an author uploads two sets of state projections and picks a
+market on which scenario will occur. The model uses the current midpoint
+as a starting weight. Readers can move a slider to try their own weight,
+then switch back to the market price.
+
+### Prediction market input
+
+- Start with **Polymarket** as the proposed first provider. Verify that the
+  intended model access and display are permitted before enabling it.
+  Use Kalshi instead if it is cleared first. We only need one for launch.
+- Let authors select an outcome and bind it to a named input. Expose the
+  bid, ask, midpoint, time checked and availability to the sandbox.
+  Keep credentials in the host. Enforce access for each viewer.
+- Fetch on open and refresh once a minute while visible. Mark stale data,
+  leave the midpoint empty when either side is missing and offer a manual
+  value. Preserve a reader's override across updates.
+- Verify a deployed model updates from a real authorized quote without
+  republishing. Test outages with fixtures. The existing private
+  [comparison page](../apps/web/app/server/markets/README.md) and simulated
+  quotes alone do not meet this milestone.
+
+### Publishing, data and maps
 
 The [playground](../apps/web/playground/README.md) already runs editable
 examples. The [authenticated app](../apps/web/README.md) has file storage
 and sharing, but its editor and model access to uploaded tables still depend
 on a local preview server. Start by getting one saved model to run on the
-deployed viewer. Use the existing synthetic example to isolate that work
-from data licensing and upload support.
+deployed viewer. Use the synthetic example to test publishing while
+provider access and file integration proceed in parallel.
 
 | Track | Work for this release | How to verify |
 | --- | --- | --- |
@@ -38,10 +61,6 @@ independently once redistribution rights and coverage are verified.
 | --- | --- |
 | Many viewers repeat the same expensive calculation | Materialize a derived table when its inputs change or on a schedule. Start with managed operations. Evaluate isolated author-written transformations and compute limits separately. |
 | Measurements show a slow first map render | Generate a cached default view at publish time. Keep arbitrary user code out of the trusted host. |
-| A permitted feed needs faster updates than polling | Share upstream subscriptions, deliver a current snapshot and send subsequent changes over WebSockets. Evaluate Durable Objects for distribution. |
+| The first market needs faster updates than polling | Share upstream subscriptions, deliver a current snapshot and send changes over WebSockets. Evaluate Durable Objects for distribution. |
+| Authors need cross-market comparisons inside models | Add a second provider and match outcomes by question, deadline and settlement rules. |
 | Authors need to distribute more complex work | Multi-file authoring and automatic scenario-specific preview images. |
-
-The private [market comparison](../apps/web/app/server/markets/README.md)
-can stay separate. It defaults to sample quotes and supports opt-in polling.
-Connecting prices to models or redistributing a shared feed requires a
-provider-specific permissions review. Neither blocks the file-based release.
