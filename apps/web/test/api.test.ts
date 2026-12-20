@@ -103,52 +103,86 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     return { headers: { authorization: "Bearer " + key }, id, key };
   };
 
-  it("accepts one write-only chat reply without granting model access", async () => {
+  it("exchanges one chat code for one snapshot and a single write-only proposal", async () => {
     const input = { ownerId: devUserId, title: "Chat", runtime: "v0", entry: "model.tsx" };
     const mine = await s.store.createArtifact(input);
     const theirs = await s.store.createArtifact({ ...input, ownerId: "someone" });
-    const open = (artifactId = mine.id, headers: Record<string, string> = { cookie }) =>
-      chatApi(req("POST", "/api/v1/chat", { headers, body: { artifactId } }), s);
+    const path = "/api/v1/chat";
+    const open = (artifactId = mine.id, headers: Record<string, string> = { cookie }, source = "unsaved") =>
+      chatApi(req("POST", path, { headers, body: { artifactId, source } }), s);
     expect((await open(theirs.id)).status).toBe(404);
     expect((await open(mine.id, bearer)).status).toBe(403);
     expect((await open(mine.id, { cookie, origin: "null" })).status).toBe(403);
-    const start = async () => {
-      const res = await open();
+    expect((await open(mine.id, { cookie }, "é".repeat(128 * 1024 + 1))).status).toBe(413);
+    const start = async (source?: string) => {
+      const res = await open(mine.id, { cookie }, source);
       expect(res.status).toBe(201);
-      return (await res.json() as { code: string }).code;
+      return await res.json() as { id: string; code: string; expires: number };
     };
-    const send = (code: string, body: string) => chatApi(new Request(ORIGIN + "/api/v1/chat", {
-      method: "PUT", headers: { "X-Reply-Code": code }, body,
+    const redeem = (code: string) => chatApi(req("POST", path, { headers: { "X-Reply-Code": code } }), s);
+    const send = (token: string, body: string) => chatApi(new Request(ORIGIN + path, {
+      method: "PUT", headers: { "X-Reply-Token": token }, body,
     }), s);
-    const check = (code: string, method = "GET", headers: Record<string, string> = { cookie }) =>
-      chatApi(req(method, "/api/v1/chat", { headers: { ...headers, "X-Reply-Code": code } }), s);
+    const check = (id: string, method = "GET", headers: Record<string, string> = { cookie }) =>
+      chatApi(req(method, path, { headers: { ...headers, "X-Reply-Id": id } }), s);
+    const row = () => db.selectFrom("chat_reply").selectAll().where("artifact_id", "=", mine.id).executeTakeFirstOrThrow();
 
     const stale = await start();
-    const code = await start();
-    expect((await send(stale, "old")).status).toBe(404);
-    await check(stale, "DELETE");
-    expect((await check(code, "GET", {})).status).toBe(401);
-    expect((await check(code, "GET", bearer)).status).toBe(403);
+    const { id, code } = await start();
+    expect(JSON.stringify(await row())).not.toContain(code);
+    expect((await redeem(stale.code)).status).toBe(404);
+    await check(stale.id, "DELETE");
+    expect((await check(id, "GET", {})).status).toBe(401);
+    expect((await check(id, "GET", bearer)).status).toBe(403);
     const other = await devSignIn(req("POST", "/api/dev/sign-in", { body: { userId: "other-chat" } }), s);
     const stranger = { cookie: cookieHeader(other) };
-    expect((await check(code, "GET", stranger)).status).toBe(404);
-    await check(code, "DELETE", stranger);
-    expect(await (await check(code)).json()).toEqual({ source: null });
-    expect((await send(code, " ")).status).toBe(400);
-    expect((await send(code, "x".repeat(256 * 1024 + 1))).status).toBe(413);
-    const responses = await Promise.all(["first", "second"].map(source => send(code, source)));
+    expect((await check(id, "GET", stranger)).status).toBe(404);
+    await check(id, "DELETE", stranger);
+    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: false });
+    expect((await redeem(id)).status).toBe(404);
+    expect((await chatApi(req("PUT", path, { headers: { "X-Reply-Code": code }, body: "old" }), s)).status).toBe(404);
+    const attempts = await Promise.all([redeem(code), redeem(code)]);
+    expect(attempts.map(r => r.status).sort()).toEqual([200, 404]);
+    const success = attempts.find(r => r.ok)!;
+    expect(success.headers.get("cache-control")).toContain("no-store");
+    expect(await attempts.find(r => !r.ok)!.text()).not.toContain("unsaved");
+    const exchange = await success.json() as { replyToken: string };
+    expect(exchange).toEqual({ entry: input.entry, source: "unsaved", replyToken: expect.any(String) });
+    const token = exchange.replyToken;
+    expect(await row()).toMatchObject({ snapshot: null, digest: expect.not.stringMatching(token) });
+    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: true });
+    expect((await check(code)).status).toBe(404);
+    expect((await redeem(token)).status).toBe(404);
+    expect((await send(code, "old")).status).toBe(404);
+    expect((await send(token, " ")).status).toBe(400);
+    expect((await send(token, "x".repeat(256 * 1024 + 1))).status).toBe(413);
+    const responses = await Promise.all(["first", "second"].map(source => send(token, source)));
     expect(responses.map(r => r.status).sort()).toEqual([200, 404]);
     expect(await responses.find(r => r.ok)!.json()).toEqual({ sent: true });
-    const read = await check(code);
+    expect((await row()).digest).toBeNull();
+    const read = await check(id);
     expect(read.headers.get("cache-control")).toContain("no-store");
-    expect(await read.json()).toEqual({ source: responses[0].ok ? "first" : "second" });
+    expect(await read.json()).toEqual({ source: responses[0].ok ? "first" : "second", redeemed: true });
     expect(await s.store.listRevisions(mine.id)).toEqual([]);
-    expect((await check(code, "DELETE")).status).toBe(204);
-    expect((await check(code)).status).toBe(404);
+    expect((await check(id, "DELETE")).status).toBe(204);
+    expect((await check(id)).status).toBe(404);
+
+    const blank = await start("");
+    const loaded = await (await redeem(blank.code)).json() as { source: string; replyToken: string };
+    expect(loaded.source).toBe("");
+    await check(blank.id, "DELETE");
+    expect((await send(loaded.replyToken, "closed")).status).toBe(404);
     const expired = await start();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 16 * 60_000);
-    try { expect((await send(expired, "late")).status).toBe(404); }
-    finally { clock.mockRestore(); }
+    const clock = vi.spyOn(Date, "now").mockReturnValue(expired.expires - 1);
+    try {
+      const late = await (await redeem(expired.code)).json() as { replyToken: string };
+      clock.mockReturnValue(expired.expires);
+      expect((await send(late.replyToken, "late")).status).toBe(404);
+    } finally { clock.mockRestore(); }
+    const unused = await start();
+    const after = vi.spyOn(Date, "now").mockReturnValue(unused.expires);
+    try { expect((await redeem(unused.code)).status).toBe(404); }
+    finally { after.mockRestore(); }
   });
 
   it("issues only explicit owner grants and isolates them from account routes", async () => {
