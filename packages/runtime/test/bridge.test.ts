@@ -36,3 +36,21 @@ it("ignores stale messages and does not echo host changes", () => {
   expect(send).toHaveBeenCalledWith({ v: 1, requestId: 2, type: "paramChange", name: "swing", value: 1 });
   expect(notify).toHaveBeenCalledTimes(1);
 });
+
+it("keeps quotes separate from controls and ignores stale frames", () => {
+  const { host, receive, send } = setup();
+  const notify = vi.fn();
+  const off = host.subscribeMarket!(notify);
+  const snapshot = { status: "live", bid: 0.3, ask: 0.5, midpoint: 0.4, checkedAt: 1234 } as const;
+  const update = { v: 1, type: "market", name: "swing", requestId: 1, snapshot } as const;
+  receive(update);
+  expect(host.market!("swing")).toBeUndefined();
+  receive({ ...update, requestId: 2 });
+  expect(host.market!("swing")).toEqual(snapshot);
+  expect(host.market!("other")).toBeUndefined();
+  expect(host.get("swing")).toBe(2);
+  expect(send).not.toHaveBeenCalled();
+  off();
+  receive({ ...update, requestId: 2 });
+  expect(notify).toHaveBeenCalledTimes(1);
+});

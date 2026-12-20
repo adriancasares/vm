@@ -6,6 +6,8 @@ export function bridge(preview: Extract<HostToFrame, { type: "preview" }>, send:
   const declarations = new Set<ParamSchema>();
   const subscriptions = new Map<string, Set<() => void>>();
   const themes = new Set<() => void>();
+  const marketListeners = new Set<() => void>();
+  let market: Extract<HostToFrame, { type: "market" }> | undefined;
   let theme = preview.mode;
   let mounted = false;
   let queued = false;
@@ -44,6 +46,11 @@ export function bridge(preview: Extract<HostToFrame, { type: "preview" }>, send:
       schemaChanged();
       return () => { declarations.delete(schema); schemaChanged(); };
     },
+    market: name => market?.name === name ? market.snapshot : undefined,
+    subscribeMarket(notify) {
+      marketListeners.add(notify);
+      return () => marketListeners.delete(notify);
+    },
     theme: () => theme,
     subscribeTheme(notify) {
       themes.add(notify);
@@ -58,6 +65,9 @@ export function bridge(preview: Extract<HostToFrame, { type: "preview" }>, send:
       if (message.requestId !== requestId) return;
       if (message.type === "params") {
         for (const [name, value] of Object.entries(message.values)) update(name, value);
+      } else if (message.type === "market") {
+        market = message;
+        marketListeners.forEach(notify => notify());
       } else if (message.type === "theme" && theme !== message.mode) {
         theme = message.mode;
         themes.forEach(notify => notify());

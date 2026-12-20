@@ -76,6 +76,14 @@ export default function Controls() {
 - `className` and `style` apply to the outer element. Custom properties
   `--models-accent`, `--models-dem` and `--models-rep` override control and bar colors.
 
+## Read a market input
+
+`useMarket("weight")` subscribes to a named, read-only host input. It returns
+`undefined` before the first check or without a matching host binding. Read
+`status`, `bid`, `ask`, `midpoint` and `checkedAt` (epoch milliseconds).
+Prices range from 0 to 1. Only a live two-sided quote has a midpoint.
+Keep a manual override in separate state so new checks never reset it.
+
 ## Visual summaries
 
 - `<Legend scale={{ domain: ['Below', 'Above'], colors: ['#975', '#579'] }} />`

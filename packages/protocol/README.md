@@ -29,10 +29,13 @@ or message handlers exist yet.
    without recompiling. In-frame changes send `paramChange`. Host updates
    notify subscribers without echoing back. Validate values against the
    registered schema. The host owns URL query params.
-5. On explicit user action send `capture` to the live frame. Accept a
+5. A host with a market binding sends `market` snapshots to the mounted
+   request. Readers can change independent params without writing a price.
+   No message from the frame can select a provider or trigger a fetch.
+6. On explicit user action send `capture` to the live frame. Accept a
    `captured` PNG buffer (null on failure) only for the matching request and
    capture IDs. Preview the result in the host before publishing.
-6. `ModelsHost` is local to the iframe. Registration and subscription return
+7. `ModelsHost` is local to the iframe. Registration and subscription return
    cleanup functions. Outside the runtime, UI hooks use local state.
 
 Check message source, origin, version and payload at runtime before acting on

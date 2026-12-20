@@ -12,12 +12,23 @@ export type ParamSchema = { name: string; label?: string } & (
   | { kind: "enum"; default: string; options: readonly string[] }
 );
 
+/** One read-only quote, separate from reader-editable scenario parameters. */
+export interface MarketSnapshot {
+  readonly status: "live" | "incomplete" | "unavailable" | "stale" | "disabled" | "sign-in";
+  readonly bid: number | null;
+  readonly ask: number | null;
+  readonly midpoint: number | null;
+  readonly checkedAt: number | null;
+}
+
 /** Installed on globalThis.__models inside the frame. Functions never cross postMessage. */
 export interface ModelsHost {
   register(schema: ParamSchema): () => void;
   get(name: string): ParamValue | undefined;
   set(name: string, value: ParamValue): void;
   subscribe(name: string, notify: () => void): () => void;
+  market?(name: string): MarketSnapshot | undefined;
+  subscribeMarket?(notify: () => void): () => void;
   theme(): Theme;
   subscribeTheme(notify: () => void): () => void;
 }
@@ -32,6 +43,7 @@ type Envelope = { v: 1; requestId: number };
 export type HostToFrame = Envelope & (
   | { type: "preview"; draft: CompiledDraft; values: Record<string, ParamValue>; mode: Theme }
   | { type: "params"; values: Record<string, ParamValue> }
+  | { type: "market"; name: string; snapshot: MarketSnapshot }
   | { type: "capture"; captureId: number }
   | { type: "theme"; mode: Theme }
 );

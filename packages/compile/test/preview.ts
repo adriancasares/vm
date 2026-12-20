@@ -12,6 +12,8 @@ const compiled = {
 export const edits = [
   { v: 1, type: "preview", requestId: 1, draft: compiled.draft, values: {}, mode: "light" },
   { v: 1, type: "params", requestId: 1, values: { swing: 2 } },
+  { v: 1, type: "market", requestId: 1, name: "weight",
+    snapshot: { status: "live", bid: 0.3, ask: 0.5, midpoint: 0.4, checkedAt: 1234 } },
   { v: 1, type: "capture", requestId: 1, captureId: 2 },
 ] satisfies HostToFrame[];
 
