@@ -26,12 +26,13 @@ export interface Store {
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
   /** Only published revisions of public artifacts, newest revision first. */
-  listPublicArtifacts(opts?: { limit?: number; offset?: number }): Promise<{
+  listPublicArtifacts(opts?: { limit?: number; offset?: number; viewerId?: string }): Promise<{
     id: string;
     title: string;
     revisionAt: number;
     author: string | null;
     presentation?: Presentation;
+    ownerSettings?: Pick<ArtifactMeta, "visibility" | "draftHash" | "publishedHash">;
   }[]>;
   /** Most recently updated first. */
   listArtifactsByOwner(ownerId: string, opts?: { limit?: number; offset?: number }): Promise<ArtifactMeta[]>;
@@ -173,14 +174,18 @@ export function createStore(db: Kysely<Database>): Store {
           .onRef("revision.hash", "=", "artifact.published_hash"))
         .where("artifact.visibility", "=", "public")
         .leftJoin("user", "user.id", "artifact.owner_id")
-        .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author"])
+        .select(["artifact.id", "artifact.title", "artifact.presentation", "revision.created_at", "user.name as author",
+          "artifact.owner_id", "artifact.draft_hash", "artifact.published_hash"])
         .orderBy("revision.created_at", "desc")
         .orderBy("artifact.id", "asc")
         .limit(opts?.limit ?? 100)
         .offset(opts?.offset ?? 0)
         .execute();
-      return rows.map(({ id, title, created_at, author, presentation }) => ({
+      return rows.map(({ id, title, created_at, author, presentation, owner_id, draft_hash, published_hash }) => ({
         id, title, author, revisionAt: toMs(created_at), ...card(presentation),
+        ...(owner_id === opts?.viewerId && {
+          ownerSettings: { visibility: "public" as const, draftHash: draft_hash, publishedHash: published_hash },
+        }),
       }));
     },
 

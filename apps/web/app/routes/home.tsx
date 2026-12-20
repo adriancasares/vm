@@ -37,11 +37,11 @@ export function meta() {
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const mine = paging(url.searchParams.get("mine"), 3);
+  const mine = paging(url.searchParams.get("mine"), 4);
   const all = paging(url.searchParams.get("page"), 20);
   const [owned, published] = await Promise.all([
     caller && s.store.listArtifactsByOwner(caller.user.id, mine.options),
-    s.store.listPublicArtifacts(all.options),
+    s.store.listPublicArtifacts({ ...all.options, viewerId: caller?.user.id }),
   ]);
 
   return {
@@ -59,8 +59,8 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     all: {
       page: all.page,
       more: published.length > all.size,
-      items: published.slice(0, all.size).map(({ id, title, revisionAt, presentation, author }) => ({
-        id, title, presentation, author, date: revisionAt, settings: null,
+      items: published.slice(0, all.size).map(({ id, title, revisionAt, presentation, author, ownerSettings }) => ({
+        id, title, presentation, author, date: revisionAt, settings: ownerSettings,
       })),
     },
   };
@@ -243,19 +243,27 @@ function Gallery({ collection, library, onPublish }: {
           {items.map(({ id, title, presentation, date, author, settings }) => (
             <li key={id}>
               <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
-                image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}>
-                {settings && <div className="card-tools">
-                  <div className="row">
-                    {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
-                      <span className="badge">{settings.publishedHash ? "New draft" : "Draft"}</span>}
-                    <span className="badge">{settings.visibility}</span>
-                  </div>
-                  {editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>Edit code</Link>}
-                  {(settings.draftHash || settings.publishedHash) &&
-                    <button type="button" onClick={() => onPublish({ id, title, presentation, ...settings })}>
-                      {settings.publishedHash ? "Settings" : "Publish"}
-                    </button>}
-                </div>}
+                image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}
+                status={settings && <span className="card-status">
+                  {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
+                    <><strong>{settings.publishedHash ? "New draft" : "Draft"}</strong> · </>}
+                  {settings.visibility}
+                </span>}>
+                {settings && editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 5 4 4M4 16l-1 5 5-1L21 7l-4-4Z" />
+                  </svg>
+                  Edit
+                </Link>}
+                {settings && (settings.draftHash || settings.publishedHash) &&
+                  <button type="button" onClick={() => onPublish({ id, title, presentation, ...settings })}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      {settings.publishedHash
+                        ? <path d="M3 7h5m4 0h9M3 17h9m4 0h5M8 4h4v6H8zM12 14h4v6h-4z" />
+                        : <path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5" />}
+                    </svg>
+                    {settings.publishedHash ? "Settings" : "Publish"}
+                  </button>}
               </ArtifactCard>
             </li>
           ))}

@@ -192,29 +192,29 @@ test("main navigation and creation fit on a phone and reset after cancellation",
 test("personal and public artifacts share a page without exposing drafts or unlisted models", async ({ page, browser, baseURL }) => {
   const suffix = Date.now();
   await signIn(page, "gallery_" + suffix);
-  const titles = ["Published", "Private", "Unlisted", "Unpublished"].map(name => name + " " + suffix);
+  const titles = ["Published", "Private", "Unlisted", "Unpublished", "Private draft"].map(name => name + " " + suffix);
   const ids: string[] = [];
-  for (const [i, visibility] of ["public", "private", "unlisted", "public"].entries()) {
+  for (const [i, visibility] of ["public", "private", "unlisted", "public", "private"].entries()) {
     const created = await page.request.post("/api/v1/artifacts", {
       data: { title: titles[i], visibility, files: { "model.tsx": "export default () => null" } },
     });
     expect(created.status()).toBe(201);
     const { id } = await created.json();
     ids.push(id);
-    if (i !== 3) expect((await page.request.post(`/api/v1/artifacts/${id}/publish`, { data: {} })).ok()).toBe(true);
+    if (i < 3) expect((await page.request.post(`/api/v1/artifacts/${id}/publish`, { data: {} })).ok()).toBe(true);
   }
   await page.goto("/");
   const mine = page.getByRole("region", { name: "Your artifacts" });
   const all = page.getByRole("region", { name: "All artifacts" });
-  await expect(mine.getByRole("article")).toHaveCount(3);
-  await expect(all.getByRole("link", { name: titles[0] })).toBeVisible();
+  await expect(mine.getByRole("article")).toHaveCount(4);
+  await expect(all.getByRole("link", { name: titles[0], exact: true })).toBeVisible();
   for (const title of titles.slice(1)) await expect(all.getByText(title)).toHaveCount(0);
   const cardTitles = mine.getByRole("article").getByRole("heading");
   const first = await cardTitles.allTextContents();
   await mine.getByRole("link", { name: /Next/ }).click();
   await expect(mine.getByRole("article")).toHaveCount(1);
   expect(first.concat(await cardTitles.allTextContents()).sort()).toEqual([...titles].sort());
-  await expect(all.getByRole("link", { name: titles[0] })).toBeVisible();
+  await expect(all.getByRole("link", { name: titles[0], exact: true })).toBeVisible();
 
   const visitor = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
   try {
@@ -222,7 +222,7 @@ test("personal and public artifacts share a page without exposing drafts or unli
     const html = await response!.text();
     await expect(visitor.getByRole("heading", { name: "All artifacts" })).toBeVisible();
     await expect(visitor.getByRole("region", { name: "Your artifacts" })).toHaveCount(0);
-    await expect(visitor.getByRole("link", { name: titles[0] })).toHaveAttribute("href", "/m/" + ids[0]);
+    await expect(visitor.getByRole("link", { name: titles[0], exact: true })).toHaveAttribute("href", "/m/" + ids[0]);
     for (const value of [...titles.slice(1), ...ids.slice(1)]) expect(html).not.toContain(value);
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   } finally {
@@ -233,7 +233,63 @@ test("personal and public artifacts share a page without exposing drafts or unli
   await signIn(page, "reader_" + suffix);
   await expect(mine.getByRole("article")).toHaveCount(0);
   await expect(all.getByText(titles[0])).toBeVisible();
+  await expect(all.getByRole("button", { name: "Settings" })).toHaveCount(0);
+  await expect(all.getByRole("link", { name: /Edit code/ })).toHaveCount(0);
   for (const title of titles.slice(1)) await expect(page.getByText(title)).toHaveCount(0);
+});
+
+test("both galleries reserve two lines and reveal the owner's actions without moving the card", async ({ page, browser, baseURL }) => {
+  const user = "cards_" + Date.now();
+  await signIn(page, user);
+  const title = "Test " + Date.now();
+  const description = "First line\nSecond line\nMore detail";
+  await page.getByRole("button", { name: "New artifact" }).click();
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Description").fill(description);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.waitForURL("**/edit/*");
+  const editor = page.url();
+  const api = "/api/v1/artifacts/" + editor.split("/").pop();
+  expect((await page.request.post(api + "/publish", { data: { visibility: "public" } })).ok()).toBe(true);
+  await page.goto("/");
+  const cards = page.getByRole("article").filter({ hasText: title });
+  await expect(cards).toHaveCount(2);
+  const sizes = await cards.evaluateAll(nodes => nodes.map(node => {
+    const text = node.querySelector("p")!;
+    const lines = text.clientHeight / parseFloat(getComputedStyle(text).lineHeight);
+    return { width: node.clientWidth, height: node.clientHeight, lines, text: text.textContent };
+  }));
+  expect(sizes[0]).toEqual(sizes[1]);
+  expect(sizes[0].lines).toBeCloseTo(2, 1);
+  expect(sizes[0].text).toBe(description);
+  const mine = cards.first();
+  const tools = mine.locator(".card-tools");
+  await page.mouse.move(0, 0);
+  await expect(tools).toHaveCSS("opacity", "0");
+  const before = await mine.boundingBox();
+  await mine.hover();
+  await expect(tools).toHaveCSS("opacity", "1");
+  expect(await mine.boundingBox()).toEqual(before);
+  await page.mouse.move(0, 0);
+  await mine.getByRole("link", { name: title, exact: true }).focus();
+  await expect(tools).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Tab");
+  await expect(mine.getByRole("link", { name: /Edit code/ })).toBeFocused();
+  await cards.last().hover();
+  await cards.last().getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Description")).toHaveValue(description);
+
+  const touch = await browser.newPage({ baseURL, hasTouch: true, viewport: { width: 375, height: 812 } });
+  try {
+    await signIn(touch, user);
+    const card = touch.getByRole("region", { name: "Your artifacts" }).getByRole("article");
+    await card.getByRole("button", { name: /Show actions/ }).tap();
+    await expect(card.locator(".card-tools")).toHaveCSS("opacity", "1");
+    await card.getByRole("link", { name: /Edit code/ }).tap();
+    await expect(touch).toHaveURL(editor);
+  } finally {
+    await touch.close();
+  }
 });
 
 test("publish a captured map and avatar, then change its card without releasing new code", async ({ page, browser, baseURL }) => {
@@ -303,7 +359,9 @@ test("publish a captured map and avatar, then change its card without releasing 
     const { artifact: before } = await (await page.request.get(api)).json();
     await page.goto("/");
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole("button", { name: "Settings" }).click();
+    const ownerCard = page.getByRole("region", { name: "Your artifacts" }).getByRole("article");
+    await ownerCard.hover();
+    await ownerCard.getByRole("button", { name: "Settings" }).click();
     await expect(panel.getByLabel("Version")).toHaveValue(before.publishedHash);
     await expect(button("Side-eye")).toHaveAttribute("aria-pressed", "true");
     await expect(button("Beanie")).toHaveAttribute("aria-pressed", "true");
@@ -320,14 +378,16 @@ test("publish a captured map and avatar, then change its card without releasing 
     await expect(button("Done")).toBeVisible();
     await expect(button("Copy link")).toHaveCount(0);
     await button("Done").click();
-    await expect(page.getByText("New draft")).toBeVisible();
+    await expect(ownerCard.getByText("New draft")).toBeVisible();
+    await expect(page.getByRole("region", { name: "All artifacts" }).getByText(title)).toHaveCount(0);
     expect((await reader.request.get(src)).status()).toBe(404);
     const { artifact: after } = await (await page.request.get(api)).json();
     expect(after.publishedHash).toBe(before.publishedHash);
     expect(after.draftHash).not.toBe(after.publishedHash);
     expect(after.presentation).toEqual({ description: "A synthetic test map." });
 
-    await page.getByRole("button", { name: "Settings" }).click();
+    await ownerCard.hover();
+    await ownerCard.getByRole("button", { name: "Settings" }).click();
     await panel.getByLabel("Version").selectOption(after.draftHash);
     await button("Publish").click();
     await button("Done").click();
@@ -348,11 +408,13 @@ test("upload a cover from the dashboard, cancel, and retry a failed publication"
   const panel = page.getByRole("dialog");
   const upload = panel.getByLabel("Thumbnail file");
   const image = { name: "cover.png", mimeType: "image/png", buffer: await card.screenshot() };
+  await card.hover();
   await open.click();
   await panel.getByLabel("Name", { exact: true }).fill("Cancelled");
   await upload.setInputFiles(image);
   await expect(panel.getByLabel("Zoom")).toBeVisible();
   await page.keyboard.press("Escape");
+  await card.hover();
   await open.click();
   await expect(panel.getByLabel("Name", { exact: true })).toHaveValue("Browser test");
   await expect(panel.locator("img")).toHaveCount(0);

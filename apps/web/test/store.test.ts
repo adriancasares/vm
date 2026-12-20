@@ -83,9 +83,15 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     const first = await make("first", "public");
     await sleep(3);
     const second = await make("second", "public");
-    await store.saveRevision(first.id, "first", { "hidden.ts": "draft" });
+    const draft = await store.saveRevision(first.id, "first", { "hidden.ts": "draft" });
 
     expect(await store.listPublicArtifacts()).toEqual([second, first]);
+    expect(await store.listPublicArtifacts({ viewerId: "reader" })).toEqual([second, first]);
+    const own = await store.listPublicArtifacts({ viewerId: "first" });
+    expect(own[0]).toEqual(second);
+    expect(own[1]?.ownerSettings).toEqual({
+      visibility: "public", draftHash: draft.hash, publishedHash: (await store.getArtifact(first.id))!.publishedHash,
+    });
     expect(await store.listPublicArtifacts({ limit: 1, offset: 1 })).toEqual([first]);
     expect(await store.listArtifactsByOwner("draft")).toHaveLength(1);
     expect(await store.listArtifactsByOwner("draft", { offset: 1 })).toEqual([]);

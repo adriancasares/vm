@@ -61,9 +61,14 @@ the small SVG outlines from `apps/web` with
 The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. **All artifacts** shows 20 items per page
-(`?page=2`). **Your artifacts** shows your three most recently updated
+(`?page=2`). **Your artifacts** shows your four most recently updated
 items above the public gallery. Page through older work independently
 with `?mine=2`. Your own public releases can appear in both sections.
+
+Cards reserve two lines for the description, including in the publication
+preview. Longer descriptions stay saved in full. Click a card to view it.
+Hover or focus a card to see its actions. On touchscreens, tap **•••**
+on your cards to edit, publish or open settings in either gallery.
 
 Open your account menu to access **Markets**, create an API key or sign out.
 

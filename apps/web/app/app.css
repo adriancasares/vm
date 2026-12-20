@@ -186,7 +186,7 @@ button, input, select, .chrome, .viewer .controls {
 .local-login label { display: grid; gap: .35rem; }
 .local-login small { font-weight: 500; }
 
-.gallery, .dataset-heading { margin-top: clamp(1.5rem, 4vw, 2.5rem); scroll-margin-top: 1.5rem; }
+.dataset-heading { margin-top: clamp(1.5rem, 4vw, 2.5rem); }
 .section-heading {
   display: flex;
   align-items: center;
@@ -200,7 +200,10 @@ button, input, select, .chrome, .viewer .controls {
   letter-spacing: -.04em;
 }
 .section-heading button { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
-.gallery .section-heading { margin-bottom: 1.25rem; }
+.gallery .section-heading { margin-bottom: .9rem; }
+.gallery { margin-top: 1.75rem; scroll-margin-top: 1.5rem; }
+.gallery .section-heading :is(h1, h2) { font-size: clamp(1.2rem, 3vw, 1.5rem); }
+.gallery .pagination { margin-top: 1rem; }
 .gallery .empty-list {
   padding: 2rem 1rem;
   border: 1px dashed var(--line);
