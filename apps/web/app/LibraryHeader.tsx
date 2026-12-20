@@ -1,10 +1,8 @@
-import { Form, Link, NavLink, useFetcher } from "react-router";
+import { Form, Link, NavLink } from "react-router";
 import { localIdPattern } from "./lib/local-user";
-import type { action } from "./routes/home";
 import type { libraryAccount } from "./server/session";
 
 function Account({ name }: { name: string }) {
-  const key = useFetcher<typeof action>();
   return <>
     <button className="account-toggle" popoverTarget="account">
       <span>{name}</span>
@@ -14,23 +12,7 @@ function Account({ name }: { name: string }) {
     </button>
     <div id="account" popover="auto" className="account-panel">
       <Link to="/markets">Markets</Link>
-      <details>
-        <summary>API key</summary>
-        <p className="muted">
-          Agents can send <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>.
-        </p>
-        {key.data && "apiKey" in key.data ? (
-          <p className="secret">
-            Copy this key now. It appears only once.
-            <br />
-            <code>{key.data.apiKey}</code>
-          </p>
-        ) : (
-          <key.Form method="post" action="/?index">
-            <button name="intent" value="create-key" disabled={key.state !== "idle"}>Create API key</button>
-          </key.Form>
-        )}
-      </details>
+      <Link to="/agents">Agent access</Link>
       <Form method="post" action="/?index" reloadDocument>
         <button name="intent" value="sign-out">Sign out</button>
       </Form>

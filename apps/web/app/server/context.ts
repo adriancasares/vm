@@ -1,22 +1,12 @@
 import { createContext, type MiddlewareFunction, type RouterContextProvider } from "react-router";
-import type { Kysely } from "kysely";
 import { isLocalBaseURL } from "./auth";
 import { createServices, type Services } from "./services";
-import { createD1Db, type Database } from "./store";
+import { createD1Db } from "./store";
 
-// One Kysely instance per D1 binding. Workers reuse `env` (and its bindings)
-// across requests in an isolate, so this also lets `authFor` reuse the Better
-// Auth instance instead of rebuilding it per request. Neither holds
-// per-request state.
-const dbCache = new WeakMap<D1Database, Kysely<Database>>();
-
+// A cancelled Worker request can leave Kysely's connection lock pending.
+// Keep its promises local to the request, sharing only the D1 binding.
 export function servicesFromEnv(env: Env): Services {
-  let db = dbCache.get(env.DB);
-  if (!db) {
-    db = createD1Db(env.DB);
-    dbCache.set(env.DB, db);
-  }
-  return createServices(env, db, env.ARTIFACTS);
+  return createServices(env, createD1Db(env.DB), env.ARTIFACTS);
 }
 
 /**

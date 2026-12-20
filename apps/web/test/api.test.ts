@@ -7,7 +7,9 @@ import { artifactFrameUrl } from "../app/lib/urls";
 import type { ArtifactMeta, Revision } from "@models/protocol";
 import { createArtifact, getArtifact, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
 import { devSignIn } from "../app/server/api/dev";
-import { createApiKey } from "../app/server/api/keys";
+import { modelApi } from "../app/server/api/model";
+import { mcp } from "../app/server/api/mcp";
+import { createApiKey, listKeys, revokeKey } from "../app/server/api/keys";
 import { pathProblem, validateFiles } from "../app/server/api/validate";
 import type { ErrorBody } from "../app/server/http";
 import { type BlobBucket, createServices, type Services } from "../app/server/services";
@@ -70,9 +72,8 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     cookie = cookieHeader(signIn);
     devUserId = ((await signIn.json()) as { user: { id: string } }).user.id;
 
-    const keyRes = await createApiKey(req("POST", "/api/v1/keys", { headers: { cookie, origin: ORIGIN }, body: {} }), s);
-    expect(keyRes.status).toBe(201);
-    const { key } = (await keyRes.json()) as { key: string };
+    // Existing unscoped keys still work. New keys require an explicit grant.
+    const { key } = await s.auth.api.createApiKey({ body: { userId: devUserId } });
     expect(key).toMatch(/^mdl_/);
     bearer = { authorization: `Bearer ${key}` };
 
@@ -87,6 +88,98 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
 
   const upload = (name: string, body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string>) =>
     uploadDataset(new Request(ORIGIN + "/api/v1/datasets?name=" + name, { method: "POST", headers, body }), s);
+
+  const mint = (body: object) => createApiKey(req("POST", "/api/v1/keys", { headers: { cookie }, body }), s);
+  const token = async (body: object) => {
+    const res = await mint(body);
+    expect(res.status).toBe(201);
+    const { key, id, expiresAt } = await res.json() as { key: string; id: string; expiresAt: number };
+    expect(expiresAt).toBeGreaterThan(Date.now());
+    return { headers: { authorization: "Bearer " + key }, id, key };
+  };
+
+  it("issues only explicit owner grants and isolates them from account routes", async () => {
+    const existing = { ownerId: devUserId, title: "Private", runtime: "v0", entry: "model.tsx" };
+    const mine = await s.store.createArtifact(existing);
+    const other = await s.store.createArtifact({ ...existing, ownerId: "another", visibility: "public" });
+    for (const body of [{}, { scope: "edit" }, { scope: "all" }, { scope: "create", artifactId: mine.id }]) {
+      expect((await mint(body)).status).toBe(400);
+    }
+    expect((await mint({ scope: "edit", artifactId: other.id })).status).toBe(404);
+    const direct = await s.auth.handler(req("POST", "/api/auth/api-key/create", {
+      headers: { cookie, origin: ORIGIN }, body: { name: "unscoped" },
+    }));
+    expect(direct.ok).toBe(false);
+    const read = await token({ scope: "read", artifactId: mine.id });
+    const headers = { ...read.headers, cookie };
+    expect((await modelApi(req("GET", "/", { headers: { cookie } }), s)).status).toBe(401);
+    expect((await modelApi(req("GET", "/", { headers: bearer }), s)).status).toBe(401);
+    expect((await modelApi(req("PATCH", "/", { headers, body: {} }), s)).status).toBe(403);
+    expect((await modelApi(req("POST", "/", { headers, body: {} }), s)).status).toBe(403);
+    expect((await getArtifact(req("GET", "/", { headers }), s, mine.id)).status).toBe(404);
+    expect((await createArtifact(req("POST", "/", { headers }), s)).status).toBe(401);
+    expect((await putFiles(req("PUT", "/", { headers }), s, mine.id)).status).toBe(401);
+    expect((await publishArtifact(req("POST", "/", { headers }), s, mine.id)).status).toBe(401);
+    expect((await upload("s.csv", "x\n1", headers)).status).toBe(401);
+    expect((await createApiKey(req("POST", "/", { headers }), s)).status).toBe(401);
+    const keys = await listKeys(req("GET", "/", { headers: { cookie } }), s);
+    expect(keys).toContainEqual(expect.objectContaining({ id: read.id, artifactId: mine.id, scope: "read" }));
+    expect(JSON.stringify(keys)).not.toContain(read.key);
+    const remove = (auth: Record<string, string>) => revokeKey(req("DELETE", "/", { headers: auth, body: { id: read.id } }), s);
+    expect((await remove(headers)).status).toBe(401);
+    expect((await remove({ cookie, origin: "null" })).status).toBe(403);
+    expect((await remove({ cookie })).status).toBe(204);
+    expect((await modelApi(req("GET", "/", { headers }), s)).status).toBe(401);
+  });
+
+  it("creates one private model, preserves supporting files and rejects stale or redirected edits", async () => {
+    const { headers } = await token({ scope: "create" });
+    const call = (method: string, body?: object) => modelApi(req(method, "/", { headers, body }), s);
+    const files = { "model.tsx": "original", "helper.ts": "kept" };
+    expect(await (await call("GET")).json()).toMatchObject({ created: false });
+    expect((await call("POST", { title: "One", files, visibility: "public" })).status).toBe(400);
+    const created = await call("POST", { title: "One", files });
+    expect(created.status).toBe(201);
+    const { id, draftHash } = await created.json() as { id: string; draftHash: string };
+    expect((await call("POST", { title: "Two", files })).status).toBe(409);
+    await s.store.publish(id, draftHash);
+    const edit = await token({ scope: "edit", artifactId: id });
+    const changes = { baseHash: draftHash, files: { "model.tsx": "new" } };
+    expect((await call("PATCH", { files })).status).toBe(400);
+    expect((await call("PATCH", { ...changes, id: "another" })).status).toBe(400);
+    expect((await modelApi(req("PATCH", "/", { headers: edit.headers, body: changes }), s)).status).toBe(200);
+    expect((await call("PATCH", changes)).status).toBe(409);
+    expect(await (await call("GET")).json()).toMatchObject({
+      id, files: { ...files, ...changes.files }, publishedHash: draftHash,
+    });
+    expect(await s.store.getArtifact(id)).toMatchObject({ ownerId: devUserId, visibility: "private" });
+  });
+
+  it("negotiates MCP, applies grants on every request and advertises only allowed tools", async () => {
+    const { headers } = await token({ scope: "create" });
+    const rpc = (method: string, params: object, auth: Record<string, string> = headers) =>
+      mcp(req("POST", "/mcp", { headers: { ...auth, accept: "application/json, text/event-stream" },
+        body: { jsonrpc: "2.0", id: 1, method, params } }), s);
+    expect((await rpc("tools/list", {}, { cookie })).status).toBe(401);
+    expect((await rpc("tools/list", {}, { ...headers, origin: "null" })).status).toBe(403);
+    expect(await (await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {},
+      clientInfo: { name: "test", version: "1" } })).json()).toMatchObject({ result: { capabilities: { tools: {} } } });
+    const result = async (name: string, args: object) => {
+      const res = await rpc("tools/call", { name, arguments: args });
+      const body = await res.json() as { result: { content: { text: string }[] } };
+      return JSON.parse(body.result.content[0]!.text);
+    };
+    const { id, draftHash } = await result("create_model", { title: "MCP", files: { "model.tsx": "first" } });
+    expect(id).toBeTruthy();
+    await result("save_model", { baseHash: draftHash, files: { "model.tsx": "second" } });
+    expect(await result("read_model", {})).toMatchObject({ id, files: { "model.tsx": "second" } });
+    const reader = await token({ scope: "read", artifactId: id });
+    expect(await (await rpc("tools/list", {}, reader.headers)).json()).toMatchObject({
+      result: { tools: [{ name: "read_model" }] },
+    });
+    const denied = await rpc("tools/call", { name: "save_model", arguments: {} }, reader.headers);
+    expect(await denied.text()).toContain("save_model");
+  });
 
   it("restricts quotes to signed-in viewers and enabled sources before requesting any data", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ asset_id: "14", asks: [], bids: [] }));

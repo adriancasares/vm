@@ -41,7 +41,7 @@ separate domain — never folded in here).
 | `/og/:id/:hash.png` | Link previews (later; Browser Rendering binding) |
 
 `/api/v1` is versioned so agents don't break when the web app ships. Writes
-require a session cookie or `Authorization: Bearer <api key>`; reads follow
+to the original artifact routes require a session cookie or legacy API key. Reads follow
 `visibility`.
 
 ## React on the Worker
@@ -78,7 +78,51 @@ Stars are private to your account. If someone else's artifact leaves the
 public gallery, it also disappears from your starred list. Run the local
 migrations to add the `artifact_star` table.
 
-Open your account menu to access **Markets**, create an API key or sign out.
+Open your account menu to access **Markets**, manage agent access or sign out.
+
+## Agent access
+
+Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
+or **Read and edit draft** for one of your models, or **Create one private
+model and edit it**. Copy the token once. It lasts seven days and can be
+revoked here immediately. It grants access to the complete saved source of
+that model, including any secrets embedded there. Review edits before
+publishing or attaching a private dataset. Unsaved editor text stays local.
+
+The page generates setup snippets for the current host. For
+[Codex](https://developers.openai.com/codex/mcp/) or
+[Claude Code](https://code.claude.com/docs/en/mcp), set `MODELS_TOKEN` in
+the launching environment and copy the config into `~/.codex/config.toml`
+or `.mcp.json` respectively. Keep the token out of chat, URLs and Git.
+For [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities),
+add a personal custom web connector for the deployed HTTPS `/mcp` endpoint
+using the Authorization request header with value `Bearer <token>`. Avoid
+sharing a fixed credential across a workspace.
+
+The stateless Streamable HTTP endpoint checks each call and exposes
+`read_model`, plus `save_model` for edit/create and `create_model` for
+create. Ask the agent to read the model, explain a change, then save a
+draft for review. A create token reserves a single random ID and can edit
+only that model after creation. A second create returns a conflict. Read
+again if a response was lost. No token can publish, change visibility,
+manage keys or access private datasets through this interface.
+
+For plain HTTP use the same bearer header with `/api/v1/model`. The server
+derives the target from the grant. GET returns `created: false` before
+creation or the draft including `entry`, `files` and `draftHash`. POST
+accepts `{"title":"Demo","files":{"model.tsx":"export default function Model(){return <p>Hello</p>}"}}`.
+PATCH accepts `{"baseHash":"<draftHash>","files":{"model.tsx":"…"}}` and
+an optional `message`. Use null for the hash of an empty draft. Supply
+the full text of each changed file. Omitted paths are preserved. A 409
+means read and merge before retrying. Both transports use the host's file
+limits and store raw source without executing it.
+
+Browser sessions manage grants at `/api/v1/keys`. POST requires `scope`
+(`read`, `edit` or `create`), an `artifactId` for read/edit and an optional
+`name` of up to 32 characters. GET lists grants without secrets. DELETE
+takes `{"id":"<key ID>"}`. Pre-existing unscoped API keys retain account
+access to the older APIs until revoked. Replace those keys where possible.
+The host no longer issues unscoped keys.
 
 ## Publishing
 

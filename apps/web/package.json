@@ -22,6 +22,7 @@
     "@better-auth/api-key": "1.7.28",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/view": "^6.44.3",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@models/compile": "workspace:*",
     "@models/data": "workspace:*",
     "@models/map": "workspace:*",
@@ -35,7 +36,8 @@
     "papaparse": "^5.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.3"
+    "react-router": "8.5.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.70.2",

@@ -88,6 +88,8 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
       // touching D1. Revocation lag ≤ maxAge.
       cookieCache: { enabled: true, maxAge: 300, strategy: "jwe" },
     },
+    // Only our session-only issuer can assign a scope and expiry.
+    disabledPaths: ["/api-key/create", "/api-key/update"],
     plugins: [
       apiKey({
         defaultPrefix: "mdl_",
@@ -129,8 +131,10 @@ export async function getUser(
 ): Promise<AuthUser | null> {
   const key = bearerToken(request.headers);
   if (key) {
+    // Scoped credentials never become a general user, even alongside cookies.
+    if (key.startsWith("mdl_agent_")) return null;
     const result = await auth.api.verifyApiKey({ body: { key } }).catch(() => null);
-    if (!result?.valid || !result.key) return null;
+    if (!result?.valid || !result.key || result.key.permissions != null) return null;
     const user = await db
       .selectFrom("user")
       .select(["id", "email", "name"])

@@ -7,7 +7,6 @@ import { ArtifactCard } from "../publish/ArtifactCard";
 import { descriptionLimit } from "../publish/options";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
-import { createApiKeyFor } from "../server/api/keys";
 import { getServices, localFrameUrl } from "../server/context";
 import { ApiError } from "../server/http";
 import { checkCsrf, getCaller, libraryAccount } from "../server/session";
@@ -111,12 +110,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       const ok = await s.store.setStarred(caller.user.id, id, form.get("intent") === "star");
       if (!ok) return data({ starError: "This artifact is no longer available." }, { status: 404 });
       return { saved: true };
-    }
-    case "create-key": {
-      const caller = await getCaller(request, s);
-      if (!caller || caller.via !== "cookie") throw data("Sign in first", { status: 401 });
-      const created = await createApiKeyFor(s, caller.user, "web");
-      return { apiKey: created.key };
     }
     case "table": {
       const caller = await getCaller(request, s);

@@ -21,6 +21,9 @@ export default [
   route("api/v1/datasets/:id/input", "routes/api.v1.datasets.$id.input.ts"),
   route("api/v1/inputs/:id", "routes/api.v1.inputs.$id.ts"),
   route("api/v1/keys", "routes/api.v1.keys.ts"),
+  route("api/v1/model", "routes/api.v1.model.ts"),
+  route("mcp", "routes/mcp.ts"),
+  route("agents", "routes/agents.tsx"),
   // JSON 404 for anything else under /api instead of the HTML error page.
   route("api/*", "routes/api.not-found.ts"),
 ] satisfies RouteConfig;
