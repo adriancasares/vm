@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
 import type { ArtifactMeta, Revision } from "@models/protocol";
 import { createArtifact, getArtifact, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
+import { compiledKey, publishedModule } from "../app/server/compiled";
 import { devSignIn } from "../app/server/api/dev";
 import { modelApi } from "../app/server/api/model";
 import { mcp } from "../app/server/api/mcp";
@@ -27,7 +28,8 @@ class FakeBucket implements BlobBucket {
   objects = new Map<string, { value: string | ArrayBuffer; contentType?: string }>();
   async get(key: string) {
     const value = this.objects.get(key)?.value;
-    return value instanceof ArrayBuffer ? { arrayBuffer: async () => value } : null;
+    if (value === undefined) return null;
+    return { arrayBuffer: async () => typeof value === "string" ? new TextEncoder().encode(value).buffer : value };
   }
   async delete(key: string) { this.objects.delete(key); }
   async head(key: string) {
@@ -394,7 +396,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const saved = await putFiles(
       req("PUT", `/api/v1/artifacts/${meta.id}/files`, {
         headers: bearer,
-        body: { files: { "model.tsx": "export default () => 1", "lib/util.ts": "export {}" }, message: "v2" },
+        body: { files: { "model.tsx": "export default () => <p>Ready</p>" }, message: "v2" },
       }),
       s,
       meta.id,
@@ -404,8 +406,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(artifact.draftHash).toBe(hash);
     expect(hash).not.toBe(meta.draftHash);
 
-    const r2 = bucket.objects.get(r2Key(meta.id, hash, "lib/util.ts"));
-    expect(r2).toEqual({ value: "export {}", contentType: "text/typescript; charset=utf-8" });
+    expect(bucket.objects.has(compiledKey(meta.id, hash))).toBe(false);
     expect(bucket.objects.has(r2Key(meta.id, meta.draftHash!, "model.tsx"))).toBe(true);
 
     const published = await publishArtifact(
@@ -416,6 +417,12 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(published.status).toBe(200);
     expect(((await published.json()) as ArtifactMeta).publishedHash).toBe(hash);
 
+    const compiled = bucket.objects.get(compiledKey(meta.id, hash));
+    expect(compiled?.contentType).toBe("application/json");
+    expect(JSON.parse(compiled!.value as string)).toMatchObject({
+      ok: true, draft: { entry: "model.js", files: { "model.js": expect.stringContaining("react/jsx-runtime") } },
+      codeHash: expect.stringMatching(/^[a-f0-9]{64}$/), usedExports: [],
+    });
     const got = await getArtifact(req("GET", `/api/v1/artifacts/${meta.id}`), s, meta.id);
     expect(got.status).toBe(200);
     const body = (await got.json()) as { artifact: ArtifactMeta; revisions: Revision[] };
@@ -436,9 +443,88 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(((await back.json()) as ArtifactMeta).publishedHash).toBe(meta.draftHash);
   });
 
+  it("keeps broken and multi-file drafts out of the public release, including its metadata", async () => {
+    const created = await createArtifact(req("POST", "/", {
+      headers: bearer, body: { visibility: "public", title: "Original", files: { "model.tsx": "export default () => 1" } },
+    }), s);
+    const { id, draftHash } = await created.json() as ArtifactMeta;
+    const publish = (body = {}) => publishArtifact(req("POST", "/", { headers: bearer, body }), s, id);
+    expect((await publish()).status).toBe(200);
+    for (const files of [
+      { "model.tsx": "const x = ;" },
+      { "model.tsx": "export default () => 2", "lib/util.ts": "export {}" },
+    ]) {
+      const saved = await putFiles(req("PUT", "/", { headers: bearer, body: { files } }), s, id);
+      expect(saved.status).toBe(200);
+      const { hash } = await saved.json() as { hash: string };
+      const failed = await publish({ hash, title: "New title", visibility: "private" });
+      expect(failed.status).toBe(400);
+      expect(await failed.json()).toMatchObject({ error: { code: "compile_error", message: expect.stringContaining("model.tsx") } });
+      expect(bucket.objects.has(compiledKey(id, hash))).toBe(false);
+      expect(await s.store.getArtifact(id)).toMatchObject({ draftHash: hash, publishedHash: draftHash, title: "Original" });
+      const visitor = await getArtifact(req("GET", "/"), s, id);
+      expect(await visitor.json()).toMatchObject({
+        artifact: { publishedHash: draftHash, draftHash: null, files: ["model.tsx"] },
+        revisions: [{ hash: draftHash }],
+      });
+    }
+    const current = await s.store.getArtifact(id);
+    expect(bucket.objects.get(r2Key(id, current!.draftHash!, "lib/util.ts"))).toEqual({
+      value: "export {}", contentType: "text/typescript; charset=utf-8",
+    });
+    expect((await publish({ hash: draftHash, title: "Edited card" })).status).toBe(200);
+  });
+
+  it("lets an owner withdraw an unsupported legacy publication without releasing new code", async () => {
+    const created = await createArtifact(req("POST", "/", {
+      headers: bearer, body: { visibility: "public", files: { "model.tsx": "broken" } },
+    }), s);
+    const { id, draftHash } = await created.json() as ArtifactMeta;
+    await s.store.publish(id, draftHash!);
+    const visibility = (visibility: string) => publishArtifact(req("POST", "/", {
+      headers: bearer, body: { hash: draftHash, visibility },
+    }), s, id);
+    expect((await visibility("private")).status).toBe(200);
+    expect((await getArtifact(req("GET", "/"), s, id)).status).toBe(404);
+    expect(await errorCode(await visibility("public"))).toBe("compile_error");
+  });
+
+  it("requires compiled storage before moving the pointer and serves the same module on retries", async () => {
+    const created = await createArtifact(req("POST", "/", {
+      headers: bearer, body: { files: { "model.tsx": "import { selectedTable } from '@models/data'; export default () => null" } },
+    }), s);
+    const meta = await created.json() as ArtifactMeta;
+    const publish = () => publishArtifact(req("POST", "/", { headers: bearer }), s, meta.id);
+    const put = vi.spyOn(bucket, "put").mockRejectedValueOnce(new Error("storage unavailable"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await publish()).status).toBe(500);
+      expect((await s.store.getArtifact(meta.id))?.publishedHash).toBeNull();
+    } finally {
+      log.mockRestore();
+      put.mockRestore();
+    }
+    expect((await publish()).status).toBe(200);
+    const read = () => publishedModule(s, meta, meta.draftHash!);
+    const sources = vi.spyOn(s.store, "getRevisionFiles");
+    try {
+      const first = await read();
+      expect(first).toMatchObject({ ok: true, usedExports: ["@models/data/selectedTable"] });
+      expect((await publish()).status).toBe(200);
+      expect(sources).not.toHaveBeenCalled();
+      // Pre-compiler releases have no compiled object. Backfill exactly once.
+      await bucket.delete(compiledKey(meta.id, meta.draftHash!));
+      expect(await read()).toEqual(first);
+      expect(await read()).toEqual(first);
+      expect(sources).toHaveBeenCalledTimes(1);
+    } finally {
+      sources.mockRestore();
+    }
+  });
+
   it("publishes the card and revision together and checks image visibility on every read", async () => {
     const created = await createArtifact(req("POST", "/", {
-      headers: bearer, body: { files: { "model.tsx": "example" } },
+      headers: bearer, body: { files: { "model.tsx": "export default () => null" } },
     }), s);
     const { id, draftHash } = await created.json() as ArtifactMeta;
     const post = (body: object, headers = bearer) => publishArtifact(req("POST", "/", { headers, body }), s, id);

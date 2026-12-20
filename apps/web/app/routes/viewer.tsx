@@ -1,13 +1,16 @@
 import { lazy, Suspense } from "react";
 import { data } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
-import { artifactFrameUrl, editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
+import { editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
 import { canRead } from "../server/api/artifacts";
+import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices, localFrameUrl } from "../server/context";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/viewer";
 
-const LocalPreview = import.meta.env.DEV ? lazy(() => import("../editor/LocalPreview")) : null;
+const Preview = lazy(() => import("../editor/LocalPreview"));
+
+export const headers = () => ({ "Cache-Control": "private, no-store" });
 
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
@@ -18,21 +21,15 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
 
   const isOwner = artifact.ownerId === caller?.user.id;
   const hash = artifact.publishedHash ?? (isOwner ? artifact.draftHash : null);
-  // Read only the revision the caller can view. The local static sandbox has
-  // no D1, R2 or session access. Only compiled code crosses the frame port.
   const lite = url.searchParams.has("lite");
-  const localFrame = localFrameUrl(s);
+  const frame = localFrameUrl(s);
+  const frameSrc = hash && frame ? previewFrameUrl(frame, lite) : null;
+  // The sandbox gets only the selected module over its private MessagePort.
   let preview = null;
-  let frameSrc = null;
-  if (hash) {
-    if (import.meta.env.DEV && localFrame) {
-      const { compile } = await import("@models/compile");
-      const files = await s.store.getRevisionFiles(artifact.id, hash);
-      preview = await compile(files, { entry: artifact.entry });
-      frameSrc = previewFrameUrl(localFrame, lite);
-    } else {
-      frameSrc = artifactFrameUrl(s.env.USERCONTENT_ORIGIN, artifact.id, hash, url.searchParams);
-    }
+  if (hash && frameSrc) {
+    preview = artifact.publishedHash
+      ? await publishedModule(s, artifact, hash)
+      : await compileRevision(s, artifact, hash);
   }
   const origin = url.origin;
   return {
@@ -42,7 +39,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     hash,
     lite,
     signedIn: !!caller,
-    canEdit: isOwner && !!localFrame,
+    canEdit: isOwner && !!frame,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
     frameSrc,
@@ -86,19 +83,12 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
         </div>
         <span className="label-model">Model, not results</span>
       </header>
-      {LocalPreview && preview && frameSrc ? (
+      {preview && frameSrc ? (
         <Suspense fallback={<div className="empty">Loading preview…</div>}>
-          <LocalPreview key={loaderData.id + loaderData.hash} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
+          <Preview key={loaderData.id + loaderData.hash} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
         </Suspense>
-      ) : frameSrc ? (
-        <iframe
-          className="frame"
-          title={title}
-          src={frameSrc}
-          sandbox="allow-scripts allow-same-origin allow-popups"
-        />
       ) : (
-        <div className="empty">Not published yet</div>
+        <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}
     </div>
   );

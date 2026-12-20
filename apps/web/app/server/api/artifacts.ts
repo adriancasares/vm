@@ -1,4 +1,5 @@
 import type { ArtifactMeta, Revision } from "@models/protocol";
+import { publishedModule } from "../compiled";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
 import type { Services } from "../services";
 import { getCaller, requireUser } from "../session";
@@ -51,8 +52,7 @@ export const r2Key = (id: string, hash: string, path: string) => `artifacts/${id
 
 /**
  * Saves a revision (D1) and its files (R2 at `artifacts/{id}/{hash}/{path}`).
- * NOTE: R2 receives the raw sources until the compiler is integrated; then it
- * should receive the compiled output and the hash should cover that.
+ * Keep raw drafts independent of compilation so broken edits remain saveable.
  * The R2 writes come after the D1 save; content addressing makes a retry
  * converge, and existing objects are skipped.
  */
@@ -112,11 +112,16 @@ export function getArtifact(request: Request, s: Services, id: string): Promise<
   return handle(async () => {
     const caller = await getCaller(request, s);
     const artifact = await readableArtifact(s, id, caller?.user.id);
-    let revisions = await s.store.listRevisions(id);
-    if (artifact.ownerId !== caller?.user.id) {
-      revisions = revisions.filter((r) => r.hash === artifact.publishedHash);
+    const headers = { "Cache-Control": "private, no-store" };
+    if (artifact.ownerId === caller?.user.id) {
+      return Response.json({ artifact, revisions: await s.store.listRevisions(id) }, { headers });
     }
-    return Response.json({ artifact, revisions });
+    // ArtifactMeta.files describes the draft, even after publication.
+    const revision = artifact.publishedHash ? await s.store.getRevision(id, artifact.publishedHash) : null;
+    return Response.json({
+      artifact: { ...artifact, draftHash: null, files: revision?.files ?? [] },
+      revisions: revision ? [revision] : [],
+    }, { headers });
   });
 }
 
@@ -144,6 +149,14 @@ export function publishArtifact(request: Request, s: Services, id: string): Prom
     const hash = optionalString(body.hash, "hash", 128) ?? artifact.draftHash;
     if (!hash) throw badRequest("Nothing to publish: save files first", "no_revision");
     if (!(await s.store.getRevision(id, hash))) throw notFound(`Revision ${hash} not found`);
+    // Owners can still withdraw an old release that no longer compiles.
+    if (hash !== artifact.publishedHash || body.visibility !== "private") {
+      const result = await publishedModule(s, artifact, hash);
+      if (!result.ok) {
+        const { file, line, message } = result.diagnostics[0];
+        throw badRequest([file, line, message].filter(Boolean).join(" · "), "compile_error");
+      }
+    }
     const changes = await publication(s, artifact, hash, body);
     return Response.json(await s.store.publish(id, hash, changes));
   });

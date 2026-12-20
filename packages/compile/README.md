@@ -4,12 +4,14 @@
 checks static imports and the presence of a default export with Acorn, and
 returns diagnostics or a hashed ES module. The sandbox checks the export at runtime.
 [CompileResult](src/index.ts) feeds the [iframe protocol](../protocol/README.md).
-Run `pnpm --filter @models/compile test`. This is for editor previews.
-Multi-file imports, type checking and the save path are future work.
+Run `pnpm --filter @models/compile test`. Multi-file imports and type checking
+are future work.
 
-## Implementation target
+## Editor and host
 
-Use the same asynchronous function in the editor and on Worker saves.
+The editor uses this function for previews. The [host](../../apps/web/app/server/compiled.ts)
+uses it for publication and stores successful results in R2 by artifact ID
+and source revision hash. Saving drafts works even on a compile error.
 Inputs are source files keyed by relative path plus the entry path. Success
 returns a runnable draft, deterministic code hash and used SDK exports.
 Failure returns diagnostics with source paths and optional one-based positions.

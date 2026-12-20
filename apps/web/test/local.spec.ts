@@ -80,6 +80,16 @@ test("unlisted viewers see only the published revision", async ({ page, browser 
     const published = await reader.reload();
     await expect(reader.frameLocator("iframe").getByRole("heading")).toHaveText("Hello from a model");
     expect(await published?.text()).not.toContain("New draft");
+    expect(published?.headers()["cache-control"]).toContain("no-store");
+
+    await replaceCode(page, "const broken = ;");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved")).toBeVisible();
+    const failed = await page.request.post(api + "/publish", { data: {} });
+    expect(failed.status()).toBe(400);
+    expect(await failed.json()).toMatchObject({ error: { code: "compile_error" } });
+    await reader.reload();
+    await expect(reader.frameLocator("iframe").getByRole("heading")).toHaveText("Hello from a model");
   } finally {
     await reader.close();
   }
