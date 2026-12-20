@@ -104,6 +104,14 @@ vocabulary as the national map:
 - No module-level singletons. Several maps per page must work. Shared caches
   are fine; per-map state is in context.
 
+## SVG rendering
+
+Wrap a tree in `<MapRendererContext.Provider value="svg">` to render its
+maps without loading deck.gl. The default is `webgl`. Both renderers use
+the same shape source, camera, fills, hatching, borders, focus and event
+handlers. SVG builds paths from the regular geometry files at runtime.
+This differs from the standalone sample with its prebuilt state paths.
+
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click

@@ -1,7 +1,5 @@
-import { OrthographicView, type PickingInfo } from '@deck.gl/core';
-import DeckGL from '@deck.gl/react';
 import {
-  useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
+  createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
   type CSSProperties, type ReactNode,
 } from 'react';
 import { fitBounds, focusFrame, prefersReducedMotion, type Camera } from './camera.ts';
@@ -13,8 +11,12 @@ import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { deckLayers } from './scene/layers.ts';
+import { SvgRenderer } from './scene/SvgRenderer.tsx';
+import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
+
+/** The embedding host chooses the renderer for every Map in the tree. */
+export const MapRendererContext = createContext<'webgl' | 'svg'>('webgl');
 
 export interface MapProps {
   /** The level layers default to; its national shapes fit the camera. Default `'state'`. */
@@ -185,15 +187,12 @@ function MapRoot({
   }, [target, size, padding]);
   const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
   const zoom = camera ? camera.zoom - nationalZoom : 0;
-  const layers = useMemo(() => deckLayers(fills, borders, zoom), [fills, borders, zoom]);
-  const view = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
-
   // Events: region handlers first (most specific first), then the map's.
   const byLayer = useMemo(() => new Map<string, FillLayer>(fills.map(f => [f.id, f])), [fills]);
   const regions = useMemo(() => regs
     .filter((r): r is RegionRegistration => r.kind === 'region')
     .sort((a, b) => specificity(b.scope) - specificity(a.scope) || compareOrder(b.order, a.order)), [regs]);
-  const unitAt = (info: PickingInfo): MapUnit | undefined => {
+  const unitAt = (info: PickInfo): MapUnit | undefined => {
     const layer = info.layer ? byLayer.get(info.layer.id) : undefined;
     if (!layer || info.index < 0) return undefined;
     const g = layer.mesh.geometry;
@@ -204,7 +203,7 @@ function MapRoot({
   const hover = useRef<{ unit?: string; state?: string; inside: Set<string>; timer?: ReturnType<typeof setTimeout> }>({ inside: new Set() });
   useEffect(() => () => clearTimeout(hover.current.timer), []);
 
-  const handleHover = (info: PickingInfo) => {
+  const handleHover = (info: PickInfo) => {
     const unit = unitAt(info);
     const h = hover.current;
     const inside = new Set<string>();
@@ -236,7 +235,7 @@ function MapRoot({
     }
   };
 
-  const handleClick = (info: PickingInfo) => {
+  const handleClick = (info: PickInfo) => {
     const unit = unitAt(info);
     if (!unit) {
       if (clickToFocus) setFocus(undefined);
@@ -251,7 +250,18 @@ function MapRoot({
   const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, setFocus }), [registry, geography, palette, focus, setFocus]);
   const [deckError, setDeckError] = useState<Error>();
   const error = baseError ?? deckError;
-  const drawn = useRef(false);
+  const renderer = useContext(MapRendererContext);
+  const [Deck, setDeck] = useState<typeof import('./scene/DeckRenderer.tsx').DeckRenderer>();
+  useEffect(() => {
+    if (renderer === 'svg' || Deck || deckError) return;
+    let active = true;
+    import('./scene/DeckRenderer.tsx').then(
+      module => { if (active) setDeck(() => module.DeckRenderer); },
+      e => { if (active) setDeckError(e instanceof Error ? e : new Error(String(e))); },
+    );
+    return () => { active = false; };
+  }, [renderer, Deck, deckError]);
+  const Renderer = renderer === 'svg' ? SvgRenderer : Deck;
   useEffect(() => {
     if (error) onRenderError?.(error);
   }, [error, onRenderError]);
@@ -264,29 +274,11 @@ function MapRoot({
       aria-label={label ?? 'Map'}
       style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
     >
-      {camera && size && !error && (
-        <DeckGL
-          views={view}
-          viewState={camera}
-          controller={false}
-          layers={layers}
-          onHover={handleHover}
-          onClick={handleClick}
-          onAfterRender={({ device }) => {
-            if (drawn.current || !onFirstDraw || !layers.length) return;
-            // The first draw can use the canvas's default 300×150 viewport
-            // before the resize observer runs. Compare CSS pixels, independent
-            // of the backing buffer's pixel ratio and subpixel rounding.
-            const [width, height] = device.getDefaultCanvasContext().getCSSSize();
-            if (Math.abs(width - size.width) > 1 || Math.abs(height - size.height) > 1) return;
-            drawn.current = true;
-            onFirstDraw();
-          }}
-          getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'default')}
-          onError={e => setDeckError(e)}
-        />
+      {Renderer && camera && size && !error && (
+        <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders}
+          onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
-      {!base && !error && <div role="status" style={STATUS}>Loading map…</div>}
+      {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (
         <div role="alert" style={STATUS}>
           The map couldn’t load: {error.message}{' '}
