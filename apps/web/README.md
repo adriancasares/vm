@@ -228,3 +228,8 @@ Files start private. GET `/api/v1/datasets/:id` downloads the original.
 The owner can PATCH that URL with `{"status":"public"}` to allow anyone
 to download the file, or `{"status":"private"}` to stop future public reads.
 DELETE removes the file and frees its storage. Existing copies cannot be recalled.
+
+Open **Datasets** from the workspace to see your files and storage use.
+**Preview rows** displays the first five records. **Public datasets** at
+`/datasets?view=public` is available without signing in. Only the uploader
+can publish, make private or delete a file.

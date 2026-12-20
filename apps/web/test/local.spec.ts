@@ -359,3 +359,38 @@ test("lite saved artifacts render and focus without loading WebGL", async ({ pag
   await expect(page.getByRole("link", { name: /View saved/ })).toHaveAttribute("href", new URL(viewer).pathname + "?lite");
   expect(gpu).toEqual([]);
 });
+
+test("upload a private table, publish for anonymous reuse, then revoke and free space", async ({ page, browser }) => {
+  await signIn(page, "library_" + Date.now());
+  await page.getByRole("link", { name: "Datasets", exact: true }).click();
+  const file = page.getByLabel("Dataset file", { exact: true });
+  const upload = page.getByRole("button", { name: "Upload privately" });
+  const name = "counties-" + Date.now() + ".csv";
+  const buffer = Buffer.from('id,label\n01001,"Example, County"');
+  await file.setInputFiles({ name, buffer, mimeType: "text/csv" });
+  await upload.click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByText(buffer.length + " B of 100 MiB used")).toBeVisible();
+  await page.getByText("Preview rows").click();
+  await expect(page.getByRole("cell", { name: "01001" })).toBeVisible();
+  const path = (await page.getByRole("link", { name: "Download" }).getAttribute("href"))!;
+  const visitor = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    expect((await visitor.request.get(path)).status()).toBe(404);
+    await visitor.goto("/datasets");
+    await expect(visitor.getByText(name)).toHaveCount(0);
+    page.on("dialog", dialog => void dialog.accept());
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByText("public", { exact: true })).toBeVisible();
+    await visitor.reload();
+    await expect(visitor.getByRole("heading", { name })).toBeVisible();
+    expect(await visitor.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await (await visitor.request.get(path)).body()).toEqual(buffer);
+    await page.getByRole("button", { name: "Make private" }).click();
+    await expect(page.getByText("private", { exact: true })).toBeVisible();
+    expect((await visitor.request.get(path)).status()).toBe(404);
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText("0 B of 100 MiB used")).toBeVisible();
+    await expect(page.getByText("No datasets yet")).toBeVisible();
+  } finally { await visitor.close(); }
+});

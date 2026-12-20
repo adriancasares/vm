@@ -203,6 +203,7 @@ function Masthead({ user, devSignIn, google, mine }: Route.ComponentProps["loade
           <nav aria-label="Collections">
             <Link to="/" aria-current={mine ? "page" : undefined}>Your artifacts</Link>
             <Link to="/?view=public" aria-current={!mine ? "page" : undefined}>Public artifacts</Link>
+            <Link to="/datasets">Datasets</Link>
             {mine && <a className="create-link" href="#new-artifact">New artifact</a>}
           </nav>
           <Form method="post" reloadDocument className="row">
@@ -211,6 +212,7 @@ function Masthead({ user, devSignIn, google, mine }: Route.ComponentProps["loade
           </Form>
         </>
       )}
+      {!user && <Link to="/datasets">Public datasets</Link>}
       {google && (
         <Form method="post" reloadDocument>
           <button className="primary" type="submit" name="intent" value="google">Sign in with Google</button>
