@@ -1,0 +1,57 @@
+.artifacts {
+  display: grid;
+  gap: 1.4rem;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.library-workspace .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.artifacts li { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.artifact-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg) 50%, Canvas);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 4px #142f2606;
+  overflow-wrap: anywhere;
+}
+.artifact-card:has(h2 a:hover) { border-color: var(--accent); }
+.card-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  border-bottom: 1px solid var(--line);
+  background-image: radial-gradient(#17473226 .8px, transparent .9px);
+  background-size: 13px 13px;
+  position: relative;
+}
+.card-image > * { position: absolute; max-height: 86%; }
+.card-image img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.state-avatar { flex: none; filter: drop-shadow(0 2px 2px #16362924); }
+.card-caption { display: flex; align-items: center; gap: .65rem; padding: 1rem; }
+.card-caption h2 { margin: 0; font: 750 1.12rem/1.35 var(--models-font-sans); letter-spacing: -.03em; }
+.card-caption h2 a { color: inherit; text-decoration: none; }
+.card-caption h2 a::after { content: ""; position: absolute; inset: 0; }
+.artifact-card:has(h2 a:focus-visible) { outline: 2px solid var(--accent); }
+.byline { display: flex; gap: .5rem; flex-wrap: wrap; font: 550 .78rem var(--models-font-sans); color: var(--muted); margin-top: .25rem; }
+.byline span + time::before { content: "·"; margin-right: .5rem; }
+.artifact-card p { font: 1rem/1.45 var(--models-font-body); margin: 0; padding: 0 1rem 1rem; color: var(--muted); white-space: pre-line; }
+.card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  border-top: 1px solid var(--line);
+  padding: .75rem 1rem;
+  margin-top: auto;
+  font: 650 .8rem var(--models-font-sans);
+}
+.card-tools a, .library .card-tools button { position: relative; }
+.card-tools a { text-underline-offset: 3px; }
+.library .card-tools button { font-size: inherit; padding: .35rem .7rem; }
+.card-tools .row { margin-right: auto; text-transform: capitalize; }
+@media (max-width: 980px) { .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .artifacts, .library-workspace .artifacts { grid-template-columns: minmax(0, 1fr); } }

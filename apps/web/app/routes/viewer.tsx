@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { data } from "react-router";
-import { artifactFrameUrl, editorPath, ogImageUrl } from "../lib/urls";
+import { StateAvatar } from "../publish/StateAvatar";
+import { artifactFrameUrl, editorPath, thumbnailPath } from "../lib/urls";
 import { canRead } from "../server/api/artifacts";
 import { getServices, localFrameUrl } from "../server/context";
 import { getCaller } from "../server/session";
@@ -43,15 +44,17 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     preview,
     frameSrc,
     pageUrl: `${origin}${url.pathname}${url.search}`,
-    // `/og/:id/:hash.png` doesn't exist yet (OG rendering is out of v0 scope).
-    ogImage: hash ? ogImageUrl(origin, artifact.id, hash, url.searchParams) : null,
+    icon: artifact.presentation?.icon,
+    description: artifact.presentation?.description,
+    ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
+      ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,
   };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · models" }];
   const { title, pageUrl, ogImage, visibility } = loaderData;
-  const description = `${title} — an interactive model on models. Model, not results.`;
+  const description = loaderData.description || `${title} — an interactive model on models. Model, not results.`;
   return [
     { title: `${title} · models` },
     { name: "description", content: description },
@@ -73,6 +76,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
       <header className="chrome">
         <div className="row">
           <a href="/">models</a>
+          {loaderData.icon && <StateAvatar icon={loaderData.icon} size={38} />}
           <h1>{title}</h1>
           {loaderData.canEdit && <a href={editorPath(loaderData.id)}>Edit code</a>}
           {isDraft && <span className="badge">draft (only you can see this)</span>}

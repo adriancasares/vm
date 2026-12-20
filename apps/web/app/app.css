@@ -101,7 +101,7 @@ button, input, select, .chrome, .viewer .controls {
   margin: 0;
 }
 
-.masthead, .masthead nav, .masthead label, .wordmark, .list-head, .artifacts li, .pagination {
+.masthead, .masthead nav, .masthead label, .wordmark, .pagination {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -118,7 +118,7 @@ button, input, select, .chrome, .viewer .controls {
   overflow-wrap: anywhere;
 }
 
-.masthead a, .artifact-title {
+.masthead a {
   text-decoration: none;
 }
 
@@ -185,46 +185,10 @@ button, input, select, .chrome, .viewer .controls {
 
 .library-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(19rem, 35%);
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 30%);
   gap: clamp(2rem, 5vw, 5rem);
 }
 
-.list-head {
-  justify-content: space-between;
-  color: var(--muted);
-  border-bottom: 1px solid var(--fg);
-  padding: 0 2.125rem 0.8rem 0;
-}
-
-.artifacts { list-style: none; padding: 0; }
-.artifacts li {
-  position: relative;
-  padding: 1.4rem 0;
-  border-bottom: 1px solid var(--line);
-  color: inherit;
-}
-
-.list-head.with-editor { padding-right: 5rem; }
-.edit-code { position: relative; width: 4rem; flex: none; font-size: 0.875rem; text-align: end; text-underline-offset: 3px; }
-.artifact-title::after { content: ""; position: absolute; inset: 0; }
-.artifact-title {
-  color: inherit;
-  font-size: 1.125rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
-}
-
-.artifact-title:hover {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.artifacts .row { gap: 0.3rem; }
-.artifacts .badge { text-transform: capitalize; }
-.artifacts time { margin-left: auto; white-space: nowrap; color: var(--muted); }
-.artifacts svg { color: var(--accent); flex: none; pointer-events: none; }
 .pagination { margin-top: 1.5rem; justify-content: center; font-size: 0.875rem; }
 
 .empty-list {
@@ -294,10 +258,6 @@ button, input, select, .chrome, .viewer .controls {
   .cover { margin-bottom: 1.5rem; }
   .cover p { max-width: 100%; }
   .contours { opacity: 0.32; right: -45%; }
-  .artifacts li { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
-  .artifacts svg, .edit-code { grid-column: 2; grid-row: 1; }
-  .artifacts time { grid-column: 1; margin: 0; }
-  .list-head { display: none; }
 }
 
 .error {

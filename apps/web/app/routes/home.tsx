@@ -1,7 +1,8 @@
 import { typography } from "@models/ui";
 import { data, Form, Link, redirect } from "react-router";
 import { localIdPattern } from "../lib/local-user";
-import { editorPath, viewerPath } from "../lib/urls";
+import { ArtifactCard } from "../publish/ArtifactCard";
+import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { createArtifactFor } from "../server/api/artifacts";
 import { createApiKeyFor } from "../server/api/keys";
 import { hasGoogle, isDevSignInEnabled } from "../server/auth";
@@ -36,12 +37,12 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const mine = caller !== null && url.searchParams.get("view") !== "public";
   const items = mine
     ? (await s.store.listArtifactsByOwner(caller.user.id, opts)).map(
-        ({ id, title, visibility, publishedHash, draftHash, updatedAt }) => ({
-          id, title, visibility, date: updatedAt, draft: !publishedHash || draftHash !== publishedHash,
+        ({ id, title, visibility, publishedHash, draftHash, updatedAt, presentation }) => ({
+          id, title, presentation, date: updatedAt, author: null, settings: { visibility, draftHash, publishedHash },
         }),
       )
-    : (await s.store.listPublicArtifacts(opts)).map(({ id, title, revisionAt }) => ({
-        id, title, date: revisionAt, visibility: null, draft: false,
+    : (await s.store.listPublicArtifacts(opts)).map(({ id, title, revisionAt, presentation, author }) => ({
+        id, title, presentation, author, date: revisionAt, settings: null,
       }));
 
   return {
@@ -256,10 +257,6 @@ function Contours() {
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
-});
-
 export default function Home({ loaderData, actionData }: Route.ComponentProps) {
   const { artifacts, mine, page, hasMore } = loaderData;
   const pageLink = (n: number) => `/?${mine ? "" : "view=public&"}page=${n}`;
@@ -277,28 +274,23 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
       <div className={mine ? "library-workspace" : undefined}>
         <section aria-label="Artifacts">
           {artifacts.length ? (
-            <>
-              <div className={loaderData.editor ? "list-head with-editor" : "list-head"} style={typography.label}>
-                <span>Artifact</span><span>{mine ? "Last updated" : "Revision date"}</span>
-              </div>
-              <ul className="artifacts">
-                {artifacts.map((a) => (
-                  <li key={a.id}>
-                    <Link className="artifact-title" to={viewerPath(a.id)}>{a.title}</Link>
-                    {a.visibility && <span className="row">
-                      {a.draft && <span className="badge">Draft</span>}
-                      <span className="badge">{a.visibility}</span>
-                    </span>}
-                    <time dateTime={new Date(a.date).toISOString()} style={typography.caption}>{dateFormat.format(a.date)}</time>
-                    {loaderData.editor ? (
-                      <Link className="edit-code" aria-label={`Edit code for ${a.title}`} to={editorPath(a.id)}>Edit code</Link>
-                    ) : <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                      <path d="M3 15 15 3M4 3h11v11" stroke="currentColor" strokeWidth="1.6" />
-                    </svg>}
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul className="artifacts">
+              {artifacts.map(({ id, title, presentation, date, author, settings }) => (
+                <li key={id}>
+                  <ArtifactCard id={id} title={title} author={author} date={date} {...presentation}
+                    image={presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail)}>
+                    {settings && <div className="card-tools">
+                      <div className="row">
+                        {(!settings.publishedHash || settings.draftHash !== settings.publishedHash) &&
+                          <span className="badge">{settings.publishedHash ? "New draft" : "Draft"}</span>}
+                        <span className="badge">{settings.visibility}</span>
+                      </div>
+                      {loaderData.editor && <Link aria-label={`Edit code for ${title}`} to={editorPath(id)}>Edit code</Link>}
+                    </div>}
+                  </ArtifactCard>
+                </li>
+              ))}
+            </ul>
           ) : (
             <div className="empty-list">
               <h2 style={typography.heading}>{page > 1 ? "No more artifacts" : mine ? "No artifacts yet" : "No public artifacts yet"}</h2>

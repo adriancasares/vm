@@ -52,6 +52,11 @@ Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
 
+The gallery renders cards on the server, with a state avatar or the Models
+mark for missing thumbnails. After changing the national shapes, regenerate
+the small SVG outlines from `apps/web` with
+`node --experimental-strip-types scripts/state-icons.mjs`.
+
 The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. The account view sorts by last update. Both
