@@ -2,7 +2,7 @@
 
 The [standalone playground](playground/README.md) runs editable drafts on a
 dedicated static Worker. Its build, deploy and test commands are independent
-of the authenticated app below. That app still saves raw sources.
+of the authenticated app below. The host saves source drafts and compiles each release.
 
 The trusted host on the main domain (`models.app`), **and** its API. One
 Cloudflare Worker: React Router v8 (framework mode) server-renders the host
@@ -29,8 +29,10 @@ separate domain — never folded in here).
 | `/?starred=1#all` | Your starred artifacts, newest star first |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
-| `/m/:id?swing=3` | Viewer: SSR title + link-preview meta, "Model, not results" label, `<iframe>` to `${USERCONTENT_ORIGIN}/a/:id/@hash/#params` |
-| `/edit/:id` | Local owner-only editor with live preview, draft saves and thumbnail capture |
+| `/m/:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell |
+| `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |
+| `/markets` | Private comparison and creation of Polymarket models |
+| `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
 | `/agents` | [Agent setup and revocation](#agent-access) |
@@ -172,7 +174,7 @@ a facial expression independently. Either can be left off. Older icons keep
 their state, color and hat. Retired expressions use a similar expression,
 and older outfit fields are ignored.
 
-In the local editor, adjust the live model first, then choose **Capture
+In the editor, adjust the live model first, then choose **Capture
 thumbnail** in the dialog. The sandbox sends an image of the preview over
 the existing port. Review the result, especially with animated content or
 WebGL. Capture is best effort. It doesn't change the initial model parameters.
@@ -210,7 +212,7 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
   `alice` and `bob` to test sharing. IDs are case-insensitive and accept 1–32
   letters, digits, underscores or hyphens. Anyone with access to the local
   server can use these accounts. This route is disabled off localhost.
-- Later: private artifacts on the sandbox domain need signed URLs, since it can't see the session.
+- The authenticated host checks private artifact access before sending code to the frame.
 
 ## Config
 
@@ -219,7 +221,7 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Google redirect URI for local dev:
 `http://localhost:2700/api/auth/callback/google`.
 
-## Local editor and viewer
+## Editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
 Open http://localhost:2700 and sign in. Choose **New artifact** to enter
@@ -232,7 +234,10 @@ the dashboard or viewer. Only the owner can load the editor.
 Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 **Save draft** (Cmd/Ctrl+S) writes the current single file through the files
 API. It works even with a compile error. Only an explicit publish changes
-what other readers see. Multi-file artifacts still require the files API.
+what other readers see. Multi-file drafts can be saved by API but cannot
+be published. A release needs a single compilable module with a default
+export. The browser sandbox checks it at runtime. Compilation alone cannot
+detect all runtime failures.
 
 The editor sends the saved draft hash as `baseHash` on PUT (null for an
 empty artifact). A 409 keeps local edits in the editor if another writer
@@ -243,17 +248,19 @@ The dev command builds the sandbox and synthetic data before starting both serve
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 Append `?lite` to `/m/:id` or `/edit/:id` for SVG-only SDK maps. The
-editor and viewer carry this flag across their links. The local frame
-receives only `#lite`, matching the production frame's fragment convention.
-The model still runs in its sandbox and fetches its usual data and shapes.
-This setting does not affect custom canvases or code outside `@models/map`.
+editor and viewer carry this flag across their links. The frame receives
+the renderer flag and any single-use file ticket in its URL fragment.
 
-The local viewer checks access and compiles the selected single-file revision
-in the host Worker. It sends the module over a private MessagePort to an
-opaque-origin iframe at `http://127.0.0.1:8788/frame`. That static server
-has no artifact files, database or auth bindings. Only the dev build accepts
-`http://localhost:2700` as its parent. Production still needs the separate
-usercontent Worker and compiled revision storage.
+The host stores successful compilations in R2 at
+`compiled/v1/{id}/{sourceHash}.json` before switching the published hash.
+A compile error or failed write leaves the previous release in place.
+A legacy release without a compiled object is compiled on first view.
+The host checks access for each view. Only owners can see an unpublished
+draft. The host sends the selected module over a private MessagePort to
+an opaque-origin iframe. The separate [sandbox Worker](../../workers/usercontent/README.md)
+serves the SDK and synthetic data. It has no D1, R2 or auth bindings.
+The local shell uses `http://127.0.0.1:8788/frame` and accepts only
+`http://localhost:2700` as its parent.
 
 Run `pnpm --filter web local:test` with Playwright Chromium installed and
 Google credentials unset to exercise named local accounts, draft saves,
@@ -278,10 +285,8 @@ to a network. Local D1 and R2 are emulated on disk.
 
 ### Host on your own Cloudflare account
 
-The production Worker supports the dataset library and authenticated pages.
-The artifact editor, preview shell and model access to uploaded tables
-still require local development. The separate static playground has no
-account storage. Running these commands will not deploy the missing sandbox.
+Deploy the sandbox and authenticated host as separate Workers. The standalone
+playground is independent.
 
 1. In `apps/web/wrangler.jsonc`, set `account_id` to your Cloudflare account.
    From `apps/web`, run `pnpm exec wrangler login` and `pnpm exec wrangler whoami`
@@ -300,7 +305,10 @@ account storage. Running these commands will not deploy the missing sandbox.
    In a private JSON file outside the checkout, set `BETTER_AUTH_SECRET`
    (generate with `openssl rand -hex 32`), `GOOGLE_CLIENT_ID` and
    `GOOGLE_CLIENT_SECRET`.
-4. From `apps/web`, [build the production environment](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
+4. Follow the [sandbox instructions](../../workers/usercontent/README.md)
+   to configure, build, test and deploy the frame first. Use the exact
+   production host origin as `MODELS_HOST_ORIGIN`, without a trailing slash.
+5. From `apps/web`, [build the production environment](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/)
    and inspect the dry run before changing any remote resources.
 
 ```sh
@@ -319,7 +327,7 @@ account ID and CI targets before enabling automatic deployment.
 Pushes to `main` target the [static playground](playground/README.md#deployment-targets).
 The authenticated host is a separate, manual deploy. Select `models-web`
 in the CI workflow on `main` to run remote D1 migrations, build with
-`CLOUDFLARE_ENV=production` and deploy the host with its production bindings
+`CLOUDFLARE_ENV=production` and deploy the sandbox followed by the host with its production bindings
 to `https://models-web.adrianfcasares.workers.dev`.
 
 GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
@@ -332,10 +340,7 @@ Without Google, prod has no sign-in; dev sign-in never runs off localhost.
 
 - Copy query params into the iframe's `#fragment`; reflect `paramChange` back
   into the URL.
-- Draw the params panel from `paramsSchema`. User code can't draw or fake host chrome.
-- Show errors and console from the frame; replace a frame that stops answering pings.
-- Editor saves go to `/api`; compile runs in the browser for instant preview,
-  and the server compiles again on save as the source of truth.
+- Forward console output and replace a frame that stops answering pings.
 
 ## Planned /explore
 
@@ -350,19 +355,11 @@ A planned first-party view using the SDK and the same data catalog as the playgr
 - State in the URL. **Copy as code** / **Open as artifact** turns any explorer
   state into an idiomatic artifact file.
 
-## v0 scope (getting the stack working)
+## Dependencies
 
-In: scaffold + Workers dev/build; Store + migrations + dual-dialect tests;
-Better Auth (Google + dev sign-in + API keys); the `/api/v1` artifact routes;
-SSR `/` and `/m/:id`. The store hashes sources until compiled output is integrated.
-The API, store and tests share [artifact metadata](../../packages/protocol/src/artifact.ts).
-
-Outside the production host: editor, explore, compile, runtime, usercontent, live-edit DO, OG, forks.
-
-## Depends on
-
-Today the web app imports types from `@models/protocol` and uses D1 and R2.
-The standalone editor uses `@models/compile`. Its sandbox imports the SDK.
+The host shares [artifact metadata](../../packages/protocol/src/artifact.ts)
+with the store and uses the same compiler as the browser editor. Only the
+sandbox imports and executes compiled artifact modules.
 
 ## Work on it independently
 
@@ -392,7 +389,12 @@ Open **Datasets** from the workspace to see your files and storage use.
 `/datasets?view=public` is available without signing in. Only the uploader
 can publish, make private or delete a file.
 
-### Using a table in the local editor and viewer
+### Using a table in the editor and viewer
+
+**Map by state** creates an editable map from a table with at least two
+columns. Choose a state postal code or FIPS column and a numeric value.
+The slider changes the highlighted share without loading the file again.
+Missing, duplicate and unmatched IDs are reported separately. Zero is valid.
 
 Choose **Use in new model** on a dataset. For a public file, the starter
 imports `publicTable` from `@models/data` and passes its ID. Anyone can use
@@ -414,24 +416,66 @@ export default function Model() {
 }
 ```
 
-Both local helpers return a table with `columns` (names), `rows` (records)
+Both helpers return a table with `columns` (names), `rows` (records)
 and `total` (row count). Without a selection, `selectedTable()` returns
-null. The host grants each local preview one read of the chosen file for
+null. The host grants each preview one read of the chosen file for
 30 seconds. The sandbox fetches it directly without cookies. Public reads
 ignore account credentials. No file bytes travel over the preview port.
 The static playground has neither file helper nor access to these routes.
 
+## Polymarket model input
+
+Open **Markets** or choose **Blend with Polymarket** on a dataset with a
+state ID and two scenario columns. For example, try this synthetic CSV.
+
+```csv
+state,outcome,otherwise
+AL,75,30
+KS,20,60
+```
+
+Enter the decimal outcome token ID and name the input. On a host with
+model access enabled you can paste an event link and choose **Find outcomes**.
+Choose **Create private model**. For a private table, select it under
+**My input**. The starter weights the outcome column by the midpoint and
+the other column by the remaining share. The initial fallback is 50%.
+A slider override stays in effect until **Follow market** or a reload.
+The input name and token are saved with the model. Prices are never saved
+by the host. Use a custom thumbnail for a model with a market input.
+
+To bind an existing model, put the declaration on line one, replace the
+illustrative token with yours and use the same name in the hook.
+
+```tsx
+// @market weight polymarket 123
+import { useMarket } from "@models/ui";
+
+export default function Model() {
+  const quote = useMarket("weight");
+  return <p>{quote?.midpoint ?? "No current two-sided price"}</p>;
+}
+```
+
+Set `MODEL_MARKET_PROVIDER=polymarket` in the host's `.dev.vars` or Worker
+environment only if authorized for the intended use, including access
+by model code and signed-in viewers. This enables the feed for **all
+signed-in viewers on that host**. The default is off. Publishing a model
+does not grant access. Credentials stay on the host. The host rechecks
+the session on each read, on open and once a minute while visible.
+`useMarket` exposes bid, ask, midpoint, status and time checked. A failed
+refresh or an expired check clears the live price. The static playground
+has no market transport.
+
 ## Private market comparison
 
-After signing in, open **Markets** at `/markets`. The included prices are
-simulated. The page is read-only and does not store prices, access accounts
-on either exchange, publish quotes or pass them to artifact code.
+The separate comparison on **Markets** starts with simulated quotes.
+It does not enable model access, store prices or trade.
 
 Only enable providers for uses covered by your permissions. See the
 [provider notes](app/server/markets/README.md). To enable an authorized
 source, set `MARKET_DATA_PROVIDERS` in the host's local `.dev.vars` or Worker
 environment to a comma-separated selection of `kalshi` and `polymarket`.
-An unset or empty value disables external requests. This is a host-wide
+An unset or empty value disables comparison requests. This is a host-wide
 setting for signed-in users. Keep it empty on shared installations unless
 the provider allows that use.
 

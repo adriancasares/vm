@@ -11,6 +11,15 @@ market on which scenario will occur. The model uses the current midpoint
 as a starting weight. Readers can move a slider to try their own weight,
 then switch back to the market price.
 
+### Implementation status
+
+The [host](../apps/web/README.md) and [sandbox](../workers/usercontent/README.md)
+now support single-file releases, public and viewer-selected tables, and
+a state map with optional Polymarket weights. Local browser tests exercise
+publishing and quote changes with simulated prices. **Release verification
+remains open.** Deploy both Workers and verify an authorized live market
+updates in a published model without changing its revision.
+
 ### Prediction market input
 
 - Start with **Polymarket** as the proposed first provider. Verify that the
@@ -29,12 +38,9 @@ then switch back to the market price.
 
 ### Publishing, data and maps
 
-The [playground](../apps/web/playground/README.md) already runs editable
-examples. The [authenticated app](../apps/web/README.md) has file storage
-and sharing, but its editor and model access to uploaded tables still depend
-on a local preview server. Start by getting one saved model to run on the
-deployed viewer. Use the synthetic example to test publishing while
-provider access and file integration proceed in parallel.
+The [playground](../apps/web/playground/README.md) remains independent
+of sign-in, publishing and live inputs. Use the authenticated app for
+the following release checks.
 
 | Track | Work for this release | How to verify |
 | --- | --- | --- |

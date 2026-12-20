@@ -15,7 +15,7 @@ See the [proposed release scope and roadmap](docs/roadmap.md) for what to build 
 
 | Track | Working today | Next milestone |
 | --- | --- | --- |
-| [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, storage and API. | Connect saves and publish compiled revisions to the sandbox Worker. |
+| [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, file uploads, compiled releases and an editable state map starter. | Verify a deployed model with its isolated [sandbox Worker](workers/usercontent/README.md) and live Polymarket input. |
 | [US maps and UI](apps/components/README.md) | [Map layers](packages/map/README.md), focus, [controls, tooltips, legends and bars](packages/ui/README.md) with Ladle stories. | Expand model examples and geographic overlays. |
 | [Data and geography](pipeline/README.md) | Content-addressed Arrow releases, vintage checks, [data SDK](packages/data/README.md) and projections. Historical presidential tables for 2008–2024 are local only. | Verify redistribution rights and add upstream refresh adapters and crosswalks. |
 
