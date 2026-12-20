@@ -56,7 +56,19 @@ export interface AuthUserTable {
   updatedAt: ColumnType<Date | string, never, never>;
 }
 
+export interface DatasetTable {
+  id: string;
+  owner_id: string;
+  name: string;
+  bytes: number;
+  rows: number;
+  columns: number;
+  status: "pending" | "private" | "public";
+  created_at: Millis;
+}
+
 export interface Database {
+  dataset: DatasetTable;
   artifact: ArtifactTable;
   revision: RevisionTable;
   revision_file: RevisionFileTable;

@@ -1,5 +1,7 @@
+import { changeDataset, downloadDataset, uploadDataset } from "../app/server/api/datasets";
+import { fileLimit, storageLimit } from "../app/lib/datasets";
 import type { Kysely } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
 import type { ArtifactMeta, Revision } from "@models/protocol";
 import { createArtifact, getArtifact, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
@@ -22,6 +24,7 @@ class FakeBucket implements BlobBucket {
     const value = this.objects.get(key)?.value;
     return value instanceof ArrayBuffer ? { arrayBuffer: async () => value } : null;
   }
+  async delete(key: string) { this.objects.delete(key); }
   async head(key: string) {
     return this.objects.has(key) ? { key } : null;
   }
@@ -80,6 +83,75 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     otherBearer = { authorization: `Bearer ${otherKey.key}` };
   });
   afterAll(() => db.destroy());
+
+  const upload = (name: string, body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string>) =>
+    uploadDataset(new Request(ORIGIN + "/api/v1/datasets?name=" + name, { method: "POST", headers, body }), s);
+
+  it("keeps uploads private until published, enforces ownership, and frees storage", async () => {
+    const text = "id,city\n01,Montréal";
+    const response = await upload("places.csv", text, bearer);
+    expect(response.status).toBe(201);
+    const { id } = await response.json() as { id: string };
+    const read = (headers = {}) => downloadDataset(req("GET", "/x", { headers }), s, id);
+    const change = (status: string, headers = bearer) => changeDataset(req("PATCH", "/x", { headers, body: { status } }), s, id);
+    const remove = (headers = bearer) => changeDataset(req("DELETE", "/x", { headers }), s, id);
+    expect(await s.store.datasets.usage(devUserId)).toBe(new TextEncoder().encode(text).byteLength);
+    expect(await s.store.datasets.list(null)).toEqual([]);
+    expect((await s.store.datasets.list(devUserId))[0]).toMatchObject({ status: "private", rows: 1, columns: 2 });
+    expect((await read(otherBearer)).status).toBe(404);
+    expect((await read()).status).toBe(404);
+    expect(await (await read(bearer)).text()).toBe(text);
+    expect((await change("public", otherBearer)).status).toBe(404);
+    expect((await change("public")).status).toBe(200);
+    expect((await s.store.datasets.list(null))[0].id).toBe(id);
+    expect(await (await read()).text()).toBe(text);
+    expect((await remove(otherBearer)).status).toBe(404);
+    expect((await change("private")).status).toBe(200);
+    expect((await read()).status).toBe(404);
+    expect((await remove()).status).toBe(204);
+    expect(await s.store.datasets.usage(devUserId)).toBe(0);
+    expect(bucket.objects.has("datasets/" + id)).toBe(false);
+  });
+
+  it("rejects unauthorized, unsafe, oversized and invalid files before storing", async () => {
+    expect((await upload("x.csv", "a\n1", {})).status).toBe(401);
+    expect((await upload("x.csv", "a\n1", { cookie, origin: "null" })).status).toBe(403);
+    expect((await upload("pipeline.js", "export default 1", bearer)).status).toBe(400);
+    expect((await upload("x.json", "{}", bearer)).status).toBe(400);
+    expect((await upload("x.csv", new Uint8Array(fileLimit + 1), bearer)).status).toBe(413);
+    expect(await s.store.datasets.usage(devUserId)).toBe(0);
+  });
+
+  it("rolls back a failed write and rejects over-quota requests without touching R2", async () => {
+    const store = s.store.datasets;
+    const put = vi.spyOn(bucket, "put").mockRejectedValueOnce(new Error("storage unavailable"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await upload("x.csv", "a\n1", bearer)).status).toBe(500);
+      expect(await store.usage(devUserId)).toBe(0);
+      const reservation = await store.reserve(devUserId, { name: "used.csv", rows: 1, columns: 1, bytes: storageLimit });
+      expect((await upload("x.csv", "a\n1", bearer)).status).toBe(413);
+      expect(put).toHaveBeenCalledTimes(1);
+      expect(await store.usage(devUserId)).toBe(storageLimit);
+      await store.remove(devUserId, reservation!);
+    } finally {
+      log.mockRestore();
+      put.mockRestore();
+    }
+  });
+
+  it("counts in-flight files and never overbooks the account, even during concurrent reservations", async () => {
+    const store = s.store.datasets;
+    const file = { name: "big.csv", rows: 1, columns: 1, bytes: fileLimit };
+    for (let n = 0; n < 9; n++) expect(await store.reserve("busy", file)).toBeTruthy();
+    const results = await Promise.all([store.reserve("busy", file), store.reserve("busy", file)]);
+    expect(results.filter(Boolean).length).toBeLessThanOrEqual(1);
+    if (!results.some(Boolean)) expect(await store.reserve("busy", file)).toBeTruthy();
+    expect(await store.usage("busy")).toBe(storageLimit);
+    expect(await store.reserve("busy", { ...file, bytes: 1 })).toBeNull();
+    expect(await store.list("busy")).toEqual([]);
+    expect(await store.reserve("separate", file)).toBeTruthy();
+  });
 
   it("create → save → publish → get, with only a bearer key", async () => {
     const created = await createArtifact(

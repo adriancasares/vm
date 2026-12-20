@@ -13,6 +13,7 @@ export interface ServiceEnv extends AuthEnv {
  */
 export interface BlobBucket {
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  delete(key: string): Promise<void>;
   head(key: string): Promise<unknown | null>;
   put(
     key: string,

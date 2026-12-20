@@ -210,3 +210,21 @@ The standalone editor uses `@models/compile`. Its sandbox imports the SDK.
 
 `pnpm --filter web dev` runs everything locally with Wrangler's emulated D1/R2.
 Store tests need no Workers runtime.
+
+## Dataset files
+
+Signed-in users can POST a raw UTF-8 CSV or JSON file to
+`/api/v1/datasets?name=example.csv`. The response includes its ID.
+Use a CSV header with unique column names or a JSON array of flat records
+with the same keys. CSV cells stay strings to preserve leading zeroes.
+The server validates the entire table and stores the original bytes in R2.
+No user-supplied pipeline or refresh code runs.
+
+Each file can use up to 10 MiB. Each owner has 100 MiB total, including
+public and in-flight uploads. D1 tracks each reservation before R2 writes.
+Run the local migrations before using this feature.
+
+Files start private. GET `/api/v1/datasets/:id` downloads the original.
+The owner can PATCH that URL with `{"status":"public"}` to allow anyone
+to download the file, or `{"status":"private"}` to stop future public reads.
+DELETE removes the file and frees its storage. Existing copies cannot be recalled.

@@ -1,5 +1,6 @@
 import type { Kysely } from "kysely";
 import { type Migration, type MigrationResultSet, Migrator } from "kysely/migration";
+import { m0004_datasets } from "./0004_datasets";
 import { m0001_artifacts } from "./0001_artifacts";
 import { m0003_presentation } from "./0003_presentation";
 import { m0002_better_auth } from "./0002_better_auth";
@@ -20,6 +21,7 @@ export const migrations: Record<string, Migration> = {
   "0001_artifacts": m0001_artifacts,
   "0002_better_auth": m0002_better_auth,
   "0003_presentation": m0003_presentation,
+  "0004_datasets": m0004_datasets,
 };
 
 /**

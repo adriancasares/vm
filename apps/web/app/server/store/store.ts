@@ -1,3 +1,4 @@
+import { datasetStore } from "./datasets";
 import type { Kysely, Selectable } from "kysely";
 import type { ArtifactMeta, Presentation, Revision, Visibility } from "@models/protocol";
 import { currentFace } from "../../publish/options";
@@ -20,6 +21,7 @@ export interface CreateArtifactInput {
 export type PublishChanges = Partial<Pick<ArtifactMeta, "title" | "visibility" | "presentation">>;
 
 export interface Store {
+  datasets: ReturnType<typeof datasetStore>;
   createArtifact(input: CreateArtifactInput): Promise<ArtifactMeta>;
   getArtifact(id: string): Promise<ArtifactMeta | null>;
   /** Only published revisions of public artifacts, newest revision first. */
@@ -132,6 +134,7 @@ export function createStore(db: Kysely<Database>): Store {
   };
 
   return {
+    datasets: datasetStore(db),
     async createArtifact(input) {
       const now = Date.now();
       const id = newId();
