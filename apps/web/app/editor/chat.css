@@ -13,11 +13,10 @@
   border: 1px solid var(--line);
   border-radius: 1rem;
 }
-dialog.chat-box:not([open]) { display: none; }
-.chat-box::backdrop { background: #0e231f80; }
+
 .chat-box :is(h1, h2, p) { margin: 0; }
 .chat-box :is(h1, h2) { font-size: 1.3rem; letter-spacing: -.035em; }
-.chat-box label, .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 600; }
+.chat-box label:not(.chat-line), .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 600; }
 .chat-box summary { cursor: pointer; color: var(--accent); }
 .chat-box textarea, .chat-box input {
   font: .86rem/1.4 var(--models-font-mono);
@@ -35,3 +34,55 @@ dialog.chat-box:not([open]) { display: none; }
 .chat-box button:disabled { opacity: .55; cursor: default; }
 .chat-box small { color: var(--muted); }
 .chat-line { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+
+.chat-trigger { anchor-name: --ask-chat; white-space: nowrap; }
+.chat-trigger[data-active]::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: #298453;
+}
+.chat-popover:not(:popover-open) { display: none; }
+.chat-popover {
+  --width: min(21rem, 100vw - 1.5rem);
+  position: fixed;
+  position-anchor: --ask-chat;
+  inset: 9rem auto auto 1rem;
+  top: calc(anchor(bottom) + .5rem);
+  left: clamp(.75rem, anchor(center) - var(--width) / 2, 100vw - var(--width) - .75rem);
+  margin: 0;
+  width: var(--width);
+  max-height: calc(100dvh - 10rem);
+  padding: 1rem;
+  gap: .8rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+  border-radius: .8rem;
+  box-shadow: 0 10px 32px #102b2424, 0 1px 4px #102b240f;
+}
+.chat-popover.reviewing { --width: min(34rem, 100vw - 1.5rem); }
+label.chat-line { font-weight: 600; }
+.chat-popover select {
+  color: inherit;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  font: inherit;
+  font-weight: 450;
+  padding: .35rem;
+}
+.chat-popover .primary { font-weight: 600; padding: .55rem .85rem; }
+.chat-popover .primary:hover { background: #173e30; }
+.chat-popover small { font-size: .8rem; }
+.chat-popover details details { margin-top: .5rem; }
+.chat-tools { display: grid; gap: .35rem; padding: .75rem; background: var(--chrome); border-radius: .6rem; }
+.chat-tools p { color: var(--muted); font-size: .82rem; }
+@media (max-width: 800px) {
+  .chat-popover {
+    top: auto;
+    bottom: 41dvh;
+    bottom: calc(anchor(top) + .5rem);
+    max-height: 53dvh;
+  }
+}

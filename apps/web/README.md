@@ -93,24 +93,27 @@ Open your account menu to access **Markets**, manage agent access or sign out.
 
 ## Agent access
 
-**Already chatting?** In the single-file editor choose **Ask chat → Copy
-instructions** and paste into your current conversation. For a new model,
-start with **New artifact → Blank file**. The instructions use the context
-of the conversation. Keep the dialog open until the suggestion arrives.
+**Already chatting?** Open **Ask chat** in the single-file editor. Choose
+how long access should last, then **Copy prompt** and paste it into your
+conversation. For a new model, start with **New artifact → Blank file**.
 
-Copying creates a temporary snapshot, including unsaved edits. The text on
-the clipboard contains a one-time reply code. It excludes the source, data
-files, cookies and account tokens. **Anyone who gets the unused code can
-load the snapshot once**, so check for secrets first. The code stops working
-after that exchange. A chat may retain the source it reads. Close the dialog
-to cancel access. Disconnect private input before using this feature.
+Copying creates a temporary snapshot, including unsaved edits. The clipboard
+contains a one-time code and connection instructions. It excludes source,
+datasets, cookies and account tokens. **Anyone with the unused code can
+load the snapshot once**, so check for secrets first. A chat may retain
+the source it reads. Disconnect private input before sharing.
 
-A chat with HTTP or browser tools can use the [reply endpoint](#one-time-chat-replies)
-or `/reply` to suggest one change within 15 minutes. Hosted chats need a
-reachable host. If tools are unavailable, you can share source separately
-and paste the returned TSX block into the dialog. Review the file, then
-choose **Apply to editor** to replace the code in one undoable edit. Auto-run
-previews it in the sandbox. Save and publish separately.
+Keep the editor open. You can dismiss the popover and continue working.
+After the chat loads the file, **Connected** shows the available tools and
+expiry time. Choose **End access** to revoke early. Access lasts 5, 15
+(default), 30 or 60 minutes from copying. Connecting does not extend it.
+
+Chats with HTTP or browser tools can use the [reply endpoint](#one-time-chat-replies)
+or `/reply`. Hosted chats need a reachable host. If tools are unavailable,
+share source separately and use **Paste a reply**. Choose **Review edit**
+when a suggestion arrives. **Apply to editor** replaces the original file in
+one undoable edit and is disabled if you changed the file in the meantime.
+Auto-run previews the code in the sandbox. Save and publish separately.
 
 ### Persistent connections
 
