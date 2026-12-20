@@ -16,6 +16,7 @@ interface EditorProps {
   onChange: (source: string) => void;
   heading: ReactNode;
   actions?: (capture: () => Promise<Blob>) => ReactNode;
+  sourceAction?: (replace: (source: string) => void, attached: boolean) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
   previewInfo: ReactNode;
@@ -23,7 +24,7 @@ interface EditorProps {
 }
 
 export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
-                         sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
+                         sourceAction, sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
@@ -113,6 +114,10 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
       <section className="source" aria-label="Source editor">
         <div className="toolbar">
           <span className="file"><b>&lt;/&gt;</b> {entry}</span>
+          {sourceAction?.(source => {
+            const view = editor.current!;
+            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
+          }, attached)}
           <label><input type="checkbox" defaultChecked onChange={event => {
             automatic.current = event.target.checked;
             if (automatic.current) run();

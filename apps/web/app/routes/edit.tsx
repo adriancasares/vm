@@ -1,3 +1,4 @@
+import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { data, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
@@ -91,6 +92,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         void save();
@@ -123,6 +125,8 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
           title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
           onClick={() => setPanel({ capture })}>Publish</button>
       </>}
+      sourceAction={(replace, attached) =>
+        <ChatPrompt id={id} entry={entry} source={text} attached={attached} replace={replace} />}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
       previewLink={<a href={viewerPath(id, lite)} target="_blank" rel="noopener">
         {publishedHash ? "View published" : "View saved"} ↗

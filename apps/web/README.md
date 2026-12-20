@@ -93,6 +93,24 @@ Open your account menu to access **Markets**, manage agent access or sign out.
 
 ## Agent access
 
+**Already chatting?** Open the single-file editor and choose **Ask chat**
+beside the filename. For a new model choose **New artifact → Blank file**
+first. Describe the change or leave it blank to use the conversation so
+far. Review the prompt for secrets, copy it and paste it into your existing
+conversation. It includes the current source and unsaved edits. It leaves
+out selected datasets, cookies and account tokens. Anything embedded in
+the source is included.
+
+Keep the dialog open. A chat with HTTP or browser tools can send one
+suggestion directly via the [reply endpoint](#one-time-chat-replies) or
+`/reply`. Hosted chats need a reachable host. If tools are unavailable or
+the host is local, paste the returned TSX block into the dialog. Review
+the file, then choose **Apply to editor** to replace the code in one
+undoable edit. Auto-run previews it in the sandbox. Save and publish
+separately. Disconnect private input before using this feature.
+
+### Persistent connections
+
 Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
 or **Read and edit draft** for one of your models, or **Create one private
 model and edit it**. Copy the token once. It lasts seven days and can be

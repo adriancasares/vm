@@ -66,3 +66,64 @@ test("an open editor keeps unsaved text when an agent advances the draft", async
   const remote = await page.request.get("/api/v1/model", { headers });
   expect((await remote.json()).files).toEqual(files("Agent"));
 });
+
+test("one pasted prompt lets a signed-out chat propose an edit for review", async ({ page, browser, baseURL }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.request.post("/api/dev/sign-in", { data: { userId: "prompt_" + Date.now() } });
+  const initial = "export default () => <h1>Start</h1>";
+  const created = await page.request.post("/api/v1/artifacts", { data: { files: { "model.tsx": initial } } });
+  const { id, draftHash } = await created.json();
+  await page.goto("/edit/" + id);
+  const editor = page.locator(".cm-content");
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  await page.keyboard.insertText(initial.replace("Start", "Unsaved"));
+  await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByLabel("What should change?").fill("Make this a forecast");
+  await page.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(prompt).toContain("Make this a forecast");
+  expect(prompt).toContain("Unsaved");
+  expect(prompt).not.toContain("mdl_agent_");
+  const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
+  const suggestion = initial.replace("Start", "Forecast");
+  const chat = await browser.newPage();
+  try {
+    await chat.goto(baseURL + "/reply");
+    await chat.getByLabel("Reply code").fill(code);
+    await chat.getByLabel("Proposed file").fill(suggestion);
+    await chat.getByRole("button", { name: "Send suggestion" }).click();
+    await expect(chat.getByText(/Suggestion sent/)).toBeVisible();
+  } finally { await chat.close(); }
+  await page.bringToFront();
+  await expect(page.getByLabel("Proposed file")).toHaveValue(suggestion);
+  await expect(editor).toContainText("Unsaved");
+  await page.getByRole("button", { name: "Apply to editor" }).click();
+  await expect(editor).toContainText("Forecast");
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  expect((await (await page.request.get("/api/v1/artifacts/" + id)).json()).artifact.draftHash).toBe(draftHash);
+  await editor.press("ControlOrMeta+z");
+  await expect(editor).toContainText("Unsaved");
+});
+
+test("blank files can start from a text-only chat without a connection", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "offline_" + Date.now() } });
+  const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
+  await page.route("**/api/v1/chat", route => route.abort());
+  await page.goto("/edit/" + id);
+  await page.getByRole("button", { name: "Ask chat" }).click();
+  await expect(page.getByText(/Direct replies unavailable/)).toBeVisible();
+  await page.getByText("Review prompt").click();
+  const prompt = await page.getByLabel("Chat prompt").inputValue();
+  expect(prompt).toContain("Create my Models file");
+  expect(prompt).not.toContain("X-Reply-Code");
+  const source = "export default () => <h1>New forecast</h1>";
+  await page.getByLabel(/paste the chat/).fill("```tsx\n" + source + "\n```");
+  await page.getByRole("button", { name: "Apply to editor" }).click();
+  await expect(page.locator(".cm-content")).toHaveText(source);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".cm-content")).toHaveText(source);
+});
