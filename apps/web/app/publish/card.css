@@ -48,6 +48,55 @@
 }
 .library .card-star:hover { color: var(--accent); background: var(--chrome); }
 .card-star[aria-pressed=true] svg { fill: #f8c846; stroke: #9a6500; }
+@media (prefers-reduced-motion: no-preference) {
+  .card-star[data-motion=add] svg { animation: star-pop .42s ease-out; }
+  .card-star[data-motion=remove] svg { animation: star-release .24s ease-out; }
+  .card-star[data-motion=add]::before,
+  .card-star[data-motion=add]::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+    opacity: 0;
+  }
+  .card-star[data-motion=add]::before {
+    inset: 0;
+    border: 1px solid #efaf16;
+    background: #ffce4426;
+    animation: star-halo .3s ease-out;
+  }
+  .card-star[data-motion=add]::after {
+    inset: -.2rem;
+    background:
+      radial-gradient(circle at 50% 6%, #e99c09 1.5px, transparent 2px),
+      radial-gradient(circle at 82% 20%, #ffbf22 1px, transparent 2px),
+      radial-gradient(circle at 94% 52%, #ee9200 1.5px, transparent 2px),
+      radial-gradient(circle at 78% 83%, #ffbe19 1px, transparent 2px),
+      radial-gradient(circle at 48% 94%, #e99c09 1.5px, transparent 2px),
+      radial-gradient(circle at 16% 78%, #fbb923 1px, transparent 2px),
+      radial-gradient(circle at 6% 44%, #ee9200 1.5px, transparent 2px),
+      radial-gradient(circle at 22% 16%, #ffbe19 1px, transparent 2px);
+    animation: star-sparks .32s .05s ease-out;
+  }
+}
+@keyframes star-pop {
+  14% { transform: scale(.86) rotate(-7deg); }
+  40% { transform: scale(1.28) rotate(5deg); }
+  72% { transform: scale(.97); }
+}
+@keyframes star-release {
+  40% { transform: scale(.82) rotate(5deg); }
+  75% { transform: scale(1.03); }
+}
+@keyframes star-halo {
+  0% { opacity: .55; transform: scale(.3); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+@keyframes star-sparks {
+  0% { opacity: 0; transform: scale(.38) rotate(-7deg); }
+  30% { opacity: .65; }
+  100% { opacity: 0; transform: scale(1) rotate(4deg); }
+}
 .star-error {
   position: absolute;
   inset: auto .3rem .3rem;

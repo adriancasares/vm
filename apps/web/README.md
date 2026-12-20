@@ -70,9 +70,12 @@ The public index joins the published revision of each public artifact. It
 excludes unlisted, private and never-published models. Saving a draft does
 not change the public order. **All artifacts** shows 20 items per page
 (`?page=2`). **Your artifacts** shows four items above the public gallery.
-Both galleries put your stars first before pagination. Within each group,
-your own cards sort by last update and public cards by publication date. Page through older work independently
-with `?mine=2`. Your own public releases can appear in both sections.
+Starring or unstarring updates both copies of a card immediately. Cards
+stay in place until you refresh or navigate, including when removing a
+star in the **Starred** view. On the next load, both galleries put your
+stars first before pagination. Within each group, your own cards sort by
+last update and public cards by publication date. Page through older work
+independently with `?mine=2`. Your own public releases can appear in both sections.
 
 Cards reserve two lines for the description, including in the publication
 preview. Longer descriptions stay saved in full. Click a card to view it.

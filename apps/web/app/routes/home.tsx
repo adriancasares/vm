@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Link, redirect, useFetcher, useRevalidator } from "react-router";
+import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useFetcher, useLocation, useRevalidator } from "react-router";
 import { LibraryHeader } from "../LibraryHeader";
 import { stateMapStarter, tableStarter } from "../lib/table-starter";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
@@ -32,6 +32,13 @@ function paging(value: string | null, size: number) {
 
 export function meta() {
   return [{ title: "Artifacts · Models" }];
+}
+
+// Save the toggle immediately, but keep the current page's membership and order
+// until the next navigation. Other actions still reload the gallery as usual.
+export function shouldRevalidate({ actionResult, currentUrl, nextUrl, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  if (typeof actionResult?.starred === "boolean" && currentUrl.href === nextUrl.href) return false;
+  return defaultShouldRevalidate;
 }
 
 export async function loader({ request, context, url }: Route.LoaderArgs) {
@@ -105,12 +112,12 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
     case "star":
     case "unstar": {
+      const starred = form.get("intent") === "star";
       const caller = await getCaller(request, s);
-      if (!caller) return data({ starError: "Sign in again to save stars." }, { status: 401 });
-      const id = String(form.get("id"));
-      const ok = await s.store.setStarred(caller.user.id, id, form.get("intent") === "star");
-      if (!ok) return data({ starError: "This artifact is no longer available." }, { status: 404 });
-      return { saved: true };
+      if (!caller) return data({ starred: !starred, starError: "Sign in again to save stars." }, { status: 401 });
+      const ok = await s.store.setStarred(caller.user.id, String(form.get("id")), starred);
+      if (!ok) return data({ starred: !starred, starError: "This artifact is no longer available." }, { status: 404 });
+      return { starred };
     }
     case "table": {
       const caller = await getCaller(request, s);
@@ -220,14 +227,19 @@ function StarIcon() {
 }
 
 function StarButton({ id, title, saved }: { id: string; title: string; saved: boolean }) {
-  // Both copies of a card share the pending toggle.
-  const star = useFetcher<typeof action>({ key: "star-" + id });
+  // Share the saved state across copies, but animate only the button that was pressed.
+  const location = useLocation();
+  const star = useFetcher<typeof action>({ key: `star-${location.key}-${id}` });
+  const [motion, setMotion] = useState<"add" | "remove">();
   const pending = star.state !== "idle";
-  const selected = pending ? star.formData?.get("intent") === "star" : saved;
+  const confirmed = star.data && "starred" in star.data ? star.data.starred : saved;
+  const selected = star.formData ? star.formData.get("intent") === "star" : confirmed;
   return <star.Form method="post" preventScrollReset>
     <input type="hidden" name="id" value={id} />
     <button type="submit" name="intent" value={selected ? "unstar" : "star"} className="card-star"
       aria-label={`Star ${title}`} aria-pressed={selected} disabled={pending}
+      data-motion={motion} onClick={() => setMotion(selected ? "remove" : "add")}
+      onAnimationEnd={event => { if (event.target !== event.currentTarget) setMotion(undefined); }}
       title={selected ? "Remove from starred" : "Add to starred"}>
       <StarIcon />
     </button>
