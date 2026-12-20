@@ -70,6 +70,12 @@ Use **Settings** on a published card to update the name, description,
 visibility, thumbnail or state avatar. When a newer draft exists, choose
 **Publish saved draft** to release it. The default keeps the published code.
 
+Under **State avatar**, pick a state or DC and a color. Choose a face and
+optionally override its mouth. Hats, arms, props and shoes are optional.
+Picking shoes adds legs. A prop adds arms if needed, and removing the arms
+puts the prop down. **Shuffle** keeps the state. Existing icons without
+these fields retain a plain silhouette with the redesigned face.
+
 In the local editor, adjust the live model first, then choose **Capture
 thumbnail** in the dialog. The sandbox sends an image of the preview over
 the existing port. Review the result, especially with animated content or
