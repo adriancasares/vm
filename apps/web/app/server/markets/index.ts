@@ -45,13 +45,17 @@ function best(levels: unknown, choose: (a: number, b: number) => number) {
   return result;
 }
 
+// Workers supports manual redirects. Reject 3xx responses without ever
+// following a provider's Location header to a different destination.
+const readOptions = { method: "GET", redirect: "manual", credentials: "omit", cache: "no-store" } as const;
+
 /** One read, using a caller-supplied transport. The caller must authorize provider use first. */
 export async function fetchQuote(provider: Provider, id: string, fetcher: typeof fetch): Promise<Quote> {
   if (!validMarketId(provider, id)) throw Error("Invalid market identifier");
   const url = provider === "kalshi"
     ? "https://external-api.kalshi.com/trade-api/v2/markets/" + id
     : "https://clob.polymarket.com/book?token_id=" + id;
-  const response = await fetcher(url, { method: "GET", redirect: "error", credentials: "omit", cache: "no-store" });
+  const response = await fetcher(url, readOptions);
   if (!response.ok || response.redirected) throw Error("Market request failed");
   const body = record(await response.json());
   let bid: number | null;
@@ -72,15 +76,17 @@ export async function fetchQuote(provider: Provider, id: string, fetcher: typeof
   return { provider, id, bid, ask };
 }
 
-/** Resolve only the event slug. Never forward pasted URLs, credentials or tracking params. */
+/** Resolve an event or one contract within it. Never forward pasted URLs, credentials or tracking params. */
 export async function eventOutcomes(link: string, fetcher: typeof fetch) {
   const url = new URL(link);
-  const slug = /^\/event\/([a-z0-9][a-z0-9-]{0,255})(?:\/|$)/.exec(url.pathname)?.[1];
+  const path = /^\/event\/([a-z0-9][a-z0-9-]{0,255})(?:\/([a-z0-9][a-z0-9-]{0,255}))?\/?$/.exec(url.pathname);
+  const slug = path?.[1];
+  const contract = path?.[2];
   if (!slug || url.origin !== "https://polymarket.com" || url.username || url.password) {
     throw Error("Invalid event link");
   }
   const response = await fetcher("https://gamma-api.polymarket.com/events/slug/" + slug, {
-    credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+    ...readOptions, signal: AbortSignal.timeout(8000),
   });
   if (!response.ok || response.redirected) throw Error("Event unavailable");
   const event = record(await response.json());
@@ -88,6 +94,7 @@ export async function eventOutcomes(link: string, fetcher: typeof fetch) {
   const choices: { label: string; tokenId: string }[] = [];
   for (const item of event.markets) {
     const market = record(item);
+    if (contract && market.slug !== contract) continue;
     if (!market.active || market.closed || market.enableOrderBook === false ||
         typeof market.question !== "string" || !market.clobTokenIds || !market.outcomes) continue;
     const labels: unknown = typeof market.outcomes === "string" ? JSON.parse(market.outcomes) : market.outcomes;

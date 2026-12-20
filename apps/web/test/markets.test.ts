@@ -21,14 +21,14 @@ it("requests only the Kalshi market and reads dollar prices for YES", async () =
   const transport = fake({ market });
   expect(await fetchQuote("kalshi", ticker, transport)).toEqual({ provider: "kalshi", id: ticker, bid: 0.5425, ask: 0.55 });
   expect(transport).toHaveBeenCalledExactlyOnceWith("https://external-api.kalshi.com/trade-api/v2/markets/" + ticker,
-    { method: "GET", redirect: "error", credentials: "omit", cache: "no-store" });
+    { method: "GET", redirect: "manual", credentials: "omit", cache: "no-store" });
 });
 
 it("preserves an exact Polymarket token ID and takes the best price on each side", async () => {
   const transport = fake(book);
   expect(await fetchQuote("polymarket", token, transport)).toEqual({ provider: "polymarket", id: token, bid: 0.49, ask: 0.53 });
   expect(transport).toHaveBeenCalledExactlyOnceWith("https://clob.polymarket.com/book?token_id=" + token,
-    { method: "GET", redirect: "error", credentials: "omit", cache: "no-store" });
+    { method: "GET", redirect: "manual", credentials: "omit", cache: "no-store" });
 });
 
 it("distinguishes zero prices from absent sides and never substitutes a last trade", async () => {
@@ -73,8 +73,9 @@ it("rejects HTTP failures and non-JSON responses", async () => {
 });
 
 it("resolves active outcome names to exact IDs through a fixed event endpoint", async () => {
-  const market = { question: "Example?", active: true, outcomes: '["Yes","No"]', clobTokenIds: JSON.stringify([token, "22"]) };
+  const market = { slug: "contract", question: "Example?", active: true, outcomes: '["Yes","No"]', clobTokenIds: JSON.stringify([token, "22"]) };
   const transport = fake({ slug: "example", markets: [
+    { ...market, slug: "other", clobTokenIds: '["34","35"]' },
     market, { ...market, closed: true }, { ...market, clobTokenIds: '["33"]' },
   ] });
   for (const bad of ["https://evil.example/event/example", "https://polymarket.com/event/a%2Fb", "https://polymarket.com/profile/u"]) {
@@ -84,6 +85,18 @@ it("resolves active outcome names to exact IDs through a fixed event endpoint", 
   expect(await eventOutcomes("https://polymarket.com/event/example/contract?tracking=1", transport)).toEqual([
     { label: "Example? · Yes", tokenId: token }, { label: "Example? · No", tokenId: "22" },
   ]);
+  expect(await eventOutcomes("https://polymarket.com/event/example/", transport)).toHaveLength(4);
+  expect(await eventOutcomes("https://polymarket.com/event/example/missing", transport)).toEqual([]);
   expect(transport).toHaveBeenCalledWith("https://gamma-api.polymarket.com/events/slug/example",
-    expect.objectContaining({ credentials: "omit", redirect: "error" }));
+    expect.objectContaining({ credentials: "omit", redirect: "manual" }));
+});
+
+it("rejects provider redirects in Worker-compatible manual mode", async () => {
+  const transport = vi.fn<typeof fetch>(async (_url, init) => {
+    if (init?.redirect !== "manual") throw Error("Expected a manual redirect");
+    return Response.redirect("https://example.com/elsewhere", 302);
+  });
+  await expect(eventOutcomes("https://polymarket.com/event/example", transport)).rejects.toThrow("Event unavailable");
+  await expect(fetchQuote("polymarket", token, transport)).rejects.toThrow("Market request failed");
+  expect(transport).toHaveBeenCalledTimes(2);
 });

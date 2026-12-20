@@ -38,4 +38,6 @@ their signed-in viewers. Publishing a model grants no access to a feed.
 When model reads are enabled, authors can also paste a Polymarket event
 link. The host extracts the slug for [Get event by slug](https://docs.polymarket.com/api-reference/events/get-event-by-slug)
 and pairs active market outcomes with their corresponding token IDs.
+An event link lists all active markets. A link ending in a specific
+market slug shows only that contract’s outcomes.
 The saved binding contains the chosen token ID and local input name.

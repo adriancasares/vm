@@ -137,6 +137,10 @@ function Watch({ selection, auto }: { selection: Selection; auto: boolean }) {
 export default function Markets({ loaderData: { enabled, account, editor, live, dataset } }: Route.ComponentProps) {
   const create = useFetcher<typeof action>();
   const lookup = useFetcher<typeof action>();
+  // A paste into the server-rendered input can be lost before React attaches
+  // the handler that keeps the link, outcome and token in sync.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [link, setLink] = useState("");
   const [token, setToken] = useState("");
   const choices = lookup.data && "link" in lookup.data && lookup.data.link === link.trim()
@@ -156,10 +160,10 @@ export default function Markets({ loaderData: { enabled, account, editor, live, 
       <p className="market-access">{live ? "Signed-in readers get price updates every minute."
         : "Live model prices are disabled on this host. You can still build with a manual weight."}</p>
       {live && <lookup.Form method="post" className="create">
-        <label>Polymarket event link<input name="link" type="url" required value={link}
+        <label>Polymarket event link<input name="link" type="url" required disabled={!ready} value={link}
           placeholder="https://polymarket.com/event/…" onChange={e => { setLink(e.target.value); setToken(""); }} /></label>
         <div className="row">
-          <button name="intent" value="lookup" disabled={lookup.state !== "idle"}>Find outcomes</button>
+          <button name="intent" value="lookup" disabled={!ready || lookup.state !== "idle"}>Find outcomes</button>
           {lookup.data?.error && <span role="alert">{lookup.data.error}</span>}
         </div>
         {!!choices.length && <label className="outcome-list">Market outcome
@@ -171,11 +175,11 @@ export default function Markets({ loaderData: { enabled, account, editor, live, 
       </lookup.Form>}
       <create.Form method="post" className="create">
         {dataset && <input type="hidden" name="dataset" value={dataset.id} />}
-        <label>Outcome token ID<input name="tokenId" inputMode="numeric" required maxLength={78}
+        <label>Outcome token ID<input name="tokenId" inputMode="numeric" disabled={!ready} required maxLength={78}
           value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the outcome’s token ID" autoComplete="off" /></label>
         <label>Input name<input name="name" defaultValue="weight" maxLength={40} required /></label>
         <div className="row">
-          <button className="primary" disabled={create.state !== "idle"}>Create private model</button>
+          <button className="primary" disabled={!ready || create.state !== "idle"}>Create private model</button>
           {create.data?.error && <span role="alert">{create.data.error}</span>}
         </div>
       </create.Form>
