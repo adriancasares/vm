@@ -669,3 +669,70 @@ test("enforce actual file and account byte limits and reclaim deleted space", as
     for (const id of saved) await page.request.delete(api + "/" + id);
   }
 });
+
+test("state map joins personal and public files by ID and updates without another file read", async ({ page }) => {
+  await signIn(page, "state_map_" + Date.now());
+  page.on("dialog", d => void d.accept());
+  const files: string[] = [];
+  const add = async (name: string, data: string) => {
+    const response = await page.request.post("/api/v1/datasets?name=" + name, { data });
+    expect(response.status()).toBe(201);
+    const { id } = await response.json();
+    files.push(id);
+    return id;
+  };
+  const openMap = async (name: string) => {
+    await page.goto("/datasets");
+    const card = page.getByRole("article").filter({ hasText: name });
+    await card.getByRole("button", { name: "Map by state" }).click();
+    await page.waitForURL("**/edit/*");
+    await page.goto(page.url().replace("/edit/", "/m/") + "?lite");
+  };
+  const frame = page.frameLocator("iframe:visible");
+  const state = (id: string) => frame.locator('path[data-id="' + id + '"]');
+  const colors = async () => {
+    await expect(state("20")).toBeVisible();
+    return frame.locator("path[data-level=state]").evaluateAll(nodes => nodes.map(n => n.getAttribute("fill")));
+  };
+  const reads: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/v1/inputs/")) reads.push(request.url());
+  });
+
+  try {
+    const personal = await add("personal.csv", "state,value,other\n20,0,1\nAL,4,0\nTX,,\nZZ,9,\nCA,3,\n06,2,");
+    await openMap("personal.csv");
+    await expect(frame.getByText(/choose a dataset/)).toBeVisible();
+    await page.getByLabel("My input").selectOption(personal);
+    await frame.getByText("2 mapped · 49 missing · 1 unmatched").click();
+    await expect(frame.getByText(/Duplicates skipped/)).toContainText("California");
+    await expect(frame.getByText(/Unmatched IDs/)).toContainText("ZZ");
+    const initial = await colors();
+    await state("20").hover();
+    await expect(frame.getByRole("tooltip")).toHaveText("Kansas · 0");
+    const high = (await state("01").getAttribute("fill"))!;
+    const low = (await state("20").getAttribute("fill"))!;
+    const missing = await state("48").getAttribute("fill");
+    expect(new Set([high, low, missing]).size).toBe(3);
+    await expect(state("06")).toHaveAttribute("fill", missing!);
+    await page.getByRole("slider").press("End");
+    await expect(state("20")).toHaveAttribute("fill", high);
+    await page.getByRole("slider").press("Home");
+    await frame.getByRole("combobox", { name: "Value", exact: true }).selectOption("other");
+    await expect(state("01")).toHaveAttribute("fill", low);
+    expect(reads).toHaveLength(1);
+
+    const shared = await add("shared.json", JSON.stringify([
+      { code: "tx", label: "Texas", sales: null }, { code: 1, label: "Alabama", sales: 4 },
+      { code: "ks", label: "Kansas", sales: 0 },
+    ]));
+    expect((await page.request.patch("/api/v1/datasets/" + shared, { data: { status: "public" } })).ok()).toBe(true);
+    await openMap("shared.json");
+    await expect(page.getByLabel("My input")).toHaveCount(0);
+    expect(await colors()).toEqual(initial);
+    await frame.getByRole("combobox", { name: "State ID", exact: true }).selectOption("label");
+    await expect(frame.getByText(/No states matched/)).toBeVisible();
+  } finally {
+    for (const id of files) await page.request.delete("/api/v1/datasets/" + id);
+  }
+});

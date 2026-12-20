@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { data, Link, redirect, useFetcher, useRevalidator } from "react-router";
 import { LibraryHeader } from "../LibraryHeader";
-import { tableStarter } from "../lib/table-starter";
+import { stateMapStarter, tableStarter } from "../lib/table-starter";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { ArtifactCard } from "../publish/ArtifactCard";
 import { descriptionLimit } from "../publish/options";
@@ -117,9 +117,11 @@ export async function action({ request, context }: Route.ActionArgs) {
       const item = await s.store.datasets.get(String(form.get("id")), caller.user.id);
       if (!item) throw data("Dataset unavailable", { status: 404 });
       const shared = item.file.status === "public";
+      const map = form.get("starter") === "state-map";
+      const starter = map ? stateMapStarter : tableStarter;
       const artifact = await createArtifactFor(s, caller.user.id, {
-        title: shared ? item.file.name : "Personal table",
-        files: { "model.tsx": tableStarter(shared ? item.file.id : undefined) },
+        title: shared ? item.file.name : map ? "Personal state map" : "Personal table",
+        files: { "model.tsx": starter(shared ? item.file.id : undefined) },
       });
       return redirect(editorPath(artifact.id));
     }
@@ -130,6 +132,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       const source = starter === "swing" ? swing
         : starter === "atlas" ? atlas
         : starter === "table" ? tableStarter()
+        : starter === "state-map" ? stateMapStarter()
         : starter === "hello" ? STARTER
         : starter === "blank" ? ""
         : String(form.get("source") ?? "");
@@ -186,6 +189,7 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
               <option value="swing">State swing</option>
               <option value="atlas">Boundary atlas</option>
               <option value="table">Personal table</option>
+              <option value="state-map">State map from a table</option>
               <option value="blank">Blank file</option>
               <option value="custom">Paste code</option>
             </select>

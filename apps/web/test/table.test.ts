@@ -1,5 +1,7 @@
+import { compile } from "@models/compile";
 import { expect, it } from "vitest";
 import { parseTable } from "../app/lib/table";
+import { stateMapStarter, tableStarter } from "../app/lib/table-starter";
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer;
 it("preserves identifiers, embedded newlines and literal cell contents", () => {
@@ -17,5 +19,20 @@ it("rejects malformed and inconsistent tables even beyond the preview rows", () 
   }
   for (const text of ['{"pipeline":"x"}', '[]', '[{"a":{}}]', '[{"a":1},{"b":2}]', 'not JSON']) {
     expect(() => parseTable("x.json", bytes(text), 0)).toThrow();
+  }
+});
+
+it("enables a personal file picker only for starters without a public file", async () => {
+  const entry = "model.tsx";
+  for (const starter of [tableStarter, stateMapStarter]) {
+    for (const id of [undefined, "a1234567890b"]) {
+      const result = await compile({ [entry]: starter(id) }, { entry });
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.usedExports.filter(path => path.startsWith("@models/data/"))).toEqual([
+          id ? "@models/data/publicTable" : "@models/data/selectedTable",
+        ]);
+      }
+    }
   }
 });

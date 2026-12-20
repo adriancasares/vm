@@ -124,10 +124,11 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
             ? 'await publicTable("' + file.id + '")' : "await selectedTable()"}</code></p>}
           <div className="row">
             <a href={"/api/v1/datasets/" + file.id} download>Download</a>
-            {loaderData.editor && <Form method="post" action="/?index">
+            {loaderData.editor && <Form className="row" method="post" action="/?index">
               <input type="hidden" name="intent" value="table" />
               <input type="hidden" name="id" value={file.id} />
               <button type="submit">Use in new model</button>
+              {file.columns >= 2 && <button type="submit" name="starter" value="state-map">Map by state</button>}
             </Form>}
             {mine && <>
               <button disabled={busy} onClick={() => toggle(file)}>{file.status === "private" ? "Publish" : "Make private"}</button>
