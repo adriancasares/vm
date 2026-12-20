@@ -103,6 +103,36 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     return { headers: { authorization: "Bearer " + key }, id, key };
   };
 
+  it("limits chat access to the selected duration across both exchange steps", async () => {
+    const model = await s.store.createArtifact({ ownerId: devUserId, title: "Chat", runtime: "v0", entry: "model.tsx" });
+    const open = (minutes?: unknown) => chatApi(req("POST", "/api/v1/chat", {
+      headers: { cookie }, body: { artifactId: model.id, source: "", minutes },
+    }), s);
+    for (const invalid of [0, -1, 1.5, 61, "5", null, [15]]) {
+      expect((await open(invalid)).status).toBe(400);
+    }
+    for (const minutes of [undefined, 5, 15, 30, 60]) {
+      const before = Date.now();
+      const res = await open(minutes);
+      expect(res.status).toBe(201);
+      const { code, expires } = await res.json() as { code: string; expires: number };
+      const ttl = (minutes ?? 15) * 60_000;
+      expect(expires - before).toBeGreaterThanOrEqual(ttl);
+      expect(expires - Date.now()).toBeLessThanOrEqual(ttl);
+      const clock = vi.spyOn(Date, "now").mockReturnValue(expires - 1);
+      try {
+        const redeemed = await chatApi(req("POST", "/api/v1/chat", { headers: { "X-Reply-Code": code } }), s);
+        const exchange = await redeemed.json() as { replyToken: string; expires: number };
+        expect(exchange.expires).toBe(expires);
+        clock.mockReturnValue(expires);
+        const late = await chatApi(req("PUT", "/api/v1/chat", {
+          headers: { "X-Reply-Token": exchange.replyToken }, body: "late",
+        }), s);
+        expect(late.status).toBe(404);
+      } finally { clock.mockRestore(); }
+    }
+  });
+
   it("exchanges one chat code for one snapshot and a single write-only proposal", async () => {
     const input = { ownerId: devUserId, title: "Chat", runtime: "v0", entry: "model.tsx" };
     const mine = await s.store.createArtifact(input);
@@ -138,7 +168,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const stranger = { cookie: cookieHeader(other) };
     expect((await check(id, "GET", stranger)).status).toBe(404);
     await check(id, "DELETE", stranger);
-    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: false });
+    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: false, tools: [] });
     expect((await redeem(id)).status).toBe(404);
     expect((await chatApi(req("PUT", path, { headers: { "X-Reply-Code": code }, body: "old" }), s)).status).toBe(404);
     const attempts = await Promise.all([redeem(code), redeem(code)]);
@@ -147,10 +177,18 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(success.headers.get("cache-control")).toContain("no-store");
     expect(await attempts.find(r => !r.ok)!.text()).not.toContain("unsaved");
     const exchange = await success.json() as { replyToken: string };
-    expect(exchange).toEqual({ entry: input.entry, source: "unsaved", replyToken: expect.any(String) });
+    const tools = [{
+      name: "submit_suggestion", method: "PUT", path, tokenHeader: "X-Reply-Token",
+      title: expect.any(String), description: expect.any(String), maxBytes: 256 * 1024,
+      contentType: "text/plain; charset=utf-8",
+    }];
+    expect(exchange).toEqual({
+      entry: input.entry, source: "unsaved", replyToken: expect.any(String), expires: expect.any(Number),
+      instructions: expect.stringContaining("submit_suggestion"), tools,
+    });
     const token = exchange.replyToken;
     expect(await row()).toMatchObject({ snapshot: null, digest: expect.not.stringMatching(token) });
-    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: true });
+    expect(await (await check(id)).json()).toEqual({ source: null, redeemed: true, tools });
     expect((await check(code)).status).toBe(404);
     expect((await redeem(token)).status).toBe(404);
     expect((await send(code, "old")).status).toBe(404);
@@ -162,7 +200,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect((await row()).digest).toBeNull();
     const read = await check(id);
     expect(read.headers.get("cache-control")).toContain("no-store");
-    expect(await read.json()).toEqual({ source: responses[0].ok ? "first" : "second", redeemed: true });
+    expect(await read.json()).toEqual({ source: responses[0].ok ? "first" : "second", redeemed: true, tools: [] });
     expect(await s.store.listRevisions(mine.id)).toEqual([]);
     expect((await check(id, "DELETE")).status).toBe(204);
     expect((await check(id)).status).toBe(404);
@@ -172,13 +210,6 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(loaded.source).toBe("");
     await check(blank.id, "DELETE");
     expect((await send(loaded.replyToken, "closed")).status).toBe(404);
-    const expired = await start();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(expired.expires - 1);
-    try {
-      const late = await (await redeem(expired.code)).json() as { replyToken: string };
-      clock.mockReturnValue(expired.expires);
-      expect((await send(late.replyToken, "late")).status).toBe(404);
-    } finally { clock.mockRestore(); }
     const unused = await start();
     const after = vi.spyOn(Date, "now").mockReturnValue(unused.expires);
     try { expect((await redeem(unused.code)).status).toBe(404); }

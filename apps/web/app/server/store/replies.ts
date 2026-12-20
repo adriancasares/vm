@@ -9,10 +9,10 @@ export function chatReplies(db: Kysely<Database>) {
   return {
     // Only the owner gets the stable id. The chat credential changes at
     // redemption and disappears on submission, with one expiry for both.
-    async open(ownerId: string, artifactId: string, snapshot: string) {
+    async open(ownerId: string, artifactId: string, snapshot: string, minutes: number) {
       const id = newId(24);
       const code = newId(24);
-      const expires = Date.now() + 15 * 60_000;
+      const expires = Date.now() + minutes * 60_000;
       const slot = { code: id, digest: digest(code), snapshot, expires, owner_id: ownerId, source: null };
       await db.deleteFrom("chat_reply").where("expires", "<=", Date.now()).execute();
       await db.insertInto("chat_reply").values({ ...slot, artifact_id: artifactId })
@@ -22,7 +22,7 @@ export function chatReplies(db: Kysely<Database>) {
     async redeem(code: string) {
       const hash = digest(code);
       const row = await db.selectFrom("chat_reply").innerJoin("artifact", "artifact.id", "chat_reply.artifact_id")
-        .select(["chat_reply.code", "snapshot", "artifact.entry"])
+        .select(["chat_reply.code", "snapshot", "artifact.entry", "expires"])
         .where("digest", "=", hash).where("expires", ">", Date.now()).executeTakeFirst();
       if (!row || row.snapshot === null) return;
       // Only the winner of this conditional update may return the snapshot.
@@ -31,7 +31,7 @@ export function chatReplies(db: Kysely<Database>) {
       const result = await db.updateTable("chat_reply").set({ snapshot: null, digest: digest(replyToken) })
         .where("code", "=", row.code).where("digest", "=", hash)
         .where("expires", ">", Date.now()).executeTakeFirst();
-      if (result.numUpdatedRows === 1n) return { entry: row.entry, source: row.snapshot, replyToken };
+      if (result.numUpdatedRows === 1n) return { entry: row.entry, source: row.snapshot, replyToken, expires: Number(row.expires) };
     },
     async submit(token: string, source: string) {
       const result = await db.updateTable("chat_reply").set({ source, digest: null })

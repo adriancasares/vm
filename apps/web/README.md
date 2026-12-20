@@ -162,19 +162,23 @@ The host no longer issues unscoped keys.
 Apply migrations through `0009_chat_exchange`. All steps use `/api/v1/chat`.
 Keep credentials in headers and out of URLs, logs and assistant messages.
 
-1. The owner’s browser POSTs `{"artifactId":"…","source":"…"}` and receives
-   `{id, code, expires}`. Only the code goes in the instructions. The browser
-   uses its own session and `X-Reply-Id: <id>` to GET `{redeemed, source}`
-   (the suggestion, initially null) or DELETE the request.
+1. The owner’s browser POSTs `{"artifactId":"…","source":"…","minutes":15}`
+   and receives `{id, code, expires}`. Choose 5, 15 (default), 30 or 60 minutes.
+   Only the code goes in the prompt. The browser uses its session and
+   `X-Reply-Id: <id>` to GET `{redeemed, source, tools}` (the suggestion
+   starts as null) or DELETE the request.
 2. The chat POSTs with `X-Reply-Code: <code>` and an empty body. The first
-   successful exchange returns `{entry, source, replyToken}` and clears the
-   stored snapshot. Losing the response requires a fresh code.
+   successful exchange clears the snapshot and returns `{entry, source,
+   replyToken, expires, instructions, tools}`. Losing the response requires
+   a fresh code. Each tool describes its same-origin path, HTTP method,
+   token header, content type and byte limit. Only `submit_suggestion` is
+   available. New tools need server-side authorization before listing them.
 3. The chat PUTs one raw UTF-8 file with `X-Reply-Token: <replyToken>`.
    Both files are limited to 256 KiB each. Neither credential grants access
    to revisions, datasets, saving or publishing.
 
-Only digests of chat credentials are stored. Both credentials expire 15
-minutes after creation of the request. DELETE or opening a new request for
+Only digests of chat credentials are stored. Both credentials share the
+original deadline (`expires` in Unix milliseconds). DELETE or opening a new request for
 the same model invalidates both immediately. Expired rows are inaccessible
 and cleaned up when another request opens.
 
