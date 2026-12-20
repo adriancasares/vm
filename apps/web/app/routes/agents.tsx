@@ -93,6 +93,8 @@ export default function Agents({ loaderData: { account, models, keys, origin, ch
     <LibraryHeader {...account} />
     <div className="agents">
       <h1>Agent access</h1>
+      <p>Already in a conversation? <a href="/">Open a model</a> and choose <strong>Ask chat</strong> in the editor
+        to copy a prompt. No token or connector needed.</p>
       {error && <p role="alert">{error}</p>}
       <div className="agent-grid">
         <section>
