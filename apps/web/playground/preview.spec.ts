@@ -45,3 +45,20 @@ test("atlas synchronizes host and in-frame controls on mobile", async ({ page })
   await expect(preview.locator("canvas")).toBeVisible();
   await expect(preview.getByRole("alert")).toHaveCount(0);
 });
+
+test("editor and sandbox load the local typefaces under their own policies", async ({ page }) => {
+  await page.goto("/");
+  const preview = page.frameLocator("iframe:visible");
+  const code = page.locator(".cm-scroller");
+  const heading = preview.getByRole("heading").first();
+  await expect(code).toHaveCSS("font-family", /IBM Plex Mono/);
+  await expect(heading).toHaveCSS("font-family", /Crimson Text/);
+  for (const element of [code, heading, page.locator(".brand"), preview.locator("body")]) {
+    const loaded = await element.evaluate(async node => {
+      const style = getComputedStyle(node);
+      const faces = await document.fonts.load(`${style.fontSize} ${style.fontFamily}`);
+      return faces.some(face => face.status === "loaded");
+    });
+    expect(loaded).toBe(true);
+  }
+});

@@ -24,7 +24,10 @@ const common = {
 };
 await build({
   ...common, splitting: true,
+  loader: { ".woff": "file", ".woff2": "file" },
+  assetNames: "fonts/[name]-[hash]",
   entryPoints: {
+    fonts: "@models/ui/fonts.css",
     frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: "@models/data",
     react: "shim:react", jsx: "shim:jsx",
   },
@@ -53,16 +56,16 @@ if (!localFrame) {
   await buildStandalone(common);
   await writeFile(outdir + "/index.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Models · Playground</title><link rel="stylesheet" href="/editor.css">
+<title>Models · Playground</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/editor.css">
 <div id="root"></div><script type="module" src="/editor.js"></script></html>`);
 }
 const map = JSON.stringify({ imports });
 const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Model preview</title><style>
-body{margin:0;font:14px system-ui,sans-serif;color:#212b31}
-h1{font:normal clamp(26px,5vw,40px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0 0 12px}
+<title>Model preview</title><link rel="stylesheet" href="/fonts.css"><style>
+body{margin:0;font:14px/1.45 var(--models-font-body);color:#212b31}
+h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-serif);letter-spacing:-.025em;margin:0 0 12px}
 button{font:inherit;cursor:pointer}
 </style><script type="importmap">${map}</script>
 <div id="root" data-parent-origin="${host}"></div><script type="module" src="/frame.js"></script></html>`);
@@ -75,9 +78,9 @@ await writeFile(outdir + "/_headers", `/*
 /
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 /swingometer*
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
 /data/objects/*
   Cache-Control: public, max-age=31536000, immutable
 `);

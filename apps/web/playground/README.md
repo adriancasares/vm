@@ -35,6 +35,14 @@ expensive calculations instead of precomputing every combination.
 The editor keeps React and the existing full renderer. The standalone build
 does not ship the editor, compiler, Arrow reader or county geometry.
 
+## Typography
+
+The editor, sandbox and standalone page each link the same local
+[`@models/ui/fonts.css`](../../../packages/ui/src/fonts.css) bundle.
+The build emits hashed font files under `/fonts/`. Artifacts can use
+the [type roles](../../../packages/ui/README.md#typography-and-color)
+or override the CSS variables on a wrapper without external requests.
+
 ## Build and test
 
 Run at the repo root with Node 22.18+ and pnpm 10.14.0.

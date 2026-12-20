@@ -1,9 +1,9 @@
-:root{font:15px/1.45 system-ui,sans-serif;color:#202d32;--models-accent:#245946}
+:root{font:15px/1.45 var(--models-font-body);color:#202d32;--models-accent:#245946}
 body,h1{margin:0}
 main{max-width:940px;margin:auto;padding:clamp(16px,4vw,40px)}
 header,section,.totals{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:650;color:#49635a}
-h1{font:normal clamp(32px,5vw,50px)/1.1 Georgia,serif;letter-spacing:-.04em;margin-top:6px}
+.eyebrow{font-family:var(--models-font-sans);font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:650;color:#49635a}
+h1{font:normal clamp(32px,5vw,50px)/1.1 var(--models-font-serif);letter-spacing:-.025em;margin-top:6px}
 .hint,footer{color:#536661;font-size:13px}
 .totals{justify-content:flex-start;margin:14px 0 18px;font-variant-numeric:tabular-nums}
 .totals strong:first-child{color:#3562aa}
@@ -11,7 +11,7 @@ h1{font:normal clamp(32px,5vw,50px)/1.1 Georgia,serif;letter-spacing:-.04em;marg
 .map{position:relative;height:clamp(200px,min(56vw,55vh),590px);margin:0 0 20px}
 section{gap:24px;flex-wrap:wrap;border-top:1px solid #dce3df;margin:20px 0 12px;padding:16px 0 0}
 section>div{flex:1 1 230px}
-button{border:1px solid #c8d3cf;background:white;border-radius:7px;color:#245946;padding:7px 14px;font:inherit;cursor:pointer}
+button{border:1px solid #c8d3cf;background:white;border-radius:7px;color:#245946;padding:7px 14px;font:14px var(--models-font-sans);cursor:pointer}
 button:hover{background:#f2f6f4}
 button.normal{background:#245946;border-color:#245946;color:white}
 button.normal:hover{background:#173e30}

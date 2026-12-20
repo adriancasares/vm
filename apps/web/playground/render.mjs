@@ -34,7 +34,7 @@ export async function render(outdir) {
   const css = await readFile("app/standalone/viewer.css", "utf8");
   await writeFile(outdir + "/swingometer.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>State swing · Models</title><style>${css}</style>
+<title>State swing · Models</title><link rel="stylesheet" href="/fonts.css"><style>${css}</style>
 <div id="root">${html}</div>
 <script type="application/json" id="inputs">${JSON.stringify(inputs).replaceAll("<", "\\u003c")}</script>
 <script type="module" src="/viewer/main.js"></script></html>`);
