@@ -11,6 +11,8 @@ loads deck.gl for animated zoom and continuous updates.
 
 **Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
+See the [proposed release scope and roadmap](docs/roadmap.md) for what to build first across all three tracks.
+
 | Track | Working today | Next milestone |
 | --- | --- | --- |
 | [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, storage and API. | Connect saves and publish compiled revisions to the sandbox Worker. |
