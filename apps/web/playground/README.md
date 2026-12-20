@@ -112,5 +112,5 @@ tables. Historical releases in its parent remain local.
   frame directly. Preview remounts lose local React state and SDK caches.
 - This checkpoint is for testing your own code. Infinite loops can stall
   a browser tab. There is no server-side saving, publishing, URL parameter
-  sync or support for multi-file drafts in the playground. The separate
-  authenticated web app still stores raw sources.
+  sync or support for multi-file drafts in the playground. The [authenticated web app](../README.md) has a
+  separate [sandbox deployment](../../../workers/usercontent/README.md).

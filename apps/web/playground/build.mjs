@@ -6,8 +6,16 @@ import * as React from "react";
 
 // Keep the local host allowlist and generated files out of deployable assets.
 const localFrame = process.argv.includes("--local-frame");
-const host = localFrame ? "http://localhost:2700" : "";
-const outdir = localFrame ? "playground/local/dist" : "playground/dist";
+const usercontent = process.argv.includes("--usercontent");
+if (localFrame && usercontent) throw Error("Choose one sandbox target.");
+const host = usercontent ? process.env.MODELS_HOST_ORIGIN : localFrame ? "http://localhost:2700" : "";
+// Used verbatim in an HTML attribute and CSP. Require a single canonical
+// origin, without credentials, wildcards, paths or policy delimiters.
+if (usercontent && (!host || !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(host) ||
+    !URL.canParse(host) || new URL(host).origin !== host)) {
+  throw Error("Set MODELS_HOST_ORIGIN to an HTTPS origin such as https://models.example");
+}
+const outdir = usercontent ? "../../workers/usercontent/dist" : localFrame ? "playground/local/dist" : "playground/dist";
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
 await cp("../../pipeline/dist/demo", outdir + "/data", { recursive: true });
@@ -28,7 +36,7 @@ await build({
   assetNames: "fonts/[name]-[hash]",
   entryPoints: {
     fonts: "@models/ui/fonts.css",
-    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: localFrame ? "app/editor/file-data.ts" : "@models/data",
+    frame: "app/editor/frame.tsx", map: "@models/map", ui: "@models/ui", data: host ? "app/editor/file-data.ts" : "@models/data",
     react: "shim:react", jsx: "shim:jsx",
   },
   plugins: [{
@@ -44,7 +52,7 @@ await build({
     },
   }],
 });
-if (!localFrame) {
+if (!host) {
   await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins: [{
     name: "example-source",
     setup(b) {
@@ -71,18 +79,21 @@ button{font-size:inherit;cursor:pointer}
 code,pre{font-family:var(--models-font-mono)}
 </style><script type="importmap">${map}</script>
 <div id="root" data-parent-origin="${host}"></div><script type="module" src="/frame.js"></script></html>`);
-// Only public, synthetic assets. No application API, cookies or bindings.
-await writeFile(outdir + "/_headers", `/*
-  Access-Control-Allow-Origin: *
-  Referrer-Policy: no-referrer
-  X-Content-Type-Options: nosniff
-  X-Robots-Tag: noindex
+// On the dedicated Worker, enforce the frame policy on every asset path.
+const framePolicy = `sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; worker-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${host ? ' ' + host + '/api/v1/inputs/' : ''}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}`;
+const pagePolicies = usercontent ? `
+  Content-Security-Policy: ${framePolicy}` : `
 /
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 /swingometer*
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${host ? ' ' + host + '/api/v1/inputs/' : ''}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
+  Content-Security-Policy: ${framePolicy}`;
+await writeFile(outdir + "/_headers", `/*
+  Access-Control-Allow-Origin: *
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex${pagePolicies}
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 /data/objects/*

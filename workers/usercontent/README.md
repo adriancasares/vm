@@ -1,37 +1,59 @@
-# workers/usercontent
+# Model sandbox Worker
 
-**Design only.** This directory has no Worker implementation yet.
+Serve the editor and viewer sandbox from a dedicated HTTPS site. The only
+binding is the static assets directory. The [host](../../apps/web/README.md)
+checks access, chooses a revision and transfers compiled JavaScript over a
+private MessagePort. This Worker never receives artifact files, credentials,
+database bindings or auth cookies.
 
-Worker for the sandbox domain (`models-usercontent.com`). Serves the shell HTML
-and artifact files. A separate registrable domain from the main site; one
-shared origin for all artifacts (not a subdomain each).
+## Build and test
 
-## Routes
+1. Choose separate origins for the host and sandbox. Reserve the sandbox site
+   for this Worker. Keep host cookies scoped to the host. For self-hosting,
+   change `account_id` in [wrangler.jsonc](wrangler.jsonc) and set the web
+   Worker's production `USERCONTENT_ORIGIN` to this Worker's HTTPS origin.
+2. At the repository root, build with the web Worker's production
+   `BETTER_AUTH_URL` as `MODELS_HOST_ORIGIN`. Use a canonical HTTPS origin
+   without a trailing slash. Rebuild after changing the host or the SDK.
 
-| Route | What | Cache |
-|---|---|---|
-| `/a/:id/` | Shell for the latest **published** revision: resolve the published pointer (read-only D1) + runtime range, inline import map | `s-maxage=60, stale-while-revalidate`; purged on publish |
-| `/a/:id/@:hash/` | Shell pinned to a code revision (runtime still floats in range; `?runtime=x.y.z` freezes it) | immutable |
-| `/a/:id/~draft` | Editor preview shell; runtime gets live revisions from `apps/web` | `no-store` |
-| `/a/:id/@:hash/*` | Compiled files from R2 | `max-age=31536000, immutable` |
+```sh
+pnpm install --frozen-lockfile
+MODELS_HOST_ORIGIN=https://models-web.adrianfcasares.workers.dev pnpm --filter web usercontent:build
+pnpm --filter web exec playwright install chromium
+pnpm --filter web usercontent:test
+pnpm --filter web exec wrangler deploy --config ../../workers/usercontent/wrangler.jsonc --dry-run
+```
 
-Params live in the `#fragment`, never the query, so they don't fragment the cache.
+The Chromium test starts the built Worker locally on 127.0.0.1:8798. It
+simulates a trusted HTTPS parent, a compiled module, a public CSV and a
+viewer-selected JSON file. The browser loads the actual SDK, synthetic
+manifest and state geometry through Wrangler.
 
-## Security
+## Deploy
 
-- Nothing secret on this origin: no cookies, no auth.
-- CSP: `script-src` self + runtime CDN; `connect-src` data CDN + `/api` live
-  socket (+ allowlist later); no `frame-ancestors` restriction (embeds are a feature).
-- **Service workers blocked**: reject any request with `Service-Worker: script`.
-  Without that, one artifact could take over others' URLs on the shared origin.
-- User files only under `/a/:id/`.
-- Host frames it with `sandbox="allow-scripts allow-same-origin allow-popups"`
-  (no `allow-top-navigation`); `allow-same-origin` is safe because the domain is separate.
+Verify the Wrangler account and the configured origins. From the repository
+root, deploy the sandbox before enabling the [web host](../../apps/web/README.md#host-on-your-own-cloudflare-account).
 
-## Depends on
+```sh
+pnpm --filter web exec wrangler deploy --config ../../workers/usercontent/wrangler.jsonc
+```
 
-`protocol`, runtime index format. R2, KV (runtime index), D1 read-only (published pointer). No auth secrets.
+Check a model on the trusted site. Opening `/frame` directly leaves it blank
+because the runtime waits for the configured parent. For local editor
+development use `pnpm --filter web dev`, which builds a separate localhost
+shell. The [standalone playground](../../apps/web/playground/README.md) also
+has its own output directory and deployment.
 
-## Work on it independently
+## Isolation
 
-`wrangler dev` with a seeded R2 bucket and a fake runtime index.
+- The parent uses `sandbox="allow-scripts"`. The shell's CSP enforces the
+  same restriction and limits framing to the build-time parent. The runtime
+  checks the parent's window and origin before accepting a port.
+- The frame loads SDK modules and public synthetic data from this Worker.
+  The only additional fetch destination is the host's `/api/v1/inputs/`
+  path. File reads omit credentials. A selected file requires a short-lived
+  single-use ticket in the URL fragment. Only share files with models you
+  trust. The code runs in the browser and can display every row.
+- Wrangler runs the [request guard](index.mjs) before serving any assets.
+  It rejects service worker scripts even on paths for existing modules.
+  The CSP also disables workers.

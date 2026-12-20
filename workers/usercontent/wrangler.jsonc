@@ -1,0 +1,13 @@
+{
+  "$schema": "../../apps/web/node_modules/wrangler/config-schema.json",
+  "name": "models-usercontent",
+  "account_id": "eb567ae39356530465455485c76ab6d6",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": true,
+  "main": "./index.mjs",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  }
+}
