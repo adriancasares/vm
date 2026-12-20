@@ -5,6 +5,13 @@ export const colors = {
   iris: "#afa1ff", sky: "#72c4ff",
 };
 export const faces = ["Happy", "Wink", "Cool", "Surprised", "Sleepy", "Stars", "None"] as const;
+export const parts = {
+  mouth: ["Auto", "Smile", "Grin", "Smirk", "Ooh", "Flat", "None"],
+  hat: ["None", "Cap", "Cowboy", "Crown", "Beanie"],
+  arms: ["None", "Wave", "Relaxed", "Cheer", "Strut"],
+  prop: ["None", "Pennant", "Flower", "Coffee", "Ice cream"],
+  shoes: ["None", "Sneakers", "Boots", "Skates", "Loafers"],
+} as const;
 export const defaultIcon: StateIcon = { state: "TX", color: "honey", face: "Happy" };
 
 export const coverWidth = 800;

@@ -5,6 +5,12 @@ export interface StateIcon {
   state: string;
   color: string;
   face: string;
+  /** Optional mascot parts. Omitted parts keep the expression's own mouth and a plain silhouette. */
+  mouth?: string;
+  hat?: string;
+  arms?: string;
+  prop?: string;
+  shoes?: string;
 }
 
 export interface Presentation {

@@ -146,7 +146,11 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     }), s);
     const { id, draftHash } = await created.json() as ArtifactMeta;
     const post = (body: object, headers = bearer) => publishArtifact(req("POST", "/", { headers, body }), s, id);
-    const icon = { state: "TX", face: "Wink", color: "mint" };
+    const simple = { state: "TX", face: "Wink", color: "mint" };
+    const icon = { ...simple, hat: "Cap", arms: "Wave", prop: "Flower", shoes: "Boots", mouth: "Smirk" };
+    for (const key of ["hat", "arms", "prop", "shoes", "mouth"]) {
+      expect((await post({ icon: { ...icon, [key]: "Invalid" } })).status).toBe(400);
+    }
     for (const body of [{ title: "  " }, { description: "x".repeat(241) }, { icon: { ...icon, state: "XX" } },
       { icon: { ...icon, color: "__proto__" } }, { thumbnail: "data:image/png;base64,XYZ" }]) {
       expect((await post({ visibility: "public", ...body })).status).toBe(400);
@@ -162,6 +166,8 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     }));
     expect((await post({ icon: null }, otherBearer)).status).toBe(403);
     expect((await getThumbnail(req("GET", "/"), s, id, "unknown")).status).toBe(404);
+    const plain = await post({ icon: simple });
+    expect((await plain.json() as ArtifactMeta).presentation?.icon).toEqual(simple);
     const updated = await post({ visibility: "private", icon: null });
     expect(await updated.json()).toMatchObject({ visibility: "private", presentation: { description: "Test model" } });
     expect((await s.store.getArtifact(id))?.presentation?.icon).toBeUndefined();
