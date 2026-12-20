@@ -44,7 +44,9 @@ does not ship the editor, compiler, Arrow reader or county geometry.
 
 The editor, sandbox and standalone page each link the same local
 [`@models/ui/fonts.css`](../../../packages/ui/src/fonts.css) bundle.
-The build emits hashed font files under `/fonts/`. Artifacts can use
+Browsers can cache the hashed files under `/fonts/` for one year without
+revalidation. The browser revalidates `/fonts.css` to discover new filenames
+when a font changes. Artifacts can use
 the [type roles](../../../packages/ui/README.md#typography-and-color)
 or override the CSS variables on a wrapper without external requests.
 

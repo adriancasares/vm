@@ -46,6 +46,18 @@ test("atlas synchronizes host and in-frame controls on mobile", async ({ page })
   await expect(preview.getByRole("alert")).toHaveCount(0);
 });
 
+test("font files are immutable for a year and the stylesheet can update", async ({ request }) => {
+  const sheet = await request.get("/fonts.css");
+  expect(sheet.ok()).toBe(true);
+  expect(sheet.headers()["cache-control"]).toContain("max-age=0");
+  const files = (await sheet.text()).match(/\/fonts\/[\w-]+\.woff2?/g) ?? [];
+  if (!files[0]) throw new Error("Expected /fonts.css to reference local font files");
+  for (const file of files) expect(file).toMatch(/-[A-Z0-9]{8}\.woff2?$/);
+  const font = await request.get(files[0]);
+  expect(font.ok()).toBe(true);
+  expect(font.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+});
+
 test("editor and sandbox load the local typefaces under their own policies", async ({ page }) => {
   await page.goto("/");
   const preview = page.frameLocator("iframe:visible");

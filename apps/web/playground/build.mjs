@@ -83,6 +83,8 @@ await writeFile(outdir + "/_headers", `/*
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
   Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
 /data/objects/*
   Cache-Control: public, max-age=31536000, immutable
 `);
