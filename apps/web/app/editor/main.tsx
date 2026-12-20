@@ -4,6 +4,7 @@ import swing from "../../../../examples/swingometer/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
 import { previewFrameUrl } from "../lib/urls";
 import { Editor } from "./Editor";
+import "./editor.css";
 
 const lite = new URLSearchParams(location.search).has("lite");
 const starters = [swing, atlas];

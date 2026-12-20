@@ -65,6 +65,26 @@ async function holdResources(page: Page, pattern: string, type: string) {
   return release;
 }
 
+test("the editor has its split layout before CodeMirror starts", async ({ page }) => {
+  await signIn(page, "editor_layout");
+  const editor = await create(page);
+  const release = await holdResources(page, "http://localhost:2700/**", "script");
+  try {
+    await page.goto(editor, { waitUntil: "commit" });
+    const stage = page.locator(".stage");
+    await expect(page.locator(".workspace")).toHaveCSS("display", "grid");
+    await expect(page.locator(".cm-editor")).toHaveCount(0);
+    const before = await stage.boundingBox();
+    expect(before!.height).toBeGreaterThan(0);
+    release();
+    await expect(page.locator(".cm-editor")).toBeVisible();
+    await expect(stage).toHaveCSS("opacity", "1");
+    expect(await stage.boundingBox()).toEqual(before);
+  } finally {
+    release();
+  }
+});
+
 for (const width of [390, 1440]) {
   test(`the viewer keeps the same sandbox and layout across hydration at ${width}px`, async ({ page }) => {
     await signIn(page, "preview_early");

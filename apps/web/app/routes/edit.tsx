@@ -8,6 +8,7 @@ import { sandboxFrameUrl } from "../server/sandbox";
 import type { ErrorBody } from "../server/http";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/edit";
+import "../editor/editor.css";
 
 const Editor = lazy(async () => ({ default: (await import("../editor/Editor")).Editor }));
 

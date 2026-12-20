@@ -6,7 +6,6 @@ import { javascript } from "@codemirror/lang-javascript";
 import type { ParamSchema, ParamValue } from "@models/protocol";
 import { playground, type Status } from "./preview.ts";
 import { Controls } from "./Controls";
-import "./editor.css";
 
 interface EditorProps {
   initialSource: string;
@@ -35,7 +34,8 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
   const [error, setError] = useState<string>();
   const [attached, setAttached] = useState(false);
   const [full, expand] = useState(false);
-  const [params, setParams] = useState<ParamSchema[]>([]);
+  // The first schema (even an empty one) commits the controls and preview together.
+  const [params, setParams] = useState<ParamSchema[]>();
   const [values, setValues] = useState<Record<string, ParamValue>>({});
 
   function run() {
@@ -140,8 +140,8 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
           </div>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
-        <div className="stage" ref={stage} />
-        <Controls params={params} values={values} onChange={(name, value) => player.current?.set(name, value)} />
+        <div className="stage" ref={stage} style={{ opacity: params ? 1 : 0 }} />
+        <Controls params={params ?? []} values={values} onChange={(name, value) => player.current?.set(name, value)} />
         <div className="foot"><strong>Model, not results</strong><span>{previewInfo}</span></div>
       </section>
     </div>
