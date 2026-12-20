@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { data, redirect, useFetcher } from "react-router";
 import { enabledMarkets, type QuoteResult } from "../server/api/quotes";
 import { getServices } from "../server/context";
-import { validMarketId, type Provider, type Quote } from "../server/markets";
+import { eventOutcomes, validMarketId, type Provider, type Quote } from "../server/markets";
 import { stateMapStarter } from "../lib/table-starter";
 import { editorPath } from "../lib/urls";
 import { createArtifactFor } from "../server/api/artifacts";
@@ -33,6 +33,16 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (caller?.via !== "cookie" || !sandboxFrameUrl(s)) throw redirect("/");
   try { checkCsrf(request, s.env); } catch { throw data("Invalid origin", { status: 403 }); }
   const form = await request.formData();
+  if (form.get("intent") === "lookup") {
+    if (s.env.MODEL_MARKET_PROVIDER !== "polymarket") throw data("Market lookup disabled", { status: 403 });
+    const link = String(form.get("link") ?? "").trim();
+    try {
+      const choices = await eventOutcomes(link, fetch);
+      return { link, choices, error: choices.length ? "" : "No active outcomes found for this event." };
+    } catch {
+      return { error: "Couldn’t load outcomes. Check the Polymarket event link or use a token ID." };
+    }
+  }
   const tokenId = String(form.get("tokenId") ?? "").trim();
   const name = String(form.get("name") ?? "").trim();
   if (!validMarketId("polymarket", tokenId)) return { error: "Enter a valid decimal outcome token ID." };
@@ -126,6 +136,11 @@ function Watch({ selection, auto }: { selection: Selection; auto: boolean }) {
 
 export default function Markets({ loaderData: { enabled, account, editor, live, dataset } }: Route.ComponentProps) {
   const create = useFetcher<typeof action>();
+  const lookup = useFetcher<typeof action>();
+  const [link, setLink] = useState("");
+  const [token, setToken] = useState("");
+  const choices = lookup.data && "link" in lookup.data && lookup.data.link === link.trim()
+    ? lookup.data.choices : [];
   const [selection, setSelection] = useState<Selection>();
   const [auto, setAuto] = useState(false);
   const [error, setError] = useState("");
@@ -135,15 +150,29 @@ export default function Markets({ loaderData: { enabled, account, editor, live, 
     <h1>Market prices</h1>
     {editor && <section className="market-starter">
       <h2>Use Polymarket in a model</h2>
-      <p>Choose one outcome by its decimal token ID. The starter uses its midpoint as a weight you can adjust.
+      <p>Choose one outcome. The starter uses its midpoint as a weight you can adjust.
         {dataset ? <> Blend two columns from <strong>{dataset.name}</strong>.</>
           : " Optionally attach a state table with two scenario columns in the editor."}</p>
       <p className="market-access">{live ? "Signed-in readers get price updates every minute."
         : "Live model prices are disabled on this host. You can still build with a manual weight."}</p>
+      {live && <lookup.Form method="post" className="create">
+        <label>Polymarket event link<input name="link" type="url" required value={link}
+          placeholder="https://polymarket.com/event/…" onChange={e => { setLink(e.target.value); setToken(""); }} /></label>
+        <div className="row">
+          <button name="intent" value="lookup" disabled={lookup.state !== "idle"}>Find outcomes</button>
+          {lookup.data?.error && <span role="alert">{lookup.data.error}</span>}
+        </div>
+        {!!choices.length && <label className="outcome-list">Market outcome
+          <select value={token} onChange={e => setToken(e.target.value)}>
+            <option value="">Choose an outcome</option>
+            {choices.map(choice => <option key={choice.tokenId} value={choice.tokenId}>{choice.label}</option>)}
+          </select>
+        </label>}
+      </lookup.Form>}
       <create.Form method="post" className="create">
         {dataset && <input type="hidden" name="dataset" value={dataset.id} />}
         <label>Outcome token ID<input name="tokenId" inputMode="numeric" required maxLength={78}
-          placeholder="Paste the outcome’s token ID" autoComplete="off" /></label>
+          value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the outcome’s token ID" autoComplete="off" /></label>
         <label>Input name<input name="name" defaultValue="weight" maxLength={40} required /></label>
         <div className="row">
           <button className="primary" disabled={create.state !== "idle"}>Create private model</button>

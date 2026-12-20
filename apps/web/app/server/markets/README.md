@@ -34,3 +34,8 @@ page uses `MARKET_DATA_PROVIDERS`. Model reads at `POST /api/v1/markets/input`
 require `MODEL_MARKET_PROVIDER=polymarket` and a browser session on every
 request. Leave it unset unless your permissions cover usage by models and
 their signed-in viewers. Publishing a model grants no access to a feed.
+
+When model reads are enabled, authors can also paste a Polymarket event
+link. The host extracts the slug for [Get event by slug](https://docs.polymarket.com/api-reference/events/get-event-by-slug)
+and pairs active market outcomes with their corresponding token IDs.
+The saved binding contains the chosen token ID and local input name.
