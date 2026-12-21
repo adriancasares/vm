@@ -17,6 +17,28 @@ includes all reported votes. All districts sums House votes within each
 county first. The Senate default uses the regular race when both seats are
 on the ballot. Individual races include district portions and special seats.
 
+### State and congressional district views
+
+Run `pnpm --filter @models/pipeline build:districts` before starting the
+app to add the [six election maps](../pipeline/sources/election-districts/README.md).
+In **Compare → Geography**, choose **State** or **Congressional district**.
+Click a state or district to pin the party counts. **States** and **Districts**
+let you search the full results table.
+
+State totals include separate ballots. Switching to State clears any
+individual House seat filter to aggregate all districts. The model shows
+reported votes for states with missing House counts, marks them partial
+and withholds swing. District maps show each election on its own plan.
+Swing uses the second plan and excludes states redrawn between elections.
+
+At-large districts can use statewide results directly. For other districts,
+**Estimate district results** is off by default. It applies the proportions
+of House turnout within each county to each party's votes in a non-House
+race. Odd years use the preceding House election. This assumes the same
+party mix on both sides of a split county and can miss within-county
+variation. Missing weights or separate ballots can prevent allocation.
+The model flags estimates and never redistributes House returns.
+
 Matching uses reporting IDs. Missing counts, zero totals, unassigned House
 votes, unopposed outcomes without counts and known split portions across
 different contests leave swing blank. **Counties** keeps both sides and

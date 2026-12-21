@@ -36,6 +36,13 @@ Governor includes 2017, 2019, 2021, 2023 and 2025. Counties without
 comparable returns have no swing. **From** and **To** show each election
 on its own. The public sample covers presidential elections only.
 
+Build the [district maps](../pipeline/sources/election-districts/README.md)
+for 2016–2026 and switch **Geography** to **State** or **Congressional
+district**. House counts are available by district. District swing excludes
+states that changed plans. Other offices have statewide counts, including
+at-large seats. The optional turnout-based district estimates for those
+offices do not count toward coverage.
+
 ## Priorities
 
 | Tier | Years | Proposed order of work |

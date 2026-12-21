@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 async function signIn(page: Page, userId: string) {
@@ -1447,4 +1448,66 @@ test("Election swing loads local contests on reload and only compares matching u
   await expect(frame.getByText(/No comparable units/)).toBeVisible();
   await frame.getByRole("radio", { name: "From", exact: true }).click();
   await expect(frame.getByText(/No comparable units/)).toHaveCount(0);
+});
+
+test("Election swing renders state and district totals and skips redrawn seats", async ({ page }) => {
+  // Fictional split, separate ballots and a change of plan in Texas.
+  const csv = [
+    "contest,office,year,state,seat,unit,name,kind,dem,rep,other,total,status,difference,winner",
+    ...["2022","2024"].flatMap(y => [
+      `house-${y}-ak-al,house,${y},AK,al,02-HD01,HD1,mapped,55,45,0,100,matches,0,`,
+      `house-${y}-ak-al,house,${y},AK,al,HD99,HD99,separate,5,15,0,20,matches,0,`,
+      `house-${y}-tx-01,house,${y},TX,01,48001,Anderson,mapped,80,20,0,100,matches,0,`,
+      `house-${y}-tx-02,house,${y},TX,02,48001,Anderson,mapped,90,210,0,300,matches,0,`,
+    ]),
+    "president-2024,president,2024,TX,,48001,Anderson,mapped,240,160,0,400,unchecked,,",
+    "president-2024,president,2024,AK,,02-HD01,HD1,mapped,70,30,0,100,unchecked,,",
+  ].join("\n");
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  await page.route("**/data/elections.csv", route => route.fulfill({ body: csv, headers }));
+  await page.route("**/data/districts/plans.json", route => route.fulfill({ headers, json: {
+    2022: { "0200":"AK", "4801":"old-1", "4802":"old-2" },
+    2024: { "0200":"AK", "4801":"new-1", "4802":"new-2" },
+  } }));
+  await page.route("**/data/districts/2024.topojson", route => route.fulfill({
+    headers, path: "../components/public/geo/shapes/cd.topojson",
+  }));
+  await signIn(page, "election_geography");
+  const source = readFileSync("../../examples/elections/model.tsx", "utf8");
+  const artifact = await page.request.post("/api/v1/artifacts", {
+    data: { title: "Test geography", visibility: "private", files: { "model.tsx": source } },
+  });
+  expect(artifact.status()).toBe(201);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/m/" + (await artifact.json()).id + "?lite");
+  const frame = page.frameLocator("iframe:visible");
+  const pick = async (name: string, option: string) => {
+    await frame.getByRole("combobox", { name, exact: true }).click();
+    await frame.getByRole("option", { name: option, exact: true }).click();
+  };
+  const tab = (name: string) => frame.getByRole("tab", { name, exact: true }).click();
+  await pick("Geography", "State");
+  await expect(frame.getByRole("status")).toContainText("2 of 2 units comparable");
+  await frame.locator('path[data-id="48"]').first().click();
+  const selected = frame.getByRole("region", { name: "Selected results" });
+  await expect(selected).toContainText("Texas");
+  await expect(selected).toContainText("D 170 · R 230");
+  await selected.getByRole("button", { name: "Clear" }).click();
+  await pick("Geography", "Congressional district");
+  await expect(frame.getByRole("status")).toContainText("1 of 3 units comparable");
+  await expect(frame.locator('path[data-id="0200"]').first()).toBeVisible();
+  await tab("Districts");
+  const alaska = frame.getByRole("row").filter({ hasText: "AK–AL" });
+  await expect(alaska).toContainText("120 votes");
+  await expect(alaska).toContainText("No change");
+  const texas = frame.getByRole("row").filter({ hasText: "TX–01" });
+  await expect(texas).toContainText("Different plans");
+  await pick("From office", "President");
+  await expect(texas).toContainText("No data");
+  await frame.getByText("Estimate district results", { exact: true }).click();
+  await expect(texas).toContainText("Estimated");
+  await expect(texas).toContainText("D 60");
+  await expect(texas).toContainText("R 40");
+  await expect(texas).toContainText("D 40.0 pp");
+  await expect(alaska).not.toContainText("Estimated");
 });

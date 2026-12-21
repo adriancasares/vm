@@ -28,6 +28,18 @@ if (localFrame && existsSync(elections)) {
   await cp(elections, outdir + "/data/elections.csv");
 }
 
+// Only copy the public boundary files and their comparison keys.
+const districts = "../../pipeline/dist/election-districts";
+if (host && existsSync(districts + "/plans.json")) {
+  const plans = JSON.parse(await readFile(districts + "/plans.json", "utf8"));
+  await mkdir(outdir + "/data/districts");
+  for (const year of Object.keys(plans)) {
+    if (!/^\d{4}$/.test(year)) throw Error("Invalid district year");
+    await cp(districts + "/" + year + ".topojson", outdir + "/data/districts/" + year + ".topojson");
+  }
+  await cp(districts + "/plans.json", outdir + "/data/districts/plans.json");
+}
+
 // Build the SDK and frame together so every ESM entry shares one React instance.
 // Supply explicit named exports for the two CommonJS React entry points.
 const imports = {

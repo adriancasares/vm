@@ -446,7 +446,10 @@ governor and president), **Boundary atlas**, a blank file and your own pasted co
 the dashboard or viewer. Only the owner can load the editor.
 
 For all offices, [build the CSV](../../pipeline/README.md#general-elections-csv)
-before starting `dev`. Only the local preview build copies the generated CSV
+and run `pnpm --filter @models/pipeline build:districts` for
+[election-year district boundaries](../../pipeline/sources/election-districts/README.md)
+before starting `dev`. If present, these public shapes and plan keys are
+included in the app sandbox builds. Only the local preview build copies the generated CSV
 to `/data/elections.csv` on the loopback sandbox. All local previews can
 read that asset. The model uses the app's `parseTable(name, arrayBuffer)`
 to read the file with the same string IDs as an upload. After rebuilding
