@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { fitBounds, focusFrame } from '../src/camera.ts';
 import { US_CITIES, type City } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
-import { STATES } from '../src/ids.ts';
+import { STATES, stateFips } from '../src/ids.ts';
 import { compileFills, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
-import { compileLabels, labelFrame, labelTransform, placeLabels, stateBoxPaint } from '../src/scene/LabelOverlay.tsx';
+import { compileLabels, labelBaselines, labelFrame, labelTransform, placeLabels, stateBoxPaint } from '../src/scene/LabelOverlay.tsx';
 import type { CitiesRegistration, FillRegistration, LabelsRegistration } from '../src/scene/registry.ts';
 import { toy } from './fixtures/toy.ts';
 
@@ -36,6 +36,37 @@ describe('map labels', () => {
     expect(narrow.length).toBeGreaterThan(0);
     expect(narrow.length).toBeLessThan(full.length);
     expect(narrow.every(p => p.x >= 0 && p.x <= 310)).toBe(true);
+  });
+
+  it('centers capitals and balances a numeric pair around the same anchor', () => {
+    for (const font of [10, 12, 16]) {
+      const capHeight = 0.72;
+      const single = labelBaselines(100, font, capHeight);
+      expect(single.title - font * capHeight / 2).toBeCloseTo(100);
+      expect(single.value).toBeUndefined();
+      const pair = labelBaselines(100, font, capHeight, '0');
+      const top = pair.title - font * capHeight;
+      expect(pair.title).toBeLessThan(100);
+      expect(pair.value!).toBeGreaterThan(100);
+      expect((top + pair.value!) / 2).toBeLessThan(100);
+      expect((top + pair.value!) / 2).toBeGreaterThan(99.5);
+    }
+  });
+
+  it('keeps two-line labels inside the broad part of irregular states', () => {
+    const camera = fitBounds(states.bounds, 980, 600, 24);
+    const scale = 2 ** camera.zoom;
+    const full = layout(scene([{ ...defaults, subtitle: '12.3' }]));
+    for (const postal of ['CA', 'FL', 'ID', 'LA']) {
+      const { x, y } = full.find(p => p.label.postal === postal)!;
+      for (const dx of [-12, 12]) for (const dy of [-9, 9]) {
+        expect(onLand({
+          state: stateFips(postal)!,
+          x: camera.target[0] + (x + dx - 490) / scale,
+          y: camera.target[1] - (y + dy - 300) / scale,
+        }), `${postal} at ${dx}, ${dy}`).toBe(true);
+      }
+    }
   });
 
   it('matches subtitle records by canonical ID and keeps zero without printing missing values', () => {
@@ -135,7 +166,7 @@ describe('map labels', () => {
 
 // Check the actual simplified coastlines, including both insets. Some Census
 // place reference points fall over water even inside the state's bounds.
-function onLand({ state, x, y }: City) {
+function onLand({ state, x, y }: Pick<City, 'state' | 'x' | 'y'>) {
   const { ids, positions, polygonFeature, startIndices, ringStarts } = states;
   let inside = false;
   let part = 0;

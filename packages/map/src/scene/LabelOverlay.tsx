@@ -95,6 +95,16 @@ interface Placed {
 // East coast callouts, north to south, in the ocean on the US Albers map.
 const CALLOUTS = ['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC'];
 
+// Nudge national labels toward the broad part of irregular states. Distances
+// are in projected kilometers (right, down), so they scale with the map.
+const STATE_OFFSETS: Record<string, [number, number]> = {
+  CA: [-50, -40], FL: [115, 65], GA: [15, 0],
+  ID: [0, 65], IL: [-20, -15], KY: [20, -5], LA: [-55, -80],
+  ME: [5, -35], MI: [-10, 25], MN: [-15, 15], MO: [0, -15],
+  MS: [-5, -20], NV: [-10, -25], OH: [5, 15], OK: [25, 0],
+  TN: [-25, 0], TX: [20, -25], VA: [25, 0], WV: [-35, 15],
+};
+
 const SUBTITLE_SIZE = 0.86;
 
 interface BoxPaint {
@@ -216,9 +226,11 @@ export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View
     } else if (postal === 'VT' || postal === 'NH') {
       cx += (postal === 'VT' ? -1 : 1) * Math.max(0, Math.max(font, half + 2) - 44000 * scale);
     }
-    if (postal === 'WV' && second) cx -= 40000 * scale;
-    if (postal === 'FL') cx += 67000 * scale;
-    if (postal === 'LA') { cx -= 40000 * scale; cy -= 50000 * scale; }
+    const offset = postal && STATE_OFFSETS[postal];
+    if (offset) {
+      cx += offset[0] * 1000 * scale;
+      cy += offset[1] * 1000 * scale;
+    }
     const bounds = box(cx, cy);
     if (!fits(bounds)) continue;
     boxes.push(bounds);
@@ -249,6 +261,16 @@ export function labelTransform(layout: Camera, current: Camera, size: View['size
 const FAMILY = '"Manrope Variable", Manrope, system-ui, sans-serif';
 const WEIGHT = 500;
 
+// Align the visible capitals and figures, excluding the font's descender
+// space. Lift a pair slightly to balance the wider line of numbers.
+export function labelBaselines(y: number, font: number, capHeight: number, subtitle?: string) {
+  const cap = font * capHeight;
+  if (!subtitle) return { title: y + cap / 2 };
+  const spacing = font * 1.06;
+  const title = y + (cap - spacing) / 2 - font * 0.02;
+  return { title, value: title + spacing };
+}
+
 function pointer(event: MouseEvent<SVGRectElement>) {
   const rect = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -269,6 +291,11 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity, nor
     }
   }, []);
   const ctx = useMemo(() => document.createElement('canvas').getContext('2d'), []);
+  const capHeight = useMemo(() => {
+    if (!ctx) return 0.72;
+    ctx.font = `${WEIGHT} 100px ${FAMILY}`;
+    return ctx.measureText('H').actualBoundingBoxAscent / 100 || 0.72;
+  }, [ctx, loaded]);
   const placed = useMemo(() => {
     return placeLabels({ camera, zoom, size, labels, northeastBoxes }, (text, size) => {
       if (!ctx) return text.length * size * 0.7;
@@ -309,14 +336,17 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity, nor
       {placed.map(({ label: { key, reg }, dot }) => dot && (
         <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(({ label: { key, reg, subtitle }, tile, font, text, x, y }) => (
-        <text key={key} aria-hidden={tile?.paint ? true : undefined} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
-          x={x} y={subtitle ? y - font * 0.48 : y} dominantBaseline="central" fontSize={font}
-          fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
-          {text}
-          {subtitle && <tspan x={x} y={y + font * 0.58} fontSize={font * SUBTITLE_SIZE}>{subtitle}</tspan>}
-        </text>
-      ))}
+      {placed.map(({ label: { key, reg, subtitle }, tile, font, text, x, y }) => {
+        const baseline = labelBaselines(y, font, capHeight, subtitle);
+        return (
+          <text key={key} aria-hidden={tile?.paint ? true : undefined} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
+            x={x} y={baseline.title} dominantBaseline="alphabetic" fontSize={font}
+            fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
+            {text}
+            {subtitle && <tspan x={x} y={baseline.value} fontSize={font * SUBTITLE_SIZE}>{subtitle}</tspan>}
+          </text>
+        );
+      })}
     </svg>
   );
 }
