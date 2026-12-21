@@ -128,18 +128,18 @@ isolated sandbox and replace the card preview after a successful render.
 ## Agent access
 
 Open **Add agents** in the editor’s top bar. Edit the prompt and choose
-**Copy prompt** for an existing conversation. For a new chat, choose
-**ChatGPT**, **ChatGPT Desktop**, **Claude** or **Claude Desktop**. Each
-button copies the visible prompt and opens a blank chat. Paste the prompt
-there. If copying fails, copy the selected text manually. Desktop links
-require the app to be installed. Launch URLs contain no prompt or credentials.
+**Copy prompt** for an existing conversation. To open a new chat, choose
+**Web** or **Desktop** next to ChatGPT or Claude. The link includes the
+visible prompt in its URL, so leave out private details. Desktop links
+require the app to be installed. If the chat opens without the prompt,
+use **Copy prompt** and paste it there.
 
 The default prompt includes the model URL and asks the agent to use
 `start_edit` and `read_model` through Models MCP. Agents work with the
 saved draft. Save any local changes you want them to see. Opening the menu
 or copying the prompt grants no access and creates no snapshot.
 
-The menu highlights providers with an unexpired [account connection](#persistent-connections)
+The menu lists providers with an unexpired [account connection](#persistent-connections)
 on this host. Choose **Set up** or **Manage** to open Agent access. The
 status refreshes when the menu opens or the window regains focus.
 `GET /api/v1/keys?view=mcp` returns only provider names for the signed-in

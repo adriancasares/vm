@@ -16,8 +16,8 @@ body { margin: 0; }
   .view:hover{color:var(--text);background:var(--raised)}
   .saved{color:var(--muted);font-size:12px;white-space:nowrap}
   .actions{margin-left:auto;flex:none;gap:6px}
-  .actions a{color:var(--muted);text-decoration:none;font-size:12px;margin-right:6px;white-space:nowrap}
-  .actions a:hover{color:var(--text)}
+  .actions > a{color:var(--muted);text-decoration:none;font-size:12px;margin-right:6px;white-space:nowrap}
+  .actions > a:hover{color:var(--text)}
 
   button,select{min-height:28px;padding:3px 10px;gap:6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
   select{background:var(--raised);border-color:var(--line);max-width:100%}
@@ -26,8 +26,8 @@ body { margin: 0; }
   button.primary{background:var(--green);color:white;font-weight:550;padding-inline:12px}
   button.primary:hover:not(:disabled){background:#38906a}
   button.primary:disabled{background:var(--raised);color:var(--muted);opacity:1}
-  .chat-trigger{border-color:var(--line)}
-  .chat-trigger svg{color:var(--accent)}
+  .chat-trigger{border-color:var(--line);anchor-name:--ask-chat}
+  .chat-trigger:has(+ :popover-open){background:var(--raised)}
   input{accent-color:#5aa57c;margin:0;cursor:pointer}
 
   .workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
@@ -62,7 +62,7 @@ body { margin: 0; }
 
   @media(max-width:800px){
     header{padding:0 6px 0 10px;gap:8px}
-    .saved,.actions a{display:none}
+    .saved,.actions > a{display:none}
     .actions{gap:2px}
     button,select{padding:3px 7px}
     .workspace{display:flex;flex-direction:column-reverse}
@@ -70,5 +70,78 @@ body { margin: 0; }
     .source{flex:0 0 40%;border-right:0;border-top:1px solid var(--line)}
     .controls{padding:9px 12px;gap:10px}
     .code .cm-editor{font-size:12px}
+  }
+}
+
+.model-editor .agent-menu {
+  --width: min(350px, 100vw - 20px);
+  position: fixed;
+  position-anchor: --ask-chat;
+  inset: 44px 10px auto auto;
+  top: calc(anchor(bottom) + 6px);
+  left: clamp(10px, anchor(right) - var(--width), 100vw - var(--width) - 10px);
+  margin: 0;
+  padding: 10px 14px 0;
+  width: var(--width);
+  max-height: calc(100dvh - 54px);
+  color: var(--text);
+  font: inherit;
+  background: var(--panel);
+  border: 1px solid #32393d;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px #0006, 0 2px 5px #0004;
+
+  .agent-heading, .agent-provider, .agent-status { display: flex; align-items: center; gap: 8px; }
+  .agent-heading, .agent-status { justify-content: space-between; }
+  label, .agent-provider span { font-weight: 550; }
+  button { margin-right: -6px; padding: 3px 6px; color: var(--muted); font-size: 12px; }
+  button:hover { color: var(--text); }
+  textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 6px;
+    background: var(--chrome);
+    color: inherit;
+    font: 13px/1.45 var(--models-font-sans);
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    resize: vertical;
+  }
+  :focus-visible { outline: 1px solid var(--accent); }
+  p { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  p[role=alert] { color: #f5bc91; }
+  a { color: inherit; text-decoration: none; font-size: 12px; }
+  .agent-links { display: grid; gap: 8px; padding: 14px 0; }
+  .agent-provider span { flex: 1; }
+  .agent-provider a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 28px;
+    padding-inline: 9px;
+    background: var(--raised);
+    border: 1px solid #30383d;
+    border-radius: 6px;
+  }
+  .agent-provider svg { color: var(--muted); }
+  .agent-provider a[href]:hover { background: #2a3236; border-color: #424c51; }
+  a[aria-disabled=true] { opacity: .5; }
+  .agent-status {
+    margin-inline: -14px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .agent-status span { display: flex; align-items: center; gap: 7px; }
+  .agent-status span::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+  .agent-status [data-connected=true]::before { background: #4cc27f; }
+  .agent-status a { color: var(--text); white-space: nowrap; }
+  .agent-status a:hover { text-decoration: underline; }
+  @media (pointer: coarse) {
+    .agent-provider a, button { min-height: 36px; }
   }
 }

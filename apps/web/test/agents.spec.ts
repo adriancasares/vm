@@ -113,11 +113,11 @@ test("Add agents updates MCP account status without replacing edits or requiring
   await ask.click();
   await expect(dialog).toContainText("Claude connected via MCP");
   await expect(dialog.getByRole("link", { name: "Manage" })).toHaveAttribute("href", "/agents");
-  await expect(dialog.locator("button[data-connected]")).toHaveText(["Claude", "Claude Desktop"]);
+  await expect(dialog.locator("[data-connected=true]")).toHaveText("Claude connected via MCP");
   await page.unroute(status);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(dialog).toContainText("MCP not connected");
-  await expect(dialog.locator("button[data-connected]")).toHaveCount(0);
+  await expect(dialog.locator("[data-connected=true]")).toHaveCount(0);
   await page.route(status, route => route.abort());
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(dialog).toContainText("MCP status unavailable");
@@ -127,7 +127,7 @@ test("Add agents updates MCP account status without replacing edits or requiring
   expect(await prompt.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart)).toBe("Describe this draft".length);
 });
 
-test("all four launchers copy the visible saved-model prompt without creating a chat request", async ({ page, context, baseURL }) => {
+test("all four links prefill the visible prompt without copying or creating a chat request", async ({ page, context, baseURL }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.request.post("/api/dev/sign-in", { data: { userId: "tabs_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
@@ -135,15 +135,6 @@ test("all four launchers copy the visible saved-model prompt without creating a 
   for (const host of ["chatgpt.com", "claude.ai"]) {
     await context.route("https://" + host + "/**", route => route.fulfill({ contentType: "text/html", body: "Chat" }));
   }
-  // Capture desktop launches without handing off to an installed app.
-  await page.addInitScript(() => {
-    const open = window.open;
-    window.open = (url, target, features) => {
-      if (String(url).startsWith("https:")) return open(url, target, features);
-      document.body.dataset.launch = String(url);
-      return null;
-    };
-  });
   let opens = 0;
   page.on("request", r => { if (r.url().endsWith("/api/v1/chat")) opens++; });
   await page.goto("/edit/" + id);
@@ -155,14 +146,14 @@ test("all four launchers copy the visible saved-model prompt without creating a 
   const prompt = dialog.getByRole("textbox", { name: "Prompt" });
   await expect(dialog.getByRole("textbox")).toHaveCount(1);
   await expect(dialog.getByRole("combobox")).toHaveCount(0);
-  await expect(dialog.getByRole("button")).toHaveCount(5);
+  await expect(dialog.getByRole("button")).toHaveCount(1);
   const initial = await prompt.inputValue();
   expect(initial).toContain(baseURL + "/m/" + id);
   expect(initial).toContain("start_edit");
   expect(initial).not.toMatch(/X-Reply|api\/v1\/chat|mdl_agent/);
   await dialog.getByRole("button", { name: "Copy prompt" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(initial);
-  await expect(launchers.getByRole("button")).toHaveCount(4);
+  await expect(launchers.getByRole("link")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await editor.click();
   const privateText = "export default () => <h1>Private draft</h1>";
@@ -172,33 +163,32 @@ test("all four launchers copy the visible saved-model prompt without creating a 
   await expect(prompt).toHaveValue(initial);
   await prompt.fill(" ");
   await expect(dialog.getByRole("button", { name: "Copy prompt" })).toBeDisabled();
-  await expect(launchers.getByRole("button", { disabled: true })).toHaveCount(4);
+  await expect(launchers.locator("a[href]")).toHaveCount(0);
+  await prompt.fill("X-Reply-Code: private");
+  await expect(launchers.locator("a[href]")).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toContainText("Remove credentials");
   const request = "Plot A & B + 10%\nWhat about Δ?";
   await prompt.fill(request);
   expect(opens).toBe(0);
   for (const [name, url] of [
-    ["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"],
-    ["ChatGPT Desktop", "codex://threads/new"], ["Claude Desktop", "claude://claude.ai/new"],
-  ] as const) {
-    await page.evaluate(() => navigator.clipboard.writeText(""));
-    const launch = launchers.getByRole("button", { name: "Open in " + name, exact: true });
-    if (url.startsWith("https:")) {
-      const popup = page.waitForEvent("popup");
-      await launch.click();
-      const other = await popup;
-      await other.waitForLoadState();
-      expect(other.url()).toBe(url);
-      expect(await other.evaluate(() => !window.opener && !document.referrer)).toBe(true);
-      await other.close();
-      await page.bringToFront();
-    } else {
-      await launch.click();
-      await expect(page.locator("body")).toHaveAttribute("data-launch", url);
-    }
-    await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toBe(request);
+    ["ChatGPT Web", "https://chatgpt.com/?q="], ["Claude Web", "https://claude.ai/new?q="],
+    ["ChatGPT Desktop", "codex://threads/new?prompt="], ["Claude Desktop", "claude://claude.ai/new?q="],
+  ]) {
+    const launch = launchers.getByRole("link", { name: "Open in " + name, exact: true });
+    const expected = url + encodeURIComponent(request);
+    await expect(launch).toHaveAttribute("href", expected);
+    // Verify native links without opening apps on the test machine.
+    if (!url.startsWith("https:")) continue;
+    const popup = page.waitForEvent("popup");
+    await launch.click();
+    const other = await popup;
+    await other.waitForLoadState();
+    expect(other.url()).toBe(expected);
+    expect(await other.evaluate(() => !window.opener && !document.referrer)).toBe(true);
+    await other.close();
+    await page.bringToFront();
   }
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(initial);
   expect(opens).toBe(0);
   await page.keyboard.press("Escape");
   await expect(editor).toContainText("Private draft");
