@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dockBoxes, dropPosition, initialDocks, placements, relocate } from '../src/primaryLayout.ts';
+import { dockBoxes, dropPosition, dropZones, initialDocks, placements, relocate } from '../src/primaryLayout.ts';
 
 const size = { width: 940, height: 540 };
 const start = initialDocks(['controls', 'results', 'notes', 'legend'].map(id => ({ id })), ['right', 'left']);
@@ -27,27 +27,40 @@ it('swaps one item at an occupied bottom or floating position', () => {
 });
 
 it('fits two sides and a bottom row around the primary view, including after shrinking', () => {
-  const docks = relocate(relocate(start, 'right', 'controls', 'left'), 'right', 'notes', 'bottom');
+  const sides = relocate(relocate(start, 'right', 'controls', 'left'), 'right', 'notes', 'bottom');
+  const docks = relocate(sides, 'right', 'legend', 'middle');
   const a = dockBoxes(docks, size, {});
   const b = dockBoxes(docks, size, { left: 0.33 });
   expect(a.handles).toHaveLength(3);
   expect(a.boxes.right).toEqual(b.boxes.right);
-  expect(b.main.width).toBeLessThan(a.main.width);
-  expect(a.boxes.bottom!.top).toBe(a.main.height + 10);
+  expect(b.boxes.middle!.width).toBeLessThan(a.boxes.middle!.width);
+  expect(a.boxes.bottom!.top).toBe(a.boxes.middle!.height + 10);
   const small = dockBoxes(docks, { width: 320, height: 200 }, { left: 0.65, right: 0.5 });
-  expect(small.main.width).toBeCloseTo(100);
-  expect(small.main.left + small.main.width + 10).toBeCloseTo(small.boxes.right!.left);
+  expect(small.boxes.middle!.width).toBeCloseTo(100);
+  expect(small.boxes.middle!.left + small.boxes.middle!.width + 10).toBeCloseTo(small.boxes.right!.left);
 });
 
-it('targets edges, existing docks and the center, respecting allowed positions', () => {
-  const { boxes } = dockBoxes(start, size, {});
-  const drop = (x: number, y: number) => dropPosition(x, y, size, boxes, 'right', placements);
-  expect(drop(10, 150)).toBe('left');
-  expect(drop(390, 520)).toBe('bottom');
-  expect(drop(390, 250)).toBe('pip');
-  expect(drop(810, 150)).toBeUndefined();
-  expect(drop(-12, 100)).toBeUndefined();
-  expect(dropPosition(10, 150, size, boxes, 'right', ['right', 'bottom'])).toBeUndefined();
-  expect(dropPosition(820, 150, size, boxes, 'pip', placements)).toBeUndefined();
-  expect(dropPosition(930, 150, size, boxes, 'pip', placements)).toBe('right');
+it('keeps exactly five drop areas in fixed locations even as the layout changes', () => {
+  for (const bounds of [size, { width: 320, height: 510 }]) {
+    const zones = dropZones(bounds);
+    expect(Object.keys(zones)).toEqual(['left', 'middle', 'right', 'bottom', 'pip']);
+    for (const place of placements) {
+      const { left, top, width, height } = zones[place];
+      expect(dropPosition(left + width / 2, top + height / 2, zones)).toBe(place);
+    }
+    expect(dropPosition(-1, 0, zones)).toBeUndefined();
+    expect(dropPosition(0, bounds.height, zones)).toBeUndefined();
+    expect(dropPosition(bounds.width, 0, zones)).toBeUndefined();
+  }
+});
+
+it('collapses empty columns and lets the bottom fill the last available space', () => {
+  const sides = relocate(start, 'right', 'notes', 'left');
+  const { boxes, handles } = dockBoxes(sides, size, {});
+  expect(boxes.middle).toBeUndefined();
+  expect(handles).toHaveLength(1);
+  expect(boxes.left!.width + 10 + boxes.right!.width).toBe(size.width);
+  expect(dockBoxes(start, size, {}).boxes.right!.width).toBe(size.width);
+  const pair = initialDocks([{ id: 'a' }, { id: 'b' }], ['bottom', 'pip']);
+  expect(dockBoxes(pair, size, {})).toEqual({ boxes: { bottom: { ...size, top: 0, left: 0 } }, handles: [] });
 });

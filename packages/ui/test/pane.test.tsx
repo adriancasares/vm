@@ -16,7 +16,7 @@ const press = (el: HTMLElement, key: string) => act(() => {
 });
 
 function Example({ label = 'Notes', limits }: { label?: string; limits?: PaneLimits }) {
-  return <Pane limits={limits}>
+  return <Pane limits={limits ?? {}}>
     <Pane.Item id="map" title="Map">Map content</Pane.Item>
     <Pane.Item id="notes" title={label}><textarea /></Pane.Item>
   </Pane>;
@@ -177,13 +177,6 @@ function Primary({ positions }: { positions?: readonly PanePosition[] }) {
   </Pane>;
 }
 
-const position = (title: string) => find('select[aria-label="Move ' + title + '"]') as HTMLSelectElement;
-function choose(select: HTMLSelectElement, value: string) {
-  act(() => {
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-}
 function point(target: HTMLElement, type: string, clientX: number, clientY: number) {
   act(() => {
     target.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX, clientY }));
@@ -194,104 +187,106 @@ it('reorders tabs only on release and keeps the same mounted views', () => {
   act(() => root.render(<Primary />));
   const notes = find('textarea');
   const handle = tab('Notes');
-  const order = () => Array.from(element.querySelectorAll('[role=tab]'), el => el.textContent);
+  const order = () => Array.from(handle.parentElement!.querySelectorAll('[role=tab]'), el => el.textContent);
   vi.spyOn(handle.parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 2, 220, 32));
   vi.spyOn(tab('Controls'), 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 2, 100, 32));
   vi.spyOn(handle, 'getBoundingClientRect').mockReturnValue(new DOMRect(600, 2, 100, 32));
   point(handle, 'pointerdown', 650, 20);
   point(handle, 'pointermove', 510, 20);
   expect(order()).toEqual(['Controls', 'Notes']);
-  expect(find('[role=status]')).toBeNull();
+  expect(find('[data-pane-target]')).toBeNull();
   point(handle, 'pointerup', 510, 20);
   expect(order()).toEqual(['Notes', 'Controls']);
   expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
   expect(find('textarea')).toBe(notes);
 });
 
-it('drags just one inactive tab across the primary, then docks it below and floats it', () => {
+const location = (name: string) => tab(name).parentElement!.getAttribute('aria-label');
+
+it('shows all five targets before moving just the dragged tab, keeping its contents mounted', () => {
   act(() => root.render(<Primary />));
-  const map = find('canvas');
   const notes = element.querySelector('textarea')!;
+  const map = find('canvas');
   notes.value = 'Retain this';
-  expect(tab('Map')).toBeNull();
-  expect(map.parentElement!.style.height).toBe('100%');
-  expect(button('Arrange Map')).toBeUndefined();
-  expect(position('Controls').value).toBe('right');
+  expect(location('Map')).toBe('Middle');
+  expect(find('[data-pane-grip]')).toBeNull();
   const handle = tab('Notes');
   point(handle, 'pointerdown', 700, 20);
-  point(handle, 'pointermove', 10, 200);
-  expect(find('[role=status]').textContent).toBe('Dock left');
-  point(handle, 'pointerup', 10, 200);
-  expect(position('Notes').value).toBe('left');
-  expect(position('Controls').value).toBe('right');
-  expect(element.querySelectorAll('[role=separator]')).toHaveLength(2);
-  expect(find('[role=tablist]')).toBeNull();
+  point(handle, 'pointermove', 405, 200);
+  expect(Array.from(element.querySelectorAll('[data-pane-target]'), el => el.getAttribute('aria-label')))
+    .toEqual(['Left', 'Middle', 'Right', 'Bottom', 'Picture-in-picture']);
+  expect(find('[data-highlighted]').textContent).toContain('Join Map');
+  expect(location('Notes')).toBe('Right');
+  point(handle, 'pointerup', 405, 200);
+  expect(find('[data-pane-target]')).toBeNull();
+  expect(location('Notes')).toBe('Middle');
+  expect(location('Controls')).toBe('Right');
+  expect(map.parentElement!.hidden).toBe(true);
+  press(tab('Notes'), 'ArrowLeft');
+  expect(map.parentElement!.hidden).toBe(false);
 
-  point(button('Drag Notes'), 'pointerdown', 80, 20);
-  point(button('Drag Notes'), 'pointerup', 405, 505);
-  expect(position('Notes').value).toBe('bottom');
-  expect(position('Controls').value).toBe('right');
-  expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
-  expect(find('[role=tablist]')).toBeNull();
-  point(button('Drag Notes'), 'pointerdown', 50, 340);
-  point(button('Drag Notes'), 'pointermove', 300, 180);
-  const preview = find('[role=status]');
-  expect(parseFloat(preview.style.left) + parseFloat(preview.style.width) / 2).toBeCloseTo(300);
-  expect(parseFloat(preview.style.top)).toBeCloseTo(168);
-  point(button('Drag Notes'), 'pointerup', 300, 180);
-  const panel = notes.parentElement!;
-  expect(parseFloat(panel.style.left)).toBeCloseTo(parseFloat(preview.style.left) + 1);
-  expect(parseFloat(panel.style.top)).toBeCloseTo(parseFloat(preview.style.top) + 1);
-  expect(position('Notes').value).toBe('pip');
-  expect(find('[role=tab]')).toBeNull();
-  expect(position('Controls').value).toBe('right');
-
-  point(button('Drag Notes'), 'pointerdown', 500, 300);
-  point(button('Drag Notes'), 'pointerup', 807, 200);
-  expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
-  click('Use vertical tabs');
-  press(tab('Notes'), 'ArrowUp');
-  expect(tab('Controls').getAttribute('aria-selected')).toBe('true');
+  for (const [place, x, y] of [
+    ['Left', 100, 150], ['Bottom', 300, 440], ['Picture-in-picture', 720, 440], ['Right', 720, 190],
+  ] as const) {
+    const tabToMove = tab('Notes');
+    point(tabToMove, 'pointerdown', 450, 20);
+    point(tabToMove, 'pointermove', x, y);
+    expect(find('[data-highlighted]').getAttribute('aria-label')).toBe(place);
+    point(tabToMove, 'pointerup', x, y);
+    expect(location('Notes')).toBe(place);
+    expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
+  }
   expect(element.querySelector('textarea')).toBe(notes);
   expect(notes.value).toBe('Retain this');
   expect(find('canvas')).toBe(map);
 });
 
-it('uses independent starting positions and previews swaps without moving sibling tabs', () => {
-  act(() => root.render(<Pane primary="main">
-    <Pane.Item id="main" title="Main">Main</Pane.Item>
+it('defaults to inline tabs for every view and offers the same destinations without dragging', () => {
+  act(() => root.render(<Pane>
+    <Pane.Item id="map" title="Map">Map</Pane.Item>
     <Pane.Item id="one" title="One" defaultPosition="left">Uno</Pane.Item>
     <Pane.Item id="two" title="Two" defaultPosition="left">Dos</Pane.Item>
     <Pane.Item id="three" title="Three" defaultPosition="bottom">Tres</Pane.Item>
-    <Pane.Item id="four" title="Four" defaultPosition="right">Cuatro</Pane.Item>
   </Pane>));
-  expect(element.querySelectorAll('[role=separator]')).toHaveLength(3);
+  expect(tab('One').parentElement).toBe(tab('Two').parentElement);
+  click('Move Map');
+  expect(element.querySelectorAll('[role=dialog] button')).toHaveLength(5);
+  press(button('Middle'), 'ArrowRight');
+  expect(document.activeElement).toBe(button('Right'));
+  press(button('Right'), 'Escape');
+  expect(document.activeElement).toBe(tab('Map'));
+  expect(find('[role=dialog]')).toBeNull();
+  click('Move Map');
+  click('Left');
+  expect(tab('One').parentElement).toBe(tab('Map').parentElement);
+  expect(tab('Map').getAttribute('aria-selected')).toBe('true');
   point(tab('Two'), 'pointerdown', 60, 20);
   point(tab('Two'), 'pointermove', 300, 490);
-  expect(find('[role=status]').textContent).toBe('Swap with Three');
+  expect(find('[data-highlighted]').textContent).toContain('Swap with Three');
   press(tab('Two'), 'Escape');
   point(tab('Two'), 'pointerup', 300, 490);
-  expect(position('Three').value).toBe('bottom');
-  choose(position('One'), 'bottom');
-  expect(position('One').value).toBe('bottom');
-  expect(position('Three').value).toBe('left');
+  expect(location('Three')).toBe('Bottom');
+  click('Move Map');
+  click('Bottom');
+  expect(location('Map')).toBe('Bottom');
+  expect(location('Three')).toBe('Left');
   expect(tab('Two').parentElement).toBe(tab('Three').parentElement);
-  expect(position('Four').value).toBe('right');
 });
 
-it('restricts placements and lets a floating view move freely away from docking targets', () => {
+it('respects disabled destinations and allows a floating view to be positioned separately', () => {
   act(() => root.render(<Primary positions={['pip', 'bottom']} />));
-  expect(Array.from(position('Controls').options, option => option.value)).toEqual(['bottom', 'pip']);
-  const side = find('[role=region][aria-label="Controls"]');
+  click('Move Controls');
+  expect(button('Left').disabled).toBe(true);
+  expect(button('Right').disabled).toBe(true);
+  click('Picture-in-picture');
+  const side = find('[id="' + tab('Controls').getAttribute('aria-controls') + '"]');
   const top = parseFloat(side.style.top);
-  press(button('Drag Controls'), 'ArrowUp');
+  press(button('Reposition picture in picture'), 'ArrowUp');
   expect(parseFloat(side.style.top)).toBe(top - 10);
   const width = parseFloat(side.style.width);
   press(button('Resize picture in picture'), 'ArrowLeft');
   expect(parseFloat(side.style.width)).toBeCloseTo(width - 10);
-  choose(find('select[aria-label="Side view"]') as HTMLSelectElement, 'notes');
-  expect(position('Notes').value).toBe('pip');
-  act(() => root.render(<Primary positions={['bottom']} />));
-  expect(position('Controls')).toBeNull();
-  expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
+  point(tab('Controls'), 'pointerdown', 500, 300);
+  point(tab('Controls'), 'pointerup', 30, 120);
+  expect(location('Controls')).toBe('Picture-in-picture');
 });

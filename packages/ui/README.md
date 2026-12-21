@@ -46,49 +46,42 @@ Artifact TSX can import the JS exports without importing CSS.
 Give `Pane` a height or put it in a parent with a defined height. Each
 `Pane.Item` wraps an independent React view. Use stable, unique IDs.
 
-A single view fills its pane. Drag the small grip at the top to move it.
-Hover or focus the grip to reveal the layout controls. On touchscreens
-these controls are always visible. A tab strip appears when views share a
-side or split pane. Drag along the strip to reorder tabs, or drag away
-from it to move a view. Escape cancels a move.
-
-### Keep one view primary
-
-Set `primary` to the ID of the view that stays visible. Other items move
-independently. You can use the left, right, bottom and picture-in-picture
-positions at the same time, without nesting splits. [Try the map workspace](http://localhost:61000/?story=ui--pane)
-with `pnpm stories`.
+[Try the map workspace](http://localhost:61000/?story=ui--pane) with
+`pnpm stories`. Every view has an inline tab, including the map. Drag
+a tab away from its group to see all five destinations. The highlighted
+area previews the move. Release to move or press Escape to cancel.
+The arrow beside the tabs opens the same choices for the active view.
 
 ```tsx
-<Pane primary="map" positions={['right', 'left', 'bottom', 'pip']} style={{ height: '70vh' }}>
+<Pane primary="map" style={{ height: '70vh' }}>
   <Pane.Item id="map" title="Map"><Map /></Pane.Item>
   <Pane.Item id="settings" title="Settings" defaultPosition="left"><Settings /></Pane.Item>
   <Pane.Item id="results" title="Results"><Results /></Pane.Item>
-  <Pane.Item id="notes" title="Notes"><textarea aria-label="Notes" /></Pane.Item>
+  <Pane.Item id="notes" title="Notes" defaultPosition="middle"><textarea aria-label="Notes" /></Pane.Item>
 </Pane>
 ```
 
-- Drag a grip or an individual tab to the left, right or bottom edge.
-  Drop over the primary view to float it at the pointer. A preview shows
-  where it will land. The **⋯** menu moves the active view without dragging.
-- Each side has its own tabs and divider. Dropping onto a side adds a tab.
-  Use the button beside the tabs to switch between horizontal and vertical tabs.
-- Bottom and picture-in-picture each show one view. Dropping into an
-  occupied position swaps the two views. If several views start in one
-  of these positions, a picker selects which one to show and move.
-- Drag the floating grip to reposition the view or take it to an edge
-  to dock it. Resize from its corner. Arrow keys adjust the focused
-  floating grip, resize handle or divider.
+- **Left**, **Middle** and **Right** each hold a group of tabs. Drop
+  into a group to join it. Drag along its tabs to reorder them or use
+  the left and right arrow keys to select a tab. Empty columns collapse.
+- **Bottom** and **Picture-in-picture** each hold one view. Dropping
+  onto an occupied position swaps views. The preview names both views.
+- Drag a divider to resize a column or the bottom row. Use the four-way
+  handle to reposition a floating view and its corner to resize it.
+  Arrow keys also adjust these handles.
 
-`positions` lists the permitted destinations. Omitting it enables all four,
-starting on the right. Each secondary item starts at its `defaultPosition`
-or the first permitted position. Changing those settings restores the starting
-placements. Moving panes keeps their contents mounted, including unsaved edits.
+`primary` identifies the first view in the middle by default. If omitted,
+the first child takes that role. Other views start on the right. An item's
+`defaultPosition` can override its starting position. Use `positions` with
+`primary` to restrict destinations. The middle always remains available.
+The first listed position becomes the default for other views. Changing
+these settings restores the starting arrangement. Moving a tab keeps
+its contents mounted, including unsaved edits.
 
-### Allow rearrangeable splits
+### Explicit split layouts
 
-Omit `primary` to let users rearrange all views. In this mode, configure
-`limits` and `defaultLayout` instead of `positions`.
+For nested splits, supply `limits` or `defaultLayout` and omit `primary`
+and `positions`. This opts into the split layout controls.
 
 ```tsx
 import { Pane } from '@models/ui';
@@ -115,8 +108,7 @@ export function Workspace() {
 ```
 
 The author sets `limits`. The **Arrange** menu and drag previews only offer
-moves within them. [Try the split layout](http://localhost:61000/?story=ui--split-panes)
-with `pnpm stories`.
+moves within them.
 
 | `PaneLimits` option | Default | Effect |
 | --- | --- | --- |

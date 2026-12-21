@@ -1,26 +1,19 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PaneItemProps } from './Pane.tsx';
 import {
-  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, PaneGrip, paneStyles, reorder, shadow, SplitHandle, usePaneSurface,
+  adjustFloat, arrow, button, defaultFloat, edge, FloatHandle, Icon, nextTab, paneStyles, reorder, shadow, SplitHandle, usePaneSurface,
 } from './paneControls.tsx';
 import { fitFloat, type Box } from './paneLayout.ts';
 import {
-  dockBoxes, dropPosition, initialDocks, isSide, placements, relocate, type PanePosition, type Ratios,
+  dockBoxes, dropPosition, dropZones, initialDocks, placements, relocate, single, type PanePosition, type Ratios,
 } from './primaryLayout.ts';
 import { colors, typography } from './theme.ts';
 
-const defaults: readonly PanePosition[] = ['right', 'left', 'bottom', 'pip'];
-const labels = { left: 'Dock left', right: 'Dock right', bottom: 'Dock below', pip: 'Picture in picture' };
-const frame: CSSProperties = {
-  position: 'absolute', overflow: 'hidden', boxSizing: 'border-box', border: edge, borderRadius: 9, background: 'white',
-};
-const heading: CSSProperties = {
-  ...typography.caption, display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px',
-  background: '#f6f8f7', height: bar, boxSizing: 'border-box', borderBottom: edge, fontWeight: 700,
-};
-const body: CSSProperties = { contain: 'layout paint', overflow: 'auto' };
+const defaults: readonly PanePosition[] = ['right', 'left', 'middle', 'bottom', 'pip'];
+const labels = { left: 'Left', middle: 'Middle', right: 'Right', bottom: 'Bottom', pip: 'Picture-in-picture' };
 const truncate: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-type Drop = { box: Box; label: string };
+const tabHeight = 40;
+type Move = { from: PanePosition; id: string; dragging: boolean; target?: PanePosition };
 
 export function PrimaryPane({ primary, items, positions = defaults }: {
   primary: string;
@@ -28,22 +21,27 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   positions?: readonly PanePosition[];
 }) {
   const main = items.find(item => item.id === primary);
-  const others = items.filter(item => item.id !== primary);
-  if (!main || !others.length || items.some(item => !item.id) || new Set(items.map(item => item.id)).size !== items.length) {
-    throw new Error('Pane needs unique IDs, a matching primary item and at least one side item.');
+  if (!main || items.some(item => !item.id) || new Set(items.map(item => item.id)).size !== items.length) {
+    throw new Error('Pane needs unique IDs and a matching primary item.');
   }
-  const signature = JSON.stringify([positions, others.map(item => [item.id, item.defaultPosition])]);
+  const allowed = positions.includes('middle') ? positions : [...positions, 'middle' as const];
+  const initial = () => initialDocks([
+    { id: primary, defaultPosition: main.defaultPosition ?? 'middle' },
+    ...items.filter(item => item !== main).map(item => ({
+      id: item.id, defaultPosition: item.defaultPosition ?? positions[0],
+    })),
+  ], allowed);
+  const signature = JSON.stringify([primary, positions, items.map(item => [item.id, item.defaultPosition])]);
   const [previous, setPrevious] = useState(signature);
-  const [docks, setDocks] = useState(() => initialDocks(others, positions));
-  const [vertical, setVertical] = useState<Partial<Record<PanePosition, boolean>>>({});
+  const [docks, setDocks] = useState(initial);
   const [ratios, setRatios] = useState<Ratios>({});
   const [floating, setFloating] = useState<Box>();
-  const [preview, setPreview] = useState<Drop>();
+  const [moving, setMoving] = useState<Move>();
   const [dragBox, setDragBox] = useState<Box>();
   if (previous !== signature) {
     setPrevious(signature);
-    setDocks(initialDocks(others, positions));
-    setPreview(undefined);
+    setDocks(initial());
+    setMoving(undefined);
     setDragBox(undefined);
   }
 
@@ -53,7 +51,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   const panelId = (id: string) => prefix + '-panel-' + encodeURIComponent(id);
   const focus = useRef<string>(null);
   const { surface, size, start, moved, root, dragBadge } = usePaneSurface(signature, () => {
-    setPreview(undefined);
+    setMoving(undefined);
     setDragBox(undefined);
   });
   useLayoutEffect(() => {
@@ -62,147 +60,88 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
     tab?.focus({ preventScroll: true });
     tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     focus.current = null;
-  }, [docks]);
+  }, [docks, moving]);
 
-  const { main: mainBox, boxes, handles } = dockBoxes(docks, size, ratios);
+  const { boxes, handles } = dockBoxes(docks, size, ratios);
   const pip = fitFloat(dragBox ?? floating ?? defaultFloat(size), size);
-  const regions: Partial<Record<PanePosition, Box>> = { ...boxes, pip: docks.pip && pip };
+  if (docks.pip) boxes.pip = pip;
+  const zones = dropZones(size);
 
-  function activate(place: PanePosition, id: string) {
-    setDocks({ ...docks, [place]: { ...docks[place]!, active: id } });
+  function activate(place: PanePosition, id: string, ids = docks[place]!.ids) {
+    setDocks({ ...docks, [place]: { ids, active: id } });
     focus.current = id;
   }
 
-  function move(from: PanePosition, id: string, to: PanePosition) {
-    setDocks(relocate(docks, from, id, to));
+  function move(from: PanePosition, id: string, to?: PanePosition) {
+    if (to && allowed.includes(to)) setDocks(relocate(docks, from, id, to));
+    setMoving(undefined);
     focus.current = id;
-  }
-
-  function action(to: PanePosition) {
-    const target = docks[to];
-    if (target) return (isSide(to) ? 'Group with ' : 'Swap with ') + title(target.active);
-    return labels[to];
   }
 
   function drag(from: PanePosition, id: string) {
-    return start((dx, dy, x, y, done) => {
-      const to = dropPosition(x, y, size, regions, from, positions);
-      if (from === 'pip') {
-        if (to) setDragBox(undefined);
-        else adjustFloat(pip, size, false, done ? setFloating : setDragBox)(dx, dy);
-      }
-      if (!to) return setPreview(undefined);
-      // Put the grip under the pointer. The same clamped box drives preview and drop.
-      const floatBox = to === 'pip' && !docks.pip
-        ? fitFloat({ ...pip, left: x - pip.width / 2, top: y - 12 }, size) : pip;
-      if (done) {
-        if (to === 'pip') setFloating(floatBox);
-        return move(from, id, to);
-      }
-      const next = relocate(docks, from, id, to);
-      const box = to === 'pip' ? floatBox : dockBoxes(next, size, ratios).boxes[to]!;
-      setPreview({ box, label: action(to) });
-    }, from === 'pip' ? undefined : title(id), isSide(from) && docks[from]!.ids.length > 1 ? index => {
-      setDocks({ ...docks, [from]: { ids: reorder(docks[from]!.ids, id, index), active: id } });
-      focus.current = id;
-    } : undefined);
+    const { ids } = docks[from]!;
+    return start((_dx, _dy, x, y, done) => {
+      const target = dropPosition(x, y, zones);
+      if (done) move(from, id, target);
+      else setMoving({ from, id, dragging: true, target });
+    }, title(id), index => activate(from, id, reorder(ids, id, index)));
   }
 
-  function railWidth(place: PanePosition) {
-    return isSide(place) && vertical[place] && docks[place]!.ids.length > 1
-      ? Math.min(128, regions[place]!.width * 0.36) : 0;
-  }
-
-  function header(place: PanePosition) {
+  function tabs(place: PanePosition) {
     const dock = docks[place];
     if (!dock) return null;
     const { ids, active } = dock;
-    const box = regions[place]!;
-    const rail = railWidth(place);
-    const tabbed = isSide(place) && ids.length > 1;
-    const picker = !isSide(place);
-    const toggle = rail ? 'Use horizontal tabs' : 'Use vertical tabs';
-    const label = 'Move ' + title(active);
-    const menu = positions.length > 1 && <label data-pane-move="" title={label} style={{ ...button, position: 'relative' }}>
-      <Icon name="more" />
-      <select aria-label={label} value={place} onChange={event => move(place, active, event.target.value as PanePosition)}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}>
-        {placements.map(to => positions.includes(to) &&
-          <option key={to} value={to}>{to === place ? labels[to] : action(to)}</option>)}
-      </select>
-    </label>;
+    const box = boxes[place]!;
     const floating = place === 'pip';
-    const moveFloat = (event: React.KeyboardEvent) => {
-      if (floating) arrow(event, adjustFloat(pip, size, false, setFloating));
-    };
-    const style = { ...frame, ...box, zIndex: floating ? 2 : 0, boxShadow: floating ? shadow : undefined };
-    if (ids.length === 1) return <Fragment key={place}>
-      <div style={style} />
-      {(floating || positions.length > 1) &&
-        <PaneGrip box={box} floating={floating} title={title(active)} id={tabId(active)} panel={panelId(active)}
-          onPointerDown={drag(place, active)} onKeyDown={moveFloat}>{menu}</PaneGrip>}
-    </Fragment>;
-    return <div key={place} style={style}>
-      <div style={{ ...heading, ...(rail && { flexDirection: 'column', width: rail, height: '100%',
-        padding: 3, borderBottom: 0, borderRight: edge }) }}>
-        <div role={tabbed ? 'tablist' : undefined} aria-label={tabbed ? place + ' views' : undefined}
-          aria-orientation={tabbed ? (rail ? 'vertical' : 'horizontal') : undefined}
-          style={{ display: 'flex', flexDirection: rail ? 'column' : 'row', flex: 1, width: '100%', gap: 2,
-            minWidth: 0, overflow: 'auto', scrollbarWidth: 'thin' }}>
-          {(tabbed ? ids : [active]).map((id, index) =>
-            <button key={id} role={tabbed ? 'tab' : undefined} type="button" id={tabId(id)} aria-controls={panelId(id)}
-              aria-selected={tabbed ? active === id : undefined} tabIndex={active === id ? 0 : -1}
-              title={title(id)} aria-label={picker ? 'Drag ' + title(id) : undefined} data-pane-action="" onPointerDown={drag(place, id)}
-              onClick={event => { if (tabbed && (!event.detail || !moved.current)) activate(place, id); }}
+    const compact = box.width - 44 < ids.length * 95;
+    return <div key={place} style={{ ...box, position: 'absolute', boxSizing: 'border-box', pointerEvents: floating ? 'auto' : 'none',
+      ...(floating && { zIndex: 2, background: 'white', border: edge, borderRadius: 10, boxShadow: shadow }) }}>
+      <div style={{ display: 'flex', alignItems: 'center', width: '100%',
+        padding: '4px 6px', boxSizing: 'border-box', gap: 2, pointerEvents: 'auto' }}>
+        <div role="tablist" aria-label={labels[place]} style={{ display: 'flex', minWidth: 0, gap: 3, overflowX: 'auto', scrollbarWidth: 'thin' }}>
+          {ids.map((id, index) =>
+            <button key={id} role="tab" type="button" id={tabId(id)} aria-controls={panelId(id)}
+              aria-selected={active === id} tabIndex={active === id ? 0 : -1}
+              title={title(id)} data-pane-action="" onPointerDown={drag(place, id)}
+              onClick={event => { if (!event.detail || !moved.current) activate(place, id); }}
               onKeyDown={event => {
-                if (floating) return moveFloat(event);
-                if (!tabbed) return;
-                const target = nextTab(event, Boolean(rail), index, ids.length);
+                const target = nextTab(event, false, index, ids.length);
                 if (target !== undefined) activate(place, ids[target]);
               }}
-              style={{ ...button, flex: tabbed ? '0 1 auto' : 1, minWidth: 'min(56px, 100%)', gap: 1,
-                justifyContent: 'start', padding: '5px 5px 5px 2px', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-                ...(active === id && { color: colors.ink }),
-                ...(tabbed && active === id && { background: 'white', boxShadow: 'inset 0 0 0 1px ' + colors.line }) }}>
-              {(!tabbed || (!rail && box.width > 145 * ids.length)) &&
-                <span style={{ display: 'flex', color: '#879790' }}><Icon name="grip" /></span>}
-              {!picker && <span style={truncate}>{title(id)}</span>}
+              style={{ ...button, flex: '0 1 auto', minWidth: 64, width: 'max-content', height: 32, gap: 2,
+                padding: compact ? '5px 5px 5px 0' : '5px 10px 5px 4px', borderRadius: 7, touchAction: 'none', userSelect: 'none', cursor: 'grab',
+                opacity: moving?.id === id ? 0.5 : 1,
+                ...(active === id && { background: '#e6f1eb', color: colors.accent, fontWeight: 750 }) }}>
+              <span style={{ display: 'flex', opacity: 0.65 }}><Icon name="grip" /></span>
+              <span style={truncate}>{title(id)}</span>
             </button>)}
         </div>
-        {picker &&
-          <select aria-label="Side view" value={active} onChange={event => activate(place, event.target.value)}
-            style={{ ...typography.caption, minWidth: 0, maxWidth: '48%', padding: 4, border: edge, borderRadius: 5,
-              background: 'white', color: colors.ink }}>
-            {ids.map(id => <option key={id} value={id}>{title(id)}</option>)}
-          </select>}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', flexShrink: 0 }}>
-          {tabbed && <button type="button" data-pane-action="" title={toggle} aria-label={toggle}
-            onClick={() => setVertical({ ...vertical, [place]: !rail })} style={button}>
-            <Icon name={rail ? 'top' : 'left'} />
-          </button>}
-          {menu}
-        </div>
+        <button type="button" data-pane-action="" style={{ ...button, flexShrink: 0 }}
+          title={'Move ' + title(active)} aria-label={'Move ' + title(active)} aria-haspopup="dialog"
+          onClick={() => setMoving({ from: place, id: active, dragging: false })}>
+          <Icon name="down" />
+        </button>
+        {floating && <button type="button" aria-label="Reposition picture in picture" title="Reposition picture in picture"
+          style={{ ...button, cursor: 'move', touchAction: 'none', flexShrink: 0 }}
+          onPointerDown={start((dx, dy, _x, _y, done) => adjustFloat(pip, size, false, done ? setFloating : setDragBox)(dx, dy))}
+          onKeyDown={event => arrow(event, adjustFloat(pip, size, false, setFloating))}>
+          <Icon name="move" />
+        </button>}
       </div>
     </div>;
   }
 
   return <div {...surface}>
     {paneStyles}
-    <section aria-label={main.title} style={{ ...frame, ...mainBox }}>
-      <div style={{ ...body, height: '100%' }}>{main.children}</div>
-    </section>
-    {placements.map(header)}
-    {/* Flat, keyed content keeps local state intact when a view crosses between docks. */}
-    {others.map(({ id, title, children }) => {
+    {placements.map(tabs)}
+    {/* Keep each view mounted while moving it between tab groups. */}
+    {items.map(({ id, children }) => {
       const place = placements.find(p => docks[p]?.ids.includes(id))!;
-      const dock = docks[place]!;
-      const box = regions[place]!;
-      const rail = railWidth(place);
-      const top = rail || dock.ids.length === 1 ? 1 : bar + 1;
-      return <div key={id} role={isSide(place) && dock.ids.length > 1 ? 'tabpanel' : 'region'} id={panelId(id)}
-        hidden={dock.active !== id} aria-label={title} style={{ ...body, position: 'absolute',
-          left: box.left + rail + 1, top: box.top + top, width: Math.max(0, box.width - rail - 2),
-          height: Math.max(0, box.height - top - 1), zIndex: place === 'pip' ? 3 : 1, borderRadius: dock.ids.length === 1 ? 8 : '0 0 8px 8px' }}>
+      const box = boxes[place]!;
+      return <div key={id} role="tabpanel" id={panelId(id)} aria-labelledby={tabId(id)}
+        hidden={docks[place]!.active !== id} style={{ position: 'absolute', contain: 'layout paint', overflow: 'auto',
+          left: box.left + 1, top: box.top + tabHeight, width: Math.max(0, box.width - 2),
+          height: Math.max(0, box.height - tabHeight - 1), zIndex: place === 'pip' ? 3 : 1, borderRadius: 8 }}>
         {children}
       </div>;
     })}
@@ -210,13 +149,44 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
       <SplitHandle key={handle.edge} divider={handle} row={handle.edge !== 'bottom'} index={index} start={start}
         onResize={ratio => setRatios({ ...ratios, [handle.edge]: handle.edge === 'left' ? ratio : 1 - ratio })} />)}
     {docks.pip && <FloatHandle pip={pip} start={start} resize={adjustFloat(pip, size, true, setFloating)} />}
-    {dragBadge}
-    {preview && <div role="status" style={{ ...frame, ...preview.box, zIndex: 5, pointerEvents: 'none',
-      display: 'grid', placeItems: 'center', border: '2px solid ' + colors.accent,
-      background: 'color-mix(in srgb, ' + colors.accent + ' 13%, transparent)' }}>
-      <span style={{ ...typography.caption, background: colors.accent, color: 'white', padding: '5px 9px', borderRadius: 5 }}>
-        {preview.label}
-      </span>
+    {!moving && dragBadge}
+    {moving && <div role={moving.dragging ? 'group' : 'dialog'} aria-label={'Move ' + title(moving.id)}
+      onKeyDown={event => {
+        if (event.key === 'Escape') move(moving.from, moving.id);
+        const targets = Array.from(event.currentTarget.querySelectorAll('button')).filter(button => !button.disabled);
+        const index = targets.indexOf(event.target as HTMLButtonElement);
+        const next = nextTab(event, false, index, targets.length);
+        if (next !== undefined) targets[next].focus();
+      }}
+      onBlur={event => {
+        if (!moving.dragging && !event.currentTarget.contains(event.relatedTarget)) setMoving(undefined);
+      }}
+      style={{ position: 'absolute', inset: 0, zIndex: 6, pointerEvents: moving.dragging ? 'none' : 'auto',
+        background: '#ffffffa8', backdropFilter: 'blur(3px)' }}>
+      {placements.map(place => {
+        const current = moving.from === place;
+        const highlighted = moving.target === place && allowed.includes(place);
+        const target = docks[place];
+        const hint = current ? 'Current position' : !allowed.includes(place) ? 'Unavailable'
+          : target ? (single(place) ? 'Swap with ' : 'Join ') + title(target.active) : 'Move here';
+        return <div key={place} style={{ ...zones[place], position: 'absolute', padding: 4, boxSizing: 'border-box' }}>
+          <button type="button" data-pane-target={place} data-highlighted={highlighted || undefined} autoFocus={!moving.dragging && current}
+            disabled={!allowed.includes(place)} tabIndex={moving.dragging ? -1 : 0}
+            aria-label={labels[place]} aria-description={hint} aria-current={current ? 'location' : undefined}
+            onClick={() => move(moving.from, moving.id, place)}
+            style={{ ...button, width: '100%', height: '100%', flexDirection: 'column', gap: 6, padding: 4,
+              borderRadius: 12, border: highlighted ? '2px solid ' + colors.accent : '1px dashed #82a395',
+              color: highlighted ? 'white' : colors.ink, background: highlighted ? '#245946ec' : '#f4faf7ca',
+              opacity: allowed.includes(place) ? 1 : 0.45, outlineOffset: -4 }}>
+            {(highlighted || (!moving.dragging && current))
+              ? <span style={{ ...truncate, maxWidth: '90%', padding: '1px 6px', borderRadius: 4,
+                  background: 'white', color: colors.accent }}>{title(moving.id)}</span>
+              : <Icon name={place === 'pip' ? 'float' : place} />}
+            <strong style={{ ...typography.control, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
+            <span style={{ ...truncate, maxWidth: '100%', opacity: 0.78 }}>{hint}</span>
+          </button>
+        </div>;
+      })}
     </div>}
   </div>;
 }

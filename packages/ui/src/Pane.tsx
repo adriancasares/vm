@@ -28,7 +28,7 @@ export type PaneProps = {
   style?: CSSProperties;
 } & ({
   primary: string;
-  /** Permitted side placements, starting with the preferred one. */
+  /** Permitted destinations in addition to the middle. */
   positions?: readonly PanePosition[];
   defaultLayout?: never;
   limits?: never;
@@ -50,12 +50,13 @@ export function Pane({ children, primary, positions, defaultLayout, limits, clas
     if (!isValidElement<PaneItemProps>(child) || child.type !== Item) throw new Error('Pane expects Pane.Item children.');
     items.push(child.props);
   });
+  if (!items.length) throw new Error('Pane needs at least one item.');
   const key = JSON.stringify([primary, ...items.map(item => item.id).sort()]);
   return <div className={className} style={{ height: '100%', minHeight: 0, minWidth: 0, ...style }}>
     {/* A new set of views starts a new workspace. Content changes keep the current arrangement. */}
-    {primary === undefined
+    {primary === undefined && (limits || defaultLayout !== undefined)
       ? <Workspace key={key} items={items} defaultLayout={defaultLayout} limits={resolveLimits(limits)} />
-      : <PrimaryPane key={key} primary={primary} items={items} positions={positions} />}
+      : <PrimaryPane key={key} primary={primary ?? items[0].id} items={items} positions={positions} />}
   </div>;
 }
 Pane.Item = Item;

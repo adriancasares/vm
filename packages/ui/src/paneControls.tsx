@@ -11,6 +11,9 @@ export const button: CSSProperties = {
 export const edge = '1px solid ' + colors.line;
 export const shadow = '0 10px 32px #152b2530, 0 2px 6px #152b2514';
 const icons = {
+  middle: 'M2 3h16v14H2z M7 3v14 M13 3v14 M10 6v8',
+  down: 'M5 8l5 5 5-5',
+  move: 'M10 2v16 M2 10h16 M7 5l3-3 3 3 M7 15l3 3 3-3 M5 7l-3 3 3 3 M15 7l3 3-3 3',
   left: 'M2 3h16v14H2z M7 3v14 M4.5 6v8',
   right: 'M2 3h16v14H2z M13 3v14 M15.5 6v8',
   bottom: 'M2 3h16v14H2z M2 12h16 M5 14.5h10',
@@ -248,8 +251,7 @@ export const paneStyles = <style>{`
     [data-pane-grip]:not(:hover, :focus-within) > div { opacity: 0; pointer-events: none; }
   }
   [data-pane-grip] > button:active, [data-models-pane] [role=tab]:active { cursor: grabbing !important; }
-  [data-pane-move]:focus-within { outline: 2px solid ${colors.accent}; }
-  [data-pane-move]:hover,
+  [data-pane-target]:enabled:is(:hover, :focus-visible) { background: #d8eee2 !important; }
   [data-models-pane] button[data-pane-action]:enabled:is(:hover,:focus-visible) { background-color: #e8eeeb !important; }
   [data-models-pane] > [role=separator]:is(:hover,:focus-visible) > span { background: ${colors.accent} !important; }
 `}</style>;

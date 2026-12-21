@@ -1,54 +1,52 @@
 import { clamp, type Box, type Divider, type Size } from './paneLayout.ts';
 
-export type PanePosition = 'left' | 'right' | 'bottom' | 'pip';
-export const placements: readonly PanePosition[] = ['left', 'right', 'bottom', 'pip'];
+export const placements = ['left', 'middle', 'right', 'bottom', 'pip'] as const;
+export type PanePosition = typeof placements[number];
 export type Dock = { ids: string[]; active: string };
 export type Docks = Partial<Record<PanePosition, Dock>>;
-type Edge = Exclude<PanePosition, 'pip'>;
+type Edge = 'left' | 'right' | 'bottom';
 export type Ratios = Partial<Record<Edge, number>>;
-export const isSide = (place: PanePosition) => place === 'left' || place === 'right';
+export const single = (place: PanePosition) => place === 'bottom' || place === 'pip';
 
 export function initialDocks(items: readonly { id: string; defaultPosition?: PanePosition }[], positions: readonly PanePosition[]) {
   if (!positions.length || positions.some(place => !placements.includes(place)) || new Set(positions).size !== positions.length) {
-    throw new Error('Provide distinct Pane positions from left, right, bottom and pip.');
+    throw new Error('Provide distinct Pane positions from left, middle, right, bottom and pip.');
   }
   const docks: Docks = {};
   for (const { id, defaultPosition = positions[0] } of items) {
     if (!positions.includes(defaultPosition)) throw new Error('Position unavailable for pane ' + id);
-    const dock = docks[defaultPosition] ??= { ids: [], active: id };
+    const place = single(defaultPosition) && docks[defaultPosition]
+      ? positions.find(p => !single(p) || !docks[p]) : defaultPosition;
+    if (!place) throw new Error('Not enough Pane positions for these views.');
+    const dock = docks[place] ??= { ids: [], active: id };
     dock.ids.push(id);
   }
   return docks;
 }
 
-// An occupied single-view destination trades just its displayed item for the
-// incoming item. A side destination always opens the incoming item as a tab.
 export function relocate(docks: Docks, from: PanePosition, id: string, to: PanePosition): Docks {
   const source = docks[from];
   if (from === to || !source?.ids.includes(id)) return docks;
   const target = docks[to];
-  const swap = !isSide(to) && target?.active;
+  const swap = single(to) && target?.active;
   const ids = source.ids.flatMap(item => item !== id ? [item] : swap ? [swap] : []);
   const next = { ...docks };
   if (ids.length) next[from] = { ids, active: source.active === id ? swap || ids[0] : source.active };
   else delete next[from];
-  next[to] = {
-    ids: swap && target ? target.ids.map(item => item === swap ? id : item) : [...(target?.ids ?? []), id],
-    active: id,
-  };
+  next[to] = { ids: swap ? [id] : [...(target?.ids ?? []), id], active: id };
   return next;
 }
 
 type Handle = Omit<Divider, 'node'> & { edge: Edge };
 
-// Place the bottom row first. Side widths are independent, so dragging one
-// divider only borrows space from the primary view.
+// Empty columns collapse. The middle column absorbs changes to either side.
 export function dockBoxes(docks: Docks, size: Size, ratios: Ratios) {
-  const boxes: Partial<Record<Edge, Box>> = {};
+  const boxes: DockBoxes = {};
   const handles: Handle[] = [];
   const { width, height } = size;
+  const columns = (['left', 'middle', 'right'] as const).filter(place => docks[place]);
   let topHeight = height;
-  if (docks.bottom) {
+  if (docks.bottom && columns.length) {
     const gap = Math.min(10, height / 4);
     const span = height - gap;
     const min = Math.min(100, span / 2);
@@ -57,49 +55,58 @@ export function dockBoxes(docks: Docks, size: Size, ratios: Ratios) {
     boxes.bottom = { left: 0, top: offset + gap, width, height: span - offset };
     handles.push({ edge: 'bottom', left: 0, top: offset, width, height: gap, span, min, max, offset });
     topHeight = offset;
+  } else if (docks.bottom) {
+    boxes.bottom = { left: 0, top: 0, width, height };
   }
+  if (!columns.length) return { boxes, handles };
 
-  const count = Number(!!docks.left) + Number(!!docks.right);
   const gap = Math.min(10, width / 8);
-  const span = width - count * gap;
-  const min = Math.min(148, span / (count + 1));
+  const span = width - (columns.length - 1) * gap;
+  const min = Math.min(148, span / columns.length);
   const available = span - min;
-  const preferred = count === 2 ? 0.28 : 0.39;
-  let left = docks.left ? Math.max(min, span * (ratios.left ?? preferred)) : 0;
-  let right = docks.right ? Math.max(min, span * (ratios.right ?? preferred)) : 0;
+  const preferred = columns.length === 3 ? 0.28 : docks.middle ? 0.39 : 0.5;
+  // Without a middle column, only the left divider controls the pair.
+  const hasLeft = columns.length > 1 && !!docks.left;
+  const hasRight = !!docks.middle && !!docks.right;
+  let left = hasLeft ? Math.max(min, span * (ratios.left ?? preferred)) : 0;
+  let right = hasRight ? Math.max(min, span * (ratios.right ?? preferred)) : 0;
   if (left + right > available) {
-    left = docks.left ? clamp(available * left / (left + right), min, available - (docks.right ? min : 0)) : 0;
-    right = docks.right ? available - left : 0;
+    left = hasLeft ? clamp(available * left / (left + right), min, available - (hasRight ? min : 0)) : 0;
+    right = hasRight ? available - left : 0;
   }
-  const main = { left: docks.left ? left + gap : 0, top: 0, width: span - left - right, height: topHeight };
-  if (docks.left) {
+  const center = columns[Number(hasLeft)];
+  boxes[center] = { left: hasLeft ? left + gap : 0, top: 0, width: span - left - right, height: topHeight };
+  if (hasLeft) {
     boxes.left = { left: 0, top: 0, width: left, height: topHeight };
     handles.push({ edge: 'left', left, top: 0, width: gap, height: topHeight, span, min, max: available - right, offset: left });
   }
-  if (docks.right) {
+  if (hasRight) {
     boxes.right = { left: width - right, top: 0, width: right, height: topHeight };
     handles.push({ edge: 'right', left: width - right - gap, top: 0, width: gap, height: topHeight,
       span, min: left + min, max: span - min, offset: span - right });
   }
-  return { main, boxes, handles };
+  return { boxes, handles };
 }
 
-export function dropPosition(
-  x: number, y: number, size: Size, boxes: Partial<Record<PanePosition, Box>>,
-  from: PanePosition, positions: readonly PanePosition[],
-): PanePosition | undefined {
-  if (x < 0 || y < 0 || x > size.width || y > size.height) return;
-  const contains = (box?: Box) => box && x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height;
-  const side = Math.min(68, size.width * 0.18);
-  const bottom = Math.min(68, size.height * 0.18);
-  // Dragging a floating view is free movement until it reaches an edge.
-  const edge = from === 'pip' ? 28 : side;
-  let to: PanePosition | undefined;
-  if (y >= size.height - (from === 'pip' ? 28 : bottom)) to = 'bottom';
-  else if (x <= edge) to = 'left';
-  else if (x >= size.width - edge) to = 'right';
-  else if (from !== 'pip') {
-    to = contains(boxes.pip) ? 'pip' : placements.find(place => contains(boxes[place])) ?? 'pip';
-  }
-  if (to && to !== from && positions.includes(to)) return to;
+type DockBoxes = Partial<Record<PanePosition, Box>>;
+
+// Use the same rectangles for rendering and hit testing. Every destination
+// stays in the same spot regardless of which tabs are currently open.
+export function dropZones({ width, height }: Size): Record<PanePosition, Box> {
+  const third = width / 3;
+  const top = height * 0.68;
+  return {
+    left: { left: 0, top: 0, width: third, height: top },
+    middle: { left: third, top: 0, width: third, height: top },
+    right: { left: 2 * third, top: 0, width: third, height: top },
+    bottom: { left: 0, top, width: 2 * third, height: height - top },
+    pip: { left: 2 * third, top, width: third, height: height - top },
+  };
+}
+
+export function dropPosition(x: number, y: number, zones: ReturnType<typeof dropZones>) {
+  return placements.find(place => {
+    const box = zones[place];
+    return x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
+  });
 }

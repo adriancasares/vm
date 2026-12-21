@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Story } from '@ladle/react';
 import { Borders, Fill, Map, marginLegend, stateFips, stateName } from '@models/map';
-import { colors, Pane as Workspace, Slider, Toggle, typography, useParam, type PaneProps } from '@models/ui';
+import { colors, Pane as Workspace, Slider, Toggle, typography, useParam } from '@models/ui';
 import { PRESIDENT_2024 } from './fixtures/results.ts';
 
 export default { title: 'UI' };
@@ -27,22 +27,12 @@ function PaneDemo({ primary }: { primary: boolean }) {
   })).sort((a, b) => Math.abs(a.pp) - Math.abs(b.pp));
   const values = Object.fromEntries(results.map(({ id, pp }) => [id, pp / 100]));
 
-  const layout = (primary ? {
-    primary: 'map', positions: narrow ? ['bottom', 'left', 'right', 'pip'] : ['right', 'left', 'bottom', 'pip'],
-  } : {
-    limits: { maxPanes: 2, splits: [narrow ? 'horizontal' : 'vertical'],
-      tabs: narrow ? ['horizontal', 'vertical'] : ['vertical', 'horizontal'], pictureInPicture: true },
-    defaultLayout: { direction: narrow ? 'column' : 'row', ratio: 0.55, first: 'map',
-      second: { tabs: ['controls', 'closest', 'notes'] } },
-  }) satisfies Omit<PaneProps, 'children'>;
   return <div style={{ padding: '16px 8px' }}>
     <h1 style={{ ...typography.heading, margin: 0 }}>Presidential swing</h1>
     <p style={{ ...typography.control, color: colors.muted, margin: '6px 0 20px' }}>
-      {primary
-        ? 'Drag a grip or tab to a side or the bottom. Drop it over the map to float it.'
-        : 'Drag a grip or tab to an edge to split, or to the center to group. Drag the divider to resize.'}
+      Drag a tab or use its arrow to choose Left, Middle, Right, Bottom or Picture-in-picture.
     </p>
-    <Workspace {...layout} style={{ height: 'clamp(520px, 72vh, 740px)' }}>
+    <Workspace primary="map" style={{ height: 'clamp(520px, 72vh, 740px)' }}>
       <Workspace.Item id="map" title="Map">
         <div style={{ display: 'grid', gridTemplateRows: '1fr auto', height: '100%' }}>
           <Map style={{ height: '100%', minHeight: 0 }} padding={16}>
@@ -59,14 +49,14 @@ function PaneDemo({ primary }: { primary: boolean }) {
           </div>
         </div>
       </Workspace.Item>
-      <Workspace.Item id="controls" title="Scenario" defaultPosition={primary && !narrow ? 'left' : undefined}>
+      <Workspace.Item id="controls" title="Scenario" defaultPosition={narrow ? 'bottom' : primary ? 'left' : 'right'}>
         <div style={{ display: 'grid', gap: 14, padding: 18, minWidth: 180 }}>
           <Slider param={swing} format={pp => pp ? margin(pp) + ' pp' : 'No change'} />
           <Toggle param={borders} />
           <span style={{ ...typography.caption, color: colors.muted }}>Based on rounded 2024 state margins.</span>
         </div>
       </Workspace.Item>
-      <Workspace.Item id="closest" title="Closest states">
+      <Workspace.Item id="closest" title="Closest states" defaultPosition={narrow ? 'middle' : 'right'}>
         <div style={{ padding: '6px 18px', minWidth: 190 }}>
           {results.slice(0, 8).map(({ id, pp }, index) => (
             <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10,
@@ -80,7 +70,7 @@ function PaneDemo({ primary }: { primary: boolean }) {
           ))}
         </div>
       </Workspace.Item>
-      <Workspace.Item id="notes" title="Notes">
+      <Workspace.Item id="notes" title="Notes" defaultPosition={narrow ? 'middle' : 'right'}>
         <textarea aria-label="Scenario notes" placeholder="Write a note, then move this panel…"
           style={{ ...typography.body, display: 'block', width: '100%', height: '100%', resize: 'none',
             boxSizing: 'border-box', border: 0, padding: 18, outlineOffset: -3, color: colors.ink }} />
