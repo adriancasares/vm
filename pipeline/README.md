@@ -15,6 +15,7 @@ pnpm --filter @models/pipeline test
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
 | `build:mn` | [Minnesota adapter](sources/minnesota/index.ts) | `pipeline/dist/minnesota/manifest.json` and its assets. Local county results for 59 contests across six general elections, 2016–2026. |
 | `build:elections` | [General elections CSV](publish/elections.ts) | A single private input for the app from both national adapters. Run `fetch:backfill` first. |
+| `build:districts` | [Election district shapes](sources/election-districts/README.md) | Six national maps and a crosswalk of unchanged voting districts for 2016–2026. |
 | `build:backfill` | [2016–2025 adapter](sources/backfill/index.ts) | Local `pipeline/dist/general-2016-2025/manifest.json` and `coverage.json`. Run `fetch:backfill` first. |
 | `build:2026` | [Call the Map adapter](sources/callthemap/index.ts) | `pipeline/dist/general-2026/manifest.json` and `coverage.json`. Local provisional tables and a record for every race, including holds. |
 
