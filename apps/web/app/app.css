@@ -117,11 +117,6 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--models-font-body);
 }
 
-.viewer output {
-  font-family: var(--models-font-sans);
-  font-variant-numeric: tabular-nums;
-}
-
 button, input, select, .chrome, .viewer .controls {
   font-family: var(--models-font-sans);
   font-size: 0.875rem;
@@ -399,32 +394,29 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 
-/* Reserve a typical control row (two on phones) without flashing a divider. */
+/* Reserve space for a shared slider and switch while the frame loads. */
 .viewer .controls:empty { visibility: hidden; }
+.viewer .controls:empty::before { content: ""; height: calc(1.4em + 38px); }
 
-.viewer .controls:empty::before {
-  content: "";
-  height: 1lh;
-}
-
-@media (max-width: 32rem) {
-  .viewer .controls:empty::before { height: calc(2lh + 1rem); }
-}
-
-.viewer .controls,
-.viewer .controls label {
+.viewer .controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.viewer .controls {
+  gap: .75rem 2rem;
   border-top: 1px solid var(--line);
   padding: 1rem;
-  gap: 1rem 2rem;
   max-height: 30%;
   overflow: auto;
+  overflow-wrap: anywhere;
+  --models-accent: var(--accent);
+  --models-line: var(--line);
+}
+.viewer .controls .number { flex: 1 1 11rem; max-width: 28rem; }
+.viewer .controls .enum { flex: 1 1 9rem; max-width: 18rem; }
+
+@media (max-width: 25rem) {
+  .viewer .controls { gap: .75rem; padding: .75rem; }
+  .viewer .controls .number, .viewer .controls .enum { flex-basis: 8.5rem; }
 }
 
 .save-error {

@@ -50,15 +50,10 @@ body { margin: 0; }
   .result{color-scheme:light;background:white;color:#242d29}
   .stage iframe{position:absolute;width:100%;height:100%;border:0;inset:0;background:white}
   .error{background:#fff3eb;color:#953421;padding:10px 16px;overflow:auto;max-height:25%;font:12px/1.6 var(--models-font-mono);overflow-wrap:anywhere;border-bottom:1px solid #f3d6c6}
-  .controls{display:flex;align-items:center;gap:26px;padding:14px 5%;border-top:1px solid #e3e6e1;background:#fafbf9;max-height:32%;overflow:auto;flex-wrap:wrap}
-  .controls label{font-size:13px;font-weight:550;gap:8px}
-  .controls input{accent-color:#245946}
-  .controls select{background:white;border-color:#d7dcd7;color:inherit}
-  .controls select:hover{background:#f0f4ef}
-  .controls .number{flex:1;min-width:160px;display:grid;grid-template-columns:auto 1fr}
-  .controls output{justify-self:end;font-variant-numeric:tabular-nums;color:#245946}
-  .controls input[type=range]{grid-column:span 2;width:100%}
-  .controls .boolean{flex-direction:row-reverse}
+  .controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding:12px 5%;border-top:1px solid #e3e6e1;background:#fafbf9;max-height:32%;overflow:auto;overflow-wrap:anywhere}
+  .controls button{white-space:normal}
+  .controls .number{flex:1 1 9rem}
+  .controls .enum{flex:1 1 8.5rem;max-width:18rem}
 
   .state{margin-left:auto;gap:6px;font-size:11.5px;color:var(--muted)}
   .state:before{content:"";width:7px;height:7px;background:var(--muted);border-radius:50%}

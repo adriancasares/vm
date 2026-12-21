@@ -129,7 +129,11 @@
   gap: .75rem;
 }
 .component-settings .controls {
+  --models-accent: var(--accent);
+  --models-line: var(--line);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: .7rem;
   overflow: auto;
   overscroll-behavior: contain;
@@ -156,27 +160,6 @@
 }
 .component-settings .row button:hover { color: var(--accent); background: var(--chrome); }
 .component-settings b { font-family: var(--models-font-mono); }
-.component-settings label {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  overflow-wrap: anywhere;
-}
-.component-settings input { accent-color: var(--accent); margin: 0; }
-.component-settings .number { display: grid; grid-template-columns: 1fr 35% 2.5rem; }
-.component-settings output { font-variant-numeric: tabular-nums; text-align: right; }
-.component-settings input[type=range] { grid-area: 1 / 2; width: 100%; min-width: 0; }
-.component-settings select {
-  margin-left: auto;
-  min-width: 0;
-  max-width: 71%;
-  padding: .25rem;
-  border: 1px solid var(--line);
-  border-radius: .35rem;
-}
-.component-settings .boolean { justify-content: space-between; }
-.component-settings input[type=checkbox] { width: 1rem; height: 1rem; }
-
 .component-editor {
   display: flex;
   flex-direction: column;

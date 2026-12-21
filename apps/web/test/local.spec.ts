@@ -306,7 +306,7 @@ test("the visible SVG stays interactive until WebGL takes over the same view", a
     await expect(page.locator(".local-preview [role=status]")).toHaveCount(0);
     await page.getByRole("slider").press("End");
     await expect(frame.getByText("36 Democratic")).toBeVisible();
-    await page.getByLabel("State borders").uncheck();
+    await page.getByRole("switch", { name: "State borders" }).click();
     const kansas = frame.locator('path[data-id="20"]');
     const width = (await kansas.boundingBox())!.width;
     await kansas.click();
@@ -315,7 +315,7 @@ test("the visible SVG stays interactive until WebGL takes over the same view", a
     const canvas = frame.locator("canvas");
     await expect(canvas).toBeVisible();
     await expect(kansas).toHaveCount(0);
-    await expect(page.getByLabel("State borders")).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: "State borders" })).not.toBeChecked();
     await expect(frame.getByText("36 Democratic")).toBeVisible();
     await canvas.hover();
     await expect(frame.getByRole("tooltip")).toHaveText("Kansas · D+3.0");
@@ -899,7 +899,7 @@ test("lite saved artifacts render and focus without loading WebGL", async ({ pag
   await expect(frame.getByRole("tooltip")).toHaveText("Kansas · D+3.0");
   const borders = frame.locator('path[vector-effect="non-scaling-stroke"]');
   await expect(borders).toHaveCount(1);
-  await page.getByLabel("State borders").uncheck();
+  await page.getByRole("switch", { name: "State borders" }).click();
   await expect(borders).toHaveCount(0);
   // Focus a coastal state so a real click over water can reset the camera.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1171,7 +1171,8 @@ test("the county starter opens in the editor and saved viewer with historical co
   await expect(frame.getByRole("region", { name: "County margin 2024" })).toBeVisible();
   await page.goto(editor.replace("/edit/", "/m/"));
   await expect(frame.locator("canvas")).toBeVisible();
-  await page.getByLabel("Election or swing").selectOption("2020 → 2024");
+  await page.getByRole("combobox", { name: "Election or swing" }).click();
+  await page.getByRole("option", { name: "2020 → 2024" }).click();
   await expect(frame.getByRole("region", { name: "County swing 2020 → 2024" })).toBeVisible();
 });
 
@@ -1205,8 +1206,9 @@ test("component gallery updates dependent settings and resets just one example",
   const slider = page.getByRole("article", { name: "Slider" });
   const input = slider.locator(".component-sample").getByRole("slider");
   await slider.getByRole("button", { name: "Adjust Slider" }).click();
-  await panel.getByLabel("Step").selectOption("5");
-  await panel.getByLabel("Disabled").check();
+  await panel.getByRole("combobox", { name: "Step" }).click();
+  await panel.getByRole("option", { name: "5", exact: true }).click();
+  await panel.getByRole("switch", { name: "Disabled" }).click();
   await expect(input).toHaveAttribute("step", "5");
   await expect(input).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -1214,9 +1216,15 @@ test("component gallery updates dependent settings and resets just one example",
   await page.getByRole("button", { name: "Adjust County" }).click();
   const county = panel.getByRole("combobox", { name: "County" });
   await expect(county).toHaveValue(/04013$/);
-  await panel.getByRole("combobox", { name: "State" }).selectOption("TX");
-  await expect(county.locator("option")).toHaveCount(254);
+  const state = panel.getByRole("combobox", { name: "State" });
+  await state.fill("TX");
+  await state.press("Enter");
   await expect(county).toHaveValue(/48\d{3}$/);
+  await county.click();
+  await expect(panel.getByRole("option").first()).toHaveAttribute("aria-setsize", "254");
+  await county.fill("Harris County");
+  await county.press("Enter");
+  await expect(county).toHaveValue(/48201$/);
   await reset.click();
   await expect(county).toHaveValue(/04013$/);
   await expect(input).toBeDisabled();
@@ -1253,7 +1261,7 @@ test("component gallery keeps the examples interactive beside the source editor"
   await adjustBar.click();
   const total = settings.getByRole("slider", { name: "Total votes" });
   const votes = settings.getByRole("slider", { name: "Democratic votes" });
-  const labels = settings.locator("label > span");
+  const labels = settings.locator("label");
   const order = await labels.allTextContents();
   await total.press("ArrowRight");
   await expect(votes).toHaveAttribute("max", "501");
@@ -1289,7 +1297,7 @@ export default function Model() {
   return <p>{on.value ? "On" : "Off"}</p>;
 }`);
   await adjustSlider.click();
-  await slider.getByLabel("Enabled").uncheck();
+  await slider.getByRole("switch", { name: "Enabled" }).click();
   await expect(slider.frameLocator("iframe").getByText("Off")).toBeVisible();
   await code.press("ControlOrMeta+End");
   await page.keyboard.insertText("***");
@@ -1319,7 +1327,7 @@ test("component gallery fits the selected card above the mobile editor", async (
     await card.getByRole("button", { name: "Adjust Legend" }).tap();
     const settings = card.getByRole("dialog");
     await expect(settings).toBeInViewport({ ratio: 1 });
-    await settings.getByLabel("Reverse colors").tap();
+    await settings.getByRole("switch", { name: "Reverse colors" }).tap();
     await settings.getByRole("button", { name: "Edit code" }).tap();
     await expect(settings).toHaveCount(0);
     await expect(page.locator(".cm-content")).toContainText("Legend");

@@ -1,4 +1,5 @@
 import type { ParamSchema, ParamValue } from "@models/protocol";
+import { Select, Slider, Toggle } from "@models/ui";
 
 export function Controls({ params, values, onChange }: {
   params: ParamSchema[];
@@ -8,20 +9,20 @@ export function Controls({ params, values, onChange }: {
   if (!params.length) return null;
   return <div className="controls">
     {params.map(item => {
-      const value = values[item.name] ?? item.default;
-      const update = (value: ParamValue) => onChange(item.name, value);
-      return <label key={item.name} className={item.kind}>
-        <span>{item.label || item.name}</span>
-        {item.kind === "number" ? <>
-          <output>{String(value)}</output>
-          <input type="range" aria-label={item.label || item.name} min={item.min} max={item.max} step={item.step} value={Number(value)}
-            onChange={e => update(e.target.valueAsNumber)} />
-        </> : item.kind === "boolean" ?
-          <input type="checkbox" checked={Boolean(value)} onChange={e => update(e.target.checked)} /> :
-          <select value={String(value)} onChange={e => update(e.target.value)}>
-            {item.options.map(option => <option key={option}>{option}</option>)}
-          </select>}
-      </label>;
+      const schema = item.label === "" ? { ...item, label: item.name } : item;
+      const value = values[schema.name];
+      const setValue = (next: ParamValue) => onChange(schema.name, next);
+      switch (schema.kind) {
+        case "number":
+          return <Slider key={schema.name} className="number"
+            param={{ schema, setValue, value: typeof value === "number" ? value : schema.default }} />;
+        case "boolean":
+          return <Toggle key={schema.name}
+            param={{ schema, setValue, value: typeof value === "boolean" ? value : schema.default }} />;
+        case "enum":
+          return <Select key={schema.name} className="enum"
+            param={{ schema, setValue, value: typeof value === "string" ? value : schema.default }} />;
+      }
     })}
   </div>;
 }

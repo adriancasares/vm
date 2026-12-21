@@ -145,6 +145,11 @@ and both divider orientations.
 
 ## Declare a parameter
 
+The editor, viewer and component gallery automatically show a `Slider`
+for each number, a `Toggle` for each boolean and a `Select` for each list
+of options. Use the returned parameter directly in your model. You can
+also add controls inside the model to edit the same value, as below.
+
 ```tsx
 import { Select, Slider, Toggle, useParam } from '@models/ui';
 

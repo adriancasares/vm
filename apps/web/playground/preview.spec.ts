@@ -18,9 +18,13 @@ test("an isolated data-backed map responds to controls and survives failed edits
     await preview.locator("canvas").hover();
     await expect(preview.getByRole("tooltip")).toBeVisible({ timeout: 750 });
   }).toPass({ timeout: 10000 });
-  await page.getByRole("slider").press("End");
+  const swing = page.getByRole("slider", { name: "Uniform swing (pp)" });
+  await swing.press("End");
+  await expect(swing).toHaveAttribute("aria-valuetext", "15");
   await expect(preview.getByText("23 Democratic")).toHaveCount(0);
-  await page.getByLabel("State borders").uncheck();
+  const borders = page.getByRole("switch", { name: "State borders" });
+  await borders.click();
+  await expect(borders).not.toBeChecked();
   await replaceCode(page, "const broken = ;");
   await expect(page.getByRole("alert")).toContainText("model.tsx");
   await expect(preview.locator("canvas")).toBeVisible();
@@ -51,19 +55,20 @@ test("atlas synchronizes host and in-frame controls on mobile", async ({ page })
   await page.getByLabel("Example").selectOption("1");
   const preview = page.frameLocator("iframe:visible");
   await expect(preview.locator("canvas")).toBeVisible();
-  const layer = page.getByLabel("Boundary layer");
-  await layer.selectOption("county");
+  const layer = page.getByRole("combobox", { name: "Boundary layer" });
+  await layer.click();
+  await page.getByRole("option", { name: "county", exact: true }).click();
   const combo = preview.getByRole("combobox", { name: "Boundary layer" });
   await expect(combo).toHaveText("Counties");
   await combo.click();
   await expect(preview.getByRole("option", { name: "Counties" })).toHaveAttribute("aria-selected", "true");
   await combo.press("Home");
   await combo.press("Escape");
-  await expect(layer).toHaveValue("county");
+  await expect(layer).toHaveText("county");
   await combo.click();
   await preview.getByRole("option", { name: "States" }).click();
   await expect(combo).toBeFocused();
-  await expect(layer).toHaveValue("state");
+  await expect(layer).toHaveText("state");
   await expect(preview.locator("canvas")).toBeVisible();
   await expect(preview.getByRole("alert")).toHaveCount(0);
 });
@@ -89,7 +94,7 @@ test("editor and sandbox load the local typefaces under their own policies", asy
   await expect(heading).toHaveCSS("font-family", /Lato/);
   await expect(preview.locator("body")).toHaveCSS("font-family", /Lato/);
   await expect(preview.getByText("23 Democratic")).toHaveCSS("font-family", /Manrope/);
-  await expect(page.locator(".controls output")).toHaveCSS("font-family", /Manrope/);
+  await expect(page.locator(".controls").getByText("0", { exact: true })).toHaveCSS("font-family", /Manrope/);
   for (const element of [code, heading, page.locator(".brand"), preview.locator("body")]) {
     const loaded = await element.evaluate(async node => {
       const style = getComputedStyle(node);
@@ -111,7 +116,8 @@ test("lite previews switch geography and keep scoped fills, events and hatching 
   await expect(preview.locator('path[data-level="state"]')).toHaveCount(51);
   await page.getByLabel("Example").selectOption("1");
   await expect(preview.locator('path[data-level="cd"]').first()).toBeVisible();
-  await page.getByLabel("Boundary layer").selectOption("county");
+  await page.getByRole("combobox", { name: "Boundary layer" }).click();
+  await page.getByRole("option", { name: "county", exact: true }).click();
   await expect(preview.locator('path[data-level="county"][data-id="48201"]')).toBeVisible();
   await expect(preview.locator("canvas")).toHaveCount(0);
 
@@ -149,12 +155,12 @@ test("county results and swings keep the selected state and mark missing returns
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?example=counties&lite");
   const frame = page.frameLocator("iframe:visible");
-  const view = page.getByLabel("Election or swing");
+  const view = page.getByRole("combobox", { name: "Election or swing" });
   const state = frame.getByLabel("Zoom to state");
   const county = (id: string) => frame.locator(`path[data-id="${id}"]`);
   const maricopa = county("04013");
   const tooltip = frame.getByRole("tooltip");
-  await expect(view).toHaveValue("2024");
+  await expect(view).toHaveText("2024");
   await expect(county("09110")).toHaveCSS("fill", "rgb(214, 211, 204)");
   await expect(county("02-HD01")).not.toHaveCSS("fill", "rgb(214, 211, 204)");
   await maricopa.click();
@@ -171,7 +177,7 @@ test("county results and swings keep the selected state and mark missing returns
     ["2016 → 2024", "0.6 pts toward R", band("rep", "tilt")],
   ]) {
     await frame.getByRole("button", { name: label, exact: true }).click();
-    await expect(view).toHaveValue(label);
+    await expect(view).toHaveText(label);
     await expect(state).toHaveValue("AZ");
     await expect(maricopa).toHaveCSS("fill", color);
     await maricopa.hover();
@@ -180,6 +186,7 @@ test("county results and swings keep the selected state and mark missing returns
   }
   await state.selectOption("");
   await expect(county("02-HD01")).toHaveCSS("fill", "rgb(214, 211, 204)");
-  await view.selectOption("2020");
+  await view.click();
+  await page.getByRole("option", { name: "2020", exact: true }).click();
   await expect(frame.getByRole("button", { name: "2020", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
