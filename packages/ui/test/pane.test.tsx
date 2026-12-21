@@ -161,67 +161,95 @@ function Primary({ positions }: { positions?: readonly PanePosition[] }) {
   </Pane>;
 }
 
-it('keeps the primary visible and tabs only the left or right side panel', () => {
+const position = (title: string) => find('select[aria-label="Move ' + title + '"]') as HTMLSelectElement;
+function choose(select: HTMLSelectElement, value: string) {
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+function point(target: HTMLElement, type: string, clientX: number, clientY: number) {
+  act(() => {
+    target.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX, clientY }));
+  });
+}
+
+it('drags just one inactive tab across the primary, then docks it below and floats it', () => {
   act(() => root.render(<Primary />));
   const map = find('canvas');
   const notes = element.querySelector('textarea')!;
+  notes.value = 'Retain this';
   expect(tab('Map')).toBeNull();
   expect(button('Arrange Map')).toBeUndefined();
-  expect(button('Dock right').getAttribute('aria-pressed')).toBe('true');
-  press(tab('Controls'), 'ArrowRight');
-  notes.value = 'Retain this';
-  click('Dock left');
-  expect(find('[aria-label="Side panel"]').style.left).toBe('0px');
-  expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
-  click('Use vertical tabs');
-  expect(find('[role=tablist]').getAttribute('aria-orientation')).toBe('vertical');
-  click('Dock below');
+  expect(position('Controls').value).toBe('right');
+  const handle = tab('Notes');
+  point(handle, 'pointerdown', 700, 20);
+  point(handle, 'pointermove', 10, 200);
+  expect(find('[role=status]').textContent).toBe('Dock left');
+  point(handle, 'pointerup', 10, 200);
+  expect(position('Notes').value).toBe('left');
+  expect(position('Controls').value).toBe('right');
+  expect(element.querySelectorAll('[role=separator]')).toHaveLength(2);
+  expect(find('[role=tablist]')).toBeNull();
+
+  point(button('Notes'), 'pointerdown', 80, 20);
+  point(button('Notes'), 'pointerup', 405, 505);
+  expect(position('Notes').value).toBe('bottom');
+  expect(position('Controls').value).toBe('right');
   expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
   expect(find('[role=tablist]')).toBeNull();
-  expect(element.querySelector('select')!.value).toBe('notes');
-  click('Picture in picture');
-  expect(find('[role=separator]')).toBeNull();
+  point(button('Notes'), 'pointerdown', 50, 340);
+  point(button('Notes'), 'pointerup', 300, 180);
+  expect(position('Notes').value).toBe('pip');
   expect(find('[role=tab]')).toBeNull();
-  const picker = element.querySelector('select')!;
-  act(() => {
-    picker.value = 'controls';
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  expect(notes.parentElement!.hidden).toBe(true);
-  click('Dock right');
+  expect(position('Controls').value).toBe('right');
+
+  point(button('Notes'), 'pointerdown', 500, 300);
+  point(button('Notes'), 'pointerup', 807, 200);
+  expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
+  click('Use vertical tabs');
+  press(tab('Notes'), 'ArrowUp');
   expect(tab('Controls').getAttribute('aria-selected')).toBe('true');
-  press(tab('Controls'), 'ArrowDown');
-  expect(notes.parentElement!.hidden).toBe(false);
   expect(element.querySelector('textarea')).toBe(notes);
   expect(notes.value).toBe('Retain this');
   expect(find('canvas')).toBe(map);
 });
 
-it('restricts primary placements and keeps the floating panel below the position controls', () => {
+it('uses independent starting positions and previews swaps without moving sibling tabs', () => {
+  act(() => root.render(<Pane primary="main">
+    <Pane.Item id="main" title="Main">Main</Pane.Item>
+    <Pane.Item id="one" title="One" defaultPosition="left">Uno</Pane.Item>
+    <Pane.Item id="two" title="Two" defaultPosition="left">Dos</Pane.Item>
+    <Pane.Item id="three" title="Three" defaultPosition="bottom">Tres</Pane.Item>
+    <Pane.Item id="four" title="Four" defaultPosition="right">Cuatro</Pane.Item>
+  </Pane>));
+  expect(element.querySelectorAll('[role=separator]')).toHaveLength(3);
+  point(tab('Two'), 'pointerdown', 60, 20);
+  point(tab('Two'), 'pointermove', 300, 490);
+  expect(find('[role=status]').textContent).toBe('Swap with Three');
+  press(tab('Two'), 'Escape');
+  point(tab('Two'), 'pointerup', 300, 490);
+  expect(position('Three').value).toBe('bottom');
+  choose(position('One'), 'bottom');
+  expect(position('One').value).toBe('bottom');
+  expect(position('Three').value).toBe('left');
+  expect(tab('Two').parentElement).toBe(tab('Three').parentElement);
+  expect(position('Four').value).toBe('right');
+});
+
+it('restricts placements and lets a floating view move freely away from docking targets', () => {
   act(() => root.render(<Primary positions={['pip', 'bottom']} />));
-  expect(button('Dock left')).toBeUndefined();
-  expect(button('Dock right')).toBeUndefined();
-  const side = find('[aria-label="Side panel"]');
+  expect(Array.from(position('Controls').options, option => option.value)).toEqual(['bottom', 'pip']);
+  const side = find('[role=region][aria-label="Controls"]');
   const top = parseFloat(side.style.top);
-  press(button('Move picture in picture'), 'ArrowUp');
+  press(button('Drag Controls'), 'ArrowUp');
   expect(parseFloat(side.style.top)).toBe(top - 10);
-  for (let i = 0; i < 30; i++) press(button('Move picture in picture'), 'ArrowUp');
-  expect(parseFloat(side.style.top)).toBeGreaterThan(0);
   const width = parseFloat(side.style.width);
   press(button('Resize picture in picture'), 'ArrowLeft');
   expect(parseFloat(side.style.width)).toBeCloseTo(width - 10);
+  choose(find('select[aria-label="Side view"]') as HTMLSelectElement, 'notes');
+  expect(position('Notes').value).toBe('pip');
   act(() => root.render(<Primary positions={['bottom']} />));
-  expect(button('Move picture in picture')).toBeUndefined();
+  expect(position('Controls')).toBeNull();
   expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
-});
-
-it('shows a single side view without tabs or a redundant picker', () => {
-  act(() => root.render(<Pane primary="main">
-    <Pane.Item id="main" title="Main">Main</Pane.Item>
-    <Pane.Item id="summary" title="Summary">Details</Pane.Item>
-  </Pane>));
-  expect(find('[role=tablist]')).toBeNull();
-  expect(find('select')).toBeNull();
-  click('Picture in picture');
-  expect(find('[aria-label="Side panel"]').textContent).toContain('Details');
 });

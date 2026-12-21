@@ -125,14 +125,14 @@ export function arrow(event: KeyboardEvent, adjust: (dx: number, dy: number) => 
   adjust(dx, dy);
 }
 
-export function SplitHandle({ divider, start, index, onResize }: {
-  divider: Divider;
+export function SplitHandle({ divider, row, start, index, onResize }: {
+  divider: Omit<Divider, 'node'>;
+  row: boolean;
   start: ReturnType<typeof usePaneSurface>['start'];
   index: number;
   onResize: (ratio: number) => void;
 }) {
-  const { node, offset, span, min, max, left, top, width, height } = divider;
-  const row = node.direction === 'row';
+  const { offset, span, min, max, left, top, width, height } = divider;
   const resize = (dx: number, dy: number) => {
     if (span) onResize(clamp(offset + (row ? dx : dy), min, max) / span);
   };
@@ -162,6 +162,8 @@ export function FloatHandle({ pip, start, resize }: {
 }
 
 export const paneStyles = <style>{`
+  [data-pane-move]:focus-within { outline: 2px solid ${colors.accent}; }
+  [data-pane-move]:hover,
   [data-models-pane] button[data-pane-action]:enabled:is(:hover,:focus-visible) { background-color: #e8eeeb !important; }
   [data-models-pane] > [role=separator]:is(:hover,:focus-visible) > span { background: ${colors.accent} !important; }
 `}</style>;

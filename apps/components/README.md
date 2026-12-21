@@ -7,9 +7,10 @@ change the geography, focus a state, hover a unit or turn borders off.
 
 - [Map stories](src/map.stories.tsx) cover states, counties, congressional
   districts, focus, regional overrides and input formats.
-- [Pane](http://localhost:61000/?story=ui--pane) keeps the map primary. Move
-  the side panel left, right, below the map or into picture-in-picture.
-  Try writing in Notes and switching between the tabbed and single-view positions.
+- [Pane](http://localhost:61000/?story=ui--pane) keeps the map primary.
+  On desktop, drag Notes from the right to join Scenario on the left.
+  Try dropping it over the map to float it, then dock it at the bottom.
+  On narrow screens the views start in the bottom picker.
 - [Split panes](http://localhost:61000/?story=ui--split-panes) lets users
   rearrange all views within limits set by the author.
 - [Typography](http://localhost:61000/?story=ui--typography) lets you pair fonts for headlines, body, controls and data in a fictional electoral vote scenario.

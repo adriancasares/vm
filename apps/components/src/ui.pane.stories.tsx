@@ -39,7 +39,7 @@ function PaneDemo({ primary }: { primary: boolean }) {
     <h1 style={{ ...typography.heading, margin: 0 }}>Presidential swing</h1>
     <p style={{ ...typography.control, color: colors.muted, margin: '6px 0 20px' }}>
       {primary
-        ? 'Use the buttons above the map to move the side panel. Drag the divider to resize it.'
+        ? 'Drag a title or tab to the left, right or bottom. Drop it over the map to float it.'
         : 'Drag the divider to resize. Use the ⋯ menu to switch tab direction or float a view.'}
     </p>
     <Workspace {...layout} style={{ height: 'clamp(520px, 72vh, 740px)' }}>
@@ -59,7 +59,7 @@ function PaneDemo({ primary }: { primary: boolean }) {
           </div>
         </div>
       </Workspace.Item>
-      <Workspace.Item id="controls" title="Scenario">
+      <Workspace.Item id="controls" title="Scenario" defaultPosition={primary && !narrow ? 'left' : undefined}>
         <div style={{ display: 'grid', gap: 14, padding: 18, minWidth: 180 }}>
           <Slider param={swing} format={pp => pp ? margin(pp) + ' pp' : 'No change'} />
           <Toggle param={borders} />

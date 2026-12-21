@@ -48,30 +48,36 @@ Give `Pane` a height or put it in a parent with a defined height. Each
 
 ### Keep one view primary
 
-Set `primary` to an item ID. The other items share a single movable panel.
-The primary view always stays on screen and neither region can split again.
-[Try the map and side panel](http://localhost:61000/?story=ui--pane) with
-`pnpm stories`.
+Set `primary` to the ID of the view that stays visible. Other items move
+independently. You can use the left, right, bottom and picture-in-picture
+positions at the same time, without nesting splits. [Try the map workspace](http://localhost:61000/?story=ui--pane)
+with `pnpm stories`.
 
 ```tsx
 <Pane primary="map" positions={['right', 'left', 'bottom', 'pip']} style={{ height: '70vh' }}>
   <Pane.Item id="map" title="Map"><Map /></Pane.Item>
-  <Pane.Item id="settings" title="Settings"><Settings /></Pane.Item>
+  <Pane.Item id="settings" title="Settings" defaultPosition="left"><Settings /></Pane.Item>
+  <Pane.Item id="results" title="Results"><Results /></Pane.Item>
   <Pane.Item id="notes" title="Notes"><textarea aria-label="Notes" /></Pane.Item>
 </Pane>
 ```
 
-- The buttons above the primary view move the side panel. The first entry
-  in `positions` is the starting position. Omit the prop to allow all four
-  and start on the right, or pass a subset such as `['bottom', 'pip']`.
-- Left and right support multiple tabs. Switch between horizontal and
-  vertical tabs using the button beside the tab list.
-- Bottom and picture-in-picture show just one view. With multiple side
-  views, a picker replaces the tabs. Switching positions keeps the current
-  selection, unsaved edits and the last size of each layout.
-- Resize a docked panel with its divider. Move a floating panel by the
-  grip or empty header space and resize it from the corner. The grip,
-  corner and divider also respond to arrow keys.
+- Drag a title or an individual tab to the left, right or bottom edge.
+  Drop over the primary view to float it. A preview shows the destination.
+  Escape cancels a drag. The **⋯** menu moves the active view without dragging.
+- Each side has its own tabs and divider. Dropping onto a side adds a tab.
+  Use the button beside the tabs to switch between horizontal and vertical tabs.
+- Bottom and picture-in-picture each show one view. Dropping into an
+  occupied position swaps the two views. If several views start in one
+  of these positions, a picker selects which one to show and move.
+- Drag the floating title to reposition the view or take it to an edge
+  to dock it. Resize from its corner. Arrow keys adjust the focused
+  floating title, resize handle or divider.
+
+`positions` lists the permitted destinations. Omitting it enables all four,
+starting on the right. Each secondary item starts at its `defaultPosition`
+or the first permitted position. Changing those settings restores the starting
+placements. Moving panes keeps their contents mounted, including unsaved edits.
 
 ### Allow rearrangeable splits
 

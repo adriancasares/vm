@@ -6,7 +6,8 @@ import {
   arrange, clamp, dropAt, fitFloat, folderOf, initialTree, move, replace, resolveLimits, rotate,
   type Box, type Group, type PaneLayout, type PaneLimits, type Placement, type Tree,
 } from './paneLayout.ts';
-import { PrimaryPane, type PanePosition } from './PrimaryPane.tsx';
+import { PrimaryPane } from './PrimaryPane.tsx';
+import type { PanePosition } from './primaryLayout.ts';
 import { colors, typography } from './theme.ts';
 import {
   adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, paneStyles, shadow, SplitHandle, usePaneSurface,
@@ -15,6 +16,8 @@ import {
 export interface PaneItemProps {
   id: string;
   title: string;
+  /** Starting dock in a primary workspace. */
+  defaultPosition?: PanePosition;
   children: ReactNode;
 }
 
@@ -207,7 +210,7 @@ function Workspace({ items, defaultLayout, limits }: {
       </div>;
     })}
     {dividers.map((divider, index) =>
-      <SplitHandle key={index} divider={divider} index={index} start={start}
+      <SplitHandle key={index} row={divider.node.direction === 'row'} divider={divider} index={index} start={start}
         onResize={ratio => setTree(replace(tree, divider.node, { ...divider.node, ratio }))} />)}
     {menu && open && <Arrange trigger={menu.trigger} group={open} groups={groups} title={title} canFloat={canFloat}
       limits={limits} tree={tree} orientation={orientation}
