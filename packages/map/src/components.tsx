@@ -114,7 +114,7 @@ export interface LabelsProps {
   level?: Level;
   /** Default: adaptive state abbreviations or feature names. Return null to omit a unit. */
   text?: LabelsRegistration['text'];
-  /** CSS colors for the text and its outline. */
+  /** CSS colors for the text and its outline. Defaults adapt to the fill. */
   color?: string;
   halo?: string;
   /** Pixels, independent of zoom. */
@@ -122,7 +122,7 @@ export interface LabelsProps {
   minZoom?: number;
 }
 
-export function Labels({ level, text, color = '#242933', halo = '#ffffffed', fontSize = 12, minZoom = 0 }: LabelsProps) {
+export function Labels({ level, text, color, halo, fontSize = 12, minZoom = 0 }: LabelsProps) {
   const ctx = useMapContext('Labels');
   const resolvedLevel = level ?? ctx.geography;
   useRegistration('Labels', base => ({
@@ -139,7 +139,7 @@ export interface CitiesProps extends Pick<LabelsProps, 'color' | 'halo' | 'fontS
 }
 
 /** Dots and place names in the focused state. No additional shape files. */
-export function Cities({ cities = US_CITIES, national = false, color = '#252932', halo = '#ffffffed', fontSize = 12, minZoom = 0 }: CitiesProps) {
+export function Cities({ cities = US_CITIES, national = false, color, halo, fontSize = 12.5, minZoom = 0 }: CitiesProps) {
   useRegistration('Cities', base => ({
     ...base, kind: 'cities', cities, national, color, halo, fontSize, minZoom,
   }), [cities, national, color, halo, fontSize, minZoom]);

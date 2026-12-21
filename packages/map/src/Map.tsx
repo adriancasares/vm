@@ -284,7 +284,7 @@ function MapRoot({
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
       {Renderer && camera && size && !error && labels.length > 0 && (
-        <LabelOverlay size={size} camera={camera} zoom={zoom} labels={labels} />
+        <LabelOverlay size={size} camera={camera} zoom={zoom} labels={labels} fills={fills} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (

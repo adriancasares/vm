@@ -43,8 +43,8 @@ export interface BordersRegistration extends Base {
 }
 
 interface TextStyle {
-  color: string;
-  halo: string;
+  color?: string;
+  halo?: string;
   fontSize: number;
   minZoom: number;
 }
