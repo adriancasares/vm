@@ -26,6 +26,7 @@ export const DEFAULT_SHAPE_FILES: ShapeFiles = {
   },
   detail: {
     county: { file: 'geo/shapes/state/{state}.topojson', object: 'counties' },
+    cd: { file: 'geo/shapes/state/{state}.topojson', object: 'cds' },
   },
 };
 

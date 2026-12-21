@@ -28,7 +28,8 @@ skip the archive integration case when it is unavailable.
 
 All releases include Albers USA TopoJSON from the checked-in
 [component fixtures](../apps/components/public/geo/shapes), with 2024 reporting
-units and 119th Congress districts. Geometry file paths are content addressed.
+units and 119th Congress districts, built by [census-shapes](sources/census-shapes/README.md).
+Each state's detail file serves both county and district detail. Geometry file paths are content addressed.
 Pass `manifest.shapes` as the `files` option to the map shape source and use the
 manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains
@@ -274,9 +275,6 @@ defensible mapping, keep values missing or use a supported coarser level.
 
 ## Planned work areas
 
-- `sources/census-shapes/` builds pre-projected Albers USA TopoJSON. A
-  [prototype](sources/census-shapes/README.md) builds matched county and
-  district detail for a few states.
 - Follow the [general election coverage priorities](../docs/data-availability.md)
   and update that page when adding elections or refreshing the MEDSL extract.
 - Add explicit rights checks and upload tooling before publishing real results.

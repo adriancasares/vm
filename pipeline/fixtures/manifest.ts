@@ -7,7 +7,7 @@ export const fixture = {
   geographies: {
     state: { vintage: "us-2024", file: "geo/state.arrow" },
     county: { vintage: "reporting-2024", file: "geo/county.arrow" },
-    cd: { vintage: "congress-119", file: "geo/cd.arrow" },
+    cd: { vintage: "congress-119", drawing: "census-500k-2024", file: "geo/cd.arrow" },
   },
   shapes: {
     national: {
@@ -17,6 +17,7 @@ export const fixture = {
     },
     detail: {
       county: { file: "geo/shapes/state/{state}.topojson", object: "counties" },
+      cd: { file: "geo/shapes/state/{state}.topojson", object: "cds" },
     },
   },
   tables: [{

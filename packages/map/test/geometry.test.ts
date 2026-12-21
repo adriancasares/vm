@@ -113,7 +113,7 @@ describe('createShapeSource', () => {
     const fetch = vi.fn(async (url: string) => ({
       ok: !url.includes('/99.'),
       status: 404,
-      json: async () => (url.includes('/state/') ? { ...toy, objects: { counties: toy.objects.units } } : national),
+      json: async () => (url.includes('/state/') ? { ...toy, objects: { counties: toy.objects.units, cds: toy.objects.units } } : national),
     }));
     vi.stubGlobal('fetch', fetch);
     return fetch;
@@ -125,10 +125,14 @@ describe('createShapeSource', () => {
     await source.load('county', 'tx');
     expect(fetch).toHaveBeenLastCalledWith('https://cdn.test/v1/geo/shapes/state/48.topojson');
     expect(source.peek('county', '48')).toBeDefined();
-    // cd has no detail files: a state request reads the national one.
+    // Districts share each state's file with counties, so it is fetched once.
     await source.load('cd', 'TX');
-    expect(fetch).toHaveBeenLastCalledWith('https://cdn.test/v1/geo/shapes/cd.topojson');
-    expect(source.peek('cd')).toBe(source.peek('cd', 'CA'));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(source.peek('cd', '48')).toBeDefined();
+    // state has no detail files: a state request reads the national one.
+    await source.load('state', 'TX');
+    expect(fetch).toHaveBeenLastCalledWith('https://cdn.test/v1/geo/shapes/national.topojson');
+    expect(source.peek('state')).toBe(source.peek('state', 'CA'));
   });
 
   it('parses a file shared by two levels once', async () => {

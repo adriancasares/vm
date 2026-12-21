@@ -244,12 +244,13 @@ Implementation notes:
 - Small multiples: layer ids are prefixed per map and the view id is the map's,
   so a future `<MapGrid>` can collect each map's layers into one `DeckGL` with a
   view per map (`layerFilter` by prefix) instead of one GL context each.
-- District fills over a state fill can show slivers of the state layer at
-  coastlines, where the CD and state files were simplified differently.
 
 ## Geometry conventions
 
-Shapes are pre-projected Albers USA (AK/HI inset) at build time; the map draws
+Shapes are pre-projected Albers USA (AK/HI inset) at build time by
+[census-shapes](../../pipeline/sources/census-shapes/README.md). States,
+counties and districts share one shoreline, and each state's detail file holds
+its counties and districts. The map draws
 x/y in an `OrthographicView` with no runtime projection. Feature ids match the
 data's geography ids exactly. Pipeline guarantees every results unit has one shape.
 

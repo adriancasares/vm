@@ -55,10 +55,13 @@ export function readBoundaries(dir: string): Record<Level, Boundaries> {
   const detail: Record<string, Uint8Array> = {};
   for (const { id } of states) {
     detail[id] = readFileSync(join(dir, "state", id + ".topojson"));
-    const units = features(detail[id], "counties", "county");
-    const expected = new Set(counties.filter(c => c.properties.state === id).map(c => c.id));
-    if (units.length !== expected.size || units.some(unit => !expected.has(unit.id))) {
-      throw new Error(`County detail mismatch for state ${id}`);
+    // Each state file holds counties and districts in one topology.
+    for (const [object, level, all] of [["counties", "county", counties], ["cds", "cd", cds]] as const) {
+      const units = features(detail[id], object, level);
+      const expected = new Set(all.filter(c => c.properties.state === id).map(c => c.id));
+      if (units.length !== expected.size || units.some(unit => !expected.has(unit.id))) {
+        throw new Error(`${level} detail mismatch for state ${id}`);
+      }
     }
   }
 
@@ -67,9 +70,11 @@ export function readBoundaries(dir: string): Record<Level, Boundaries> {
     return { id, name, abbr, ev_2000: ev[2000], ev_2010: ev[2010], ev_2020: ev[2020] };
   });
   const unit = ({ id, properties }: Feature) => ({ id, name: properties.name ?? id, parent: properties.state });
+  // Shapes from sources/census-shapes: same units, one shared shoreline.
+  const drawing = "census-500k-2024";
   return {
-    state: { vintage: "us-2024", object: "states", national, rows: stateRows },
-    county: { vintage: "reporting-2024", object: "counties", national, detail, rows: counties.map(unit) },
-    cd: { vintage: "congress-119", object: "cds", national: districts, rows: cds.map(unit) },
+    state: { vintage: "us-2024", drawing, object: "states", national, rows: stateRows },
+    county: { vintage: "reporting-2024", drawing, object: "counties", national, detail, rows: counties.map(unit) },
+    cd: { vintage: "congress-119", drawing, object: "cds", national: districts, detail, rows: cds.map(unit) },
   };
 }

@@ -207,6 +207,11 @@ test("congressional districts draw lines, zoom by state and label on hover", asy
   await state.selectOption("CO");
   await district("0807").hover();
   await expect(frame.getByRole("tooltip")).toHaveText(/^CO-0\d$/);
+  // Focusing a state swaps in its detailed districts, which share the county shoreline.
+  const points = async () => (await district("3612").getAttribute("d"))!.match(/-?[\d.]+,-?[\d.]+/g)!.length;
   await state.selectOption("");
   await expect(state).toHaveValue("");
+  const national = await points();
+  await state.selectOption("NY");
+  await expect.poll(points).toBeGreaterThan(national * 3);
 });
