@@ -6,7 +6,9 @@ US Senate race and governor's race, including odd-year elections.
 
 As of 2026-12-20, the public build covers parts of three presidential elections.
 You can compare **3,104 reporting units** across 2016, 2020 and 2024.
-No House, Senate or governor returns ship in either current build.
+The [Minnesota pilot](../pipeline/README.md#minnesota-general-elections)
+adds **59 local contests** across all four offices. House, Senate and
+governor returns are still missing from the public build.
 
 ## Priorities
 
@@ -22,30 +24,49 @@ same returns for Tier 2 comparisons.
 ## County coverage by election year
 
 **Partial** means the public build has some returns. **Local** means only
-the historical build has them. **Gap** means neither build supplies returns
-for that office and year. **—** means no regularly scheduled election.
+a local build has them. **MN only** marks local Minnesota coverage.
+**Gap** means no build supplies returns for that office and year.
+**—** means no regularly scheduled election.
 The table groups older years with identical coverage. Track special elections
 separately when adding them so they never displace regular races.
 
 | Year | US House by district | President | US Senate | Governor |
 | --- | --- | --- | --- | --- |
-| 2026 | Gap | — | Gap | Gap |
+| 2026 | MN only | — | MN only | MN only |
 | 2025 | — | — | — | Gap |
-| 2024 | Gap | Partial | Gap | Gap |
+| 2024 | MN only | Partial | MN only | Gap |
 | 2023 | — | — | — | Gap |
-| 2022 | Gap | — | Gap | Gap |
+| 2022 | MN only | — | Gap | MN only |
 | 2021 | — | — | — | Gap |
-| 2020 | Gap | Partial | Gap | Gap |
+| 2020 | MN only | Partial | MN only | Gap |
 | 2019 | — | — | — | Gap |
-| 2018 | Gap | — | Gap | Gap |
+| 2018 | MN only | — | MN only | MN only |
 | 2017 | — | — | — | Gap |
-| 2016 | Gap | Partial | Gap | Gap |
+| 2016 | MN only | Partial | Gap | Gap |
 | 2008, 2012 | Gap | Local | Gap | Gap |
 | 2010, 2014 | Gap | — | Gap | Gap |
 | 2009, 2011, 2013, 2015 | — | — | — | Gap |
 | 2000, 2004 | Gap | Gap | Gap | Gap |
 | 2002, 2006 | Gap | — | Gap | Gap |
 | 2001, 2003, 2005, 2007 | — | — | — | Gap |
+
+### Tier 1 pilot and next steps
+
+Minnesota's six general elections cover 48 House races, five Senate races
+(including the 2018 special), three governor races and three presidential
+races. Each election has 99 county–district pairs across 87 counties.
+Every candidate sum matches the corresponding state or district file.
+Presidential counts also agree with the public MEDSL tables for all 261
+county-year comparisons. The [2026 source](https://electionresults.sos.mn.gov/Select/MediaFiles/Index?ersElectionId=201)
+labels its results unofficial. Agreement between files does not establish
+certification.
+
+| Next work | What to verify |
+| --- | --- |
+| Prepare Minnesota for public use | Check final canvasses, resolve redistribution rights and retain source versions for each correction. Verify the election-year district plan before showing district boundaries. |
+| Expand 2026 coverage | List expected races by state, district, seat and round. Fetch county returns and separate contest totals from state election offices. Flag omitted, uncontested and special races individually. |
+| Backfill 2016–2024 | Check [MIT Election Lab precinct returns](https://electionlab.mit.edu/data) against state totals. For split counties, require district identifiers. Avoid counting both total and component vote modes. Source odd-year governor races separately. |
+| Close presidential gaps | Reaggregate Connecticut town returns into planning regions. Find compatible Alaska reporting units for 2016 and 2020 or keep those results on their original geography. |
 
 ### Presidential returns
 
@@ -85,8 +106,9 @@ these partial county tables.
 ## Updating this page
 
 When a release changes, [rebuild the datasets](../pipeline/README.md#local-dataset-releases)
-and compare the tables in `pipeline/dist/demo/manifest.json` (public) and
-`pipeline/dist/manifest.json` (local). Check the reporting IDs in the Arrow
+and compare the manifests under `pipeline/dist/demo/` (public),
+`pipeline/dist/` (archive) and `pipeline/dist/minnesota/` (local pilot).
+Check the reporting IDs in the Arrow
 files against the expected units for each race. Update the date, split any
 year groups whose coverage now differs, and list remaining gaps alongside
 the source. Exclude fictional tables and story fixtures.

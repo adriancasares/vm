@@ -13,15 +13,16 @@ pnpm --filter @models/pipeline test
 | --- | --- | --- |
 | `build:demo` | [Demo](sources/demo/index.ts) and [MEDSL](sources/medsl/index.ts) adapters | `pipeline/dist/demo/manifest.json` and its assets. Fictional `demo-state` and real `president-{2016,2020,2024}-county` tables. |
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
+| `build:mn` | [Minnesota adapter](sources/minnesota/index.ts) | `pipeline/dist/minnesota/manifest.json` and its assets. Local county results for 59 contests across six general elections, 2016–2026. |
 
 **Copy only the contents of `pipeline/dist/demo/` for a public playground.**
 Keep the fictional state example labeled. The historical build is for local testing.
-Its redistribution rights are unverified. Neither command uploads anything.
+Its redistribution rights are unverified. None of these commands uploads anything.
 The demo works in shallow checkouts. The historical build reads pinned Arrow
 files from commit `6e6b7bc` via Git and requires that commit locally. Tests
 skip the archive integration case when it is unavailable.
 
-Both releases include Albers USA TopoJSON from the checked-in
+All three releases include Albers USA TopoJSON from the checked-in
 [component fixtures](../apps/components/public/geo/shapes), with 2024 reporting
 units and 119th Congress districts. Geometry file paths are content addressed.
 Pass `manifest.shapes` as the `files` option to the map shape source and use the
@@ -29,6 +30,45 @@ manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains
 `id`, `dem`, `rep`, `other`, `total` and `margin` (Democratic minus Republican,
 divided by total, null for zero total).
+
+## Minnesota general elections
+
+Run from the repository root. The first command downloads missing files.
+The second command rebuilds entirely from the validated cache.
+
+```sh
+pnpm --filter @models/pipeline build:mn
+pnpm --filter @models/pipeline build:mn --offline
+pnpm --filter @models/pipeline test
+```
+
+The [downloader](sources/minnesota/files.ts) reads the
+[28 pinned paths and SHA-256 checksums](sources/minnesota/inputs.sha256)
+under `https://electionresultsfiles.sos.mn.gov/`. It checks the bytes on
+every run and caches them under `pipeline/raw/minnesota/<YYYYMMDD>/`.
+Preserve the cache for historical builds. If the state replaces a file,
+a clean download will fail until you review the correction, update its pin
+and increment affected table revisions. Tests never fetch data. The full
+six-cycle test runs when the files are cached.
+
+**Local use only.** The [Secretary of State's 2026 downloads](https://electionresults.sos.mn.gov/Select/MediaFiles/Index?ersElectionId=201)
+are labeled unofficial. Certification and redistribution still need review.
+Keep the entire Minnesota build out of the public demo.
+
+Using the [state file layout](https://electionresults.sos.mn.gov/Results/MediaFileLayout/Index?erselectionId=201),
+the adapter joins county numbers from `Cntytbl.txt` to Minnesota shapes by
+name. It reconciles every candidate in `allracesbycounty.txt` to the district
+or state totals in `ushouse.txt`, `uspres.txt`, `ussenate.txt` and
+`Governor.txt` where applicable. DFL votes count as Democratic, R as
+Republican and all remaining lines including write-ins as other.
+
+Each contest has its own partial county table. For example, with the
+[SDK](../packages/data/README.md) pointed at this release, call
+`ds.results("house-2026-mn-03", "county")` for the votes cast in that
+district's portion of each county. The election file defines the portions.
+Coloring an entire county does not show their exact boundaries. The bundled
+119th Congress shapes cannot stand in for other plans. Use
+`senate-2018-mn` and `senate-2018-mn-special` for the two Senate contests.
 
 ## Rebuilding and pinning
 

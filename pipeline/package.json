@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:demo": "node --experimental-strip-types publish/demo.ts",
+    "build:mn": "node --experimental-strip-types publish/minnesota.ts",
     "build": "node --experimental-strip-types publish/historical.ts"
   },
   "devDependencies": {
