@@ -5,7 +5,7 @@ import type { Level } from './geometry/types.ts';
 import type { Palette, RGBA } from './palette.ts';
 import type { MapEvent } from './scene/events.ts';
 import { MapContext, Ordered, ScopeContext, useMapContext, useRegistration } from './scene/context.tsx';
-import type { RegionScope } from './scene/registry.ts';
+import type { LabelsRegistration, RegionScope } from './scene/registry.ts';
 import { canonicalId, isArrayValues, sameValues, type Values } from './values.ts';
 
 export interface FillProps {
@@ -108,12 +108,36 @@ export function Borders({ level, color = '#ffffff', width = 1, minZoom = -Infini
   return null;
 }
 
+export interface LabelsProps {
+  /** Defaults to the map's geography. */
+  level?: Level;
+  /** Default: adaptive state abbreviations or feature names. Return null to omit a unit. */
+  text?: LabelsRegistration['text'];
+  /** CSS colors for the text and its outline. */
+  color?: string;
+  halo?: string;
+  /** Pixels, independent of zoom. */
+  fontSize?: number;
+  minZoom?: number;
+}
+
+export function Labels({ level, text, color = '#242933', halo = '#ffffffed', fontSize = 12, minZoom = 0 }: LabelsProps) {
+  const ctx = useMapContext('Labels');
+  const resolvedLevel = level ?? ctx.geography;
+  useRegistration('Labels', base => ({
+    ...base, kind: 'labels', level: resolvedLevel, text, color, halo, fontSize, minZoom,
+  }), [resolvedLevel, text, color, halo, fontSize, minZoom]);
+  return null;
+}
+
 export interface RegionProps {
   /** Unit ids at `level`; states accept FIPS or postal codes, districts `'4807'` or `'TX-07'`. */
   ids: string | Iterable<string>;
   level?: Level;
   /** Shorthand for a first `<Fill color={fill} />`. */
   fill?: Color;
+  /** Label at the region's own level. */
+  label?: string;
   /** Fires before the map's handler for units in the region. */
   onClick?: (event: MapEvent) => void;
   /** With the unit under the pointer, or undefined when the pointer leaves the region. */
@@ -125,7 +149,7 @@ export interface RegionProps {
  * Limits the layers inside it to some units. Renders nothing itself; the map
  * compiles all regions at a level into the same few layers.
  */
-export function Region({ ids, level = 'state', fill, onClick, onHover, children }: RegionProps) {
+export function Region({ ids, level = 'state', fill, label, onClick, onHover, children }: RegionProps) {
   const parent = useContext(ScopeContext);
   const list = typeof ids === 'string' ? [ids] : [...ids];
   const key = list.map(id => canonicalId(level, id)).sort().join();
@@ -139,6 +163,7 @@ export function Region({ ids, level = 'state', fill, onClick, onHover, children 
       <Ordered>
         {(onClick || onHover) && <RegionEvents onClick={onClick} onHover={onHover} />}
         {fill !== undefined && <Fill color={fill} />}
+        {label !== undefined && <Labels level={level} text={label} />}
         {children}
       </Ordered>
     </ScopeContext.Provider>

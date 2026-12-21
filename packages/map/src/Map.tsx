@@ -11,6 +11,7 @@ import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
+import { compileLabels, LabelOverlay } from './scene/LabelOverlay.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
@@ -137,9 +138,13 @@ function MapRoot({
 
   const cache = useRef<SceneCache>(null);
   cache.current ??= new SceneCache();
-  const { fills, borders } = useMemo(() => {
+  const { fills, borders, labels } = useMemo(() => {
     const input = { id, regs, base: geography, focus, dimOthers, shapes: source, failed: failedKeys };
-    const scene = { fills: compileFills(input, cache.current!), borders: compileBorders(input, cache.current!) };
+    const scene = {
+      fills: compileFills(input, cache.current!),
+      borders: compileBorders(input, cache.current!),
+      labels: compileLabels(input, cache.current!),
+    };
     cache.current!.sweep();
     return scene;
   }, [id, regs, geography, focus, dimOthers, source, failedKeys, loaded]);
@@ -277,6 +282,9 @@ function MapRoot({
       {Renderer && camera && size && !error && (
         <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders}
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
+      )}
+      {Renderer && camera && size && !error && labels.length > 0 && (
+        <LabelOverlay size={size} camera={camera} zoom={zoom} labels={labels} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (

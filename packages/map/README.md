@@ -104,6 +104,32 @@ vocabulary as the national map:
 - No module-level singletons. Several maps per page must work. Shared caches
   are fine; per-map state is in context.
 
+## Labels
+
+Try [Labels in Ladle](../../apps/components/src/map.labels.stories.tsx).
+Use `<Labels />` for the map's geography or set `level` explicitly.
+National state labels shorten as space gets tight, with leader lines for
+small East Coast states. A focused map only labels units in that state.
+
+```tsx
+<Map focus={focus ?? null} onFocusChange={setFocus}>
+  <Fill values={margins} />
+  <Borders />
+  {!focus && <Labels level="state" />}
+  {!focus && <State id="GA" label="Runoff" />}
+  <Focused>
+    <Borders level="county" />
+    <Labels level="county" text={(id, name) => notes[id] ?? name} />
+  </Focused>
+</Map>
+```
+
+`text` takes a string or a function of geometry ID and name. Return null
+or an empty string to hide a unit. More specific regions take priority,
+then later siblings. The overlay skips labels that overlap or leave the
+viewport and passes pointer events through to fills. Set `color` and `halo`
+with CSS colors, `fontSize` in pixels and `minZoom` relative to national fit.
+
 ## SVG rendering
 
 Wrap a tree in `<MapRendererContext.Provider value="svg">` to render its
@@ -112,15 +138,14 @@ interactive SVG while WebGL loads and draws at the fitted size. Both layers
 share camera and scene state. If WebGL fails the SVG remains usable.
 The default outside the sandbox is `webgl`. Both renderers use
 the same shape source, camera, fills, hatching, borders, focus and event
-handlers. SVG builds paths from the regular geometry files at runtime.
+handlers. Both use the same SVG label overlay. SVG builds paths from the regular geometry files at runtime.
 This differs from the standalone sample with its prebuilt state paths.
 
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
-with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>` and `marginLegend()`. Not yet:
-`<Labels>`, `<Arrows>`, `<Points>`, scales (`scale="partisan"`), the
-`label` shorthand, custom `geography={topo}`.
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, the `label` shorthand and `marginLegend()`. Not yet:
+`<Arrows>`, `<Points>`, scales (`scale="partisan"`) and custom `geography={topo}`.
 
 Implementation notes:
 

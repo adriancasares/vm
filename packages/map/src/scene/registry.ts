@@ -41,13 +41,23 @@ export interface BordersRegistration extends Base {
   outline: boolean;
 }
 
+export interface LabelsRegistration extends Base {
+  kind: 'labels';
+  level: Level;
+  text?: string | ((id: string, name: string) => string | null | undefined);
+  color: string;
+  halo: string;
+  fontSize: number;
+  minZoom: number;
+}
+
 export interface RegionRegistration extends Base {
   kind: 'region';
   onClick?: (event: MapEvent) => void;
   onHover?: (event: MapEvent | undefined) => void;
 }
 
-export type Registration = FillRegistration | BordersRegistration | RegionRegistration;
+export type Registration = FillRegistration | BordersRegistration | LabelsRegistration | RegionRegistration;
 
 export function compareOrder(a: Order, b: Order) {
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];

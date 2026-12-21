@@ -114,7 +114,7 @@ interface Source {
   only?: ReadonlySet<string>;
 }
 
-function fillSources(level: Level, fills: FillRegistration[], national: boolean, { focus, shapes, failed }: SceneInput): Source[] {
+export function layerSources(level: Level, layers: readonly Pick<Registration, 'scope'>[], national: boolean, { focus, shapes, failed }: SceneInput): Source[] {
   const nat = shapes.peek(level);
   const detail = shapes.hasDetail(level);
   if (national) {
@@ -125,7 +125,7 @@ function fillSources(level: Level, fills: FillRegistration[], national: boolean,
     ];
   }
   const states = new Set<string>();
-  for (const f of fills) for (const s of scopeStates(f.scope) ?? []) states.add(s);
+  for (const layer of layers) for (const s of scopeStates(layer.scope) ?? []) states.add(s);
   if (!detail) return nat ? [{ name: 'national', geometry: nat, only: states }] : [];
   const out: Source[] = [], fallback = new Set<string>();
   for (const s of [...states].sort()) {
@@ -203,7 +203,7 @@ export function compileFills(input: SceneInput, cache: SceneCache): FillLayer[] 
     .sort((a, b) => a.national !== b.national ? (a.national ? -1 : 1) : compareOrder(a.fills[0].order, b.fills[0].order));
 
   return groups.flatMap(({ level, fills, national }) =>
-    fillSources(level, fills, national, input).flatMap(src =>
+    layerSources(level, fills, national, input).flatMap(src =>
       cache.memo(
         `fill:${level}:${src.name}`,
         [src.geometry, src.order, src.hide, src.only && [...src.only].join(), national, input.focus, input.dimOthers, ...fills],
