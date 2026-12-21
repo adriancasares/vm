@@ -100,8 +100,12 @@ Open your account menu to access **Markets**, manage agent access or sign out.
 ## Component gallery
 
 At [Components](http://localhost:2700/docs/component-gallery), select the sliders
-button next to a component name to adjust its parameters. Choose **Edit code**
-in the same popover to open the editor beside the gallery
+button next to a component name. Pick variants, change formatting and colors,
+or adjust ranges directly in the popover. Choices update together, so changing
+the state also updates the county or district list. **Reset controls** restores
+just this example’s defaults and keeps any source edits.
+
+Choose **Edit code** in the same popover to open the editor beside the gallery
 or below it on small screens. Switch tabs to revisit edits. **Reset** restores
 the example source. Changes stay local until you leave or refresh.
 

@@ -13,13 +13,24 @@ function thumbnail(level: string) {
 }
 
 export default function Model() {
-  const level = useParam("level", "County", {
-    label: "Geography",
-    options: ["State", "County", "District"],
-  });
+  const label = useParam("label", "Geography", { label: "Label", options: ["Geography", "Map level", "Group by"] });
+  const format = useParam("format", "Name", { label: "Format", options: ["Name", "Uppercase", "Numbered"] });
+  const reverse = useParam("reverse", false, { label: "Reverse order" });
+  const search = useParam("search", true, { label: "Searchable" });
+  const virtual = useParam("virtual", false, { label: "Virtualize list" });
+  const images = useParam("images", true, { label: "Show thumbnails" });
+  const disabled = useParam("disabled", false, { label: "Disabled" });
+  const size = useParam("size", 14, { label: "Text size", min: 12, max: 20 });
+  const options = ["State", "County", "District"];
+  if (reverse.value) options.reverse();
+  const level = useParam("level", "County", { label: label.value, options });
 
-  return <Select param={level} searchable style={{ padding: 24 }} renderOption={option => <>
-    <img src={thumbnail(option)} width={32} height={22} alt="" />
-    {option}
-  </>} />;
+  return <Select param={level} disabled={disabled.value} searchable={search.value}
+    virtualize={virtual.value} style={{ padding: 24, fontSize: size.value }}
+    format={item => format.value === "Numbered" ? (options.indexOf(item) + 1) + ". " + item
+      : format.value === "Uppercase" ? item.toUpperCase() : item}
+    renderOption={(option, text) => <>
+      {images.value && <img src={thumbnail(option)} width={32} height={22} alt="" />}
+      {text}
+    </>} />;
 }

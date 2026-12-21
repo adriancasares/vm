@@ -1132,6 +1132,36 @@ test("component gallery exposes the searchable county combobox in Controls and i
   await expect(frame.getByRole("option")).toHaveAccessibleName("Maricopa County, AZ");
 });
 
+test("component gallery updates dependent settings and resets just one example", async ({ page }) => {
+  await page.goto("/docs/component-gallery");
+  const panel = page.getByRole("dialog");
+  const reset = panel.getByRole("button", { name: "Reset controls" });
+  const slider = page.getByRole("article", { name: "Slider" });
+  const input = slider.locator(".component-sample").getByRole("slider");
+  await slider.getByRole("button", { name: "Adjust Slider" }).click();
+  await panel.getByLabel("Step").selectOption("5");
+  await panel.getByLabel("Disabled").check();
+  await expect(input).toHaveAttribute("step", "5");
+  await expect(input).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Adjust County" }).click();
+  const county = panel.getByRole("combobox", { name: "County" });
+  await expect(county).toHaveValue(/04013$/);
+  await panel.getByRole("combobox", { name: "State" }).selectOption("TX");
+  await expect(county.locator("option")).toHaveCount(254);
+  await expect(county).toHaveValue(/48\d{3}$/);
+  await reset.click();
+  await expect(county).toHaveValue(/04013$/);
+  await expect(input).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await slider.getByRole("button", { name: "Adjust Slider" }).click();
+  await reset.click();
+  await expect(input).toBeEnabled();
+  await expect(input).toHaveAttribute("step", "1");
+});
+
 test("component gallery keeps the examples interactive beside the source editor", async ({ page }) => {
   await page.goto("/docs/component-gallery");
   const bar = page.getByRole("article", { name: "ElectoralBar" });
@@ -1149,11 +1179,21 @@ test("component gallery keeps the examples interactive beside the source editor"
   await expect(page.locator(".cm-content")).toHaveCount(0);
   const button = (await adjustBar.boundingBox())!;
   const panel = (await settings.boundingBox())!;
-  expect(Math.abs(panel.x + panel.width - button.x - button.width)).toBeLessThan(2);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(button.x + button.width + 2);
+  const sample = (await bar.locator(".component-sample").boundingBox())!;
+  expect(panel.x + panel.width <= sample.x || panel.y >= sample.y + sample.height || panel.y + panel.height <= sample.y).toBe(true);
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
   await adjustBar.click();
-  await bar.getByRole("slider").press("End");
+  const total = settings.getByRole("slider", { name: "Total votes" });
+  const votes = settings.getByRole("slider", { name: "Democratic votes" });
+  const labels = settings.locator("label > span");
+  const order = await labels.allTextContents();
+  await total.press("ArrowRight");
+  await expect(votes).toHaveAttribute("max", "501");
+  await expect(labels).toHaveText(order);
+  await total.press("ArrowLeft");
+  await votes.press("End");
   await expect(bar.getByText("500", { exact: true }).first()).toBeVisible();
   await edit.click();
   await expect(settings).toHaveCount(0);
@@ -1163,13 +1203,13 @@ test("component gallery keeps the examples interactive beside the source editor"
   expect((await bar.boundingBox())!.x).toBeLessThan((await code.boundingBox())!.x);
   await expect(page.locator("iframe")).toHaveCount(0);
 
-  await code.press("ControlOrMeta+End");
-  await page.keyboard.insertText("// local edit");
+  await code.press("ControlOrMeta+Home");
+  await page.keyboard.insertText("// local edit\n");
   const frame = bar.frameLocator("iframe");
   await expect(frame.getByText("500", { exact: true })).toBeVisible();
   await expect(bar.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
   await adjustBar.click();
-  await bar.getByRole("slider").press("Home");
+  await settings.getByRole("slider", { name: "Democratic votes" }).press("Home");
   await expect(frame.getByText("0", { exact: true })).toBeVisible();
 
   await adjustSlider.click();
@@ -1189,7 +1229,7 @@ export default function Model() {
   await page.keyboard.insertText("***");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(slider.frameLocator("iframe").getByText("Off")).toBeVisible();
-  await page.getByRole("button", { name: "Reset" }).click();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(slider.locator("iframe")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
@@ -1198,6 +1238,11 @@ export default function Model() {
   await page.getByRole("button", { name: "Close editor" }).click();
   await expect(code).toHaveCount(0);
   await expect(frame.getByText("0", { exact: true })).toBeVisible();
+  await adjustBar.click();
+  await settings.getByRole("button", { name: "Reset controls" }).click();
+  await expect(bar.frameLocator("iframe:visible").getByText("248", { exact: true })).toBeVisible();
+  await edit.click();
+  await expect(code).toContainText("// local edit");
 });
 
 test("component gallery fits the selected card above the mobile editor", async ({ browser, baseURL }) => {

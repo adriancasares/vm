@@ -14,7 +14,7 @@ export function Controls({ params, values, onChange }: {
         <span>{item.label || item.name}</span>
         {item.kind === "number" ? <>
           <output>{String(value)}</output>
-          <input type="range" min={item.min} max={item.max} step={item.step} value={Number(value)}
+          <input type="range" aria-label={item.label || item.name} min={item.min} max={item.max} step={item.step} value={Number(value)}
             onChange={e => update(e.target.valueAsNumber)} />
         </> : item.kind === "boolean" ?
           <input type="checkbox" checked={Boolean(value)} onChange={e => update(e.target.checked)} /> :

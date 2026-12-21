@@ -87,10 +87,10 @@
 .component-card[data-active=true] { outline: 2px solid #f4c343; }
 
 .component-settings {
-  --width: min(18rem, 100vw - 1.5rem);
+  --width: min(20rem, 100vw - 1.5rem);
   box-sizing: border-box;
   width: var(--width);
-  max-height: min(24rem, 80dvh);
+  max-height: min(28rem, 48dvh);
   padding: .85rem 1rem 1rem;
   border-radius: .85rem;
   border: 1px solid var(--line);
@@ -106,7 +106,7 @@
     inset: auto;
     top: calc(anchor(bottom) + .4rem);
     left: clamp(.75rem, anchor(right) - var(--width), 100vw - var(--width) - .75rem);
-    position-try-fallbacks: --next-to-sample, --above-sample, flip-block;
+    position-try-fallbacks: --next-to-sample, --left-of-sample, --above-sample, flip-block;
     position-visibility: anchor-visible;
   }
 }
@@ -116,11 +116,36 @@
   bottom: anchor(bottom);
   left: calc(anchor(right) + 1.5rem);
 }
+@position-try --left-of-sample {
+  inset: auto calc(anchor(--component-sample left) + 1.5rem) anchor(bottom) auto;
+}
 @position-try --above-sample {
   top: auto;
   bottom: calc(anchor(--component-sample top) + .5rem);
 }
-.component-settings:popover-open, .component-settings .controls { display: grid; gap: .9rem; }
+.component-settings:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.component-settings .controls {
+  display: grid;
+  gap: .7rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .25rem;
+  margin: -.25rem;
+}
+.component-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: .25rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+}
+.component-actions button { color: var(--accent); font-size: .8rem; padding: .45rem .55rem; }
+.component-actions button:first-child { background: transparent; color: var(--muted); }
+.component-actions button:disabled { opacity: .5; cursor: default; }
 .component-settings .row { justify-content: space-between; }
 .component-settings .row button {
   background: transparent;
@@ -131,7 +156,6 @@
 }
 .component-settings .row button:hover { color: var(--accent); background: var(--chrome); }
 .component-settings b { font-family: var(--models-font-mono); }
-.component-settings > button { color: var(--accent); background: transparent; }
 .component-settings label {
   display: flex;
   align-items: center;
@@ -139,10 +163,19 @@
   overflow-wrap: anywhere;
 }
 .component-settings input { accent-color: var(--accent); margin: 0; }
-.component-settings .number { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.component-settings output { font-variant-numeric: tabular-nums; }
-.component-settings input[type=range] { grid-column: 1 / -1; width: 100%; }
-.component-settings select { margin-left: auto; min-width: 0; padding: .25rem; border-radius: .3rem; }
+.component-settings .number { display: grid; grid-template-columns: 1fr 35% 2.5rem; }
+.component-settings output { font-variant-numeric: tabular-nums; text-align: right; }
+.component-settings input[type=range] { grid-area: 1 / 2; width: 100%; min-width: 0; }
+.component-settings select {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 71%;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+}
+.component-settings .boolean { justify-content: space-between; }
+.component-settings input[type=checkbox] { width: 1rem; height: 1rem; }
 
 .component-editor {
   display: flex;
@@ -211,6 +244,14 @@
   }
 }
 @media (max-width: 800px) {
+  .component-settings {
+    position-anchor: none;
+    inset: auto 0 .75rem;
+    margin-inline: auto;
+    position-try-fallbacks: none;
+  }
+  .component-gallery:has(:popover-open.component-settings) { padding-bottom: min(30rem, 52dvh); }
+  .component-card:has(.component-settings:popover-open) { scroll-margin-bottom: min(30rem, 52dvh); }
   .component-filters input { width: 100%; }
   .component-filters .row { gap: .25rem; }
   .component-filters .row button { padding: .45rem .5rem; font-size: .8rem; }
