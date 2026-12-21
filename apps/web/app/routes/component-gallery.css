@@ -30,6 +30,7 @@
 }
 .component-grid .empty-list { grid-column: 1 / -1; }
 .component-card {
+  anchor-scope: --component-sample;
   scroll-margin-block: 1rem;
   border: 1px solid var(--line);
   border-radius: .8rem;
@@ -37,6 +38,7 @@
   overflow: hidden;
 }
 .component-sample {
+  anchor-name: --component-sample;
   color-scheme: light;
   color: #192f29;
   background: #f3f7f3;
@@ -57,58 +59,90 @@
   pointer-events: auto;
 }
 .component-caption {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 1.8rem 2.75rem;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: .25rem;
-  padding: .8rem 1rem;
+  gap: .25rem .75rem;
+  padding: .7rem 1rem 1rem;
 }
 .component-caption h2 { font-size: 1rem; letter-spacing: -.025em; }
-.component-caption > span { grid-area: 1 / 2; justify-self: end; font: .75rem var(--models-font-mono); color: var(--muted); }
-.component-caption > p { grid-area: 2 / 1 / 3 / 3; align-self: start; font-size: .925rem; }
-.component-caption > button {
-  grid-area: 1 / 2;
+.component-caption > span { font: .75rem var(--models-font-mono); color: var(--muted); }
+.component-caption p { grid-column: 1 / -1; font-size: .925rem; }
+.component-caption .component-adjust {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  background: transparent;
   color: var(--accent);
-  padding: .3rem .55rem;
-  font-size: .8rem;
-  background: var(--bg);
 }
-.component-caption b { font-family: var(--models-font-mono); }
-.component-caption .controls {
-  grid-area: 2 / 1 / 3 / 3;
-  max-height: 100%;
-  overflow: auto;
-  display: flex;
-  gap: .45rem 1rem;
-  flex-wrap: wrap;
-  font: 550 .8rem var(--models-font-sans);
-}
-.component-caption label {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: .4rem;
-  overflow-wrap: anywhere;
-}
-.component-caption label:not(.boolean) { flex: 1 0 100%; }
-.component-caption input { accent-color: var(--accent); margin: 0; }
-.component-caption .boolean { flex-direction: row-reverse; }
-.component-caption output { margin-left: auto; font-variant-numeric: tabular-nums; }
-.component-caption input[type=range] { width: 45%; min-width: 0; }
-.component-caption select { margin-left: auto; min-width: 0; padding: .25rem; border-radius: .3rem; }
-.component-card:is(:hover, :focus-within) {
+.component-adjust::after { content: ""; position: absolute; inset: 0; }
+.component-adjust:hover, .component-card:has(:popover-open) .component-adjust {
+  background: var(--chrome);
   border-color: var(--accent);
-  box-shadow: 0 3px 12px #102b2415;
 }
+.component-card:has(:popover-open) { border-color: var(--accent); }
 .component-card[data-active=true] { outline: 2px solid #f4c343; }
-.component-caption:has(> button) > span, .component-caption:has(.controls) > p { visibility: hidden; }
-@media (hover: hover) {
-  .component-card:not(:hover, :focus-within, [data-active=true]) .component-caption {
-    > button, .controls { opacity: 0; pointer-events: none; }
-    > span, > p { visibility: visible; }
+
+.component-settings {
+  --width: min(18rem, 100vw - 1.5rem);
+  box-sizing: border-box;
+  width: var(--width);
+  max-height: min(24rem, 80dvh);
+  padding: .85rem 1rem 1rem;
+  border-radius: .85rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font: 550 .875rem var(--models-font-sans);
+  box-shadow: 0 8px 32px #102b2424, 0 1px 4px #102b240f;
+}
+@supports (top: anchor(bottom)) {
+  .component-settings {
+    position-anchor: auto;
+    margin: 0;
+    inset: auto;
+    top: calc(anchor(bottom) + .4rem);
+    left: clamp(.75rem, anchor(right) - var(--width), 100vw - var(--width) - .75rem);
+    position-try-fallbacks: --next-to-sample, --above-sample, flip-block;
+    position-visibility: anchor-visible;
   }
 }
+/* Keep the preview visible when the button is near the bottom edge. */
+@position-try --next-to-sample {
+  top: auto;
+  bottom: anchor(bottom);
+  left: calc(anchor(right) + 1.5rem);
+}
+@position-try --above-sample {
+  top: auto;
+  bottom: calc(anchor(--component-sample top) + .5rem);
+}
+.component-settings:popover-open, .component-settings .controls { display: grid; gap: .9rem; }
+.component-settings .row { justify-content: space-between; }
+.component-settings .row button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: .25rem .4rem;
+  font: 1.2rem/1 var(--models-font-sans);
+}
+.component-settings .row button:hover { color: var(--accent); background: var(--chrome); }
+.component-settings b { font-family: var(--models-font-mono); }
+.component-settings > button { color: var(--accent); background: transparent; }
+.component-settings label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+.component-settings input { accent-color: var(--accent); margin: 0; }
+.component-settings .number { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.component-settings output { font-variant-numeric: tabular-nums; }
+.component-settings input[type=range] { grid-column: 1 / -1; width: 100%; }
+.component-settings select { margin-left: auto; min-width: 0; padding: .25rem; border-radius: .3rem; }
 
 .component-editor {
   display: flex;

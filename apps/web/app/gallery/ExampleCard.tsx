@@ -9,7 +9,7 @@ import type { examples } from "./catalog";
 const SourcePane = lazy(() => import("./SourcePane"));
 type Parameters = { params: ParamSchema[]; values: Record<string, ParamValue> };
 
-// The checked-in example and its hover controls share one local parameter store.
+// The checked-in example and its settings popover share one local parameter store.
 function localHost(render: (state: Parameters) => void) {
   const declarations = new Set<ParamSchema>();
   const listeners = new Set<() => void>();
@@ -44,6 +44,7 @@ export function ExampleCard({ example, hidden, active, pane, frameSrc, onEdit }:
   onEdit: () => void;
 }) {
   const { name, Preview, description, group, source } = example;
+  const settings = "settings-" + name;
   const stage = useRef<HTMLDivElement>(null);
   const player = useRef<ReturnType<typeof playground>>(null);
   const [local, setLocal] = useState<Parameters>({ params: [], values: {} });
@@ -84,14 +85,28 @@ export function ExampleCard({ example, hidden, active, pane, frameSrc, onEdit }:
     <div className="component-caption">
       <h2>{name}</h2>
       <span>{group}</span>
-      {frameSrc && <button onClick={onEdit} aria-label={(active ? "Close " : "Edit ") + name + " code"}>
-        <b aria-hidden="true">&lt;/&gt;</b> {active ? "Close code" : "Edit code"}
-      </button>}
+      <button className="component-adjust" popoverTarget={settings} aria-haspopup="dialog"
+        aria-label={"Adjust " + name} title="Parameters and code">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+          strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M2 5h3m4 0h9M2 15h9m4 0h3" />
+          <circle cx="7" cy="5" r="2" /><circle cx="13" cy="15" r="2" />
+        </svg>
+      </button>
       <p className="muted">{description}</p>
+    </div>
+    <div className="component-settings" id={settings} popover="auto" role="dialog" aria-label={name + " settings"}>
+      <div className="row">
+        <strong>{name}</strong>
+        <button popoverTarget={settings} popoverTargetAction="hide" aria-label="Close settings">×</button>
+      </div>
       <Controls {...(sandbox ?? local)} onChange={(key, value) => {
         if (sandbox) player.current?.set(key, value);
         else host.set(key, value);
       }} />
+      {frameSrc && <button popoverTarget={settings} popoverTargetAction="hide" onClick={onEdit}>
+        <b aria-hidden="true">&lt;/&gt;</b> {active ? "Close code" : "Edit code"}
+      </button>}
     </div>
     {active && pane && createPortal(
       <Suspense fallback={<p>Loading editor…</p>}>

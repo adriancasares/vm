@@ -1032,10 +1032,26 @@ test("component gallery keeps the examples interactive beside the source editor"
   const bar = page.getByRole("article", { name: "ElectoralBar" });
   const slider = page.getByRole("article", { name: "Slider" });
   await expect(page.locator("iframe")).toHaveCount(0);
+  const settings = page.getByRole("dialog");
+  const adjustBar = bar.getByRole("button", { name: "Adjust ElectoralBar" });
+  const adjustSlider = slider.getByRole("button", { name: "Adjust Slider" });
+  const edit = settings.getByRole("button", { name: "Edit code" });
   await bar.hover();
+  await expect(settings).toHaveCount(0);
+  await adjustBar.focus();
+  await adjustBar.press("Enter");
+  await expect(settings).toHaveAccessibleName("ElectoralBar settings");
+  await expect(page.locator(".cm-content")).toHaveCount(0);
+  const button = (await adjustBar.boundingBox())!;
+  const panel = (await settings.boundingBox())!;
+  expect(Math.abs(panel.x + panel.width - button.x - button.width)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await adjustBar.click();
   await bar.getByRole("slider").press("End");
   await expect(bar.getByText("500", { exact: true }).first()).toBeVisible();
-  await bar.getByRole("button", { name: "Edit ElectoralBar code" }).click();
+  await edit.click();
+  await expect(settings).toHaveCount(0);
   const code = page.locator(".cm-content");
   await expect(code).toContainText("ElectoralBar");
   await expect(slider).toBeVisible();
@@ -1047,11 +1063,13 @@ test("component gallery keeps the examples interactive beside the source editor"
   const frame = bar.frameLocator("iframe");
   await expect(frame.getByText("500", { exact: true })).toBeVisible();
   await expect(bar.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+  await adjustBar.click();
   await bar.getByRole("slider").press("Home");
   await expect(frame.getByText("0", { exact: true })).toBeVisible();
 
-  await slider.hover();
-  await slider.getByRole("button", { name: "Edit Slider code" }).click();
+  await adjustSlider.click();
+  await expect(settings).toHaveAccessibleName("Slider settings");
+  await edit.click();
   await expect(code).toContainText("Turnout");
   await code.press("ControlOrMeta+a");
   await page.keyboard.insertText(`import { useParam } from "@models/ui";
@@ -1059,6 +1077,7 @@ export default function Model() {
   const on = useParam("on", true, { label: "Enabled" });
   return <p>{on.value ? "On" : "Off"}</p>;
 }`);
+  await adjustSlider.click();
   await slider.getByLabel("Enabled").uncheck();
   await expect(slider.frameLocator("iframe").getByText("Off")).toBeVisible();
   await code.press("ControlOrMeta+End");
@@ -1081,8 +1100,12 @@ test("component gallery fits the selected card above the mobile editor", async (
   try {
     await page.goto("/docs/component-gallery");
     const card = page.getByRole("article", { name: "Legend" });
-    await card.getByLabel("Reverse colors").tap();
-    await card.getByRole("button", { name: "Edit Legend code" }).tap();
+    await card.getByRole("button", { name: "Adjust Legend" }).tap();
+    const settings = card.getByRole("dialog");
+    await expect(settings).toBeInViewport({ ratio: 1 });
+    await settings.getByLabel("Reverse colors").tap();
+    await settings.getByRole("button", { name: "Edit code" }).tap();
+    await expect(settings).toHaveCount(0);
     await expect(page.locator(".cm-content")).toContainText("Legend");
     const box = (await card.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);

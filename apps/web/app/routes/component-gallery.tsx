@@ -80,7 +80,7 @@ export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
     <div className="dataset-heading">
       <div className="section-heading"><h1>Component gallery</h1></div>
       <p className="muted">{frameSrc
-        ? "Try a component, adjust its parameters or edit its code."
+        ? "Try a component, then select its settings button to adjust parameters or edit code."
         : "Live editing is unavailable until the preview sandbox is configured."}</p>
     </div>
     <div className="component-filters">
