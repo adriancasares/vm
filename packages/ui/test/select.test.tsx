@@ -75,3 +75,41 @@ it('offers search automatically on longer lists unless explicitly turned off', (
   expect(manual.combo.tagName).toBe('BUTTON');
   manual.unmount();
 });
+
+it('bounds rendering while scrolling, jumping and filtering a large list', () => {
+  const options = Array.from({ length: 10000 }, (_, i) => `Area ${i}`);
+  const renderOption = vi.fn((option: string) => <strong>{option}</strong>);
+  const { combo, element, press, search, unmount } = mount(options, { renderOption });
+  act(() => combo.focus());
+  const list = element.querySelector<HTMLElement>('[role=listbox]')!;
+  const active = () => document.getElementById(combo.getAttribute('aria-activedescendant')!);
+  expect(renderOption.mock.calls.length).toBeLessThan(40);
+  expect(active()?.getAttribute('aria-setsize')).toBe('10000');
+  act(() => {
+    list.scrollTop = 44000;
+    list.dispatchEvent(new Event('scroll'));
+  });
+  expect(list.textContent).toContain('Area 1000');
+  expect(active()?.getAttribute('aria-posinset')).toBe('1');
+  press('End');
+  expect(active()?.textContent).toBe('Area 9999');
+  expect(active()?.getAttribute('aria-posinset')).toBe('10000');
+  expect(list.querySelectorAll('[role=option]').length).toBeLessThan(20);
+  press('PageUp');
+  expect(active()?.textContent).toBe('Area 9993');
+  search('Area 2000');
+  expect(active()?.getAttribute('aria-setsize')).toBe('1');
+  press('Enter');
+  expect(combo.value).toBe('Area 2000');
+  act(() => combo.click());
+  expect(active()?.getAttribute('aria-posinset')).toBe('2001');
+  unmount();
+});
+
+it('allows tall custom rows to opt out of virtualization independently of search', () => {
+  const options = Array.from({ length: 100 }, (_, i) => String(i));
+  const { combo, element, unmount } = mount(options, { virtualize: false });
+  act(() => combo.focus());
+  expect(element.querySelectorAll('[role=option]')).toHaveLength(options.length);
+  unmount();
+});

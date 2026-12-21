@@ -18,7 +18,7 @@ export default function Model() {
     options: ["State", "County", "District"],
   });
 
-  return <Select param={level} style={{ padding: 24 }} renderOption={option => <>
+  return <Select param={level} searchable style={{ padding: 24 }} renderOption={option => <>
     <img src={thumbnail(option)} width={32} height={22} alt="" />
     {option}
   </>} />;

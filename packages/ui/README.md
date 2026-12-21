@@ -91,6 +91,13 @@ the formatted label or underlying value, ignoring case. Arrow keys move
 between matches. Enter or a click commits the original option. Escape or
 leaving the control restores the selection without writing the search text.
 
+At 100 options, `Select` automatically virtualizes the list. It mounts the
+visible rows, a few nearby rows and the highlighted option. The popup fits
+above or below the field and scrolls independently. Use `virtualize={false}`
+if custom content needs more than 44 px per row. Search works with either
+setting. Try [County search](http://localhost:61000/?story=ui--county-search)
+with `pnpm stories`.
+
 ## Show images in Select
 
 Use `format` for text labels and
