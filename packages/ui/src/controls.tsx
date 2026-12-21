@@ -26,20 +26,43 @@ const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10 };
 const caption: CSSProperties = { fontWeight: 600 };
 const accentColor = colors.accent;
 
+// Browser engines expose different thumb selectors. Keep them in separate rules.
+const thumbSize = 20;
+const thumb = `appearance: none; box-sizing: border-box; width: ${thumbSize}px; height: ${thumbSize}px;
+  border-radius: 50%; background: white; border: 3px solid ${accentColor};
+  box-shadow: 0 1px 3px #132a2133, 0 0 0 var(--models-slider-halo, 0px) color-mix(in srgb, ${accentColor} 15%, transparent);`;
+const sliderStyles = `
+  input[data-models-slider]::-webkit-slider-thumb { ${thumb} }
+  input[data-models-slider]::-moz-range-thumb { ${thumb} }
+  input[data-models-slider]::-moz-range-track { background: transparent; }
+  input[data-models-slider]:enabled:is(:hover, :focus-visible) { --models-slider-halo: 4px; }
+  input[data-models-slider]:enabled:active { --models-slider-halo: 6px; }
+`;
+
 export function Slider({ param, format = String, disabled, className, style }: SliderProps) {
   const { schema, value, setValue } = param;
   const id = useId();
   const formatted = format(value);
+  const progress = (value - schema.min) / (schema.max - schema.min);
   return (
     <div className={className} style={{ ...field, ...style }}>
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <label htmlFor={id} style={caption}>{schema.label ?? schema.name}</label>
         <span aria-hidden="true" style={{ ...typography.value, whiteSpace: 'nowrap' }}>{formatted}</span>
       </div>
-      <input id={id} type="range" min={schema.min} max={schema.max} step={schema.step}
-        value={value} aria-valuetext={formatted} disabled={disabled}
-        onChange={event => setValue(event.currentTarget.valueAsNumber)}
-        style={{ accentColor, width: '100%', minWidth: 0, height: 24, margin: 0 }} />
+      <div style={{ position: 'relative', display: 'grid', alignItems: 'center', opacity: disabled ? 0.5 : 1 }}>
+        <style>{sliderStyles}</style>
+        <div aria-hidden="true" style={{ position: 'absolute', insetInline: thumbSize / 2, height: 6,
+          borderRadius: 6, background: colors.line, outline: '1px solid transparent' }}>
+          <div style={{ height: '100%', borderRadius: 'inherit', width: progress * 100 + '%', background: accentColor }} />
+        </div>
+        <input id={id} type="range" data-models-slider="" min={schema.min} max={schema.max} step={schema.step}
+          value={value} aria-valuetext={formatted} disabled={disabled}
+          onChange={event => setValue(event.currentTarget.valueAsNumber)}
+          style={{ position: 'relative', appearance: 'none', background: 'transparent', width: '100%',
+            minWidth: 0, height: 32, padding: 0, border: 0, margin: 0, borderRadius: 8, outlineOffset: 2, outlineColor: accentColor,
+            cursor: disabled ? 'not-allowed' : 'pointer' }} />
+      </div>
     </div>
   );
 }

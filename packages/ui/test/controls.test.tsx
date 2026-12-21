@@ -36,12 +36,15 @@ it('propagates changes across controls sharing a parameter', () => {
   const slider = element.querySelector<HTMLInputElement>('input[type=range]')!;
   expect(element.querySelector('label')?.htmlFor).toBe(slider.id);
   expect(slider.step).toBe('0.5');
+  const fill = slider.parentElement!.querySelector<HTMLElement>('[aria-hidden] > div')!;
+  expect(fill.style.width).toBe('50%');
   act(() => {
     // Simulate browser input without React's programmatic value tracker.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '2.5');
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   });
   expect(slider.getAttribute('aria-valuetext')).toBe('2.5 pp');
+  expect(fill.style.width).toBe('75%');
   const toggle = element.querySelector<HTMLButtonElement>('[role=switch]')!;
   expect(toggle.textContent).toBe('enabled');
   expect(toggle.getAttribute('aria-checked')).toBe('true');

@@ -65,6 +65,9 @@ export default function Controls() {
 - Each hook returns `{ value, setValue, schema }`. Pass the same object to
   multiple controls to keep them in sync. `Segmented` is a radio group that
   shares its string parameter and optional `format` callback with `Select`.
+- `Slider` draws a filled track and a circular thumb using `--models-accent`.
+  A range input handles touch, dragging, keyboard steps and screen readers.
+  The `format` callback supplies both the visible value and its spoken text.
 - `Toggle` is a labeled switch. Click anywhere on the label or press Space
   or Enter to change its boolean value. Use `variant="checkbox"` for a check
   mark or `variant="button"` for a pill with a pressed state. All three
