@@ -81,7 +81,7 @@ separately supports reading an editor snapshot and suggesting an edit.
   and behavior across MCP, the editor and quick chat. Use standard MCP
   tools for actions, resources for readable context and prompts for
   reusable instructions.
-- Keep **Add agents** (any chat, **ChatGPT** and **Claude**) as shortcuts for one-off
+- Keep **Add agents** as a shortcut for one-off
   tasks when setting up a connection would take longer than the edit.
   Expose only the operations allowed by the one-time grant. Keep access
   codes out of URLs and require the author to apply suggestions.

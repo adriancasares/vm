@@ -53,7 +53,7 @@
   --line: #2e363a;
   --muted: #8a958f;
   --accent: #7cc49a;
-  --width: min(22rem, 100vw - 1.5rem);
+  --width: min(27rem, 100vw - 1.5rem);
   position: fixed;
   position-anchor: --ask-chat;
   inset: 3.25rem .75rem auto auto;
@@ -69,7 +69,6 @@
   border-radius: .6rem;
   box-shadow: 0 16px 40px #0008, 0 1px 3px #0006;
 }
-.chat-popover.wide { --width: min(30rem, 100vw - 1.5rem); }
 label.chat-line { font-weight: 600; }
 .chat-popover :is(button, select) {
   color: inherit;
@@ -82,27 +81,23 @@ label.chat-line { font-weight: 600; }
   cursor: pointer;
 }
 .chat-popover :is(button, select):hover:not(:disabled) { background: #2e363a; }
-.chat-popover .primary, .chat-popover .chat-launch {
+.chat-popover .primary {
   background: #2f7a55;
   border-color: #2f7a55;
   font-weight: 600;
   padding: .55rem .85rem;
 }
-.chat-popover :is(.primary, .chat-launch):hover:not(:disabled) { background: #38906a; }
+.chat-popover .primary:hover:not(:disabled) { background: #38906a; }
 .chat-popover small { font-size: .76rem; }
 .chat-popover details details { margin-top: .5rem; }
 .chat-popover textarea:focus { outline: 1px solid var(--accent); outline-offset: 0; }
-.chat-popover .chat-composer textarea { font: 400 .9rem/1.5 var(--models-font-sans); min-height: 5rem; }
-.chat-providers {
+#chat-prompt { font: 400 .9rem/1.5 var(--models-font-sans); }
+.chat-destinations {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 3px;
-  gap: 3px;
-  background: var(--chrome);
-  border: 1px solid var(--line);
-  border-radius: .5rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .5rem;
 }
-.chat-popover .chat-providers button { border: 0; background: none; color: var(--muted); padding: .35rem; }
-.chat-popover .chat-providers button[aria-pressed=true] { background: #2e363a; color: var(--fg); }
+.chat-destinations strong { grid-column: 1 / -1; }
+.chat-destinations button { padding: .55rem .25rem; }
 .chat-tools { display: grid; gap: .35rem; padding: .75rem; background: var(--chrome); border-radius: .6rem; }
 .chat-tools p { color: var(--muted); font-size: .8rem; }
