@@ -24,5 +24,7 @@ With owner edit access, \`direct\` saves to the existing draft. Otherwise \`fork
 To undo a temporary edit, get an earlier version with \`GET /api/v1/model?revision=<hash>\` and save its files against the current draft hash. Temporary edits allow 50 checks or saves.
 
 Use one TSX file with a default React component. Use static React imports and named exports from \`@models/ui\`, \`@models/map\` or \`@models/data\`. Only signed-in users can upload datasets. Temporary previews cannot access private files or live quotes.
+
+Browse [public models](/.md), [public datasets](/datasets.md) or [component examples](/docs/component-gallery.md). For complete TSX, see [Slider](/docs/component-gallery.md?component=Slider) or [Map](/docs/component-gallery.md?component=Map).
 `);
 }

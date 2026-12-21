@@ -33,7 +33,8 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
 export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
   const { account, origin, frameSrc } = loaderData;
   const [params, navigate] = useSearchParams();
-  const active = frameSrc ? examples.find(item => item.name === params.get("component")) : undefined;
+  const selected = examples.find(item => item.name === params.get("component"));
+  const active = frameSrc ? selected : undefined;
   const [tabs, setTabs] = useState<string[]>(active ? [active.name] : []);
   const [pane, setPane] = useState<HTMLElement | null>(null);
   const selectedTab = useRef<HTMLSpanElement>(null);
@@ -76,6 +77,8 @@ export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
 
   return <main className="library component-gallery" data-split={!!active}>
     <title>Component gallery · Models</title>
+    <link rel="alternate" type="text/markdown"
+      href={"/docs/component-gallery.md" + (selected ? "?component=" + selected.name : "")} />
     <LibraryHeader {...account} />
     <div className="dataset-heading">
       <div className="section-heading"><h1>Component gallery</h1></div>

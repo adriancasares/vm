@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useFetcher, useLocation, useRevalidator } from "react-router";
 import { LibraryHeader } from "../LibraryHeader";
+import { listingPath, paging } from "../lib/paging";
 import { stateMapStarter, tableStarter } from "../lib/table-starter";
 import { afterSignIn, editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { ArtifactCard } from "../publish/ArtifactCard";
@@ -24,12 +25,6 @@ const STARTER = `export default function Model() {
 
 // The same URL can return either a public list or private account data.
 export const headers = () => ({ "Cache-Control": "private, no-store" });
-
-function paging(value: string | null, size: number) {
-  const n = Number(value);
-  const page = n > 0 && Number.isInteger(n) && Number.isSafeInteger(n * size) ? n : 1;
-  return { page, size, options: { limit: size + 1, offset: (page - 1) * size } };
-}
 
 export function meta() {
   return [{ title: "Artifacts · Models" }];
@@ -352,6 +347,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const { revalidate } = useRevalidator();
   return (
     <main className="library">
+      <link rel="alternate" type="text/markdown" href={listingPath("/", loaderData.all.page)} />
       <LibraryHeader {...account} />
       <Gallery collection="mine" library={loaderData} onPublish={setPanel} />
       <Gallery collection="all" library={loaderData} onPublish={setPanel} />

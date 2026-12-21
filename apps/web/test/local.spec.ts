@@ -931,8 +931,13 @@ test("personal table templates keep each viewer's data separate and public files
     await reader.reload();
     await expect(view.getByText(/choose a dataset/)).toBeVisible();
 
+    const listing = async () => (await page.request.get("/datasets.md")).text();
+    expect(await listing()).not.toContain(id);
     const api = "/api/v1/datasets/" + id;
     expect((await page.request.patch(api, { data: { status: "public" } })).ok()).toBe(true);
+    const published = await listing();
+    expect(published).toContain("[example-" + stamp + ".csv](" + api + ")");
+    expect(published).not.toContain("Owners data");
     await reader.goto("/datasets?view=public");
     await reader.locator("article").filter({ hasText: "example-" + stamp }).getByRole("button", { name: "Use in new model" }).click();
     await expect(view.getByText("Owners data")).toBeVisible();

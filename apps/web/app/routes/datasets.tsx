@@ -3,6 +3,7 @@ import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
 import { Form, Link, useNavigate, useRevalidator } from "react-router";
 import { fileLimit, MiB, storageLimit, type DatasetFile } from "../lib/datasets";
+import { listingPath, paging } from "../lib/paging";
 import { parseTable, type TableInput } from "../lib/table";
 import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
@@ -16,10 +17,9 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
   const mine = !!caller && url.searchParams.get("view") !== "public";
-  const n = Number(url.searchParams.get("page"));
-  const page = n > 0 && Number.isSafeInteger(n) && Number.isSafeInteger(n * pageSize) ? n : 1;
+  const { page, options } = paging(url.searchParams.get("page"), pageSize);
   const [items, used] = await Promise.all([
-    s.store.datasets.list(mine ? caller.user.id : null, (page - 1) * pageSize, pageSize + 1),
+    s.store.datasets.list(mine ? caller.user.id : null, options.offset, options.limit),
     caller ? s.store.datasets.usage(caller.user.id) : 0,
   ]);
   return { account: libraryAccount(s.env, caller), editor: !!caller && !!sandboxFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
@@ -100,6 +100,7 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
 
   return <main className="library datasets">
     <title>Datasets · Models</title>
+    <link rel="alternate" type="text/markdown" href={listingPath("/datasets", mine ? 1 : page)} />
     <LibraryHeader {...account} />
     <div className="dataset-heading">
       <div className="section-heading">

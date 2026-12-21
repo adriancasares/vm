@@ -281,6 +281,30 @@ test("provider tabs prefill only the public request and keep one private review 
   await expect(editor).toContainText("Private draft");
 });
 
+test("public pages advertise compact Markdown and link to individual component examples", async ({ request }) => {
+  for (const [path, alternate] of [
+    ["/?page=2", "/.md?page=2"],
+    ["/datasets", "/datasets.md"],
+    ["/docs/agents?model=abc", "/docs/agents.md?model=abc"],
+    ["/docs/component-gallery?component=Slider", "/docs/component-gallery.md?component=Slider"],
+  ]) {
+    const html = await request.get(path);
+    expect(await html.text()).toContain('rel="alternate" type="text/markdown" href="' + alternate + '"');
+    const response = await request.get(alternate);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("text/markdown");
+    expect(await response.text()).not.toMatch(/<html|<script|<iframe|<svg/);
+  }
+  const gallery = await (await request.get("/docs/component-gallery.md")).text();
+  expect(gallery).toContain("[Slider](/docs/component-gallery.md?component=Slider)");
+  expect(gallery).not.toContain("export default");
+  const slider = await (await request.get("/docs/component-gallery.md?component=Slider")).text();
+  expect(slider).toContain("```tsx");
+  expect(slider).toContain("export default function Model()");
+  expect((await request.get("/docs/component-gallery.md?component=unknown")).status()).toBe(404);
+  expect((await request.get("/agents.md")).status()).toBe(404);
+});
+
 test("a public link gives an agent a temporary live preview, a reader a copy and the owner a draft", async ({ page, browser, request }) => {
   const files = (label: string) => ({ "model.tsx": `export default () => <h1>${label}</h1>` });
   const stamp = Date.now();
@@ -290,9 +314,14 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   const denied = await page.request.get("/m/" + id + ".md", { maxRedirects: 0 });
   expect(denied.status()).toBe(404);
   expect(denied.headers().location).toBeUndefined();
+  const index = await (await page.request.get("/.md?mine=1&starred=1")).text();
+  expect(index).toContain("# Public models");
+  expect(index).not.toContain(id);
+  expect(index).toBe(await (await request.get("/index.md")).text());
   const publish = await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "public" } });
   expect(publish.status(), await publish.text()).toBe(200);
   const path = "/m/water-use-" + id;
+  expect(await (await request.get("/.md")).text()).toContain("[Water use](" + path + ".md)");
   const summary = await request.get("/m/" + id, { headers: { accept: "text/markdown" } });
   expect(summary.headers()["content-type"]).toContain("text/markdown");
   expect(summary.headers().vary).toContain("Accept");

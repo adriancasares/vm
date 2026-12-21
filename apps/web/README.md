@@ -156,14 +156,36 @@ when a suggestion arrives. **Apply to editor** replaces the original file in
 one undoable edit and is disabled if you changed the file in the meantime.
 Auto-run previews the code in the sandbox. Save and publish separately.
 
+### Markdown for public pages
+
+Append `.md` to the path, before any query string. Public HTML advertises
+the corresponding URL with `<link rel="alternate" type="text/markdown">`.
+
+| Path | Markdown content |
+| --- | --- |
+| `/.md` or `/index.md` | Public models and links to their summaries |
+| `/m/:id.md` or `/m/:slug-:id.md` | Public release summary and editing instructions |
+| `/docs/agents.md?model=:id` | HTTP and MCP editing guide, optionally scoped to a model ID |
+| `/docs/component-gallery.md` | Component list with links to individual examples |
+| `/docs/component-gallery.md?component=Slider` | A complete TSX example from the gallery |
+| `/datasets.md` | Public file metadata, IDs and download links |
+
+Both listings accept `?page=2` and ignore account filters and cookies.
+Account settings, editors, review links and API routes have no Markdown
+variant. For new public pages, register the HTML and Markdown loaders
+together with `publicPage` in `app/routes.ts`. Link the alternate from
+the HTML, use `markdown()` in the resource loader and escape author text
+with `plain()`. Only include publicly readable data.
+
 ### Editing a model URL
 
 Append `.md` to a public model path before the query string, for example
 `/m/state-by-state-gCu4OjWMziJR.md?lite`. The response includes a short
 title, description, edit endpoint, MCP model ID and a link to
 `/docs/agents.md?model=gCu4OjWMziJR`. Model URLs also support
-`Accept: text/markdown` and `?format=markdown`. This read never issues a credential or loads model
-code. Private, unlisted and unpublished models have no Markdown summary.
+`Accept: text/markdown` and `?format=markdown`. This read never issues
+a credential or loads model code. Private, unlisted and unpublished
+models have no Markdown summary.
 HTML remains the default for browsers and wildcard requests. It links
 to the Markdown alternative and includes the edit instructions in the
 server-rendered header. The public HTML starts the sandbox but leaves

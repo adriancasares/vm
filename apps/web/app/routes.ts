@@ -1,14 +1,24 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
+// Public pages pair an HTML route with a compact, public-only resource loader.
+// Dynamic model URLs handle the suffix in viewer middleware.
+function publicPage(path: string, name: string) {
+  return [
+    route(path, `routes/${name}.tsx`),
+    route(path + ".md", `routes/${name}-md.ts`),
+  ];
+}
+
 export default [
   index("routes/home.tsx"),
+  route(".md", "routes/home-md.ts"),
+  route("index.md", "routes/home-md.ts", { id: "index-md" }),
   route("markets", "routes/markets.tsx"),
   route("api/v1/markets/input", "routes/api.v1.markets.input.ts"),
   route("api/v1/markets", "routes/api.v1.markets.ts"),
-  route("datasets", "routes/datasets.tsx"),
-  route("docs/agents.md", "routes/docs-agents-md.ts"),
-  route("docs/agents", "routes/docs-agents.tsx"),
-  route("docs/component-gallery", "routes/component-gallery.tsx"),
+  ...publicPage("datasets", "datasets"),
+  ...publicPage("docs/agents", "docs-agents"),
+  ...publicPage("docs/component-gallery", "component-gallery"),
   route("review/:id", "routes/review.tsx"),
   route("review/:id/status", "routes/review-status.ts"),
   route("edit/:id/draft", "routes/edit-draft.ts"),
