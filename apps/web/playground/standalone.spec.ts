@@ -16,6 +16,7 @@ test("the published map is visible with scripts disabled", async ({ browser, bas
     await expect(page.locator('path[data-state="20"]')).toBeVisible();
     await expect(page.getByText("23 Democratic")).toBeVisible();
     await expect(page.getByRole("slider")).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "State borders" })).toBeDisabled();
   } finally {
     await page.close();
   }
@@ -40,7 +41,7 @@ test("lite hydrates the original paths and works without geometry requests or de
   await expect(page.getByText("36 Democratic")).toBeVisible();
   await kansas.hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kansas · D+3.0");
-  await page.getByLabel("State borders").uncheck();
+  await page.getByRole("switch", { name: "State borders" }).press("Space");
   await expect(kansas).toHaveAttribute("stroke", "none");
   await kansas.click();
   await expect(page.getByRole("heading")).toHaveText("Kansas");
@@ -78,7 +79,7 @@ test("switching from lite to normal keeps the scenario and removes only the lite
   const button = page.getByRole("button", { name: "Switch to normal" });
   await expect(button).toBeVisible();
   await page.getByRole("slider").press("End");
-  await page.getByLabel("State borders").uncheck();
+  await page.getByRole("switch", { name: "State borders" }).click();
   await page.locator('path[data-state="20"]').click();
   await button.click();
   await expect(page).toHaveURL(/\/swingometer\?example=1#map$/);
@@ -86,7 +87,7 @@ test("switching from lite to normal keeps the scenario and removes only the lite
   await expect(page.locator('[data-renderer="deck"] canvas')).toBeVisible();
   await expect(page.getByRole("heading")).toHaveText("Kansas");
   await expect(page.getByRole("slider")).toHaveValue("15");
-  await expect(page.getByLabel("State borders")).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "State borders" })).not.toBeChecked();
   await expect(page.getByText("36 Democratic")).toBeVisible();
 });
 
@@ -135,7 +136,7 @@ test("a delayed first draw preserves focus, borders and the latest swing", async
   await expect(kansas).toBeVisible();
   await kansas.click();
   await expect(page.getByRole("heading")).toHaveText("Kansas");
-  await page.getByLabel("State borders").uncheck();
+  await page.getByRole("switch", { name: "State borders" }).click();
   await slider.press("Home");
   await slider.press("End");
   await expect(page.getByText("36 Democratic")).toBeVisible();
@@ -145,7 +146,7 @@ test("a delayed first draw preserves focus, borders and the latest swing", async
   await expect(canvas).toBeVisible();
   await expect(kansas).toHaveCount(0);
   await expect(page.getByRole("heading")).toHaveText("Kansas");
-  await expect(page.getByLabel("State borders")).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "State borders" })).not.toBeChecked();
   await expect(slider).toHaveValue("15");
   await canvas.hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kansas · D+3.0");

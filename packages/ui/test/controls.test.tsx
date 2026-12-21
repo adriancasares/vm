@@ -44,7 +44,13 @@ it('propagates changes across controls sharing a parameter', () => {
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   });
   expect(slider.getAttribute('aria-valuetext')).toBe('2.5 pp');
-  act(() => element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  const toggle = element.querySelector<HTMLButtonElement>('[role=switch]')!;
+  expect(toggle.textContent).toBe('enabled');
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  act(() => toggle.click());
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(slider.disabled).toBe(true);
+  act(() => toggle.click());
+  expect(slider.disabled).toBe(false);
   act(() => root.unmount());
 });

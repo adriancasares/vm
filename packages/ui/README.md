@@ -1,7 +1,6 @@
 # @models/ui
 
-React controls and summaries for artifacts. Components use native elements
-and inline styles so the iframe needs no additional stylesheet. React is a peer. Font files load only when the host imports the optional font sheet. [Protocol](../protocol/src/preview.ts)
+React controls and summaries for artifacts. Components use inline styles so the iframe needs no additional stylesheet. React is a peer. Font files load only when the host imports the optional font sheet. [Protocol](../protocol/src/preview.ts)
 imports are type-only.
 
 ## Typography and color
@@ -66,6 +65,8 @@ export default function Controls() {
 - Each hook returns `{ value, setValue, schema }`. Pass the same object to
   multiple controls to keep them in sync. `Segmented` is a radio group that
   accepts the same props as `Select`. Both take an optional option formatter.
+- `Toggle` is a labeled switch. Click anywhere on the label or press Space
+  or Enter to change its boolean value.
 - Numbers require finite min and max, a positive step (defaults to 1) and a
   default on the step grid. Enum options must be distinct strings including
   the default. Invalid declarations or writes throw. Absent or incompatible

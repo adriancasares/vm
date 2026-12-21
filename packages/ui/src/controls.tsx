@@ -58,12 +58,20 @@ export function Select({ param, format = String, disabled, className, style }: S
 export function Toggle({ param, disabled, className, style }: ToggleProps) {
   const { schema, value, setValue } = param;
   return (
-    <label className={className} style={{ ...field, ...row, ...style }}>
-      <input type="checkbox" checked={value} disabled={disabled}
-        onChange={event => setValue(event.currentTarget.checked)}
-        style={{ accentColor, margin: 0, width: 18, height: 18 }} />
+    <button type="button" role="switch" aria-checked={value} disabled={disabled}
+      onClick={() => setValue(!value)} className={className}
+      style={{ ...field, ...row, border: 0, padding: 0, minHeight: 32, background: 'transparent',
+        color: 'inherit', textAlign: 'start', borderRadius: 6, outlineOffset: 3,
+        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, ...style }}>
+      <span aria-hidden="true" dir="ltr" style={{ display: 'flex', alignItems: 'center', flexShrink: 0,
+        boxSizing: 'border-box', width: 38, height: 22, padding: 2, border: '1px solid transparent',
+        borderRadius: 20, background: value ? accentColor : '#727e79', transition: 'background 140ms' }}>
+        <span style={{ boxSizing: 'border-box', width: 16, height: 16, background: 'white',
+          border: '1px solid transparent', borderRadius: '50%', boxShadow: '0 1px 3px #0003',
+          transform: value ? 'translateX(16px)' : 'none', transition: 'transform 140ms' }} />
+      </span>
       <span style={caption}>{schema.label ?? schema.name}</span>
-    </label>
+    </button>
   );
 }
 
