@@ -96,7 +96,8 @@ defensible mapping, keep values missing or use a supported coarser level.
 ## Planned work areas
 
 - `sources/census-shapes/` builds pre-projected Albers USA TopoJSON.
-- Add new elections and refresh the pinned MEDSL extract when available.
+- Follow the [general election coverage priorities](../docs/data-availability.md)
+  and update that page when adding elections or refreshing the MEDSL extract.
 - Add explicit rights checks and upload tooling before publishing real results.
 
 ## Public county results

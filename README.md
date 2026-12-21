@@ -50,6 +50,7 @@ These development servers run independently.
 
 - [Agent assignments, dependencies and checks](AGENTS.md)
 - [Host and iframe handshake](packages/protocol/README.md) and [preview examples](packages/compile/test/preview.ts)
+- [General election data availability by year and office](docs/data-availability.md)
 - [Dataset releases and redistricting](pipeline/README.md) and [example manifest](pipeline/fixtures/manifest.ts)
 - [Product direction](docs/product.md), [decisions](docs/decisions.md) and [planned runtime releases](docs/runtime-versioning.md)
 - [Example artifacts](examples/README.md) and [planned link previews](workers/og/README.md)

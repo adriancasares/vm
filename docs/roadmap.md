@@ -57,7 +57,8 @@ independently once redistribution rights and coverage are verified.
 
 - Restore declared controls from a shared URL. Offer a pinned model and
   dataset revision so readers can revisit a scenario after an update.
-- Add a verified historical election dataset and a comparison example.
+- Prioritize [2016–2026 county returns](data-availability.md) for House,
+  president, Senate and governor. Start with a 2026 comparison against 2024.
   Expand controls and charts where the example needs them.
 - Add forks with attribution and an embed view for published models.
 
