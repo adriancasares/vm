@@ -943,7 +943,8 @@ test("personal table templates keep each viewer's data separate and public files
     page.on("dialog", d => void d.accept());
     await page.getByLabel("My input").selectOption(id);
     await expect(frame.getByText("Owners data")).toBeVisible();
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.getByText("Live", { exact: true })).toBeVisible();
     await expect(frame.getByText("Owners data")).toBeVisible();
     await page.getByLabel("My input").selectOption("");

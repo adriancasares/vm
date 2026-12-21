@@ -23,7 +23,9 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.28",
     "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
     "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@models/compile": "workspace:*",
     "@models/data": "workspace:*",

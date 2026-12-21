@@ -36,7 +36,6 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();
   const [attached, setAttached] = useState(false);
-  const [full, expand] = useState(false);
   // The first schema (even an empty one) commits the controls and preview together.
   const [params, setParams] = useState<ParamSchema[]>();
   const [values, setValues] = useState<Record<string, ParamValue>>({});
@@ -71,7 +70,6 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
         event.preventDefault();
         run();
       }
-      if (event.key === "Escape") expand(false);
     }
     window.addEventListener("keydown", key);
     return () => {
@@ -102,7 +100,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     <div className="code" ref={code} />
   </>;
 
-  return <div className={full ? "model-editor expanded" : "model-editor"}>
+  return <div className="model-editor">
     <header>
       <div className="brand">
         <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
@@ -115,10 +113,6 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
       <div className="actions">
         {resetSource !== undefined && <button onClick={reset}>Reset</button>}
         {actions?.(() => player.current!.capture())}
-        <button className="run" onClick={run} title="Run (⌘/Ctrl + Enter)">
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 1v10l9-5Z"/></svg>
-          Run
-        </button>
       </div>
     </header>
     <div className="workspace">
@@ -136,15 +130,12 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
           </div>
           {file}
         </>}
-        <div className="foot"><span>React</span><span>{sourceStatus}</span></div>
+        <div className="foot"><span>TSX · <kbd>⌘↵</kbd> run</span><span>{sourceStatus}</span></div>
       </section>
       <section className="result" aria-label="Result">
         <div className="toolbar">
           <div className="title">Preview <span role="status" className={status}>{status}</span></div>
-          <div className="actions">
-            {previewLink}
-            <button className="expand" onClick={() => expand(!full)}>{full ? "Show code" : "Expand"}</button>
-          </div>
+          <div className="actions">{previewLink}</div>
         </div>
         {error && <div className="error" role="alert">{error}</div>}
         <div className="stage" ref={stage} style={{ opacity: params ? 1 : 0 }} />

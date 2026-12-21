@@ -101,7 +101,7 @@ label.chat-line { font-weight: 600; }
   min-width: 0;
 }
 .chat-toolbar [role=tab] span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.model-editor .source .chat-toolbar [role=tab]:hover { background: #f4f7f4; }
+.model-editor .source .chat-toolbar [role=tab]:hover { background: #22282b; color: #d5dbd7; }
 .model-editor .source .chat-toolbar [aria-selected=true] {
   box-shadow: inset 0 -2px var(--green);
   color: var(--green);
@@ -115,10 +115,10 @@ label.chat-line { font-weight: 600; }
   flex: 1;
   min-height: 0;
   width: 100%;
-  background: white;
-  --chrome: #f7f9f6;
-  --bg: white;
-  --fg: #242d29;
+  background: #15191c;
+  --chrome: #1f2528;
+  --bg: #15191c;
+  --fg: #d5dbd7;
   --accent: var(--green);
   align-content: start;
   margin: 0;
@@ -130,8 +130,8 @@ label.chat-line { font-weight: 600; }
   font-size: 14px;
 }
 .chat-pane .chat-composer textarea {
-  background: white;
-  border-color: #c5cec6;
+  background: #1f2528;
+  border-color: #343c40;
   font: 400 15px/1.5 var(--models-font-sans);
   padding: 12px;
   min-height: 6rem;
@@ -145,9 +145,10 @@ label.chat-line { font-weight: 600; }
   border-radius: 8px;
   font-weight: 600;
   color: white;
-  background: var(--green);
+  background: #2f7a55;
+  border-color: #2f7a55;
 }
-.model-editor .chat-pane .chat-launch:hover { background: #173e30; }
+.model-editor .chat-pane .chat-launch:hover { background: #276848; }
 .chat-pane button { justify-content: center; }
 .chat-pane .chat-line button.primary:hover { background: #173e30; }
 .chat-pane details textarea { margin-top: .5rem; }
