@@ -109,7 +109,7 @@ export interface Database {
     resource: string;
     owner_id: string;
     artifact_id: string;
-    scope: ModelScope;
+    scope: ModelScope | "account";
     expires: Millis;
   };
   dataset: DatasetTable;

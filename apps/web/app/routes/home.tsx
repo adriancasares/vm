@@ -9,6 +9,7 @@ import { descriptionLimit } from "../publish/options";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { createArtifactFor } from "../server/api/artifacts";
 import { getServices } from "../server/context";
+import { redirectWithCookies, signInWithGoogle } from "../server/sign-in";
 import { sandboxFrameUrl } from "../server/sandbox";
 import { ApiError } from "../server/http";
 import { checkCsrf, getCaller, libraryAccount } from "../server/session";
@@ -73,13 +74,6 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   };
 }
 
-/** Better Auth Response → redirect carrying its Set-Cookie headers. */
-function redirectWithCookies(to: string, res: Response) {
-  const headers = new Headers();
-  for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
-  return redirect(to, { headers });
-}
-
 export async function action({ request, context }: Route.ActionArgs) {
   const s = getServices(context);
   try {
@@ -90,18 +84,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   const form = await request.formData();
   switch (form.get("intent")) {
-    case "google": {
-      // Better Auth's social flow: it returns the provider URL and sets the
-      // state cookie; we forward both so this works without client JS.
-      const res = await s.auth.api.signInSocial({
-        body: { provider: "google", callbackURL: afterSignIn(form.get("review")) },
-        headers: request.headers,
-        asResponse: true,
-      });
-      const { url } = (await res.clone().json()) as { url?: string };
-      if (!res.ok || !url) throw data("Google sign-in is unavailable", { status: 502 });
-      return redirectWithCookies(url, res);
-    }
+    case "google":
+      return signInWithGoogle(s, request, afterSignIn(form.get("review")));
     case "sign-out": {
       const res = await s.auth.api.signOut({ headers: request.headers, asResponse: true });
       return redirectWithCookies("/", res);

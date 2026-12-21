@@ -527,6 +527,67 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(await rotate(second.refresh_token)).toBeNull();
   });
 
+  it("connects ChatGPT and Claude via their public OAuth clients and binds each exchange to its client", async () => {
+    const issuer = "https://models.example";
+    const resource = issuer + "/mcp";
+    const service = { ...s, env: { ...env, BETTER_AUTH_URL: issuer } };
+    const clients = [
+      { client_id: "https://chatgpt.com/oauth/client.json", redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect" },
+      { client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata", redirect_uri: "https://claude.ai/api/mcp/auth_callback" },
+    ];
+    const code_verifier = "v".repeat(48);
+    const code_challenge = createHash("sha256").update(code_verifier).digest("base64url");
+    const authorize = (client: typeof clients[number], decision = "allow", account = devUserId) => {
+      const params = new URLSearchParams({ ...client, resource, response_type: "code", state: "client-state",
+        code_challenge_method: "S256", code_challenge });
+      return consent(new Request(issuer + "/oauth/authorize?" + params, {
+        method: "POST", headers: { cookie, origin: issuer },
+        body: new URLSearchParams({ decision, account, scope: "account" }),
+      }), service);
+    };
+    const token = (fields: Record<string, string>) => exchange(new Request(issuer + "/oauth/token", {
+      method: "POST", body: new URLSearchParams({ resource, ...fields }),
+    }), service);
+    expect(await discovery(service.env, true).json()).toMatchObject({
+      client_id_metadata_document_supported: true, token_endpoint_auth_methods_supported: ["none"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+    });
+    const [chat, claude] = clients;
+    expect((await authorize({ ...chat, client_id: issuer + "/unknown" })).status).toBe(400);
+    expect((await authorize({ ...chat, redirect_uri: claude.redirect_uri })).status).toBe(400);
+    expect((await authorize(chat, "allow", "wrong-user")).status).toBe(403);
+    expect((await authorize(claude, "deny")).headers.get("location")).toContain("error=access_denied");
+    for (const client of clients) {
+      const other = client === chat ? claude : chat;
+      const approved = await authorize(client);
+      expect(approved.status).toBe(303);
+      const location = new URL(approved.headers.get("location")!);
+      expect(location.origin + location.pathname).toBe(client.redirect_uri);
+      expect(location.searchParams.get("iss")).toBe(issuer);
+      const code = location.searchParams.get("code")!;
+      const fields = { ...client, code, code_verifier, grant_type: "authorization_code" };
+      expect((await token({ ...fields, ...other })).status).toBe(400);
+      expect((await token({ ...fields, code_verifier: "x".repeat(48) })).status).toBe(400);
+      const exchanged = await token(fields);
+      expect(exchanged.status).toBe(200);
+      expect((await token(fields)).status).toBe(400);
+      const pair = await exchanged.json() as { access_token: string; refresh_token: string };
+      const rpc = (key: string) => mcp(new Request(resource, {
+        method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream",
+          authorization: "Bearer " + key },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }), service);
+      expect(await (await rpc(pair.access_token)).text()).toContain("list_models");
+      const refresh = { client_id: client.client_id, grant_type: "refresh_token", refresh_token: pair.refresh_token };
+      expect((await token({ ...refresh, client_id: other.client_id })).status).toBe(400);
+      expect((await token({ ...refresh, resource: issuer })).status).toBe(400);
+      const next = await token(refresh);
+      expect(next.status).toBe(200);
+      expect((await rpc(pair.access_token)).status).toBe(401);
+      expect((await rpc((await next.json() as typeof pair).access_token)).status).toBe(200);
+    }
+  });
+
   it("limits ChatGPT OAuth to an approved model, one code exchange and the MCP audience", async () => {
     const issuer = "https://models.example";
     const secret = "a".repeat(64);

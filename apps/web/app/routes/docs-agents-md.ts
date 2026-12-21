@@ -15,7 +15,9 @@ Append \`.md\` before the query string on a public model URL to find its ID and 
 
 Use Streamable HTTP at \`${mcpEndpoint(origin)}\`.
 
-If you can only fetch pages or lack \`start_edit\`, ask the user to [connect Models with write access](${origin}${guidePath(model)}) and retry. Sign in and use [Agent access](${origin}/agents) for client setup. Keep credentials in the client and out of chat. Hosted agents need a reachable HTTPS server.
+If you can only fetch pages or lack \`start_edit\`, ask the user to [connect Models with write access](${origin}${guidePath(model)}) and retry. In ChatGPT or Claude, add the server with OAuth and client metadata (CIMD). The user signs in to Models and approves access to all saved drafts. Revoke in [Agent access](${origin}/agents). Keep credentials in the client and out of chat. Hosted agents need a reachable HTTPS server.
+
+An account connection can call \`list_models\` to find a saved model or \`create_model\` to create a new private one. Each creation returns a new model and session. Never publish or delete through this connection.
 
 ## Start an edit
 

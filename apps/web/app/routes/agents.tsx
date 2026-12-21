@@ -19,7 +19,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [models, keys] = await Promise.all([
     s.store.modelChoices(caller.user.id), listKeys(request, s),
   ]);
-  return { account: libraryAccount(s.env, caller), models, keys, chatgpt: !!oauthConfig(s.env), origin: new URL(s.env.BETTER_AUTH_URL).origin };
+  return { account: libraryAccount(s.env, caller), models, keys, oauth: !!oauthConfig(s.env), origin: new URL(s.env.BETTER_AUTH_URL).origin };
 }
 
 function Copy({ value }: { value: string }) {
@@ -31,23 +31,26 @@ function Copy({ value }: { value: string }) {
   }}>{status}</button>;
 }
 
-function Setup({ origin, chatgpt }: { origin: string; chatgpt: boolean }) {
+function Setup({ origin, oauth }: { origin: string; oauth: boolean }) {
   const url = mcpEndpoint(origin);
+  const hosted = "Use a public HTTPS deployment to connect a hosted agent. This server is local.";
   const clients = {
+    ChatGPT: [oauth
+      ? "Add Models as a custom MCP app in ChatGPT. Use the server URL below, choose OAuth with client metadata (CIMD), then connect and approve your Models account."
+      : hosted, url],
+    Claude: [oauth
+      ? "Add a custom connector in Claude with this server URL. Choose OAuth and Claude’s OAuth client (CIMD), then connect and approve your Models account."
+      : hosted, url],
     Codex: ["Set MODELS_TOKEN in the environment that launches Codex. Add this to ~/.codex/config.toml.",
       `[mcp_servers.models]
 url = "${url}"
 bearer_token_env_var = "MODELS_TOKEN"`],
     "Claude Code": ["Set MODELS_TOKEN before starting Claude Code. Merge this into your project’s .mcp.json.",
       JSON.stringify({ mcpServers: { models: { type: "http", url, headers: { Authorization: "Bearer ${MODELS_TOKEN}" } } } }, null, 2)],
-    Claude: ["In Connectors, add a custom web connector. Choose API key and send as Authorization: Bearer. Paste only your token. Use a personal connection and a publicly reachable HTTPS URL.", url],
-    ChatGPT: [chatgpt
-      ? "Use the Models plugin in ChatGPT. Choose Connect, then approve access to one model here. No manual token needed."
-      : "ChatGPT needs a public HTTPS host with OAuth configured. Ask the host operator to enable the Models plugin. Keep API tokens out of chat.", url],
     HTTP: ["Set MODELS_TOKEN and read the draft. POST creates a model with title and files. PATCH saves changed files with baseHash set to the draftHash you read.",
       `curl -H "Authorization: Bearer $MODELS_TOKEN" ${origin}/api/v1/model`],
   };
-  const [client, setClient] = useState<keyof typeof clients>("Codex");
+  const [client, setClient] = useState<keyof typeof clients>("ChatGPT");
   const [help, snippet] = clients[client];
   return <section>
     <h2>Connect your agent</h2>
@@ -59,11 +62,13 @@ bearer_token_env_var = "MODELS_TOKEN"`],
     <p>{help}</p>
     <pre key={client}><code>{snippet}</code></pre>
     <div className="row"><Copy key={client} value={snippet} /></div>
-    <p className="muted">Keep tokens out of chat and source control. After connecting, try “Read my model and explain what it does.”</p>
+    <p className="muted">{client === "ChatGPT" || client === "Claude"
+      ? "OAuth covers all saved drafts, including private models. No manual token is needed. Try “List my models.”"
+      : "Keep tokens out of chat and source control."}</p>
   </section>;
 }
 
-export default function Agents({ loaderData: { account, models, keys, origin, chatgpt } }: Route.ComponentProps) {
+export default function Agents({ loaderData: { account, models, keys, origin, oauth } }: Route.ComponentProps) {
   const { revalidate } = useRevalidator();
   const [secret, setSecret] = useState<{ id: string; key: string }>();
   const [busy, setBusy] = useState(false);
@@ -98,6 +103,7 @@ export default function Agents({ loaderData: { account, models, keys, origin, ch
         to choose an expiry and copy a prompt with a one-time code. No connector needed.</p>
       {error && <p role="alert">{error}</p>}
       <div className="agent-grid">
+        <Setup origin={origin} oauth={oauth} />
         <section>
           {secret ? <>
             <h2>Copy your token</h2>
@@ -105,7 +111,7 @@ export default function Agents({ loaderData: { account, models, keys, origin, ch
             <code className="secret">{secret.key}</code>
             <div className="row"><Copy value={secret.key} /><button onClick={() => setSecret(undefined)}>Done</button></div>
           </> : <form onSubmit={submit}>
-            <h2>New token</h2>
+            <h2>Single-model token</h2>
             <GrantFormFields>
               <label>Token name<input name="name" placeholder="e.g. Codex on my laptop" maxLength={32} required /></label>
               <GrantFields models={models} />
@@ -113,7 +119,6 @@ export default function Agents({ loaderData: { account, models, keys, origin, ch
             </GrantFormFields>
           </form>}
         </section>
-        <Setup origin={origin} chatgpt={chatgpt} />
       </div>
       <h2>Manage access</h2>
       {!keys.length && <p className="muted">No connections yet.</p>}
