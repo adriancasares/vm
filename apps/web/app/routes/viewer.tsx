@@ -1,7 +1,6 @@
 import Preview from "../editor/LocalPreview";
-import { renderToStaticMarkup } from "react-dom/server";
 import { data, redirect } from "react-router";
-import { StateAvatar } from "../publish/StateAvatar";
+import { avatarLabel, avatarPath } from "../publish/options";
 import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
 import { markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
@@ -55,7 +54,6 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   }
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
-  const svg = icon && renderToStaticMarkup(<StateAvatar icon={icon} size={32} favicon />);
   return {
     id: artifact.id,
     title: artifact.title,
@@ -71,7 +69,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     editing: artifact.visibility === "public" && artifact.publishedHash
       ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null,
     icon,
-    favicon: svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : undefined,
+    favicon: icon && avatarPath(icon, "tab"),
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
       ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,
@@ -108,7 +106,8 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
       <header className="chrome">
         <div className="row">
           <a href="/">models</a>
-          {loaderData.icon && <StateAvatar icon={loaderData.icon} size={38} />}
+          {loaderData.icon && <img className="state-avatar" width={38} height={38}
+            src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
           <h1>{title}</h1>
           {loaderData.canEdit && <a href={editorPath(loaderData.id, loaderData.lite)}>Edit code</a>}
           {editing && <span className="agent-link">

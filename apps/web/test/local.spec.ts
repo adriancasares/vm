@@ -643,22 +643,24 @@ test("the viewer favicon follows avatar changes and falls back to the Models mar
   expect((await page.request.post(publish, { data: { icon } })).ok()).toBe(true);
   await page.goto("/");
   await page.getByRole("region", { name: "Your artifacts" }).getByRole("link", { name: "Browser test", exact: true }).click();
-  await expect(favicon).toHaveAttribute("href", /^data:image\/svg\+xml,/);
-  const first = await favicon.getAttribute("href");
-  expect(decodeURIComponent(first!)).toContain("TX · Happy · honey · Cowboy");
-  const border = await favicon.evaluate(async (link: HTMLLinkElement) => {
+  await expect(favicon).toHaveAttribute("href", "/avatars/TX/honey/Happy/Cowboy/tab.svg");
+  const avatar = page.locator(".chrome img.state-avatar");
+  await expect(avatar).toHaveAttribute("alt", "TX · Happy · honey · Cowboy");
+  const border = async (url: string) => page.evaluate(async src => {
     const image = new Image();
-    image.src = link.href;
+    image.src = src;
     await image.decode();
-    const svg = new DOMParser().parseFromString(decodeURIComponent(link.href.split(",")[1]), "image/svg+xml");
+    const svg = new DOMParser().parseFromString(await (await fetch(src)).text(), "image/svg+xml");
     return Number(svg.querySelector("path")?.getAttribute("stroke-width"));
-  });
-  const headerBorder = await page.locator(".chrome .state-avatar > path").getAttribute("stroke-width");
-  expect(border).toBeGreaterThan(Number(headerBorder));
+  }, url);
+  const headerBorder = await border((await avatar.getAttribute("src"))!);
+  expect(headerBorder).toBeGreaterThan(0);
+  expect(await border((await favicon.getAttribute("href"))!)).toBeGreaterThan(headerBorder);
+  expect((await page.request.get("/avatars/TX/unknown/Happy/Cowboy/tab.svg")).status()).toBe(400);
 
   expect((await page.request.post(publish, { data: { icon: { ...icon, face: "Wink" } } })).ok()).toBe(true);
   await page.reload();
-  expect(decodeURIComponent((await favicon.getAttribute("href"))!)).toContain("TX · Wink · honey · Cowboy");
+  await expect(favicon).toHaveAttribute("href", "/avatars/TX/honey/Wink/Cowboy/tab.svg");
   expect((await page.request.post(publish, { data: { icon: null } })).ok()).toBe(true);
   await page.reload();
   await expect(favicon).toHaveAttribute("href", "/favicon.svg");
@@ -724,7 +726,13 @@ test("publish a captured map and avatar, then change its card without releasing 
     expect(pixels.blue).toBeGreaterThan(5000);
     await card.getByRole("link", { name: title }).click();
     const favicon = await reader.locator('head link[rel="icon"]').getAttribute("href");
-    expect(decodeURIComponent(favicon!)).toContain("WA · Side-eye · iris · Beanie");
+    expect(favicon).toBe("/avatars/WA/iris/Side-eye/Beanie/tab.svg");
+    const svg = await reader.request.get(favicon!);
+    expect(svg.headers()["content-type"]).toContain("image/svg+xml");
+    expect(await svg.text()).toContain("WA · Side-eye · iris · Beanie");
+    const html = await (await reader.request.get(path)).text();
+    expect(html).not.toMatch(/<svg|data:image\/svg/);
+    expect(html).toContain("POST " + baseURL + "/api/v1/models/");
     await expect(reader.locator('meta[property="og:image"]')).toHaveAttribute("content", src);
     await expect(reader.locator('meta[name="description"]')).toHaveAttribute("content", "A synthetic test map.");
 

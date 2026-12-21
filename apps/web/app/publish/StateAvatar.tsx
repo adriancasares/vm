@@ -1,5 +1,5 @@
 import type { StateIcon } from "@models/protocol";
-import { colors } from "./options";
+import { avatarLabel, colors } from "./options";
 import states from "./states.json";
 import { Face, Hat, ink } from "./MascotParts";
 
@@ -34,12 +34,11 @@ export function StateAvatar({ icon, size = 48, favicon = false }: { icon: StateI
   const hatScale = Math.max(.7, zoom);
   const clearance = hasHat ? Math.max(0, 50 - h * scale / 2 - hy + 23 * hatScale) : 0;
   const span = Math.max(80, h * scale + clearance) + 12;
-  const label = [icon.state, face, icon.color, hat].filter(part => part && part !== "None").join(" · ");
 
   // At tab size, enlarge the expression and thicken its strokes and the state border.
   const faceScale = favicon ? zoom * 1.23 : zoom;
   const border = favicon ? 1.9 * 1.65 : 1.9;
-  return <svg xmlns="http://www.w3.org/2000/svg" className="state-avatar" role="img" aria-label={label} width={size} height={size}
+  return <svg xmlns="http://www.w3.org/2000/svg" className="state-avatar" role="img" aria-label={avatarLabel(icon)} width={size} height={size}
     viewBox={`${50 - span/2} ${50 - (span + clearance)/2} ${span} ${span}`}>
     <path d={shape.d} transform={`translate(50 50) scale(${scale}) translate(${-x-w/2} ${-y-h/2})`}
       fill={color} stroke={ink} strokeWidth={border/scale} strokeLinejoin="round"/>

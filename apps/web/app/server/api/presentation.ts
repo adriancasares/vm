@@ -7,7 +7,7 @@ import { newId } from "../store/id";
 import type { PublishChanges } from "../store/store";
 import { LIMITS, optionalString, optionalVisibility } from "./validate";
 
-function stateIcon(value: unknown): StateIcon {
+export function stateIcon(value: unknown): StateIcon {
   if (!value || typeof value !== "object") throw badRequest("Invalid icon");
   const { state, face, color, hat } = value as Record<string, unknown>;
   if (typeof state !== "string" || !STATES.some(([, code]) => code === state)

@@ -21,3 +21,12 @@ export function currentFace(face: string) {
 export const coverWidth = 800;
 export const coverHeight = 450;
 export const descriptionLimit = 240;
+
+export function avatarLabel({ state, face, color, hat }: StateIcon) {
+  return [state, face, color, hat].filter(part => part && part !== "None").join(" · ");
+}
+
+export function avatarPath({ state, color, face, hat }: StateIcon, variant: "header" | "tab") {
+  const parts = [state, color, face, hat ?? "None"].map(encodeURIComponent);
+  return `/avatars/${parts.join("/")}/${variant}.svg`;
+}

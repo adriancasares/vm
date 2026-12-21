@@ -12,6 +12,7 @@ export default [
   route("review/:id/status", "routes/review-status.ts"),
   route("edit/:id/draft", "routes/edit-draft.ts"),
   route("edit/:id", "routes/edit.tsx"),
+  route("avatars/:state/:color/:face/:hat/:variant", "routes/avatar.tsx"),
   route("m/:id", "routes/viewer.tsx"),
 
   route("api/health", "routes/api.health.ts"),
