@@ -11,6 +11,10 @@ export const button: CSSProperties = {
 export const edge = '1px solid ' + colors.line;
 export const shadow = '0 10px 32px #152b2530, 0 2px 6px #152b2514';
 const icons = {
+  left: 'M2 3h16v14H2z M7 3v14 M4.5 6v8',
+  right: 'M2 3h16v14H2z M13 3v14 M15.5 6v8',
+  bottom: 'M2 3h16v14H2z M2 12h16 M5 14.5h10',
+  top: 'M2 3h16v14H2z M2 8h16 M5 5.5h10',
   float: 'M14 4H3v12h5 M10 10h7v6h-7z',
   dock: 'M3 3h14v14H3z M3 7h14 M8 7v10',
   more: 'M4 10h.5 M9.75 10h.5 M15.5 10h.5',
@@ -85,7 +89,7 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
 }
 
 export function defaultFloat(size: Size): Box {
-  const width = Math.min(380, size.width * 0.42);
+  const width = Math.min(size.width, clamp(size.width * 0.42, 256, 380));
   const height = Math.min(300, size.height * 0.46);
   return { width, height, left: size.width - width - 16, top: size.height - height - 16 };
 }
@@ -99,6 +103,17 @@ export function adjustFloat(pip: Box | undefined, size: Size, resize: boolean, u
       : { left: left + dx, top: top + dy, width, height };
     update(fitFloat(next, size));
   };
+}
+
+export function nextTab(event: KeyboardEvent, vertical: boolean, index: number, length: number) {
+  const next = {
+    [vertical ? 'ArrowUp' : 'ArrowLeft']: index - 1,
+    [vertical ? 'ArrowDown' : 'ArrowRight']: index + 1,
+    Home: 0, End: length - 1,
+  }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  return (next + length) % length;
 }
 
 export function arrow(event: KeyboardEvent, adjust: (dx: number, dy: number) => void) {

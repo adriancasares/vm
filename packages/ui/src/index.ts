@@ -7,3 +7,4 @@ export { Legend, SeatsBar, ElectoralBar, type LegendProps, type SeatsBarProps, t
 export { Tooltip, type TooltipProps } from './Tooltip.tsx';
 export { Pane, type PaneProps, type PaneItemProps } from './Pane.tsx';
 export type { PaneLayout, PaneLimits } from './paneLayout.ts';
+export type { PanePosition } from './PrimaryPane.tsx';

@@ -6,9 +6,10 @@ import {
   arrange, clamp, dropAt, fitFloat, folderOf, initialTree, move, replace, resolveLimits, rotate,
   type Box, type Group, type PaneLayout, type PaneLimits, type Placement, type Tree,
 } from './paneLayout.ts';
+import { PrimaryPane, type PanePosition } from './PrimaryPane.tsx';
 import { colors, typography } from './theme.ts';
 import {
-  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, paneStyles, shadow, SplitHandle, usePaneSurface,
+  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, paneStyles, shadow, SplitHandle, usePaneSurface,
 } from './paneControls.tsx';
 
 export interface PaneItemProps {
@@ -17,30 +18,41 @@ export interface PaneItemProps {
   children: ReactNode;
 }
 
-export interface PaneProps {
+export type PaneProps = {
   /** One Pane.Item per independent view. */
   children: ReactNode;
-  defaultLayout?: PaneLayout;
-  limits?: PaneLimits;
   className?: string;
   style?: CSSProperties;
-}
+} & ({
+  primary: string;
+  /** Permitted side placements, starting with the preferred one. */
+  positions?: readonly PanePosition[];
+  defaultLayout?: never;
+  limits?: never;
+} | {
+  primary?: never;
+  positions?: never;
+  defaultLayout?: PaneLayout;
+  limits?: PaneLimits;
+});
 
 function Item({ children }: PaneItemProps) {
   return children;
 }
 
-export function Pane({ children, defaultLayout, limits, className, style }: PaneProps) {
+export function Pane({ children, primary, positions, defaultLayout, limits, className, style }: PaneProps) {
   const items: PaneItemProps[] = [];
   Children.forEach(children, child => {
     if (child == null) return;
     if (!isValidElement<PaneItemProps>(child) || child.type !== Item) throw new Error('Pane expects Pane.Item children.');
     items.push(child.props);
   });
+  const key = JSON.stringify([primary, ...items.map(item => item.id).sort()]);
   return <div className={className} style={{ height: '100%', minHeight: 0, minWidth: 0, ...style }}>
     {/* A new set of views starts a new workspace. Content changes keep the current arrangement. */}
-    <Workspace key={JSON.stringify(items.map(item => item.id).sort())} items={items}
-      defaultLayout={defaultLayout} limits={resolveLimits(limits)} />
+    {primary === undefined
+      ? <Workspace key={key} items={items} defaultLayout={defaultLayout} limits={resolveLimits(limits)} />
+      : <PrimaryPane key={key} primary={primary} items={items} positions={positions} />}
   </div>;
 }
 Pane.Item = Item;
@@ -143,13 +155,8 @@ function Workspace({ items, defaultLayout, limits }: {
             onClick={event => { if (!floatingBar && (!event.detail || !moved.current)) activate(id); }}
             onKeyDown={event => {
               if (floatingBar) return arrow(event, adjust(false));
-              const next = {
-                [rail ? 'ArrowUp' : 'ArrowLeft']: index - 1, [rail ? 'ArrowDown' : 'ArrowRight']: index + 1,
-                Home: 0, End: tabs.length - 1,
-              }[event.key];
-              if (next === undefined) return;
-              event.preventDefault();
-              activate(tabs[(next + tabs.length) % tabs.length]);
+              const next = nextTab(event, Boolean(rail), index, tabs.length);
+              if (next !== undefined) activate(tabs[next]);
             }}
             onPointerDown={start(floatingBar ? adjust(false) : (_, __, x, y, done) => {
               const drop = dropAt(tree, groups, id, x, y, limits);

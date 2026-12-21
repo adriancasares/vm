@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Story } from '@ladle/react';
 import { Borders, Fill, Map, marginLegend, stateFips, stateName } from '@models/map';
-import { colors, Pane as Workspace, Slider, Toggle, typography, useParam } from '@models/ui';
+import { colors, Pane as Workspace, Slider, Toggle, typography, useParam, type PaneProps } from '@models/ui';
 import { PRESIDENT_2024 } from './fixtures/results.ts';
 
 export default { title: 'UI' };
@@ -9,7 +9,10 @@ export default { title: 'UI' };
 const legend = marginLegend({ showMissing: false });
 const margin = (pp: number) => pp === 0 ? 'Tie' : (pp > 0 ? 'D +' : 'R +') + Math.abs(pp).toFixed(1);
 
-export const Pane: Story = () => {
+export const Pane: Story = () => <PaneDemo primary />;
+export const SplitPanes: Story = () => <PaneDemo primary={false} />;
+
+function PaneDemo({ primary }: { primary: boolean }) {
   const [screen] = useState(() => matchMedia('(max-width: 760px)'));
   const [narrow, setNarrow] = useState(screen.matches);
   useEffect(() => {
@@ -24,16 +27,22 @@ export const Pane: Story = () => {
   })).sort((a, b) => Math.abs(a.pp) - Math.abs(b.pp));
   const values = Object.fromEntries(results.map(({ id, pp }) => [id, pp / 100]));
 
+  const layout = (primary ? {
+    primary: 'map', positions: narrow ? ['bottom', 'left', 'right', 'pip'] : ['right', 'left', 'bottom', 'pip'],
+  } : {
+    limits: { maxPanes: 2, splits: [narrow ? 'horizontal' : 'vertical'],
+      tabs: narrow ? ['horizontal', 'vertical'] : ['vertical', 'horizontal'], pictureInPicture: true },
+    defaultLayout: { direction: narrow ? 'column' : 'row', ratio: 0.55, first: 'map',
+      second: { tabs: ['controls', 'closest', 'notes'] } },
+  }) satisfies Omit<PaneProps, 'children'>;
   return <div style={{ padding: '16px 8px' }}>
     <h1 style={{ ...typography.heading, margin: 0 }}>Presidential swing</h1>
     <p style={{ ...typography.control, color: colors.muted, margin: '6px 0 20px' }}>
-      Drag the divider to resize. Use the ⋯ menu to switch tab direction or float a view.
+      {primary
+        ? 'Use the buttons above the map to move the side panel. Drag the divider to resize it.'
+        : 'Drag the divider to resize. Use the ⋯ menu to switch tab direction or float a view.'}
     </p>
-    <Workspace style={{ height: 'clamp(520px, 72vh, 740px)' }}
-      limits={{ maxPanes: 2, splits: [narrow ? 'horizontal' : 'vertical'],
-        tabs: narrow ? ['horizontal', 'vertical'] : ['vertical', 'horizontal'], pictureInPicture: true }}
-      defaultLayout={{ direction: narrow ? 'column' : 'row', ratio: 0.55, first: 'map',
-        second: { tabs: ['controls', 'closest', 'notes'] } }}>
+    <Workspace {...layout} style={{ height: 'clamp(520px, 72vh, 740px)' }}>
       <Workspace.Item id="map" title="Map">
         <div style={{ display: 'grid', gridTemplateRows: '1fr auto', height: '100%' }}>
           <Map style={{ height: '100%', minHeight: 0 }} padding={16}>
@@ -72,10 +81,10 @@ export const Pane: Story = () => {
         </div>
       </Workspace.Item>
       <Workspace.Item id="notes" title="Notes">
-        <textarea aria-label="Scenario notes" placeholder="Write a note, then move this tab…"
+        <textarea aria-label="Scenario notes" placeholder="Write a note, then move this panel…"
           style={{ ...typography.body, display: 'block', width: '100%', height: '100%', resize: 'none',
             boxSizing: 'border-box', border: 0, padding: 18, outlineOffset: -3, color: colors.ink }} />
       </Workspace.Item>
     </Workspace>
   </div>;
-};
+}

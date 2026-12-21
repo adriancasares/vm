@@ -46,6 +46,38 @@ Artifact TSX can import the JS exports without importing CSS.
 Give `Pane` a height or put it in a parent with a defined height. Each
 `Pane.Item` wraps an independent React view. Use stable, unique IDs.
 
+### Keep one view primary
+
+Set `primary` to an item ID. The other items share a single movable panel.
+The primary view always stays on screen and neither region can split again.
+[Try the map and side panel](http://localhost:61000/?story=ui--pane) with
+`pnpm stories`.
+
+```tsx
+<Pane primary="map" positions={['right', 'left', 'bottom', 'pip']} style={{ height: '70vh' }}>
+  <Pane.Item id="map" title="Map"><Map /></Pane.Item>
+  <Pane.Item id="settings" title="Settings"><Settings /></Pane.Item>
+  <Pane.Item id="notes" title="Notes"><textarea aria-label="Notes" /></Pane.Item>
+</Pane>
+```
+
+- The buttons above the primary view move the side panel. The first entry
+  in `positions` is the starting position. Omit the prop to allow all four
+  and start on the right, or pass a subset such as `['bottom', 'pip']`.
+- Left and right support multiple tabs. Switch between horizontal and
+  vertical tabs using the button beside the tab list.
+- Bottom and picture-in-picture show just one view. With multiple side
+  views, a picker replaces the tabs. Switching positions keeps the current
+  selection, unsaved edits and the last size of each layout.
+- Resize a docked panel with its divider. Move a floating panel by the
+  grip or empty header space and resize it from the corner. The grip,
+  corner and divider also respond to arrow keys.
+
+### Allow rearrangeable splits
+
+Omit `primary` to let users rearrange all views. In this mode, configure
+`limits` and `defaultLayout` instead of `positions`.
+
 ```tsx
 import { Pane } from '@models/ui';
 
@@ -71,7 +103,7 @@ export function Workspace() {
 ```
 
 The author sets `limits`. The **Arrange** menu and drag previews only offer
-moves within them. [Try this layout](http://localhost:61000/?story=ui--pane)
+moves within them. [Try the split layout](http://localhost:61000/?story=ui--split-panes)
 with `pnpm stories`.
 
 | `PaneLimits` option | Default | Effect |
