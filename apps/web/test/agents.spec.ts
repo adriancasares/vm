@@ -289,7 +289,7 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   const { id, draftHash } = await response.json();
   const publish = await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "public" } });
   expect(publish.status(), await publish.text()).toBe(200);
-  const start = await request.post("/api/v1/models/" + id + "/edit");
+  const start = await request.post("/api/v1/models/water-use-" + id + "/edit");
   expect(start.status(), await start.text()).toBe(201);
   const { previewUrl, editToken, mode } = await start.json();
   expect(mode).toBe("fork");
@@ -321,6 +321,9 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
     expect((await request.get("/api/v1/model", { headers })).status()).toBe(401);
     await reader.goto("/m/" + id);
     await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
+    await reader.getByRole("link", { name: "Edit with an agent" }).click();
+    await expect(reader.getByText("POST /api/v1/models/" + id + "/edit")).toBeVisible();
+    await expect(reader.getByText("start_edit", { exact: true })).toBeVisible();
   } finally {
     await reader.close();
     await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "private", hash: draftHash } });

@@ -67,9 +67,10 @@ Every operation available to an agent should work through the Models MCP
 server. A configured client should be able to discover and use those
 capabilities without opening the editor or copying a prompt.
 
-Today, [`/mcp`](../apps/web/README.md#persistent-connections) exposes
-`read_model`, `save_model` and `create_model` according to the connection’s
-permissions. [One-time chat](../apps/web/README.md#one-time-chat-replies)
+Today, [`/mcp`](../apps/web/README.md#editing-a-model-url) supports starting
+an edit from a model ID, reading and validating changes, saving a draft
+and creating a private model according to the connection’s permissions.
+Temporary public forks have a live preview and a review step. [One-time chat](../apps/web/README.md#one-time-chat-replies)
 separately supports reading an editor snapshot and suggesting an edit.
 
 - Close that gap first. Let an MCP client read a snapshot the author

@@ -88,6 +88,8 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           {loaderData.icon && <StateAvatar icon={loaderData.icon} size={38} />}
           <h1>{title}</h1>
           {loaderData.canEdit && <a href={editorPath(loaderData.id, loaderData.lite)}>Edit code</a>}
+          {loaderData.visibility === "public" && !isDraft && loaderData.hash &&
+            <a href={"/docs/agents?model=" + encodeURIComponent(loaderData.id)}>Edit with an agent</a>}
           {isDraft && <span className="badge">draft (only you can see this)</span>}
         </div>
         <span className="label-model">Model, not results</span>

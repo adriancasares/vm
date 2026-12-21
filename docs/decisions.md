@@ -87,10 +87,11 @@ URL to get the right link-preview image.
 **Runtimes are versioned bundles kept forever; artifacts store a semver range.**
 See [runtime-versioning.md](runtime-versioning.md).
 
-**Agents edit one saved draft.** The [MCP and HTTP endpoints](../apps/web/README.md#agent-access)
-share the same read, create and save operations. The grant selects the model.
-An agent must provide the draft hash it read before saving. Publishing stays
-with the owner. No separate CLI is required.
+**Agents edit one draft at a time.** The [HTTP and MCP editing operations](../apps/web/README.md#editing-a-model-url)
+target the owner's saved draft when authorized. Otherwise a public release
+can be edited in an isolated one-hour copy. Every save checks the draft
+hash. Applying a copy checks both the reviewed revision and the original
+draft. Publishing stays with the owner.
 
 ## SDK
 

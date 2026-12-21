@@ -1,4 +1,4 @@
-import { editorPath } from "../../lib/urls";
+import { editorPath, viewerId } from "../../lib/urls";
 import { bearerToken } from "../auth";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, unauthorized } from "../http";
 import type { Services } from "../services";
@@ -27,7 +27,17 @@ async function principal(request: Request, s: Services): Promise<Principal> {
   return { ownerId: (await getCaller(request, s))?.user.id, parent: null };
 }
 
-export async function startEdit(request: Request, s: Services, id: string, connection?: VerifiedGrant) {
+// MCP clients may pass a pasted link. Only resolve our own viewer paths locally.
+function resolveModelId(input: string, origin: string) {
+  if (!input.includes("/")) return viewerId(input);
+  const url = URL.canParse(input, origin) ? new URL(input, origin) : null;
+  const segment = url?.pathname.match(/^\/m\/([^/]+)\/?$/)?.[1];
+  if (!url || url.origin !== new URL(origin).origin || !segment) throw badRequest("Use a model URL on this host.");
+  return viewerId(segment);
+}
+
+export async function startEdit(request: Request, s: Services, input: string, connection?: VerifiedGrant) {
+  const id = resolveModelId(input, s.env.BETTER_AUTH_URL);
   const caller: Principal = connection ?? await principal(request, s);
   const model = await s.store.getArtifact(id);
   if (!model) throw notFound();

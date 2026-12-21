@@ -27,6 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
 | `/?starred=1#all` | Your starred artifacts, newest star first |
+| `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
@@ -149,7 +150,7 @@ Auto-run previews the code in the sandbox. Save and publish separately.
 ### Editing a model URL
 
 Apply migration `0010_edit_sessions` before using these endpoints. POST to
-`/api/v1/models/:id/edit` with the ID from `/m/:id`. Send no body. A matching
+`/api/v1/models/:id/edit` with the ID or full slug from the viewer URL. Send no body. A matching
 owner session, legacy owner key or scoped edit/create key for that model
 returns `mode: "direct"` for the saved draft. A read grant, another model's
 key or no credentials gets `mode: "fork"` only for a published **public**
@@ -173,7 +174,7 @@ cannot renew itself, publish, create artifacts, upload data or manage keys.
    GET `/api/v1/model?revision=<hash>` then save those files against the
    current draft hash to restore an earlier version of that fork.
 
-On a writable MCP connection call `start_edit` with `modelId`, then include
+On a writable MCP connection call `start_edit` with `modelId` (ID or same-host viewer URL), then include
 the returned `sessionId` in `read_model`, `validate_model` and `save_model`.
 The handle works only with the same grant. No bearer secret enters tool
 results. Omitting the handle selects the original connected model as before.

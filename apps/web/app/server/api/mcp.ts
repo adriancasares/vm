@@ -39,7 +39,7 @@ export async function mcp(request: Request, s: Services) {
     if (grant.scope !== "read") {
       server.registerTool("start_edit", {
         description: "Edit the connected draft directly or fork another public model for one hour. Pass sessionId on subsequent calls. Share only previewUrl.",
-        inputSchema: z.strictObject({ modelId: z.string().min(1).max(128) }),
+        inputSchema: z.strictObject({ modelId: z.string().min(1).max(4096).describe("Model ID or a viewer URL on this host") }),
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       }, input => tool(() => startEdit(request, s, input.modelId, grant)));
       const inputSchema = saveInput.extend({ sessionId });
