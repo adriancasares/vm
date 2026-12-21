@@ -83,8 +83,8 @@ test("copied instructions let a signed-out chat load one snapshot and propose an
   await editor.click();
   await editor.press("ControlOrMeta+a");
   await page.keyboard.insertText(initial.replace("Start", "Unsaved"));
-  await page.getByRole("button", { name: "Ask AI" }).click();
-  const panel = page.getByRole("dialog", { name: "Ask AI" });
+  await page.getByRole("button", { name: "Add agents" }).click();
+  const panel = page.getByRole("dialog", { name: "Add agents" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByLabel("Available for")).toHaveValue("15");
@@ -144,7 +144,7 @@ test("blank files can start from a text-only chat without a connection", async (
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.route("**/api/v1/chat", route => route.abort());
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask AI" }).click();
+  await page.getByRole("button", { name: "Add agents" }).click();
   await page.getByRole("button", { name: "Copy prompt" }).click();
   await expect(page.getByText(/Direct replies unavailable/)).toBeVisible();
   await expect(page.getByText(/Copy the selected prompt/)).toBeVisible();
@@ -171,7 +171,7 @@ test("the popover waits for Copy prompt and End access revokes an unused code", 
     if (request.url().endsWith(path) && request.method() === "POST") opens++;
   });
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask AI" }).click();
+  await page.getByRole("button", { name: "Add agents" }).click();
   await page.getByLabel("Available for").selectOption("5");
   expect(opens).toBe(0);
   await page.getByRole("button", { name: "Copy prompt" }).click();
@@ -192,7 +192,7 @@ test("a background reply cannot replace a newer edit", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "newer_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask AI" }).click();
+  await page.getByRole("button", { name: "Add agents" }).click();
   await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Copy prompt" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -230,8 +230,8 @@ test("provider choices prefill only the public request and keep one private revi
   let opens = 0;
   page.on("request", r => { if (r.url().endsWith("/api/v1/chat") && r.method() === "POST") opens++; });
   await page.goto("/edit/" + id);
-  const ask = page.getByRole("button", { name: "Ask AI" });
-  const dialog = page.getByRole("dialog", { name: "Ask AI" });
+  const ask = page.getByRole("button", { name: "Add agents" });
+  const dialog = page.getByRole("dialog", { name: "Add agents" });
   const gpt = dialog.getByRole("button", { name: "ChatGPT", exact: true });
   const claude = dialog.getByRole("button", { name: "Claude", exact: true });
   const editor = page.locator(".cm-content");

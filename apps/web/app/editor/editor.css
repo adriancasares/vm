@@ -6,19 +6,18 @@ body { margin: 0; }
   color:var(--text);background:var(--chrome);
   display:flex;flex-direction:column;height:100dvh;
   *{box-sizing:border-box}
-  header,.actions,.brand,.crumbs,.tabs,.tab,.statusbar,.statusbar>*,button,label{display:flex;align-items:center}
+  header,.actions,.brand,.view,.tabs,.tab,.state,button,label{display:flex;align-items:center}
 
-  header{height:44px;flex:none;padding:0 10px 0 14px;gap:14px;border-bottom:1px solid var(--line)}
-  .brand{gap:7px;font-weight:700;font-size:14px;letter-spacing:-.3px}
-  .crumbs{gap:7px;min-width:0;color:var(--muted)}
-  .home-link{color:var(--muted);text-decoration:none;white-space:nowrap}
-  .home-link:hover{color:var(--text)}
+  header{height:40px;flex:none;padding:0 8px 0 12px;gap:10px;border-bottom:1px solid var(--line)}
+  .brand{flex:none;opacity:.9}
+  a.brand:hover{opacity:1}
   .page{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:500}
-  header>.page{color:var(--muted);padding-left:14px;border-left:1px solid var(--line)}
+  .view{color:var(--muted);padding:3px;margin-left:-4px;border-radius:4px}
+  .view:hover{color:var(--text);background:var(--raised)}
+  .saved{color:var(--muted);font-size:12px;white-space:nowrap}
   .actions{margin-left:auto;flex:none;gap:6px}
   .actions a{color:var(--muted);text-decoration:none;font-size:12px;margin-right:6px;white-space:nowrap}
   .actions a:hover{color:var(--text)}
-  .divider{width:1px;height:18px;background:var(--line);margin:0 4px}
 
   button,select{min-height:28px;padding:3px 10px;gap:6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);font:inherit;cursor:pointer;white-space:nowrap}
   select{background:var(--raised);border-color:var(--line);max-width:100%}
@@ -31,12 +30,11 @@ body { margin: 0; }
   .chat-trigger svg{color:var(--accent)}
   .chat-trigger[data-active]{border-color:#3f6b55}
   input{accent-color:#5aa57c;margin:0;cursor:pointer}
-  kbd{font:11px var(--models-font-mono);padding:0 4px;border:1px solid var(--line);border-radius:3px}
 
   .workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
   section{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
   .source{background:var(--panel);border-right:1px solid var(--line)}
-  .tabs{height:34px;flex:none;background:var(--chrome);border-bottom:1px solid var(--line)}
+  .tabs{height:34px;flex:none;padding-right:12px;background:var(--chrome);border-bottom:1px solid var(--line)}
   .tab{height:100%;gap:7px;padding:0 14px;background:var(--panel);color:var(--text);box-shadow:inset 0 1px var(--accent);border-right:1px solid var(--line);margin-bottom:-1px;font-size:12.5px}
   .tab svg{color:var(--accent)}
   .dataset-picker{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:6px 14px;border-bottom:1px solid var(--line);font:12px var(--models-font-sans);color:var(--muted)}
@@ -62,11 +60,7 @@ body { margin: 0; }
   .controls input[type=range]{grid-column:span 2;width:100%}
   .controls .boolean{flex-direction:row-reverse}
 
-  .statusbar{height:24px;flex:none;gap:14px;padding:0 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
-  .statusbar label{gap:5px;cursor:pointer}
-  .statusbar input[type=checkbox]{width:12px;height:12px}
-  .spacer{flex:1}
-  .state{gap:6px;color:var(--text)}
+  .state{margin-left:auto;gap:6px;font-size:11.5px;color:var(--muted)}
   .state:before{content:"";width:7px;height:7px;background:var(--muted);border-radius:50%}
   .state.Live:before{background:#4cc27f}
   .state.Error{color:#f08a7e}
@@ -74,7 +68,7 @@ body { margin: 0; }
 
   @media(max-width:800px){
     header{padding:0 6px 0 10px;gap:8px}
-    .brand span,header>.page,.actions a,.divider{display:none}
+    .saved,.actions a{display:none}
     .actions{gap:2px}
     button,select{padding:3px 7px}
     .workspace{display:flex;flex-direction:column-reverse}
@@ -82,6 +76,5 @@ body { margin: 0; }
     .source{flex:0 0 40%;border-right:0;border-top:1px solid var(--line)}
     .controls{padding:9px 12px;gap:10px}
     .code .cm-editor{font-size:12px}
-    .statusbar .hint,.statusbar .info{display:none}
   }
 }

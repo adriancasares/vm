@@ -189,7 +189,7 @@ export function ChatPrompt({ id, entry, source, attached, replace }: Props) {
   const busy = copyState === "busy";
   const containsCode = /X-Reply-(Code|Token)\s*:/i.test(request) || Boolean(session && request.includes(session.code));
   const canLaunch = !busy && Boolean(request.trim()) && !containsCode;
-  const title = received ? "Review edit" : reply?.redeemed ? "Connected" : "Ask AI";
+  const title = received ? "Review edit" : reply?.redeemed ? "Connected" : "Add agents";
   const content = <>
     {provider && canCopy && <>
       <label className="chat-composer">Prompt for {provider}
@@ -260,7 +260,7 @@ export function ChatPrompt({ id, entry, source, attached, replace }: Props) {
     {tooLarge && <p role="alert">The file exceeds 256 KiB.</p>}
     {changed && <p role="alert">The editor changed. Start a new request to use the latest code.</p>}
     {reviewing && <>
-      <small>Review before applying. Auto-run may preview the file. Save separately.</small>
+      <small>Review before applying. The preview runs the file once applied. Save separately.</small>
       <div className="chat-line">
         <button onClick={() => { setPasted(undefined); reset(""); }}>Discard</button>
         <button className="primary" disabled={attached || tooLarge || changed || !suggestion.trim()}
@@ -283,7 +283,7 @@ export function ChatPrompt({ id, entry, source, attached, replace }: Props) {
       {title}
     </button>
     {hydrated && createPortal(
-      <div id="chat-request" ref={panel} popover="auto" role="dialog" aria-label="Ask AI"
+      <div id="chat-request" ref={panel} popover="auto" role="dialog" aria-label="Add agents"
         className={reviewing || provider ? "chat-box chat-popover wide" : "chat-box chat-popover"}>
         {canCopy && <div className="chat-providers" role="group" aria-label="Chat">
           {choices.map(name => <button key={name} type="button" aria-pressed={choice === name}

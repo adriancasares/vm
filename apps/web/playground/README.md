@@ -9,7 +9,7 @@ Click a state to zoom, hover a county for its numbers or choose All states
 to reset the map. Gray marks [unmatched reporting units](../../../pipeline/README.md#public-county-results).
 
 Choose Boundary atlas to compare states, counties and congressional districts.
-Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
+Edits compile after a short pause. Cmd/Ctrl + Enter runs immediately.
 The drafts for each example stay in the tab until refresh.
 
 Maps and controls appear together with interactive SVG. Once the preview

@@ -79,7 +79,7 @@ function FollowDraft({ id, hash, paused, update }: {
 function Draft({ entry, source, frameSrc, author, lite, ...initial }:
   Extract<Route.ComponentProps["loaderData"], { unsupported: false }>) {
   const [artifact, setArtifact] = useState<Publication>(initial);
-  const { id, title, visibility, publishedHash } = artifact;
+  const { id, title, publishedHash } = artifact;
   const [panel, setPanel] = useState<{ capture: () => Promise<Blob> }>();
   const [text, setText] = useState(source);
   const [saved, setSaved] = useState(source);
@@ -142,12 +142,15 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
   return <>
     <title>{`Edit ${title} · models`}</title>
     <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
+      brand={logo => <Link className="brand" to="/" aria-label="My artifacts" title="My artifacts">{logo}</Link>}
       heading={<>
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <Link className="home-link" to="/">My artifacts</Link>
-          <span aria-hidden="true">/</span>
-          <span className="page" title={title}>{title}</span>
-        </nav>
+        <span className="page" title={title}>{title}</span>
+        <a className="view" href={viewerPath(artifact, lite)} target="_blank" rel="noopener"
+          aria-label={publishedHash ? "View published" : "View saved"} title={publishedHash ? "View published" : "View saved"}>
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="none" stroke="currentColor" strokeWidth="1.6" d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4"/>
+          </svg>
+        </a>
       </>}
       actions={pane => <>
         <FollowDraft id={id} hash={artifact.draftHash} paused={dirty || saving || !!panel || pane.attached}
@@ -158,7 +161,6 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
             setArtifact(prev => ({ ...prev, draftHash }));
           }} />
         <ChatPrompt id={id} entry={entry} source={text} attached={pane.attached} replace={pane.replace} />
-        <span className="divider" />
         <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
           {saving ? "Saving…" : "Save draft"}
         </button>
@@ -167,10 +169,6 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
           onClick={() => setPanel({ capture: pane.capture })}>Publish</button>
       </>}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
-      previewLink={<a href={viewerPath(artifact, lite)} target="_blank" rel="noopener">
-        {publishedHash ? "View published" : "View saved"} ↗
-      </a>}
-      previewInfo={`Draft · ${visibility}`}
     />
     {panel && <PublishDialog artifact={artifact} author={author} capture={panel.capture}
       onClose={updated => {

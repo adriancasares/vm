@@ -21,22 +21,27 @@ interface EditorProps {
   frameSrc?: string;
   onChange: (source: string) => void;
   heading: ReactNode;
+  /** Wraps the logo, for example in a link home. */
+  brand?: (logo: ReactNode) => ReactNode;
   /** Top bar actions, right-aligned. */
   actions?: (pane: EditorPane) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
-  previewInfo: ReactNode;
   resetSource?: string;
 }
 
-export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
-                         sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
+const logo = <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
+  <path fill="#4f9a7a" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z"/>
+  <path fill="#a6d3b4" d="m10 3 8 5v17l-8-5z"/>
+</svg>;
+
+export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, brand, actions,
+                         sourceStatus, previewLink, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const editor = useRef<ReturnType<typeof sourceView>>(null);
   const player = useRef<ReturnType<typeof playground>>(null);
   const initial = useRef(initialSource);
-  const automatic = useRef(true);
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();
   const [attached, setAttached] = useState(false);
@@ -63,7 +68,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     player.current = session;
     const view = sourceView(code.current!, initial.current, source => {
       onChange(source);
-      session.edit(source, automatic.current);
+      session.edit(source, true);
     });
     editor.current = view;
     if (initial.current.trim()) void session.run(initial.current);
@@ -102,14 +107,9 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
 
   return <div className="model-editor">
     <header>
-      <div className="brand">
-        <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="#4f9a7a" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z"/>
-          <path fill="#a6d3b4" d="m10 3 8 5v17l-8-5z"/>
-        </svg>
-        <span>Models</span>
-      </div>
+      {brand ? brand(logo) : <span className="brand">{logo}</span>}
       {heading}
+      <span className="saved">{sourceStatus}</span>
       <div className="actions">
         {previewLink}
         {resetSource !== undefined && <button onClick={reset}>Reset</button>}
@@ -125,6 +125,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
             </svg>
             {entry}
           </span>
+          <span role="status" className={"state " + status} title="⌘/Ctrl + Enter runs now">{status}</span>
         </div>
         {(allowInput || attached) && <DatasetPicker onSelect={id => {
           setAttached(!!id);
@@ -138,19 +139,5 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
         <Controls params={params ?? []} values={values} onChange={(name, value) => player.current?.set(name, value)} />
       </section>
     </div>
-    <footer className="statusbar">
-      <span role="status" className={"state " + status}>{status}</span>
-      <span>{sourceStatus}</span>
-      <span className="spacer" />
-      <label title="Run the preview as you type">
-        <input type="checkbox" defaultChecked onChange={event => {
-          automatic.current = event.target.checked;
-          if (automatic.current) run();
-          else player.current?.edit(editor.current!.state.doc.toString(), false);
-        }} /> Auto-run
-      </label>
-      <span className="hint"><kbd>⌘↵</kbd> Run</span>
-      <span className="info">{previewInfo}</span>
-    </footer>
   </div>;
 }

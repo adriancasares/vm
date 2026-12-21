@@ -127,7 +127,7 @@ isolated sandbox and replace the card preview after a successful render.
 
 ## Agent access
 
-**Starting a new chat?** Open **Ask AI** in the editor's top bar and choose
+**Starting a new chat?** Open **Add agents** in the editor's top bar and choose
 **ChatGPT** or **Claude**. Edit the prefilled prompt and choose **Open ChatGPT** or **Open Claude**.
 The chat opens in a new browser tab. Only the visible prompt goes into the
 provider’s URL, so keep it free of private details. Paste the copied connection
@@ -140,7 +140,7 @@ history and active request. Both providers share one request, so only one
 chat can redeem it. Select **Review edit** in the top bar when a suggestion
 arrives.
 
-**Already chatting?** Open **Ask AI** and keep **Any chat** selected. Choose
+**Already chatting?** Open **Add agents** and keep **Any chat** selected. Choose
 how long access should last, then **Copy prompt** and paste it into your
 conversation. For a new model, start with **New artifact → Blank file**.
 
@@ -160,7 +160,7 @@ or `/reply`. Hosted chats need a reachable host. If tools are unavailable,
 share source separately and use **Paste a reply**. Choose **Review edit**
 when a suggestion arrives. **Apply to editor** replaces the original file in
 one undoable edit and is disabled if you changed the file in the meantime.
-Auto-run previews the code in the sandbox. Save and publish separately.
+The preview runs the code in the sandbox as you type. Save and publish separately.
 
 ### Markdown for public pages
 

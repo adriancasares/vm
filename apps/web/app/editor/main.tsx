@@ -10,9 +10,9 @@ import "./editor.css";
 const query = new URLSearchParams(location.search);
 const lite = query.has("lite");
 const starters = [
-  { id: "swing", name: "State swing", source: swing, info: "Synthetic data · US" },
-  { id: "atlas", name: "Boundary atlas", source: atlas, info: "Census boundaries · US" },
-  { id: "counties", name: "County swing", source: counties, info: "MEDSL · 2016–2024" },
+  { id: "swing", name: "State swing", source: swing },
+  { id: "atlas", name: "Boundary atlas", source: atlas },
+  { id: "counties", name: "County swing", source: counties },
 ];
 
 function Console() {
@@ -30,7 +30,6 @@ function Console() {
     </>}
     sourceStatus="Edits last until refresh"
     previewLink={index === 0 && <a href={lite ? "/swingometer?lite" : "/swingometer"} target="_blank" rel="noopener">Standalone sample ↗</a>}
-    previewInfo={starters[index].info}
   />;
 }
 
