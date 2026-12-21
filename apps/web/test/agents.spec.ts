@@ -213,3 +213,70 @@ test("a background reply cannot replace a newer edit", async ({ page }) => {
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(editor).toContainText("Newer edit");
 });
+
+test("provider tabs prefill only the public request and keep one private review session", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.request.post("/api/dev/sign-in", { data: { userId: "tabs_" + Date.now() } });
+  const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
+  // No prompt or credential leaves the test browser.
+  for (const host of ["chatgpt.com", "claude.ai"]) {
+    await context.route("https://" + host + "/**", route => route.fulfill({ contentType: "text/html", body: "Chat" }));
+  }
+  let opens = 0;
+  page.on("request", r => { if (r.url().endsWith("/api/v1/chat") && r.method() === "POST") opens++; });
+  await page.goto("/edit/" + id);
+  const file = page.getByRole("tab", { name: "model.tsx" });
+  const gpt = page.getByRole("tab", { name: "ChatGPT" });
+  const claude = page.getByRole("tab", { name: "Claude" });
+  const editor = page.locator(".cm-content");
+  await gpt.click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByLabel("Prompt for ChatGPT")).toHaveValue(/new interactive model/);
+  await gpt.press("ArrowRight");
+  await expect(claude).toHaveAttribute("aria-selected", "true");
+  await file.click();
+  await editor.click();
+  const privateText = "export default () => <h1>Private draft</h1>";
+  await page.keyboard.insertText(privateText);
+  await gpt.click();
+  const prompt = page.getByLabel("Prompt for ChatGPT");
+  await expect(prompt).toHaveValue(/improve my interactive model/);
+  await prompt.fill("X-Reply-Code: private");
+  await expect(page.getByRole("button", { name: "Open ChatGPT" })).toBeDisabled();
+  const request = "Plot A & B + 10%\nWhat about Δ?";
+  await prompt.fill(request);
+  expect(opens).toBe(0);
+  for (const [tab, provider, base] of [[gpt, "ChatGPT", "https://chatgpt.com/"], [claude, "Claude", "https://claude.ai/new"]] as const) {
+    await tab.click();
+    const launch = page.getByRole("button", { name: "Open " + provider });
+    const popup = page.waitForEvent("popup");
+    await launch.click();
+    const other = await popup;
+    await other.waitForLoadState();
+    expect(other.url()).toBe(base + "?" + new URLSearchParams({ q: request }));
+    expect(await other.evaluate(() => !window.opener && !document.referrer)).toBe(true);
+    await other.close();
+    await page.bringToFront();
+    await expect(page.getByText(/Paste the copied instructions/)).toBeVisible();
+  }
+  expect(opens).toBe(1);
+  const instructions = await page.evaluate(() => navigator.clipboard.readText());
+  expect(instructions).not.toContain("Private draft");
+  await page.getByRole("button", { name: "Copy prompt and instructions" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(request + "\n\n" + instructions);
+  const code = instructions.match(/X-Reply-Code: (\w{24})/)![1];
+  const exchange = await page.request.post("/api/v1/chat", { headers: { "X-Reply-Code": code } });
+  const { source, replyToken } = await exchange.json();
+  expect(source).toBe(privateText);
+  const suggestion = "export default () => <h1>Proposed</h1>";
+  await page.request.put("/api/v1/chat", { headers: { "X-Reply-Token": replyToken }, data: suggestion });
+  await expect(page.getByLabel("Proposed file")).toHaveValue(suggestion);
+  await file.click();
+  await expect(editor).toContainText("Private draft");
+  await claude.click();
+  await page.getByRole("button", { name: "Apply to editor" }).click();
+  await expect(file).toHaveAttribute("aria-selected", "true");
+  await expect(editor).toContainText("Proposed");
+  await editor.press("ControlOrMeta+z");
+  await expect(editor).toContainText("Private draft");
+});

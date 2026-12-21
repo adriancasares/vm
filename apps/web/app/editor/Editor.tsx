@@ -15,7 +15,12 @@ interface EditorProps {
   onChange: (source: string) => void;
   heading: ReactNode;
   actions?: (capture: () => Promise<Blob>) => ReactNode;
-  sourceAction?: (replace: (source: string) => void, attached: boolean) => ReactNode;
+  renderSource?: (pane: {
+    replace: (source: string) => void;
+    attached: boolean;
+    autoRun: ReactNode;
+    children: ReactNode;
+  }) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
   previewInfo: ReactNode;
@@ -23,7 +28,7 @@ interface EditorProps {
 }
 
 export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
-                         sourceAction, sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
+                         renderSource, sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView>(null);
@@ -95,6 +100,19 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     player.current?.reset(resetSource);
   }
 
+  const autoRun = <label><input type="checkbox" defaultChecked onChange={event => {
+    automatic.current = event.target.checked;
+    if (automatic.current) run();
+    else player.current?.edit(editor.current!.state.doc.toString(), false);
+  }} /> Auto-run</label>;
+  const file = <>
+    {(allowInput || attached) && <DatasetPicker onSelect={id => {
+      setAttached(!!id);
+      player.current?.selectInput(id, editor.current!.state.doc.toString());
+    }} />}
+    <div className="code" ref={code} />
+  </>;
+
   return <div className={full ? "model-editor expanded" : "model-editor"}>
     <header>
       <div className="brand">
@@ -116,23 +134,19 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     </header>
     <div className="workspace">
       <section className="source" aria-label="Source editor">
-        <div className="toolbar">
-          <span className="file"><b>&lt;/&gt;</b> {entry}</span>
-          {sourceAction?.(source => {
+        {renderSource ? renderSource({
+          attached, autoRun, children: file,
+          replace(source) {
             const view = editor.current!;
             view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
-          }, attached)}
-          <label><input type="checkbox" defaultChecked onChange={event => {
-            automatic.current = event.target.checked;
-            if (automatic.current) run();
-            else player.current?.edit(editor.current!.state.doc.toString(), false);
-          }} /> Auto-run</label>
-        </div>
-        {(allowInput || attached) && <DatasetPicker onSelect={id => {
-          setAttached(!!id);
-          player.current?.selectInput(id, editor.current!.state.doc.toString());
-        }} />}
-        <div className="code" ref={code} />
+          },
+        }) : <>
+          <div className="toolbar">
+            <span className="file"><b>&lt;/&gt;</b> {entry}</span>
+            {autoRun}
+          </div>
+          {file}
+        </>}
         <div className="foot"><span>React</span><span>{sourceStatus}</span></div>
       </section>
       <section className="result" aria-label="Result">

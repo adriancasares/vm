@@ -126,8 +126,8 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
           title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
           onClick={() => setPanel({ capture })}>Publish</button>
       </>}
-      sourceAction={(replace, attached) =>
-        <ChatPrompt id={id} entry={entry} source={text} attached={attached} replace={replace} />}
+      renderSource={pane =>
+        <ChatPrompt id={id} entry={entry} source={text} {...pane} />}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
       previewLink={<a href={viewerPath(id, lite)} target="_blank" rel="noopener">
         {publishedHash ? "View published" : "View saved"} ↗
