@@ -1199,6 +1199,28 @@ test("component gallery exposes the searchable county combobox in Controls and i
   await expect(frame.getByRole("option")).toHaveAccessibleName("Maricopa County, AZ");
 });
 
+test("component gallery scrolls House margins and reranks races after a swing", async ({ page }) => {
+  await page.goto("/docs/component-gallery?component=MarginChart");
+  const card = page.getByRole("article", { name: "MarginChart" });
+  const chart = card.getByRole("region", { name: "District margins" });
+  const rows = chart.getByRole("listitem");
+  await expect(rows.first()).toContainText("AZ-01");
+  await expect(chart.getByText("WI-03")).toHaveCount(0);
+  await chart.press("End");
+  await expect(chart.getByText("WI-03")).toBeInViewport();
+
+  await card.getByRole("button", { name: "Adjust MarginChart" }).click();
+  const panel = card.getByRole("dialog");
+  await panel.getByRole("switch", { name: "Closest first" }).click();
+  await expect(rows.first()).toContainText("ME-02");
+  await expect(rows.first()).toContainText("Tie");
+  const swing = panel.getByRole("slider", { name: "Swing toward R (pp)" });
+  await swing.press("ArrowRight");
+  await swing.press("ArrowRight");
+  await expect(rows.first()).toContainText("NY-17");
+  await expect(rows.first()).toContainText("Tie");
+});
+
 test("component gallery updates dependent settings and resets just one example", async ({ page }) => {
   await page.goto("/docs/component-gallery");
   const panel = page.getByRole("dialog");

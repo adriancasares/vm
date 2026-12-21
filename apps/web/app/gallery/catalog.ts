@@ -20,6 +20,7 @@ export const examples = [
   example("Select", "Controls", "Pick a geography from a dropdown with images."),
   example("Combobox", "Controls", "Search a virtualized Select by county name or FIPS code."),
   example("SeatsBar", "Charts", "Show the majority in a chamber of any size."),
+  example("MarginChart", "Charts", "Scroll through simulated House margins and adjust the swing."),
   example("Tooltip", "Charts", "Follow the pointer and flip near edges."),
   example("County", "Maps", "Choose a state and highlight a county."),
   example("Toggle", "Controls", "Turn individual layers on or off."),
