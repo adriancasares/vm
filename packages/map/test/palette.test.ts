@@ -3,15 +3,15 @@ import { definePalette, LUT_STEPS, mix, partisan, rgb } from '../src/palette.ts'
 
 describe('palette', () => {
   it('returns named stops exactly', () => {
-    expect(partisan.band('dem', 'tilt')).toEqual(rgb('#adb7c7'));
-    expect(partisan.band('rep', 'solid')).toEqual(rgb('#922a26'));
-    expect(partisan.at('dem', 1 / 3)).toEqual(rgb('#698dcc'));
-    expect(partisan.at('dem', 1)).toEqual(rgb('#183a75'));
+    expect(partisan.band('dem', 'tilt')).toEqual(rgb('#afbacd'));
+    expect(partisan.band('rep', 'solid')).toEqual(rgb('#a32624'));
+    expect(partisan.at('dem', 1 / 3)).toEqual(rgb('#668fd9'));
+    expect(partisan.at('dem', 1)).toEqual(rgb('#174086'));
   });
 
   it('blends between stops and clamps', () => {
     const mid = partisan.at('dem', 0.5); // halfway lean → likely
-    expect(mid).toEqual(mix(rgb('#698dcc'), rgb('#3562aa'), 0.5));
+    expect(mid).toEqual(mix(rgb('#668fd9'), rgb('#3166bb'), 0.5));
     expect(partisan.at('dem', -1)).toEqual(partisan.at('dem', 0));
     expect(partisan.at('dem', 5)).toEqual(partisan.at('dem', 1));
     expect(partisan.at('dem', NaN)).toEqual(partisan.at('dem', 0));

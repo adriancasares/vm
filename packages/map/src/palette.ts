@@ -107,19 +107,15 @@ export function definePalette<H extends string>(spec: PaletteSpec<H>): Palette<H
   };
 }
 
-/**
- * Default palette. Lean → solid for dem/rep are `nov25`'s ramp; tilt is halfway from its
- * tilt toward the toss-up gray, matching how `nov25` drew close races. Other hues step
- * lightness like dem, at their own hue.
- */
+/** Default map colors. Tilt stays close to neutral and each band darkens toward solid. */
 export const partisan = definePalette({
   neutral: '#bcbab2',
   missing: '#d6d3cc',
   hues: {
-    dem: { tilt: '#adb7c7', lean: '#698dcc', likely: '#3562aa', solid: '#183a75' },
-    rep: { tilt: '#d1afa6', lean: '#d66e64', likely: '#b83e37', solid: '#922a26' },
-    ind: { tilt: '#bcb2c2', lean: '#9c7cc0', likely: '#744e9c', solid: '#4b2a6a' },
-    lib: { tilt: '#d1c5a0', lean: '#d9b44a', likely: '#b88a12', solid: '#8a6400' },
-    grn: { tilt: '#abbca9', lean: '#5c9f6b', likely: '#1b773a', solid: '#004c1a' },
+    dem: { tilt: '#afbacd', lean: '#668fd9', likely: '#3166bb', solid: '#174086' },
+    rep: { tilt: '#d8b1a6', lean: '#e3695f', likely: '#c83631', solid: '#a32624' },
+    ind: { tilt: '#c0b4c7', lean: '#a27ccb', likely: '#7c4eaa', solid: '#552d79' },
+    lib: { tilt: '#d6c89d', lean: '#e1b62c', likely: '#c48d00', solid: '#976a00' },
+    grn: { tilt: '#acc0aa', lean: '#54a568', likely: '#007f37', solid: '#005519' },
   },
 });

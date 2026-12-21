@@ -1,3 +1,4 @@
+import { partisan } from "@models/map";
 import { expect, test, type Page } from "@playwright/test";
 
 async function replaceCode(page: Page, code: string) {
@@ -159,13 +160,15 @@ test("county results and swings keep the selected state and mark missing returns
   await maricopa.click();
   await expect(state).toHaveValue("AZ");
 
+  const band = (hue: "dem" | "rep", strength: "tilt" | "likely") =>
+    `rgb(${partisan.band(hue, strength).join(", ")})`;
   for (const [label, text, color] of [
-    ["2024", "2024 · R+3.5", "rgb(209, 175, 166)"],
-    ["2020", "2020 · D+2.2", "rgb(173, 183, 199)"],
-    ["2016", "2016 · R+2.8", "rgb(209, 175, 166)"],
-    ["2016 → 2020", "5.0 pts toward D", "rgb(53, 98, 170)"],
-    ["2020 → 2024", "5.7 pts toward R", "rgb(184, 62, 55)"],
-    ["2016 → 2024", "0.6 pts toward R", "rgb(209, 175, 166)"],
+    ["2024", "2024 · R+3.5", band("rep", "tilt")],
+    ["2020", "2020 · D+2.2", band("dem", "tilt")],
+    ["2016", "2016 · R+2.8", band("rep", "tilt")],
+    ["2016 → 2020", "5.0 pts toward D", band("dem", "likely")],
+    ["2020 → 2024", "5.7 pts toward R", band("rep", "likely")],
+    ["2016 → 2024", "0.6 pts toward R", band("rep", "tilt")],
   ]) {
     await frame.getByRole("button", { name: label, exact: true }).click();
     await expect(view).toHaveValue(label);

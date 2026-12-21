@@ -1,6 +1,6 @@
 import type { Story } from '@ladle/react';
 import {
-  Borders, Fill, Focused, Map, State, stateName, statePostal, useGeometry,
+  Borders, Fill, Focused, Map, State, partisan, stateName, statePostal, useGeometry,
   type MapEvent, type Values,
 } from '@models/map';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -143,7 +143,7 @@ export const ValueForms: Story<{ form: Form; winnerOnly: boolean }> = ({ form, w
       case 'array': return geometry && Float32Array.from(geometry.ids, id => byFips(id) ?? NaN);
     }
   }, [form, geometry]);
-  const winner = (v: number) => (Number.isNaN(v) ? null : v > 0 ? '#3562aa' : '#b83e37');
+  const winner = (v: number) => (Number.isNaN(v) ? null : partisan.band(v > 0 ? 'dem' : 'rep', 'likely'));
   return (
     <Frame>
       <Map geography="state" clickToFocus={false}>
