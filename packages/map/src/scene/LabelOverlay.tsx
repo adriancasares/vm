@@ -166,11 +166,32 @@ export function darkFills(fills: readonly FillLayer[]) {
   return dark;
 }
 
+type Layout = View & { fills: FillLayer[] };
+export type LabelFrame = Layout & { opacity: number };
+
+// Fade over the first and last 100ms of a 600ms focus transition. In
+// between, neither layout is legible at the current map scale.
+export function labelFrame(progress: number, outgoing: LabelFrame | undefined, destination: Layout): LabelFrame | undefined {
+  if (progress < 1 / 6 && outgoing) return { ...outgoing, opacity: outgoing.opacity * (1 - 6 * progress) };
+  if (progress <= 5 / 6 || !destination.labels.length) return undefined;
+  return { ...destination, opacity: Math.min(1, 6 * progress - 5) };
+}
+
+/** Transform a whole layout from its fitted camera into the moving viewport. */
+export function labelTransform(layout: Camera, current: Camera, size: View['size']) {
+  const scale = 2 ** current.zoom;
+  const ratio = 2 ** (current.zoom - layout.zoom);
+  const x = (1 - ratio) * size.width / 2 + (layout.target[0] - current.target[0]) * scale;
+  const y = (1 - ratio) * size.height / 2 + (current.target[1] - layout.target[1]) * scale;
+  return { x, y, ratio };
+}
+
 const FAMILY = '"Manrope Variable", Manrope, system-ui, sans-serif';
 const WEIGHT = 600;
 
 /** One non-interactive surface shared by SVG, WebGL and the progressive handoff. */
-export function LabelOverlay({ fills, camera, zoom, labels, size }: View & { fills: FillLayer[] }) {
+export function LabelOverlay({ fills, camera, zoom, labels, size, current, opacity }: LabelFrame & { current: Camera }) {
+  const { x, y, ratio } = labelTransform(camera, current, size);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     // Remeasure once if the host's optional font sheet was still loading.
@@ -189,7 +210,10 @@ export function LabelOverlay({ fills, camera, zoom, labels, size }: View & { fil
     });
   }, [camera, zoom, size, labels, loaded, ctx]);
   return (
-    <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+    <svg width="100%" height="100%" style={{
+      position: 'absolute', inset: 0, pointerEvents: 'none', opacity,
+      transformOrigin: '0 0', transform: `translate(${x}px, ${y}px) scale(${ratio})`,
+    }}
       fontFamily={FAMILY} fontWeight={WEIGHT} textAnchor="middle">
       {placed.map(({ label, leader, y }) => leader && (
         <line key={label.key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} stroke="#333944" strokeOpacity={0.55} />

@@ -110,6 +110,9 @@ Try [Labels in Ladle](../../apps/components/src/map.labels.stories.tsx).
 Use `<Labels />` for the map's geography or set `level` explicitly.
 National state labels shorten as space gets tight, with leader lines for
 small East Coast states. A focused map only labels units in that state.
+During zoom the old labels fade out together and the destination labels
+fade in together. Each layout moves with its map, keeping the same text
+and placement throughout the fade. Reduced motion switches immediately.
 
 ```tsx
 <Map focus={focus ?? null} onFocusChange={setFocus}>

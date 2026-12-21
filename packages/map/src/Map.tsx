@@ -11,7 +11,7 @@ import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { compileLabels, LabelOverlay } from './scene/LabelOverlay.tsx';
+import { compileLabels, LabelOverlay, labelFrame, type LabelFrame } from './scene/LabelOverlay.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
@@ -164,34 +164,46 @@ function MapRoot({
     return () => observer.disconnect();
   }, []);
 
-  const [camera, setCamera] = useState<Camera>();
+  const [frame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
+  const camera = frame?.camera;
+  const visibleLabels = useRef<LabelFrame | undefined>(undefined);
   const target = base && (focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
   const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
   useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
     const previous = lastFrame.current;
     const end = fitBounds(target, size.width, size.height, padding);
-    const draw = (next: Camera) => {
+    const outgoing = visibleLabels.current;
+    const draw = (next: Camera, progress = 1) => {
       lastFrame.current = { size, camera: next };
-      setCamera(next);
+      setFrame({ camera: next, end, progress, outgoing: progress < 1 ? outgoing : undefined });
     };
     if (previous?.size !== size || prefersReducedMotion()) return draw(end);
 
     // Drive pan and scale together. Interrupted transitions pick up from the
     // current frame, and a resize cancels the animation and fits immediately.
+    // Keep the previous labels through the first paint with the new focus.
+    draw(previous.camera, 0);
     let start: number | undefined;
-    let frame: number;
+    let request: number;
     const tick = (now: number) => {
       start ??= now;
       const progress = (now - start) / TRANSITION_MS;
-      draw(focusFrame(previous.camera, end, progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
+      draw(focusFrame(previous.camera, end, progress), progress);
+      if (progress < 1) request = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    request = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(request);
   }, [target, size, padding]);
   const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
   const zoom = camera ? camera.zoom - nationalZoom : 0;
+  // Resolve collisions and abbreviations only at a fitted camera. The drawn
+  // frame can interrupt an earlier fade, so retain its opacity as well.
+  const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
+    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, fills,
+  });
+  useLayoutEffect(() => { visibleLabels.current = overlay; }, [overlay]);
+
   // Events: region handlers first (most specific first), then the map's.
   const byLayer = useMemo(() => new Map<string, FillLayer>(fills.map(f => [f.id, f])), [fills]);
   const regions = useMemo(() => regs
@@ -283,8 +295,8 @@ function MapRoot({
         <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders}
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
-      {Renderer && camera && size && !error && labels.length > 0 && (
-        <LabelOverlay size={size} camera={camera} zoom={zoom} labels={labels} fills={fills} />
+      {Renderer && camera && overlay && !error && (
+        <LabelOverlay {...overlay} current={camera} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (

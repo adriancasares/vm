@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fitBounds } from '../src/camera.ts';
+import { fitBounds, focusFrame } from '../src/camera.ts';
 import { US_CITIES, type City } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { STATES } from '../src/ids.ts';
 import { compileFills, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
-import { compileLabels, darkFills, placeLabels } from '../src/scene/LabelOverlay.tsx';
+import { compileLabels, darkFills, labelFrame, labelTransform, placeLabels } from '../src/scene/LabelOverlay.tsx';
 import type { CitiesRegistration, FillRegistration, LabelsRegistration } from '../src/scene/registry.ts';
 import { toy } from './fixtures/toy.ts';
 
@@ -122,5 +122,41 @@ describe('city overlays', () => {
     const places = layout(scene([custom], '48'));
     expect(places.map(p => p.text)).toEqual(['Austin']);
     expect(places[0].dot?.x).toBeLessThan(places[0].x);
+  });
+});
+
+describe('labels during camera motion', () => {
+  const size = { width: 980, height: 600 };
+  const fitted = (focus?: string) => ({
+    size, camera: fitBounds(focus ? states.stateBounds[focus] : states.bounds, size.width, size.height),
+    zoom: 0, labels: compileLabels(scene([defaults], focus), new SceneCache()), fills: [],
+  });
+  const national = fitted(), texas = fitted('48');
+
+  it('fades complete endpoint layouts and preserves opacity across a reversal', () => {
+    const start = labelFrame(1, undefined, national)!;
+    const leaving = labelFrame(1 / 12, start, texas)!;
+    expect(leaving.labels).toBe(national.labels);
+    expect(leaving.opacity).toBeCloseTo(0.5);
+    expect(labelFrame(0.5, start, texas)).toBeUndefined();
+    const entering = labelFrame(11 / 12, start, texas)!;
+    expect(entering.labels).toBe(texas.labels);
+    expect(entering.opacity).toBeCloseTo(0.5);
+    expect(labelFrame(0, entering, national)).toEqual(entering);
+    expect(labelFrame(1, entering, national)).toEqual(start);
+    expect(labelFrame(1, start, { ...texas, labels: [] })).toBeUndefined();
+  });
+
+  it('keeps fixed layouts aligned with the same geographic anchors throughout the zoom', () => {
+    for (const t of [0, 0.1, 0.9, 1]) {
+      const current = focusFrame(national.camera, texas.camera, t);
+      const layout = t < 0.5 ? national.camera : texas.camera;
+      const { x, y, ratio } = labelTransform(layout, current, size);
+      const [ax, ay] = texas.camera.target;
+      const px = size.width / 2 + (ax - layout.target[0]) * 2 ** layout.zoom;
+      const py = size.height / 2 - (ay - layout.target[1]) * 2 ** layout.zoom;
+      expect(x + ratio * px).toBeCloseTo(size.width / 2 + (ax - current.target[0]) * 2 ** current.zoom);
+      expect(y + ratio * py).toBeCloseTo(size.height / 2 - (ay - current.target[1]) * 2 ** current.zoom);
+    }
   });
 });
