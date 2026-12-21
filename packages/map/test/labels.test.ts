@@ -4,9 +4,9 @@ import { fitBounds, focusFrame } from '../src/camera.ts';
 import { US_CITIES, type City } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { STATES } from '../src/ids.ts';
-import { compileFills, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
-import { compileLabels, darkFills, labelFrame, labelTransform, placeLabels } from '../src/scene/LabelOverlay.tsx';
-import type { CitiesRegistration, FillRegistration, LabelsRegistration } from '../src/scene/registry.ts';
+import { planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
+import { compileLabels, labelFrame, labelTransform, placeLabels } from '../src/scene/LabelOverlay.tsx';
+import type { CitiesRegistration, LabelsRegistration } from '../src/scene/registry.ts';
 import { toy } from './fixtures/toy.ts';
 
 const topology = JSON.parse(readFileSync(new URL('../../../apps/components/public/geo/shapes/national.topojson', import.meta.url), 'utf8'));
@@ -27,18 +27,6 @@ const layout = (input: SceneInput, width = 980, zoom = 0) => {
 };
 
 describe('map labels', () => {
-  it('adapts default ink to scoped overrides, dimming and hatch backgrounds', () => {
-    const fill: FillRegistration = {
-      kind: 'fill', level: 'county', key: 'fill', scope: [], order: [0],
-      paint: () => [10, 20, 30, 255], patternBackground: [255, 255, 255, 255],
-    };
-    const override: FillRegistration = {
-      ...fill, key: 'hatch', pattern: 'hatch', scope: [{ level: 'county', ids: new Set(['01003']) }],
-    };
-    const fills = compileFills(scene([fill, override], '01'), new SceneCache());
-    expect(darkFills(fills)).toEqual(new Set(['county/01001']));
-  });
-
   it('fits all states and DC at desktop size, with callouts and fewer labels in tight spaces', () => {
     const input = scene([defaults]);
     const full = layout(input);
@@ -129,7 +117,7 @@ describe('labels during camera motion', () => {
   const size = { width: 980, height: 600 };
   const fitted = (focus?: string) => ({
     size, camera: fitBounds(focus ? states.stateBounds[focus] : states.bounds, size.width, size.height),
-    zoom: 0, labels: compileLabels(scene([defaults], focus), new SceneCache()), fills: [],
+    zoom: 0, labels: compileLabels(scene([defaults], focus), new SceneCache()),
   });
   const national = fitted(), texas = fitted('48');
 

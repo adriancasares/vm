@@ -131,10 +131,10 @@ or an empty string to hide a unit. For example, use
 inside `<Focused>` for county annotations. More specific regions take priority,
 then later siblings. The overlay skips labels that overlap or leave the
 viewport and passes pointer events through to fills. Labels use Manrope
-when available, falling back to the system font. Text switches to white
-on dark fills at the same level. Cities use the state fill, and offshore
-callouts keep dark ink. Set `color` and `halo`
-with CSS colors, `fontSize` in pixels and `minZoom` relative to national fit.
+when available, falling back to the system font. All labels and city dots
+default to white with a thin navy outline and no shadow. Set `color` and
+`halo` with CSS colors, or use `halo="none"` to remove the outline.
+Set `fontSize` in pixels and `minZoom` relative to national fit.
 
 ### Cities
 

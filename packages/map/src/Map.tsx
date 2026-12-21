@@ -200,7 +200,7 @@ function MapRoot({
   // Resolve collisions and abbreviations only at a fitted camera. The drawn
   // frame can interrupt an earlier fade, so retain its opacity as well.
   const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
-    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, fills,
+    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels,
   });
   useLayoutEffect(() => { visibleLabels.current = overlay; }, [overlay]);
 

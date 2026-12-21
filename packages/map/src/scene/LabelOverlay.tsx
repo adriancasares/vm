@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
-import { layerSources, type FillLayer, type SceneCache, type SceneInput } from './compile.ts';
+import { layerSources, type SceneCache, type SceneInput } from './compile.ts';
 import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
 
 interface Label {
   key: string;
-  state: string;
   x: number;
   y: number;
   width: number;
@@ -28,7 +27,7 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
         const state = stateFips(city.state);
         if (!state || (input.focus ? state !== input.focus : !city.national)) continue;
         if (!inScope(reg.scope, 'state', state, state)) continue;
-        labels.push({ reg, state, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0 });
+        labels.push({ reg, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0 });
       }
       continue;
     }
@@ -43,7 +42,7 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
           const postal = level === 'state' ? statePostal(id) : undefined;
           const name = postal ? stateName(id)! : g.names[i];
           result.push({
-            reg, state, key: `${level}/${id}`, postal: input.focus ? undefined : postal,
+            reg, key: `${level}/${id}`, postal: input.focus ? undefined : postal,
             x: g.anchors[2*i], y: g.anchors[2*i+1], width: g.featureBounds[4*i+2] - g.featureBounds[4*i],
             text: typeof text === 'function' ? text(id, name) ?? null : text ?? (postal && !input.focus ? undefined : name),
           });
@@ -143,35 +142,11 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
   return placed;
 }
 
-// Use the actual painted unit, including scoped overrides. A city can use
-// its state's color without loading another geography or reading the canvas.
-export function darkFills(fills: readonly FillLayer[]) {
-  const dark = new Set<string>();
-  for (const { level, mesh, colors, backgrounds } of fills) {
-    const g = mesh.geometry;
-    const paint = backgrounds ?? colors;
-    let previous = -1;
-    for (let i = 0; i < mesh.parts.length; i++) {
-      const f = g.polygonFeature[mesh.parts[i]];
-      if (f === previous) continue;
-      previous = f;
-      const offset = i * 4, alpha = paint[offset + 3] / 255;
-      if (!alpha) continue;
-      const key = level + '/' + g.ids[f];
-      const brightness = 0.299 * paint[offset] + 0.587 * paint[offset + 1] + 0.114 * paint[offset + 2];
-      if (brightness * alpha + 255 * (1 - alpha) < 155) dark.add(key);
-      else dark.delete(key);
-    }
-  }
-  return dark;
-}
-
-type Layout = View & { fills: FillLayer[] };
-export type LabelFrame = Layout & { opacity: number };
+export type LabelFrame = View & { opacity: number };
 
 // Fade over the first and last 100ms of a 600ms focus transition. In
 // between, neither layout is legible at the current map scale.
-export function labelFrame(progress: number, outgoing: LabelFrame | undefined, destination: Layout): LabelFrame | undefined {
+export function labelFrame(progress: number, outgoing: LabelFrame | undefined, destination: View): LabelFrame | undefined {
   if (progress < 1 / 6 && outgoing) return { ...outgoing, opacity: outgoing.opacity * (1 - 6 * progress) };
   if (progress <= 5 / 6 || !destination.labels.length) return undefined;
   return { ...destination, opacity: Math.min(1, 6 * progress - 5) };
@@ -190,7 +165,7 @@ const FAMILY = '"Manrope Variable", Manrope, system-ui, sans-serif';
 const WEIGHT = 600;
 
 /** One non-interactive surface shared by SVG, WebGL and the progressive handoff. */
-export function LabelOverlay({ fills, camera, zoom, labels, size, current, opacity }: LabelFrame & { current: Camera }) {
+export function LabelOverlay({ camera, zoom, labels, size, current, opacity }: LabelFrame & { current: Camera }) {
   const { x, y, ratio } = labelTransform(camera, current, size);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -200,7 +175,6 @@ export function LabelOverlay({ fills, camera, zoom, labels, size, current, opaci
       document.fonts.load(font).then(() => setLoaded(true), () => {});
     }
   }, []);
-  const dark = useMemo(() => darkFills(fills), [fills]);
   const ctx = useMemo(() => document.createElement('canvas').getContext('2d'), []);
   const placed = useMemo(() => {
     return placeLabels({ camera, zoom, size, labels }, (text, size) => {
@@ -211,26 +185,20 @@ export function LabelOverlay({ fills, camera, zoom, labels, size, current, opaci
   }, [camera, zoom, size, labels, loaded, ctx]);
   return (
     <svg width="100%" height="100%" style={{
-      position: 'absolute', inset: 0, pointerEvents: 'none', opacity,
+      position: 'absolute', inset: 0, pointerEvents: 'none', textShadow: 'none', opacity,
       transformOrigin: '0 0', transform: `translate(${x}px, ${y}px) scale(${ratio})`,
     }}
-      fontFamily={FAMILY} fontWeight={WEIGHT} textAnchor="middle">
-      {placed.map(({ label, leader, y }) => leader && (
-        <line key={label.key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} stroke="#333944" strokeOpacity={0.55} />
+      fontFamily={FAMILY} fontWeight={WEIGHT} textAnchor="middle" fill="#fff" stroke="#162035e0">
+      {placed.map(({ label: { key }, leader, y }) => leader && (
+        <line key={key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} strokeOpacity={0.55} />
       ))}
       {placed.map(({ label: { key, reg }, dot }) => dot && (
-        <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color ?? '#202534'} stroke={reg.halo ?? '#fff'} strokeWidth={1.4} />
+        <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(({ label: { key, reg, state }, leader, font, text, x, y }) => {
-        const light = !reg.color && !leader && dark.has(reg.kind === 'cities' ? 'state/' + state : key);
-        const color = reg.color ?? (light ? '#fff' : '#182031');
-        const halo = reg.halo ?? (light ? '#10182980' : '#ffffffc9');
-        return (
-          <text key={key} x={x} y={y} dominantBaseline="central" fontSize={font}
-            fill={color} stroke={halo} strokeWidth={1.5} strokeLinejoin="round" paintOrder="stroke"
-            style={{ textShadow: `0 1px 2px ${halo}` }}>{text}</text>
-        );
-      })}
+      {placed.map(({ label: { key, reg }, font, text, x, y }) => (
+        <text key={key} x={x} y={y} dominantBaseline="central" fontSize={font}
+          fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">{text}</text>
+      ))}
     </svg>
   );
 }

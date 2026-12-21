@@ -114,7 +114,7 @@ export interface LabelsProps {
   level?: Level;
   /** Default: adaptive state abbreviations or feature names. Return null to omit a unit. */
   text?: LabelsRegistration['text'];
-  /** CSS colors for the text and its outline. Defaults adapt to the fill. */
+  /** CSS colors for the text and its outline. Defaults to white with a thin navy outline. */
   color?: string;
   halo?: string;
   /** Pixels, independent of zoom. */
