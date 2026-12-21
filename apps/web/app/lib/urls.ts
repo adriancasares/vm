@@ -44,3 +44,8 @@ export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string
 }
 
 export const editorPath = (id: string, lite = false) => `/edit/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;
+
+/** Only a review ID can influence the post-sign-in destination. */
+export function afterSignIn(review?: FormDataEntryValue | null) {
+  return typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review) ? "/review/" + review : "/";
+}

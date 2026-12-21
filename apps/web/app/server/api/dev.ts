@@ -1,3 +1,4 @@
+import { afterSignIn } from "../../lib/urls";
 import { localId } from "../../lib/local-user";
 import { devSignIn as signInDevUser, isDevSignInEnabled } from "../auth";
 import { badRequest, errorResponse, handle, readJson } from "../http";
@@ -19,13 +20,13 @@ export function devSignIn(request: Request, s: Services): Promise<Response> {
   return handle(async () => {
     if (!isDevSignInEnabled(s.env)) return errorResponse(404, "not_found", "Not found");
     checkCsrf(request, s.env);
-    const form = isFormPost(request);
-    const input = form ? (await request.formData()).get("userId") ?? "dev" : (await readJson(request)).userId;
+    const form = isFormPost(request) ? await request.formData() : null;
+    const input = form ? form.get("userId") ?? "dev" : (await readJson(request)).userId;
     const id = localId(input === undefined ? "dev" : input);
     if (!id) throw badRequest("Use 1–32 letters, numbers, underscores or hyphens.", "invalid_user_id");
     const res = await signInDevUser(s.env, s.auth, id);
     if (!res.ok || !form) return res;
-    const headers = new Headers({ location: "/" });
+    const headers = new Headers({ location: afterSignIn(form.get("review")) });
     for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
     return new Response(null, { status: 303, headers });
   });

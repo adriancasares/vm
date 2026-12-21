@@ -21,7 +21,7 @@ interface Props {
 const access = {
   private: "Only you can view this artifact.",
   unlisted: "Anyone with the link can view it. It stays out of the public gallery.",
-  public: "Anyone can view it in the public gallery.",
+  public: "Anyone can view it in the public gallery and copy its published source, including comments.",
 };
 
 export function PublishDialog({ artifact, author, editor, capture, onClose }: Props) {

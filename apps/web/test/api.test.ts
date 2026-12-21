@@ -1,3 +1,4 @@
+import { reviewDecision } from "../app/server/api/review";
 import { editApi } from "../app/server/api/edit";
 import { chatApi } from "../app/server/api/chat";
 import { createHash } from "node:crypto";
@@ -343,6 +344,33 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     await db.updateTable("edit_session").set({ expires: 1 }).where("artifact_id", "=", a.id).execute();
     expect((await modelApi(req("GET", "/", { headers: { authorization: "Bearer " + next.editToken } }), s)).status).toBe(401);
     expect((await s.store.getArtifact(a.id))?.draftHash).toBe(draftHash);
+  });
+
+  it("requires a signed-in owner and matching source and destination revisions to apply or discard", async () => {
+    const a = await s.store.createArtifact({ ownerId: devUserId, title: "Review", entry: "model.tsx", runtime: "v0" });
+    const published = await s.store.saveRevision(a.id, devUserId, { "model.tsx": "original" });
+    await s.store.publish(a.id, published.hash, { visibility: "public" });
+    const { modelId, editToken } = await (await editApi(req("POST", "/", {}), s, a.id)).json();
+    const decide = (intent: string, hash: string, headers: Record<string, string> = { cookie }) =>
+      reviewDecision(new Request(ORIGIN + "/review/" + modelId, {
+        method: "POST", headers, body: new URLSearchParams({ intent, hash }),
+      }), s, modelId);
+    await expect(decide("copy", published.hash, {})).rejects.toMatchObject({ status: 401 });
+    await expect(decide("apply", published.hash, { cookie, origin: "null" })).rejects.toMatchObject({ status: 403 });
+    const second = await devSignIn(req("POST", "/", { body: { userId: "review_reader" } }), s);
+    const other = { cookie: cookieHeader(second) };
+    await expect(decide("discard", published.hash, other)).rejects.toMatchObject({ status: 403 });
+    await expect(decide("apply", published.hash, other)).rejects.toMatchObject({ status: 403 });
+    const change = await modelApi(req("PATCH", "/", {
+      headers: { authorization: "Bearer " + editToken }, body: { baseHash: published.hash, files: { "model.tsx": "change" } },
+    }), s);
+    const { draftHash } = await change.json();
+    await expect(decide("copy", published.hash)).rejects.toThrow("preview changed");
+    const next = await s.store.saveRevision(a.id, devUserId, { "model.tsx": "owner change" });
+    await expect(decide("apply", draftHash)).rejects.toThrow("original changed");
+    expect((await s.store.getArtifact(a.id))?.draftHash).toBe(next.hash);
+    expect(await decide("discard", draftHash)).toBe("/m/" + a.id);
+    await expect(decide("copy", draftHash)).rejects.toMatchObject({ status: 404 });
   });
 
   it("negotiates MCP, applies grants on every request and advertises only allowed tools", async () => {

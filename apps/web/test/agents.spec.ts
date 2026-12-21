@@ -280,3 +280,49 @@ test("provider tabs prefill only the public request and keep one private review 
   await editor.press("ControlOrMeta+z");
   await expect(editor).toContainText("Private draft");
 });
+
+test("a public link gives an agent a temporary live preview, a reader a copy and the owner a draft", async ({ page, browser, request }) => {
+  const files = (label: string) => ({ "model.tsx": `export default () => <h1>${label}</h1>` });
+  const stamp = Date.now();
+  await page.request.post("/api/dev/sign-in", { data: { userId: "fork_owner_" + stamp } });
+  const response = await page.request.post("/api/v1/artifacts", { data: { title: "Water use", files: files("Published") } });
+  const { id, draftHash } = await response.json();
+  const publish = await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "public" } });
+  expect(publish.status(), await publish.text()).toBe(200);
+  const start = await request.post("/api/v1/models/" + id + "/edit");
+  expect(start.status(), await start.text()).toBe(201);
+  const { previewUrl, editToken, mode } = await start.json();
+  expect(mode).toBe("fork");
+  const headers = { authorization: "Bearer " + editToken };
+  const change = { baseHash: draftHash, files: files("Edited estimate") };
+  const reader = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await reader.goto(previewUrl);
+    await expect(reader.getByText(/Expires in/)).toBeVisible();
+    await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
+    const saved = await request.patch("/api/v1/model", { headers, data: change });
+    expect(saved.status(), await saved.text()).toBe(200);
+    await expect(reader.frameLocator("iframe").getByText("Edited estimate")).toBeVisible();
+    await reader.getByLabel("Local user ID").fill("fork_reader_" + stamp);
+    await reader.getByRole("button", { name: "Sign in to save" }).click();
+    await expect(reader.getByRole("button", { name: "Apply changes" })).toHaveCount(0);
+    await reader.getByRole("button", { name: "Save to my account" }).click();
+    await expect(reader).toHaveURL(/\/edit\//);
+    await expect(reader.locator(".cm-content")).toContainText("Edited estimate");
+    const copy = await reader.request.get("/api/v1/artifacts/" + reader.url().split("/").pop());
+    expect((await copy.json()).artifact).toMatchObject({ visibility: "private", forkedFrom: id, publishedHash: null });
+    await page.goto(previewUrl);
+    await expect(page.getByRole("link", { name: /Connect via MCP/ })).toBeVisible();
+    await page.getByRole("button", { name: "View source" }).click();
+    await expect(page.locator("pre")).toContainText("Edited estimate");
+    await page.getByRole("button", { name: "Apply changes" }).click();
+    await expect(page).toHaveURL(new RegExp("/edit/" + id));
+    await expect(page.locator(".cm-content")).toContainText("Edited estimate");
+    expect((await request.get("/api/v1/model", { headers })).status()).toBe(401);
+    await reader.goto("/m/" + id);
+    await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
+  } finally {
+    await reader.close();
+    await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "private", hash: draftHash } });
+  }
+});

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { data, Link, redirect, type ShouldRevalidateFunctionArgs, useFetcher, useLocation, useRevalidator } from "react-router";
 import { LibraryHeader } from "../LibraryHeader";
 import { stateMapStarter, tableStarter } from "../lib/table-starter";
-import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
+import { afterSignIn, editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { ArtifactCard } from "../publish/ArtifactCard";
 import { descriptionLimit } from "../publish/options";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
@@ -99,7 +99,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       // Better Auth's social flow: it returns the provider URL and sets the
       // state cookie; we forward both so this works without client JS.
       const res = await s.auth.api.signInSocial({
-        body: { provider: "google", callbackURL: "/" },
+        body: { provider: "google", callbackURL: afterSignIn(form.get("review")) },
         headers: request.headers,
         asResponse: true,
       });

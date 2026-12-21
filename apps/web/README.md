@@ -31,6 +31,7 @@ separate domain — never folded in here).
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
 | `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
+| `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |
 | `/markets` | Private comparison and creation of Polymarket models |
 | `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
@@ -183,6 +184,16 @@ Creation is limited to 100 forks per UTC hour across the host and 10 per
 Cloudflare client IP when available. Expired rows become inaccessible at
 the deadline and are removed on the next session creation. Direct credentials
 expire without removing the owner's draft.
+
+Anyone with the temporary preview URL can read the proposed source and
+interact with it until it expires. The preview checks for remote saves
+every four seconds while visible. Temporary previews omit private file
+selection and live market requests. Sign in from the preview to save a
+private copy with a link to the original. The owner can also discard the
+edit or apply the displayed revision to the draft. Apply requires both the
+current draft and published revision to match the fork's starting point.
+Applying or discarding closes the reviewed fork. Saving a copy leaves the
+agent with access only to the temporary version.
 
 ### Persistent connections
 
