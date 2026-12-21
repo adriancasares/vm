@@ -41,6 +41,43 @@ export function Summary() {
 `--models-*` overrides. The sandbox provides its own document styles.
 Artifact TSX can import the JS exports without importing CSS.
 
+## Arrange views with Pane
+
+Give `Pane` a height or put it in a parent with a defined height. Each
+`Pane.Item` wraps an independent React view. Use stable, unique IDs.
+
+```tsx
+import { Pane } from '@models/ui';
+
+export function Workspace() {
+  return (
+    <Pane style={{ height: '70vh' }} defaultLayout={{
+      direction: 'row', ratio: 0.65, first: 'preview',
+      second: { tabs: ['settings', 'notes'] },
+    }}>
+      <Pane.Item id="preview" title="Preview"><Preview /></Pane.Item>
+      <Pane.Item id="settings" title="Settings"><Settings /></Pane.Item>
+      <Pane.Item id="notes" title="Notes"><textarea aria-label="Notes" /></Pane.Item>
+    </Pane>
+  );
+}
+```
+
+- Omit `defaultLayout` for equal columns. A `PaneLayout` is an item ID, a
+  folder with `tabs` and an optional `active` ID, or two layouts split in a
+  `row` (left to right) or `column` (top to bottom). The first view gets
+  `ratio` of the available space, defaulting to half. Include each ID once.
+- Drag a tab to the center of another view to group them, or to an edge
+  to split. Drag a divider to resize or double-click to balance it.
+  The **Arrange** menu also lets you move a view, change the split direction
+  or reset the layout. Arrow keys switch tabs and adjust focused dividers.
+- **Picture in picture** floats one view inside the workspace. Drag its
+  title to move it or its bottom-right corner to resize. Both accept arrow
+  keys. **Dock** returns the view to its slot.
+- Hidden tabs stay mounted. Moving a view or resetting the layout preserves
+  local state. The layout lives in memory and starts over when the set of
+  item IDs changes or the component remounts.
+
 ## Declare a parameter
 
 ```tsx
