@@ -15,6 +15,7 @@ import { createArtifact, getArtifact, getPublicPreview, getThumbnail, publishArt
 import { compiledKey, publishedModule } from "../app/server/compiled";
 import { devSignIn } from "../app/server/api/dev";
 import { modelApi } from "../app/server/api/model";
+import { connectAccount, refreshAccount } from "../app/server/api/connections";
 import { mcp } from "../app/server/api/mcp";
 import { createApiKey, listKeys, revokeKey } from "../app/server/api/keys";
 import { pathProblem, validateFiles } from "../app/server/api/validate";
@@ -464,6 +465,66 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     });
     const denied = await rpc("tools/call", { name: "save_model", arguments: {} }, reader.headers);
     expect(await denied.text()).toContain("save_model");
+  });
+
+  it("keeps account MCP edits separate across models, users, rotation and revocation", async () => {
+    const resource = ORIGIN + "/mcp";
+    const client = "test-client";
+    const connect = () => connectAccount(s, devUserId, client, "Test MCP", resource);
+    const first = await connect();
+    const second = await connect();
+    const headers = (key: string) => ({ authorization: "Bearer " + key, accept: "application/json, text/event-stream" });
+    const rpc = (key: string, method = "tools/list", params = {}) => mcp(req("POST", "/mcp", {
+      headers: headers(key), body: { jsonrpc: "2.0", id: 1, method, params },
+    }), s);
+    const call = async (name: string, args: object, key = first.access_token) => {
+      const response = await rpc(key, "tools/call", { name, arguments: args });
+      const body = await response.json() as { result: { content: { text: string }[] } };
+      return JSON.parse(body.result.content[0]!.text);
+    };
+    expect((await mint({ scope: "account" })).status).toBe(400);
+    expect((await modelApi(req("GET", "/", { headers: headers(first.access_token) }), s)).status).toBe(401);
+    expect((await rpc(first.refresh_token)).status).toBe(401);
+    const tools = await (await rpc(first.access_token)).json() as { result: { tools: { name: string }[] } };
+    expect(tools.result.tools.map(t => t.name).sort()).toEqual([
+      "create_model", "list_models", "read_model", "save_model", "start_edit", "validate_model",
+    ]);
+    const files = (v: string) => ({ "model.tsx": "export default () => <p>" + v + "</p>" });
+    const a = await call("create_model", { title: "First", files: files("1") });
+    const b = await call("create_model", { title: "Second", files: files("2") });
+    expect(a.id).not.toBe(b.id);
+    expect((await s.store.getArtifact(a.id))?.visibility).toBe("private");
+    const other = await createArtifact(req("POST", "/", { headers: otherBearer, body: { files: files("Foreign") } }), s);
+    const foreign = await other.json() as ArtifactMeta;
+    const listing = await call("list_models", {});
+    expect(listing.models).toContainEqual(expect.objectContaining({ id: a.id }));
+    expect(JSON.stringify(listing)).not.toContain(foreign.id);
+    expect((await call("start_edit", { modelId: foreign.id })).code).toBe("not_found");
+    await s.store.publish(foreign.id, foreign.draftHash!, { visibility: "public" });
+    expect((await call("start_edit", { modelId: foreign.id })).mode).toBe("fork");
+    const { sessionId, mode } = await call("start_edit", { modelId: ORIGIN + "/m/" + a.id });
+    expect(mode).toBe("direct");
+    expect((await call("read_model", { sessionId }, second.access_token)).code).toBe("unauthorized");
+    const current = await call("read_model", { sessionId });
+    expect(current.files).toEqual(files("1"));
+    const change = { sessionId, baseHash: current.draftHash, files: files("updated") };
+    expect(await call("validate_model", change)).toMatchObject({ ok: true });
+    expect(await call("save_model", change)).toMatchObject({ id: a.id });
+    expect((await call("read_model", { sessionId: b.sessionId })).files).toEqual(files("2"));
+    const rotate = (token: string) => refreshAccount(s, token, client, resource);
+    expect(await refreshAccount(s, first.refresh_token, "another-client", resource)).toBeNull();
+    const fresh = await rotate(first.refresh_token);
+    expect(fresh).toBeTruthy();
+    expect((await rpc(first.access_token)).status).toBe(401);
+    expect((await call("read_model", { sessionId }, fresh!.access_token)).files).toEqual(files("updated"));
+    expect(await rotate(first.refresh_token)).toBeNull();
+    expect((await rpc(fresh!.access_token)).status).toBe(401);
+    const grant = await db.selectFrom("mcp_connection").select("parent_key").where("client", "=", client).executeTakeFirstOrThrow();
+    const keys = await listKeys(req("GET", "/", { headers: { cookie } }), s);
+    expect(keys).toContainEqual(expect.objectContaining({ id: grant.parent_key, scope: "account", name: "Test MCP" }));
+    expect((await revokeKey(req("DELETE", "/", { headers: { cookie }, body: { id: grant.parent_key } }), s)).status).toBe(204);
+    expect((await rpc(second.access_token)).status).toBe(401);
+    expect(await rotate(second.refresh_token)).toBeNull();
   });
 
   it("limits ChatGPT OAuth to an approved model, one code exchange and the MCP audience", async () => {

@@ -253,6 +253,18 @@ agent with access only to the temporary version.
 
 ### Persistent connections
 
+For account-level MCP grants, apply migration `0011_mcp_connections`.
+A connection can call `list_models` to find the signed-in user's saved
+drafts in pages of 25. Use `start_edit` with an ID or model URL, or
+`create_model` to start a new private draft. Both return a `sessionId`
+that selects the target for `read_model`, `validate_model` and `save_model`.
+Each creation makes a new model. Each session belongs to one connection.
+Owner edits go to the saved draft. Other public releases use temporary
+forks. No account tool can publish, delete, manage keys or read private
+datasets. Account tokens work only on MCP.
+
+#### Single-model tokens
+
 Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
 or **Read and edit draft** for one of your models, or **Create one private
 model and edit it**. Copy the token once. It lasts seven days and can be

@@ -1,0 +1,2 @@
+-- Generated from app/server/store/migrations/0011_mcp_connections.ts by `pnpm db:generate`. Do not edit.
+create table "mcp_connection" ("parent_key" text not null primary key references "apikey" ("id") on delete cascade, "owner_id" text not null references "user" ("id") on delete cascade, "client" text not null, "resource" text not null, "family" text not null unique, "refresh_digest" text not null, "access_digest" text not null unique, "access_expires" bigint not null, "expires" bigint not null);

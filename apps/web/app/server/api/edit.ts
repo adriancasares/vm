@@ -5,12 +5,13 @@ import { ApiError, badRequest, handle, methodNotAllowed, notFound, unauthorized 
 import type { Services } from "../services";
 import { checkCsrf, getCaller } from "../session";
 import { editSessions, type EditSession } from "../store/edits";
-import { requireGrant, type VerifiedGrant } from "./keys";
+import type { McpGrant } from "./connections";
+import { requireGrant } from "./keys";
 
 export const editHeaders = { "Cache-Control": "private, no-store" };
 export const invalidEdit = () => unauthorized("Invalid, revoked or expired editing session.");
 
-type Principal = VerifiedGrant | { ownerId?: string; parent: VerifiedGrant["parent"] | null };
+type Principal = McpGrant | { scope?: never; ownerId?: string; parent: McpGrant["parent"] | null };
 
 async function principal(request: Request, s: Services): Promise<Principal> {
   checkCsrf(request, s.env);
@@ -37,13 +38,13 @@ function resolveModelId(input: string, origin: string) {
   return viewerId(segment);
 }
 
-export async function startEdit(request: Request, s: Services, input: string, connection?: VerifiedGrant) {
+export async function startEdit(request: Request, s: Services, input: string, connection?: McpGrant) {
   const id = resolveModelId(input, s.env.BETTER_AUTH_URL);
   const caller: Principal = connection ?? await principal(request, s);
   const model = await s.store.getArtifact(id);
   if (!model) throw notFound();
   const direct = caller.ownerId === model.ownerId &&
-    (!("scope" in caller) || (caller.artifactId === id && caller.scope !== "read"));
+    (caller.scope === undefined || caller.scope === "account" || (caller.artifactId === id && caller.scope !== "read"));
   const edits = editSessions(s.db);
   let fork;
   if (!direct) {
