@@ -190,3 +190,23 @@ test("county results and swings keep the selected state and mark missing returns
   await page.getByRole("option", { name: "2020", exact: true }).click();
   await expect(frame.getByRole("button", { name: "2020", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("congressional districts draw lines, zoom by state and label on hover", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?example=districts&lite");
+  const frame = page.frameLocator("iframe:visible");
+  const state = frame.getByLabel("Zoom to state");
+  const district = (id: string) => frame.locator(`path[data-id="${id}"]`);
+  await expect(frame.getByRole("heading")).toHaveText("Congressional districts");
+  await expect(district("5600")).toBeVisible();
+  await expect(page.getByRole("slider", { name: "District line width" })).toBeVisible();
+  await district("5600").click();
+  await expect(state).toHaveValue("WY");
+  await district("5600").hover();
+  await expect(frame.getByRole("tooltip")).toHaveText("WY-AL");
+  await state.selectOption("CO");
+  await district("0807").hover();
+  await expect(frame.getByRole("tooltip")).toHaveText(/^CO-0\d$/);
+  await state.selectOption("");
+  await expect(state).toHaveValue("");
+});

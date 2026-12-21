@@ -16,6 +16,7 @@ import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
 import counties from "../../../../examples/counties/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
+import districts from "../../../../examples/districts/model.tsx?raw";
 
 import type { Route } from "./+types/home";
 
@@ -120,6 +121,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       const source = starter === "swing" ? swing
         : starter === "counties" ? counties
         : starter === "atlas" ? atlas
+        : starter === "districts" ? districts
         : starter === "table" ? tableStarter()
         : starter === "state-map" ? stateMapStarter()
         : starter === "hello" ? STARTER
@@ -178,6 +180,7 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
               <option value="swing">State swing</option>
               <option value="counties">County swing</option>
               <option value="atlas">Boundary atlas</option>
+              <option value="districts">Congressional districts</option>
               <option value="table">Personal table</option>
               <option value="state-map">State map from a table</option>
               <option value="blank">Blank file</option>

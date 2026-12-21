@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
 import counties from "../../../../examples/counties/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
+import districts from "../../../../examples/districts/model.tsx?raw";
 import { previewFrameUrl } from "../lib/urls";
 import { Editor } from "./Editor";
 import "./editor.css";
@@ -13,6 +14,7 @@ const starters = [
   { id: "swing", name: "State swing", source: swing },
   { id: "atlas", name: "Boundary atlas", source: atlas },
   { id: "counties", name: "County swing", source: counties },
+  { id: "districts", name: "Congressional districts", source: districts },
 ];
 
 function Console() {
