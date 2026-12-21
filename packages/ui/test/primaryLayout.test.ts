@@ -54,6 +54,14 @@ it('keeps exactly five drop areas in fixed locations even as the layout changes'
   }
 });
 
+it('gives both rows enough space for the labels in a gallery card', () => {
+  const zones = dropZones({ width: 304, height: 192 });
+  expect(zones.pip.width).toBe(152);
+  expect(zones.bottom.width).toBe(152);
+  for (const place of placements) expect(zones[place].height).toBe(96);
+  expect(dropPosition(215, 140, zones)).toBe('pip');
+});
+
 it('collapses empty columns and lets the bottom fill the last available space', () => {
   const sides = relocate(start, 'right', 'notes', 'left');
   const { boxes, handles } = dockBoxes(sides, size, {});

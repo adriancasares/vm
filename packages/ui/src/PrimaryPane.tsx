@@ -97,7 +97,8 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
     const { ids, active } = dock;
     const box = boxes[place]!;
     const floating = place === 'pip';
-    const compact = box.width - 44 < ids.length * 95;
+    const spacePerTab = (box.width - 44) / ids.length;
+    const showGrip = spacePerTab >= 68;
     return <div key={place} style={{ ...box, position: 'absolute', boxSizing: 'border-box', pointerEvents: floating ? 'auto' : 'none',
       ...(floating && { zIndex: 2, background: 'white', border: edge, borderRadius: 10, boxShadow: shadow }) }}>
       <div style={{ display: 'flex', alignItems: 'center', width: '100%',
@@ -112,11 +113,11 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
                 const target = nextTab(event, false, index, ids.length);
                 if (target !== undefined) activate(place, ids[target]);
               }}
-              style={{ ...button, flex: '0 1 auto', minWidth: 64, width: 'max-content', height: 32, gap: 2,
-                padding: compact ? '5px 5px 5px 0' : '5px 10px 5px 4px', borderRadius: 7, touchAction: 'none', userSelect: 'none', cursor: 'grab',
+              style={{ ...button, flex: '0 1 auto', minWidth: showGrip ? 64 : 40, width: 'max-content', height: 32, gap: 2,
+                padding: !showGrip ? '5px 4px' : spacePerTab < 95 ? '5px 5px 5px 0' : '5px 10px 5px 4px', borderRadius: 7, touchAction: 'none', userSelect: 'none', cursor: 'grab',
                 opacity: moving?.id === id && !moving.closing ? 0.5 : 1,
                 ...(active === id && { background: '#e6f1eb', color: colors.accent, fontWeight: 750 }) }}>
-              <span style={{ display: 'flex', opacity: 0.65 }}><Icon name="grip" /></span>
+              {showGrip && <span style={{ display: 'flex', opacity: 0.65 }}><Icon name="grip" /></span>}
               <span style={truncate}>{title(id)}</span>
             </button>)}
         </div>
@@ -173,7 +174,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
         const current = moving.from === place;
         const highlighted = moving.target === place && allowed.includes(place);
         const target = (moving.closing ?? docks)[place];
-        const hint = current ? 'Current position' : !allowed.includes(place) ? 'Unavailable'
+        const hint = current ? 'Current' : !allowed.includes(place) ? 'Unavailable'
           : target ? (single(place) ? 'Swap with ' : 'Join ') + title(target.active) : 'Move here';
         return <div key={place} style={{ ...zones[place], position: 'absolute', padding: 4, boxSizing: 'border-box' }}>
           <button key={moving.closing ? 'closing' : 'open'} type="button" data-pane-target={moving.closing ? undefined : place}

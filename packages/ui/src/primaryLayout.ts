@@ -94,13 +94,15 @@ type DockBoxes = Partial<Record<PanePosition, Box>>;
 // stays in the same spot regardless of which tabs are currently open.
 export function dropZones({ width, height }: Size): Record<PanePosition, Box> {
   const third = width / 3;
-  const top = height * 0.68;
+  // Leave room for the labels in short or narrow embeds.
+  const top = Math.max(height / 2, Math.min(height * 0.68, height - 96));
+  const bottomWidth = width < 480 ? width / 2 : 2 * third;
   return {
     left: { left: 0, top: 0, width: third, height: top },
     middle: { left: third, top: 0, width: third, height: top },
     right: { left: 2 * third, top: 0, width: third, height: top },
-    bottom: { left: 0, top, width: 2 * third, height: height - top },
-    pip: { left: 2 * third, top, width: third, height: height - top },
+    bottom: { left: 0, top, width: bottomWidth, height: height - top },
+    pip: { left: bottomWidth, top, width: width - bottomWidth, height: height - top },
   };
 }
 
