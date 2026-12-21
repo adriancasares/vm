@@ -40,9 +40,8 @@ function features(bytes: Uint8Array, object: string, level: Level): Feature[] {
   return items;
 }
 
-/** Rivers, bays and lakes drawn over the map; not a geography, so no ids or vintage. */
+/** Each state's rivers, bays and lakes, drawn over the map; not a geography, so no ids or vintage. */
 export interface Water {
-  national: Uint8Array;
   detail: Record<string, Uint8Array>;
 }
 
@@ -50,11 +49,11 @@ export type BoundarySet = Record<Level, Boundaries> & { water?: Water };
 
 /** Water files beside the shapes, in `../water`, built by sources/census-water. */
 function readWater(dir: string, states: string[]): Water | undefined {
-  const root = join(dir, "..", "water");
-  if (!existsSync(join(root, "national.topojson"))) return undefined;
+  const root = join(dir, "..", "water", "state");
+  if (!existsSync(root)) return undefined;
   const detail: Record<string, Uint8Array> = {};
-  for (const id of states) detail[id] = readFileSync(join(root, "state", id + ".topojson"));
-  return { national: readFileSync(join(root, "national.topojson")), detail };
+  for (const id of states) detail[id] = readFileSync(join(root, id + ".topojson"));
+  return { detail };
 }
 
 /** Preserve national shape order for geography arrays. Detail files may have a different order. */

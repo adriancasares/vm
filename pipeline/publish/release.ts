@@ -73,12 +73,11 @@ export async function writeRelease(dir: string, boundaries: BoundarySet, fragmen
   }
 
   if (boundaries.water) {
-    const { national, detail } = boundaries.water;
+    const { detail } = boundaries.water;
     const states = boundaries.state.rows.map(r => r.id);
     const digest = hash(states.map(id => id + hash(detail[id])).join());
     const file = `objects/${digest}/{state}.topojson`;
     for (const id of states) assets.set(file.replace("{state}", id), detail[id]);
-    shapes.national.water = { object: "water", file: asset(national, "topojson") };
     shapes.detail.water = { object: "water", file };
   }
 

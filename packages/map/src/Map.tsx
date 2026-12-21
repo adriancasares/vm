@@ -52,8 +52,8 @@ export interface MapProps {
   /** Pixels kept clear around the fitted shapes. */
   padding?: number;
   /**
-   * Draw rivers, bays and lakes over the map in the page's background color,
-   * with more detail in a focused state or metro. Default true.
+   * When zoomed to a state or metro, draw its rivers, bays and lakes over the
+   * map in the page's background color. Default true.
    */
   water?: boolean;
   className?: string;

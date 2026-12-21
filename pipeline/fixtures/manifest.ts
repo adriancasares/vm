@@ -14,7 +14,6 @@ export const fixture = {
       state: { file: "geo/shapes/national.topojson", object: "states" },
       county: { file: "geo/shapes/national.topojson", object: "counties" },
       cd: { file: "geo/shapes/cd.topojson", object: "cds" },
-      water: { file: "geo/water/national.topojson", object: "water" },
     },
     detail: {
       county: { file: "geo/shapes/state/{state}.topojson", object: "counties" },

@@ -220,11 +220,12 @@ test("congressional districts draw lines, zoom by state and label on hover", asy
   await expect.poll(points).toBe(national);
   const jersey = async () => (await district("3410").getAttribute("d"))!.match(/-?[\d.]+,-?[\d.]+/g)!.length;
   const jerseyNational = await jersey();
+  // Water only shows zoomed in.
+  await expect(frame.locator("path[data-water]")).toHaveCount(0);
   await state.selectOption("new-york");
   await expect.poll(points).toBeGreaterThan(national * 3);
   await expect.poll(jersey).toBeGreaterThan(jerseyNational * 2);
-  // Water is drawn over the map, with each state's own detail in a metro view.
-  await expect(frame.locator('path[data-water$="-water-national"]').first()).toBeAttached();
+  // Each state in the metro view draws its own water.
   await expect(frame.locator('path[data-water$="-water-36"]').first()).toBeAttached();
   await expect(frame.locator('path[data-water$="-water-34"]').first()).toBeAttached();
   // Clicking a district inside a metro view keeps the view.

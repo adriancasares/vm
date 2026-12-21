@@ -29,9 +29,9 @@ skip the archive integration case when it is unavailable.
 All releases include Albers USA TopoJSON from the checked-in
 [component fixtures](../apps/components/public/geo/shapes), with 2024 reporting
 units and 119th Congress districts, built by [census-shapes](sources/census-shapes/README.md).
-Each state's detail file serves both county and district detail. Water from
+Each state's detail file serves both county and district detail. Per-state water from
 [census-water](sources/census-water/README.md), in `geo/water` beside the
-shapes, goes in as `shapes.national.water` and `shapes.detail.water`. It is not
+shapes, goes in as `shapes.detail.water`. It is not
 a geography and has no vintage. Geometry file paths are content addressed.
 Pass `manifest.shapes` as the `files` option to the map shape source and use the
 manifest's directory as the base URL. Geography and table rows follow national

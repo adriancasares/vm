@@ -12,9 +12,11 @@ export interface ShapeFile {
 }
 
 export interface ShapeFiles {
-  /** Optional `water`: drawn over fills and borders in the page background color. */
-  national: Record<Level, ShapeFile> & { water?: ShapeFile };
-  /** Per-state detail files. Kinds without one draw the national file everywhere. */
+  national: Record<Level, ShapeFile>;
+  /**
+   * Per-state detail files. Levels without one draw the national file everywhere.
+   * `water` has only these: a state's water is drawn when the map is zoomed to it.
+   */
   detail: Partial<Record<ShapeKind, ShapeFile>>;
 }
 
@@ -24,7 +26,6 @@ export const DEFAULT_SHAPE_FILES: ShapeFiles = {
     state: { file: 'geo/shapes/national.topojson', object: 'states' },
     county: { file: 'geo/shapes/national.topojson', object: 'counties' },
     cd: { file: 'geo/shapes/cd.topojson', object: 'cds' },
-    water: { file: 'geo/water/national.topojson', object: 'water' },
   },
   detail: {
     county: { file: 'geo/shapes/state/{state}.topojson', object: 'counties' },
@@ -48,8 +49,6 @@ export interface ShapeSourceOptions {
  * every map that uses the same shapes, so they share its cache and worker.
  */
 export interface ShapeSource {
-  /** Whether there are national shapes of this kind; geography levels always have them. */
-  has(kind: ShapeKind): boolean;
   /** Whether `level` has per-state detail files. */
   hasDetail(level: ShapeKind): boolean;
   /** Already-loaded geometry, for rendering synchronously. */
@@ -132,13 +131,12 @@ export function createShapeSource({ baseUrl, files = DEFAULT_SHAPE_FILES, budget
     if (detail && fips) {
       return { key: `${level}/${fips}`, file: detail.file.replace('{state}', fips), object: detail.object };
     }
-    const national = files.national[level];
-    if (!national) throw new Error(`No "${level}" shapes.`);
+    const national = level === 'water' ? undefined : files.national[level];
+    if (!national) throw new Error(`No "${level}" shapes${fips ? ` for ${fips}` : ''}.`);
     return { key: level, file: national.file, object: national.object };
   }
 
   const source: ShapeSource = {
-    has: kind => Boolean(files.national[kind]),
     hasDetail: level => Boolean(files.detail[level]),
     peek: (level, state) => cache.peek(resolve(level, state).key),
     load(level, state) {

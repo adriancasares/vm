@@ -52,8 +52,8 @@ export interface Manifest {
     file: string;
   }>;
   shapes: {
-    /** `water` is optional: rivers, bays and lakes the map draws over everything. */
-    national: Record<Level, ShapeFile> & { water?: ShapeFile };
+    national: Record<Level, ShapeFile>;
+    /** `water` is optional: each state's rivers, bays and lakes, drawn over the map when zoomed to it. */
     detail: Partial<Record<Level | "water", ShapeFile>>;
   };
   tables: TableInfo[];
@@ -98,10 +98,10 @@ export async function readManifest(source: DataSource): Promise<Manifest> {
     }
   }
 
-  for (const shape of [manifest.shapes.national.water, manifest.shapes.detail.water]) {
-    if (shape === undefined) continue;
-    check(text(shape?.object), "water shape object");
-    file(shape.file);
+  const water = manifest.shapes.detail.water;
+  if (water !== undefined) {
+    check(text(water?.object), "water shape object");
+    file(water.file);
   }
 
   const known = new Set<string>();

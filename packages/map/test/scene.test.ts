@@ -153,37 +153,31 @@ describe('planRequests', () => {
     expect(keys([fill([0], RED, { level: 'cd', scope: region('state', '23') })])).toEqual(['state', 'cd']);
   });
 
-  it('loads water only when asked for and present, with detail for each focused state', () => {
-    const withWater = { has: (k: ShapeKind) => k === 'water', hasDetail: (k: ShapeKind) => k === 'water', peek: () => undefined };
+  it('loads water only when asked for, present and zoomed to a state or metro', () => {
+    const withWater = { hasDetail: (k: ShapeKind) => k === 'water', peek: () => undefined };
     const water = (extra: Partial<SceneInput> & Pick<SceneInput, 'shapes'>) => planRequests({ regs: [], base: 'state', failed: new Set(), ...extra }).map(r => r.key);
-    expect(water({ shapes: withWater })).toEqual(['state']);
-    expect(water({ shapes, water: WHITE })).toEqual(['state']);
-    expect(water({ shapes: withWater, water: WHITE, focus: new Set(['34', '36']) })).toEqual(['state', 'water', 'water/34', 'water/36']);
+    const metro = new Set(['34', '36']);
+    expect(water({ shapes: withWater, focus: metro })).toEqual(['state']);
+    expect(water({ shapes, water: WHITE, focus: metro })).toEqual(['state']);
+    expect(water({ shapes: withWater, water: WHITE })).toEqual(['state']);
+    expect(water({ shapes: withWater, water: WHITE, focus: metro })).toEqual(['state', 'water/34', 'water/36']);
   });
 });
 
 describe('compileWater', () => {
-  // The toy file stands in for water: features in states 01 and 13.
-  const shapes = {
-    has: () => true, hasDetail: () => true,
-    peek: (k: ShapeKind, s?: string) => (k !== 'water' ? g : s === '13' ? detail : s ? undefined : g),
-  };
-  const detail = { ...g } as Geometry;
+  // The toy file stands in for state 13's water; 01's isn't loaded yet.
+  const shapes = { hasDetail: () => true, peek: (k: ShapeKind, s?: string) => (k !== 'water' ? g : s === '13' ? g : undefined) };
 
-  it('draws national water in the background color, replaced by focused detail', () => {
-    expect(compileWater(input([], { shapes }), new SceneCache())).toEqual([]);
-    const national = compileWater(input([], { shapes, water: WHITE }), new SceneCache());
-    expect(national.map(l => l.id)).toEqual(['m-water-national']);
-    expect(colors(national[0].colors).every(c => c.join() === WHITE.join())).toBe(true);
-
-    const focused = compileWater(input([], { shapes, water: WHITE, focus: new Set(['13']) }), new SceneCache());
-    expect(focused.map(l => l.id)).toEqual(['m-water-national', 'm-water-13']);
-    // State 13's national water is left out under its detail.
-    expect(new Set(Array.from(focused[0].mesh.parts, p => g.states[g.polygonFeature[p]]))).toEqual(new Set(['01']));
+  it('draws loaded water for each focused state in the background color, none nationally', () => {
+    expect(compileWater(input([], { shapes, water: WHITE }), new SceneCache())).toEqual([]);
+    expect(compileWater(input([], { shapes, focus: new Set(['13']) }), new SceneCache())).toEqual([]);
+    const layers = compileWater(input([], { shapes, water: WHITE, focus: new Set(['01', '13']) }), new SceneCache());
+    expect(layers.map(l => l.id)).toEqual(['m-water-13']);
+    expect(colors(layers[0].colors).every(c => c.join() === WHITE.join())).toBe(true);
   });
 
   it('draws nothing without water shapes', () => {
-    expect(compileWater(input([], { water: WHITE }), new SceneCache())).toEqual([]);
+    expect(compileWater(input([], { water: WHITE, focus: new Set(['13']) }), new SceneCache())).toEqual([]);
   });
 });
 

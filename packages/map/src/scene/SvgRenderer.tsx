@@ -52,6 +52,10 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover
     const features = [...new Set(Array.from(mesh.parts, p => g.polygonFeature[p]))];
     return features.map(f => <path key={`${id}-${f}`} d={shapes[f]} fill={color(colors)} pointerEvents="none" data-water={id} />);
   }), [water]);
+  const line = ({ id, reg, lines }: RendererProps['borders'][number]) => zoom >= reg.minZoom && lines.length > 0 && (
+    <path key={id} d={borderPath(lines)} pointerEvents="none" fill="none" vectorEffect="non-scaling-stroke"
+      stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round" />
+  );
   const scale = 2 ** camera.zoom;
   const [x, y] = camera.target;
   const drawn = useRef(false);
@@ -78,11 +82,10 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover
       </defs>
       <g transform={`translate(${size.width/2} ${size.height/2}) scale(${scale} ${-scale}) translate(${-x} ${-y})`}>
         {paths}
-        {borders.map(({ id, reg, lines }) => zoom >= reg.minZoom && lines.length > 0 && (
-          <path key={id} d={borderPath(lines)} pointerEvents="none" fill="none" vectorEffect="non-scaling-stroke"
-            stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round" />
-        ))}
+        {borders.filter(b => b.reg.level !== 'state').map(line)}
         {waterPaths}
+        {/* State lines go over water, so a border down a river stays visible. */}
+        {borders.filter(b => b.reg.level === 'state').map(line)}
       </g>
     </svg>
   );

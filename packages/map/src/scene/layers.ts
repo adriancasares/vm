@@ -30,7 +30,8 @@ const fromBuffer = (buffer: Uint8Array) => (_: unknown, { index, target }: Objec
 };
 
 /**
- * deck.gl layers for one map, bottom to top: fills, borders, then water. Ids come from
+ * deck.gl layers for one map, bottom to top: fills, borders, water, then state
+ * borders, which stay visible where a state line runs down a river. Ids come from
  * the compiled layers, so they stay stable and deck.gl matches them across renders.
  * Hidden borders leave the array (freeing GPU memory) rather than going invisible.
  */
@@ -62,8 +63,8 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
       updateTriggers: { getFillColor: versionOf(f.colors), getFillPatternBackgroundColor: versionOf(f.backgrounds) },
     } as never));
   }
-  for (const b of borders) {
-    if (zoom < b.reg.minZoom || !b.lines.length) continue;
+  const lines = (b: BorderLayer) => {
+    if (zoom < b.reg.minZoom || !b.lines.length) return;
     out.push(new PathLayer<number[][]>({
       ...common,
       id: b.id,
@@ -75,7 +76,8 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
       jointRounded: true,
       pickable: false,
     }));
-  }
+  };
+  for (const b of borders) if (b.reg.level !== 'state') lines(b);
   for (const w of water) {
     out.push(new SolidPolygonLayer({
       ...common,
@@ -88,5 +90,6 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
       updateTriggers: { getFillColor: versionOf(w.colors) },
     }));
   }
+  for (const b of borders) if (b.reg.level === 'state') lines(b);
   return out;
 }

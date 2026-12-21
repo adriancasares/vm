@@ -1,10 +1,11 @@
 // Build the water the map draws over everything else: rivers, bays and lakes
 // from the Census Bureau's TIGER/Line area water, per county.
 //
-//   node --experimental-strip-types sources/census-water/build.ts [NY,NJ,...] [--min 0.5] [--national-min 50] [--install]
+//   node --experimental-strip-types sources/census-water/build.ts [NY,NJ,...] [--min 0.5] [--max-lake 100] [--install]
 //
-// Writes dist/census-water/{national.topojson,state/<fips>.topojson}. With every
-// state built, --install copies them to apps/components/public/geo/water.
+// Writes dist/census-water/state/<fips>.topojson, each clipped to that state's
+// land in apps/components/public/geo/shapes. With every state built, --install
+// copies them to apps/components/public/geo/water.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -20,19 +21,22 @@ const out = here("../../dist/census-water/");
 const installed = here("../../../apps/components/public/geo/water/");
 
 const args = process.argv.slice(2);
-const options = new Set(["--min", "--national-min", "--interval", "--national"]);
+const options = new Set(["--min", "--max-lake", "--interval"]);
 function option(name: string, fallback: number) {
   const i = args.indexOf(name);
   const value = i >= 0 ? Number(args[i + 1]) : fallback;
   if (!(value > 0)) throw new Error(`${name} must be a positive number`);
   return value;
 }
-// Smallest water kept, in square kilometers, and simplification in meters,
-// matching the census-shapes state and national files.
+// Smallest water kept and largest lake kept, in square kilometers, and
+// simplification in meters, matching the census-shapes state files.
 const min = option("--min", 0.5);
-const nationalMin = option("--national-min", 50);
+const maxLake = option("--max-lake", 100);
 const interval = option("--interval", 100);
-const national = option("--national", 1500);
+// Census feature classes for lakes, ponds and reservoirs. Big ones stay part of
+// the districts around them; rivers, bays and estuaries are always drawn.
+const LAKES = ["H2030", "H2040", "H2041"];
+const land = here("../../../apps/components/public/geo/shapes/state/");
 const install = args.includes("--install");
 const list = args.find((a, i) => !a.startsWith("--") && !options.has(args[i - 1]));
 const states = list ? list.split(",").map(abbr => {
@@ -90,42 +94,33 @@ for (const { fips, abbr } of states) {
     renameSync(shp.slice(0, -1) + ".part", shp);
   }
   const inputs = readdirSync(shp).filter(f => f.endsWith(".shp")).map(f => shp + f);
-  // Counties split water at their lines; snap and dissolve rejoins it. Keep
-  // whole features above the minimum area and tag them with their state, so the
-  // map can draw a focused state's detail in place of its national water.
+  // Counties split water at their lines; snap and dissolve by class rejoins it,
+  // and exploding gives each connected body of one class, so a lake is measured
+  // whole. Drop big lakes and tiny water.
   const full = `${out}full/${fips}.topojson`;
   mapshaper("-i", ...inputs, "combine-files", "snap",
     "-merge-layers", "force", "name=water",
-    "-dissolve",
+    "-dissolve", "MTFCC",
     "-explode",
     "-proj", "albersusa",
-    "-filter", `this.area > ${min * 1e6}`,
-    "-each", `state = "${fips}"`,
+    "-filter", `this.area > ${min * 1e6} && !(${JSON.stringify(LAKES)}.includes(MTFCC) && this.area > ${maxLake * 1e6})`,
     "-o", full, "format=topojson", "no-quantization");
+  // Simplify like the land, then clip to this state's land: water never covers
+  // a neighbor or the sea, and the state's border is never under water.
   const file = `${out}state/${fips}.topojson`;
-  mapshaper("-i", full, "-simplify", `interval=${interval}`, "-filter", `this.area > ${min * 1e6}`,
-    "-o", file, "format=topojson", "quantization=100000");
+  mapshaper("-i", full, land + fips + ".topojson", "combine-files",
+    "-simplify", "target=water", `interval=${interval}`,
+    "-clip", "target=water", "source=counties",
+    "-filter", "target=water", `this.area > ${min * 1e6}`,
+    "-each", "target=water", `state = "${fips}", delete MTFCC`,
+    "-o", file, "target=water", "format=topojson", "quantization=100000");
   const features = JSON.parse(readFileSync(file, "utf8")).objects.water?.geometries?.length ?? 0;
   console.log(`${abbr} (${fips}) ${zips.length} counties → ${features} water features, ${size(file)}`);
-}
-
-// National: the largest water only, simplified like the national shapes.
-if (states.length === STATES.length) {
-  const file = out + "national.topojson";
-  mapshaper("-i", ...STATES.map(s => `${out}full/${s.fips}.topojson`), "combine-files",
-    "-merge-layers", "force", "name=water",
-    "-filter", `this.area > ${nationalMin * 1e6}`,
-    "-simplify", `interval=${national}`,
-    "-filter", `this.area > ${nationalMin * 1e6 / 4}`,
-    "-o", file, "format=topojson", "quantization=100000");
-  const features = JSON.parse(readFileSync(file, "utf8")).objects.water?.geometries?.length ?? 0;
-  console.log(`National ${features} water features, ${size(file)}`);
 }
 
 if (install) {
   rmSync(installed, { recursive: true, force: true });
   mkdirSync(installed + "state", { recursive: true });
-  copyFileSync(out + "national.topojson", installed + "national.topojson");
   for (const { fips } of STATES) copyFileSync(`${out}state/${fips}.topojson`, `${installed}state/${fips}.topojson`);
-  console.log(`Installed ${STATES.length + 1} files in ${installed}`);
+  console.log(`Installed ${STATES.length} files in ${installed}`);
 }
