@@ -243,6 +243,38 @@ the control cancels the highlight.
 Prices range from 0 to 1. Only a live two-sided quote has a midpoint.
 Keep a manual override in separate state so new checks never reset it.
 
+## Compare margins
+
+`MarginChart` draws negative values left of zero and positive values right.
+Give each row a stable ID and pass the rows in display order. The axis uses
+the largest absolute margin in the full list, so scrolling keeps the same
+scale. Use `minExtent` to keep the axis at least that wide when filtering.
+
+```tsx
+import { MarginChart } from '@models/ui';
+
+const rows = [
+  { id: 'a', label: 'North', margin: -3.5 },
+  { id: 'b', label: 'South', margin: 2 },
+  { id: 'c', label: 'West', margin: null },
+];
+
+export function Change() {
+  return <MarginChart label="Region" rows={rows} minExtent={5}
+    format={n => (n > 0 ? '+' : '') + n + ' pp'} />;
+}
+```
+
+- `format` supplies the row values and axis labels. Zero gets its own label.
+  Null and non-finite margins show **No data** and draw no bar.
+- `visibleRows` defaults to 10. Longer lists scroll under a fixed header
+  and mount only the visible rows and a small buffer. Set `virtualize={false}`
+  to mount every row, for example to make all names searchable in the page.
+- [House margins](http://localhost:61000/?story=ui--house-margins) uses
+  simulated Republican minus Democratic percentage points. Negate a
+  D-minus-R margin from the map to put blue on the left and red on the right.
+  Override `--models-dem` and `--models-rep` to recolor the two sides.
+
 ## Visual summaries
 
 - `<Legend scale={{ domain: ['Below', 'Above'], colors: ['#975', '#579'] }} />`
