@@ -61,6 +61,34 @@ independently once redistribution rights and coverage are verified.
   Expand controls and charts where the example needs them.
 - Add forks with attribution and an embed view for published models.
 
+## Later — make MCP the primary interface for agents
+
+Every operation available to an agent should work through the Models MCP
+server. A configured client should be able to discover and use those
+capabilities without opening the editor or copying a prompt.
+
+Today, [`/mcp`](../apps/web/README.md#persistent-connections) exposes
+`read_model`, `save_model` and `create_model` according to the connection’s
+permissions. [One-time chat](../apps/web/README.md#one-time-chat-replies)
+separately supports reading an editor snapshot and suggesting an edit.
+
+- Close that gap first. Let an MCP client read a snapshot the author
+  explicitly shares, including unsaved changes, and submit a suggestion
+  for review without needing permission to save the draft.
+- Define each operation once. Share its input schema, permission checks
+  and behavior across MCP, the editor and quick chat. Use standard MCP
+  tools for actions, resources for readable context and prompts for
+  reusable instructions.
+- Keep **Ask chat**, **ChatGPT** and **Claude** as shortcuts for one-off
+  tasks when setting up a connection would take longer than the edit.
+  Expose only the operations allowed by the one-time grant. Keep access
+  codes out of URLs and require the author to apply suggestions.
+
+**How to verify** — Submit the same edit through a standard MCP client
+and a one-time prompt. Both should reach the same review screen, flag
+changes made since the snapshot and leave the saved draft and published
+revision untouched. Verify that expired or revoked access fails on both paths.
+
 ## Later — add infrastructure when a model needs it
 
 | Consider when | Candidate work |
