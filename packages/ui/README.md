@@ -267,6 +267,12 @@ export function Change() {
 
 - `format` supplies the row values and axis labels. Zero gets its own label.
   Null and non-finite margins show **No data** and draw no bar.
+- `topN={10}` keeps the first ten rows after your sort and filters. Omit
+  it to show all rows. The scale still includes the full input by default.
+- Set `fitScale` to fit both sides of the axis to the largest absolute
+  margin in those rows, ignoring `minExtent`. The scale stays fixed as
+  you scroll. Try **Closest first**, **Top N** of 10 and **Adjust to scale**
+  in the House example.
 - `visibleRows` defaults to 10. Longer lists scroll under a fixed header
   and mount only the visible rows and a small buffer. Set `virtualize={false}`
   to mount every row, for example to make all names searchable in the page.

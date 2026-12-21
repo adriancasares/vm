@@ -59,11 +59,33 @@ it('keeps the full scale while scrolling and clamps the window after filtering',
   unmount();
 });
 
+it('limits rows in input order and fits the scale to the whole selected set on request', () => {
+  const rowsInOrder = rows([-2, 0, null, 4, 8]);
+  const props = { rows: rowsInOrder, topN: 4, visibleRows: 1 };
+  const { bar, items, list, update, unmount } = mount(props);
+  expect(items()).toHaveLength(4);
+  expect(items()[0].getAttribute('aria-setsize')).toBe('4');
+  expect(items()[0].textContent).toContain('Area 0');
+  expect(list.textContent).not.toContain('Area 4');
+  expect(bar(0)?.style.width).toBe('12.5%');
+  update({ ...props, fitScale: true, minExtent: 10 });
+  expect(bar(0)?.style.width).toBe('25%');
+  expect(bar(3)?.style.width).toBe('50%');
+  update({ ...props, fitScale: true, topN: 2, virtualize: false });
+  expect(items()).toHaveLength(2);
+  expect(bar(0)?.style.width).toBe('50%');
+  update({ ...props, topN: 10, visibleRows: 10 });
+  expect(items()).toHaveLength(5);
+  expect(bar(0)?.style.width).toBe('12.5%');
+  unmount();
+});
+
 it('supports static rendering with all rows and rejects invalid sizing', () => {
   const data = rows(Array(50).fill(0));
   const html = renderToStaticMarkup(<MarginChart rows={data} virtualize={false} />);
   expect(html).toContain('Area 49');
   expect(html).not.toContain('NaN');
+  expect(() => renderToStaticMarkup(<MarginChart rows={data} topN={1.5} />)).toThrow(/topN/);
   expect(() => renderToStaticMarkup(<MarginChart rows={data} visibleRows={0} />)).toThrow(/visibleRows/);
   expect(() => renderToStaticMarkup(<MarginChart rows={data} minExtent={Infinity} />)).toThrow(/minExtent/);
 });
