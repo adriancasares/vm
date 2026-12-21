@@ -110,7 +110,7 @@ describe('compileFills', () => {
   });
 
   it('dims units outside the focus', () => {
-    const [layer] = compileFills(input([fill([0], RED)], { focus: '13' }), new SceneCache());
+    const [layer] = compileFills(input([fill([0], RED)], { focus: new Set(['13']) }), new SceneCache());
     expect(colors(layer.colors).map(c => c[3])).toEqual([71, 71, 255, 255]);
   });
 
@@ -125,7 +125,7 @@ describe('compileFills', () => {
   it('draws the focused state from its detail file over the national one', () => {
     const detail = { ...g } as Geometry;
     const shapes = { hasDetail: () => true, peek: (_: Level, s?: string) => (s === '13' ? detail : s ? undefined : g) };
-    const layers = compileFills(input([fill([0], RED)], { focus: '13', shapes, dimOthers: false }), new SceneCache());
+    const layers = compileFills(input([fill([0], RED)], { focus: new Set(['13']), shapes, dimOthers: false }), new SceneCache());
     expect(layers.map(l => l.id)).toEqual(['m-fill-county-national', 'm-fill-county-13']);
     expect(colors(layers[0].colors).map(c => c[3])).toEqual([255, 255, 0, 0]);
   });
@@ -138,7 +138,9 @@ describe('planRequests', () => {
 
   it('loads national shapes, plus the focused state detail', () => {
     expect(keys([fill([0], RED)])).toEqual(['state', 'county']);
-    expect(keys([fill([0], RED)], { focus: '48' })).toEqual(['state', 'county', 'county/48']);
+    expect(keys([fill([0], RED)], { focus: new Set(['48']) })).toEqual(['state', 'county', 'county/48']);
+    // A metro view loads detail for every state it overlaps.
+    expect(keys([fill([0], RED)], { focus: new Set(['34', '36']) })).toEqual(['state', 'county', 'county/34', 'county/36']);
   });
 
   it('loads only detail for region-scoped fills, falling back when it fails', () => {

@@ -16,12 +16,13 @@ const defaults: LabelsRegistration = {
   key: 'base', kind: 'labels', level: 'state', order: [0], scope: [], fontSize: 12, color: 'black', halo: 'white', minZoom: 0,
 };
 const scene = (regs: SceneInput['regs'], focus?: string): SceneInput => ({
-  id: 'map', base: 'state', focus, regs, dimOthers: true, failed: new Set(),
+  id: 'map', base: 'state', focus: focus ? new Set([focus]) : undefined, regs, dimOthers: true, failed: new Set(),
   shapes: { hasDetail: level => level === 'county', peek: level => level === 'state' ? states : counties },
 });
 const layout = (input: SceneInput, width = 980, zoom = 0) => {
   const g = input.base === 'state' ? states : counties;
-  const camera = fitBounds(input.focus ? g.stateBounds[input.focus] : g.bounds, width, 600, 24);
+  const focus = input.focus && [...input.focus][0];
+  const camera = fitBounds(focus ? g.stateBounds[focus] : g.bounds, width, 600, 24);
   const labels = compileLabels(input, new SceneCache());
   return placeLabels({ camera, labels, size: { width, height: 600 }, zoom }, (text, size) => text.length * size * 0.65);
 };
@@ -137,7 +138,7 @@ describe('map labels', () => {
     const feature = states.polygonFeature[layer.mesh.parts[paint.index]];
     expect(states.ids[feature]).toBe('25');
     expect(layer.values[feature]).toBe(27);
-    const focused = compileLabels({ ...input, focus: '25' }, new SceneCache());
+    const focused = compileLabels({ ...input, focus: new Set(['25']) }, new SceneCache());
     expect(placeLabels({ camera, labels: focused, size, zoom: 0, northeastBoxes }, () => 32)[0].tile).toBeUndefined();
   });
 

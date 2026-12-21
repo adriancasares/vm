@@ -23,8 +23,8 @@ export interface SceneInput {
   regs: readonly Registration[];
   /** The map's own level; its national shapes fit the camera. */
   base: Level;
-  /** Focused state FIPS. */
-  focus?: string;
+  /** Focused states' FIPS: one state, or every state a metro view overlaps. */
+  focus?: ReadonlySet<string>;
   dimOthers: boolean;
   shapes: SceneShapes;
   /** Request keys that failed; detail falls back to national shapes. */
@@ -49,7 +49,7 @@ export function planRequests({ regs, base, focus, shapes, failed }: Omit<SceneIn
     const states = scopeStates(reg.scope);
     if (!states) {
       add(reg.level);
-      if (focus && shapes.hasDetail(reg.level)) add(reg.level, focus);
+      if (focus && shapes.hasDetail(reg.level)) for (const s of focus) add(reg.level, s);
     } else if (!shapes.hasDetail(reg.level)) {
       add(reg.level);
     } else {
@@ -108,8 +108,8 @@ interface Source {
   geometry: Geometry;
   /** National shapes, for array values. */
   order?: Geometry;
-  /** Features of this state are drawn by a detail file on top. */
-  hide?: string;
+  /** Features of these states are drawn by detail files on top. */
+  hide?: ReadonlySet<string>;
   /** Only these states. */
   only?: ReadonlySet<string>;
 }
@@ -118,11 +118,13 @@ export function layerSources(level: Level, layers: readonly Pick<Registration, '
   const nat = shapes.peek(level);
   const detail = shapes.hasDetail(level);
   if (national) {
-    const det = focus && detail ? shapes.peek(level, focus) : undefined;
-    return [
-      ...(nat ? [{ name: 'national', geometry: nat, hide: det ? focus : undefined }] : []),
-      ...(det ? [{ name: focus!, geometry: det, order: nat }] : []),
-    ];
+    const dets: Source[] = [];
+    if (focus && detail) for (const s of [...focus].sort()) {
+      const det = shapes.peek(level, s);
+      if (det) dets.push({ name: s, geometry: det, order: nat });
+    }
+    const hide = dets.length ? new Set(dets.map(d => d.name)) : undefined;
+    return [...(nat ? [{ name: 'national', geometry: nat, hide }] : []), ...dets];
   }
   const states = new Set<string>();
   for (const layer of layers) for (const s of scopeStates(layer.scope) ?? []) states.add(s);
@@ -149,14 +151,14 @@ function compileSource(id: string, level: Level, fills: FillRegistration[], nati
 
   for (let i = 0; i < n; i++) {
     const [fid, state] = [g.ids[i], g.states[i]];
-    if (state === src.hide || (src.only && !src.only.has(state))) continue;
+    if (src.hide?.has(state) || (src.only && !src.only.has(state))) continue;
     let best: FillRegistration | undefined, bestRank = -1;
     // Sorted by tree order, so `>=` lets later siblings win ties.
     for (const { f, s } of ranked) if (s >= bestRank && inScope(f.scope, level, fid, state)) { best = f; bestRank = s; }
     if (!best) continue;
     const v = best.values ? normalizeValues(best.values, g, src.order)[i] : NaN;
     values[i] = v;
-    const alpha = dim && state !== dim ? DIM : 1;
+    const alpha = dim && !dim.has(state) ? DIM : 1;
     const c = best.paint(v, fid);
     featureColors.set([c[0], c[1], c[2], Math.round(c[3] * alpha)], i * 4);
     if (best.pattern) {
@@ -206,7 +208,7 @@ export function compileFills(input: SceneInput, cache: SceneCache): FillLayer[] 
     layerSources(level, fills, national, input).flatMap(src =>
       cache.memo(
         `fill:${level}:${src.name}`,
-        [src.geometry, src.order, src.hide, src.only && [...src.only].join(), national, input.focus, input.dimOthers, ...fills],
+        [src.geometry, src.order, src.hide && [...src.hide].join(), src.only && [...src.only].join(), national, input.focus, input.dimOthers, ...fills],
         () => compileSource(input.id, level, fills, national, src, input),
       )));
 }
@@ -219,10 +221,17 @@ function borderLines(reg: BordersRegistration, { focus, shapes }: SceneInput, ca
 
   if (!reg.scope.length) {
     if (!nat) return [];
-    const det = focus && shapes.hasDetail(level) ? shapes.peek(level, focus) : undefined;
-    return cache.memo(`borders:${reg.key}`, [nat, det, focus, reg.outline], () => {
+    const dets = new Map<string, Geometry>();
+    if (focus && shapes.hasDetail(level)) for (const s of focus) {
+      const det = shapes.peek(level, s);
+      if (det) dets.set(s, det);
+    }
+    return cache.memo(`borders:${reg.key}`, [nat, focus, reg.outline, ...[...dets].flat()], () => {
       const lines: Lines = [...nat.stateBorders];
-      for (const [s, inner] of Object.entries(nat.innerBorders)) lines.push(...(det && s === focus ? det.innerBorders[s] ?? [] : inner));
+      for (const [s, inner] of Object.entries(nat.innerBorders)) {
+        const det = dets.get(s);
+        lines.push(...(det ? det.innerBorders[s] ?? [] : inner));
+      }
       if (reg.outline) lines.push(...nat.outline);
       return lines;
     });

@@ -7,6 +7,7 @@ import type { ShapeSource } from './geometry/source.ts';
 import type { Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
+import { metroById, metroStates } from './metros.ts';
 import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
@@ -24,14 +25,20 @@ export interface MapProps {
   geography?: Level;
   /** Where shapes come from; defaults to the nearest `ShapeSourceContext`. */
   shapes?: ShapeSource;
-  /** Focused state, FIPS or postal code; `null` for national. Controlled when set. */
+  /**
+   * Focused state (FIPS or postal code) or metro (an id from `METROS`, e.g.
+   * `'new-york'`); `null` for national. Controlled when set.
+   */
   focus?: string | null;
   defaultFocus?: string | null;
-  /** The new focus as a postal code, or undefined for national. */
+  /** The new focus as a postal code or metro id, or undefined for national. */
   onFocusChange?: (focus: string | undefined) => void;
   /** Fade states outside the focus. Default true. */
   dimOthers?: boolean;
-  /** Clicking a unit focuses its state; clicking empty space goes back to national. Default true. */
+  /**
+   * Clicking a unit focuses its state; clicking empty space goes back to
+   * national. A metro view stays put when a unit is clicked. Default true.
+   */
   clickToFocus?: boolean;
   onHover?: (event: MapEvent | undefined) => void;
   onClick?: (event: MapEvent) => void;
@@ -52,6 +59,9 @@ export interface MapProps {
 }
 
 const TRANSITION_MS = 600;
+
+/** A metro id as given, otherwise state FIPS from FIPS or a postal code. */
+const resolveFocus = (value?: string | null) => (!value ? undefined : metroById(value)?.id ?? stateFips(value));
 const PREFETCH_DELAY = 150;
 
 /**
@@ -112,36 +122,42 @@ function MapRoot({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const regs = useMemo(() => registry.list(), [registry, version]);
 
-  // Focus, controlled or not. Internally FIPS; reported as postal codes.
-  const [ownFocus, setOwnFocus] = useState(() => (defaultFocus ? stateFips(defaultFocus) : undefined));
+  // Focus, controlled or not. Internally FIPS or a metro id; reported as postal codes or metro ids.
+  const [ownFocus, setOwnFocus] = useState(() => resolveFocus(defaultFocus));
   const controlled = focusProp !== undefined;
-  const focus = controlled ? (focusProp ? stateFips(focusProp) : undefined) : ownFocus;
+  const focus = controlled ? resolveFocus(focusProp) : ownFocus;
+  const metro = focus ? metroById(focus) : undefined;
   const latest = useRef({ onFocusChange, onHover, onClick, focus });
   latest.current = { onFocusChange, onHover, onClick, focus };
   const setFocus = useCallback((next: string | undefined) => {
-    const fips = next ? stateFips(next) : undefined;
-    if (fips === latest.current.focus) return;
-    if (!controlled) setOwnFocus(fips);
-    latest.current.onFocusChange?.(fips && statePostal(fips));
+    const key = resolveFocus(next);
+    if (key === latest.current.focus) return;
+    if (!controlled) setOwnFocus(key);
+    latest.current.onFocusChange?.(key && (metroById(key) ? key : statePostal(key)));
   }, [controlled]);
 
   // Shapes: the registrations are the fetch plan.
   const [failedKeys, setFailedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  // A metro's states come from the base shapes' state bounds, so its neighbors load detail too.
+  const base = source.peek(geography);
+  const stateBounds = base?.stateBounds;
+  const focusStates = useMemo(() => !focus ? undefined
+    : metro ? new Set(stateBounds ? metroStates(metro, stateBounds) : [])
+    : new Set([focus]), [focus, metro, stateBounds]);
   const requests = useMemo(
-    () => planRequests({ regs, base: geography, focus, shapes: source, failed: failedKeys }),
-    [regs, geography, focus, source, failedKeys],
+    () => planRequests({ regs, base: geography, focus: focusStates, shapes: source, failed: failedKeys }),
+    [regs, geography, focusStates, source, failedKeys],
   );
   const { loaded, failed, retry } = useShapes(source, requests);
   useEffect(() => {
     setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
   }, [failed]);
-  const base = source.peek(geography);
   const baseError = failed.get(geography);
 
   const cache = useRef<SceneCache>(null);
   cache.current ??= new SceneCache();
   const { fills, borders, labels } = useMemo(() => {
-    const input = { id, regs, base: geography, focus, dimOthers, shapes: source, failed: failedKeys };
+    const input = { id, regs, base: geography, focus: focusStates, dimOthers, shapes: source, failed: failedKeys };
     const scene = {
       fills: compileFills(input, cache.current!),
       borders: compileBorders(input, cache.current!),
@@ -149,7 +165,7 @@ function MapRoot({
     };
     cache.current!.sweep();
     return scene;
-  }, [id, regs, geography, focus, dimOthers, source, failedKeys, loaded]);
+  }, [id, regs, geography, focusStates, dimOthers, source, failedKeys, loaded]);
 
   // Size and camera.
   const host = useRef<HTMLDivElement>(null);
@@ -169,7 +185,7 @@ function MapRoot({
   const [frame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
   const camera = frame?.camera;
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
-  const target = base && (focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
+  const target = base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
   const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
   useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
@@ -248,7 +264,7 @@ function MapRoot({
       clearTimeout(h.timer);
       h.state = unit?.state;
       const state = unit?.state;
-      if (state && state !== focus) {
+      if (state && !focusStates?.has(state)) {
         h.timer = setTimeout(() => {
           for (const r of regs) if ('level' in r && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
         }, PREFETCH_DELAY);
@@ -265,10 +281,10 @@ function MapRoot({
     const { event, flags } = createEvent(unit, info.x, info.y);
     for (const r of regions) if (!flags.stopped && inScope(r.scope, unit.level, unit.id, unit.state)) r.onClick?.(event);
     if (!flags.stopped) latest.current.onClick?.(event);
-    if (clickToFocus && !flags.prevented) setFocus(unit.state);
+    if (clickToFocus && !flags.prevented && !metro) setFocus(unit.state);
   };
 
-  const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, setFocus }), [registry, geography, palette, focus, setFocus]);
+  const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, focusStates, setFocus }), [registry, geography, palette, focus, focusStates, setFocus]);
   const [deckError, setDeckError] = useState<Error>();
   const renderer = useContext(MapRendererContext);
   const error = baseError ?? (renderer === 'webgl' ? deckError : undefined);

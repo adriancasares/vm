@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Map, Fill, Borders, STATES, statePostal, type MapEvent } from "@models/map";
+import { Map, Fill, Borders, METROS, STATES, statePostal, type MapEvent } from "@models/map";
 import { Tooltip, colors, typography, useParam } from "@models/ui";
 
 // District IDs are state FIPS + seat number; "00" marks an at-large seat.
@@ -29,11 +29,16 @@ export default function Districts() {
           style={{ ...typography.caption, padding: 6, color: colors.ink,
             border: "1px solid " + colors.line, borderRadius: 6, background: "white" }}>
           <option value="">All states</option>
-          {STATES.map(([, code, name]) => <option key={code} value={code}>{name}</option>)}
+          <optgroup label="Metro areas">
+            {METROS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </optgroup>
+          <optgroup label="States">
+            {STATES.map(([, code, name]) => <option key={code} value={code}>{name}</option>)}
+          </optgroup>
         </select>
       </header>
       <p style={{ ...typography.caption, color: colors.muted }}>
-        Click a state to zoom in. Click outside to zoom out.
+        Click a state or pick a metro area to zoom in. Click outside to zoom out.
       </p>
 
       <div style={{ position: "relative" }}>

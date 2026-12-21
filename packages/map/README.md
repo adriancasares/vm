@@ -21,6 +21,12 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   it can come from `useParam`) fits the camera, dims other states
   (`dimOthers`, on by default) and drives `<Focused>`. Animated transitions;
   respects `prefers-reduced-motion`.
+- **Metro views**: `focus="new-york"` frames one of the fixed `METROS` (dense
+  areas such as New York, Los Angeles, Dallas–Fort Worth and Washington) and
+  loads detail for every state the frame overlaps. `onFocusChange` reports the
+  metro id; clicking a unit keeps the view, clicking outside goes national.
+  Each metro is anchored on `US_CITIES` with a margin, in projected meters.
+  State border lines still come from the national file in these views.
 - **Values**: normalize what users pass into one aligned buffer, cached by identity:
   - `Record<id, number>` — easiest for agents and hand-written data
   - `Map<id, number>`

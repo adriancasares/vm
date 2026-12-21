@@ -8,9 +8,11 @@ export interface MapContextValue {
   /** The map's level; the default for layers. */
   geography: Level;
   palette: Palette;
-  /** Focused state FIPS. */
+  /** Focused state FIPS or metro id. */
   focus: string | undefined;
-  setFocus: (state: string | undefined) => void;
+  /** The focused state, or every state a focused metro overlaps. */
+  focusStates: ReadonlySet<string> | undefined;
+  setFocus: (focus: string | undefined) => void;
 }
 
 export const MapContext = createContext<MapContextValue | null>(null);

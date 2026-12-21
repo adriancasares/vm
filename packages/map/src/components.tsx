@@ -213,15 +213,19 @@ export const District = ({ id, ...rest }: One) => <Region ids={id} level="cd" {.
 /** A county, by FIPS. */
 export const County = ({ id, ...rest }: One) => <Region ids={id} level="county" {...rest} />;
 
-/** The map's focus, and a setter (state FIPS or postal code; undefined for national). */
-export function useMapFocus(): [focus: string | undefined, setFocus: (state: string | undefined) => void] {
+/**
+ * The map's focus (state FIPS or metro id), and a setter that takes FIPS, a
+ * postal code or a metro id; undefined for national.
+ */
+export function useMapFocus(): [focus: string | undefined, setFocus: (focus: string | undefined) => void] {
   const ctx = useContext(MapContext);
   if (!ctx) throw new Error('useMapFocus() must be used inside a <Map>.');
   return [ctx.focus, ctx.setFocus];
 }
 
-/** A region that follows the map's focus; renders nothing while the map is national. */
+/** A region that follows the map's focus (a metro's states); renders nothing while the map is national. */
 export function Focused({ children }: { children?: ReactNode }) {
-  const [focus] = useMapFocus();
-  return focus ? <Region ids={focus}>{children}</Region> : null;
+  const ctx = useContext(MapContext);
+  if (!ctx) throw new Error('<Focused> must be inside a <Map>.');
+  return ctx.focusStates?.size ? <Region ids={ctx.focusStates}>{children}</Region> : null;
 }

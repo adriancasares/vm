@@ -58,7 +58,8 @@ editable TSX.
 - [Boundary atlas](atlas/model.tsx) displays three US geographies and
   synchronizes its in-frame selector with the host controls.
 - [Congressional districts](districts/model.tsx) draws 119th Congress
-  district lines over state outlines, zooms by state and labels districts on hover.
+  district lines over state outlines, zooms by state or metro area and labels
+  districts on hover.
 
 Planned:
 

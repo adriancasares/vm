@@ -33,7 +33,7 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
       if (!input.focus && !reg.national) continue;
       for (const city of reg.cities) {
         const state = stateFips(city.state);
-        if (!state || (input.focus ? state !== input.focus : !city.national)) continue;
+        if (!state || (input.focus ? !input.focus.has(state) : !city.national)) continue;
         if (!inScope(reg.scope, 'state', state, state)) continue;
         labels.push({
           reg, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0,
@@ -49,11 +49,11 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
       : undefined;
     for (const src of layerSources(level, [reg], !scope.length, input)) {
       const g = src.geometry;
-      const entries = cache.memo(`labels:${reg.key}:${src.name}`, [reg, g, input.focus, src.hide], () => {
+      const entries = cache.memo(`labels:${reg.key}:${src.name}`, [reg, g, input.focus, src.hide && [...src.hide].join()], () => {
         const result: Label[] = [];
         for (let i = 0; i < g.ids.length; i++) {
           const id = g.ids[i], state = g.states[i];
-          if (state === src.hide || (input.focus && state !== input.focus) || !inScope(scope, level, id, state)) continue;
+          if (src.hide?.has(state) || (input.focus && !input.focus.has(state)) || !inScope(scope, level, id, state)) continue;
           const postal = level === 'state' ? statePostal(id) : undefined;
           const name = postal ? stateName(id)! : g.names[i];
           result.push({

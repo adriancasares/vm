@@ -214,4 +214,16 @@ test("congressional districts draw lines, zoom by state and label on hover", asy
   const national = await points();
   await state.selectOption("NY");
   await expect.poll(points).toBeGreaterThan(national * 3);
+
+  // A metro view frames the city and loads detail for every state it overlaps.
+  await state.selectOption("");
+  await expect.poll(points).toBe(national);
+  const jersey = async () => (await district("3410").getAttribute("d"))!.match(/-?[\d.]+,-?[\d.]+/g)!.length;
+  const jerseyNational = await jersey();
+  await state.selectOption("new-york");
+  await expect.poll(points).toBeGreaterThan(national * 3);
+  await expect.poll(jersey).toBeGreaterThan(jerseyNational * 2);
+  // Clicking a district inside a metro view keeps the view.
+  await district("3612").click({ force: true });
+  await expect(state).toHaveValue("new-york");
 });
