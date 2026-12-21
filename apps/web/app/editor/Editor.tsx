@@ -5,6 +5,15 @@ import type { ParamSchema, ParamValue } from "@models/protocol";
 import { playground, type Status } from "./preview.ts";
 import { Controls } from "./Controls";
 
+export interface EditorPane {
+  /** Captures the preview as an image, for publication cards. */
+  capture: () => Promise<Blob>;
+  /** Replaces the whole document as one undoable edit. */
+  replace: (source: string) => void;
+  /** Whether a private input file is connected to the preview. */
+  attached: boolean;
+}
+
 interface EditorProps {
   initialSource: string;
   allowInput?: boolean;
@@ -12,13 +21,8 @@ interface EditorProps {
   frameSrc?: string;
   onChange: (source: string) => void;
   heading: ReactNode;
-  actions?: (capture: () => Promise<Blob>) => ReactNode;
-  renderSource?: (pane: {
-    replace: (source: string) => void;
-    attached: boolean;
-    autoRun: ReactNode;
-    children: ReactNode;
-  }) => ReactNode;
+  /** Top bar actions, right-aligned. */
+  actions?: (pane: EditorPane) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
   previewInfo: ReactNode;
@@ -26,7 +30,7 @@ interface EditorProps {
 }
 
 export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, actions,
-                         renderSource, sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
+                         sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const editor = useRef<ReturnType<typeof sourceView>>(null);
@@ -87,61 +91,66 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     player.current?.reset(resetSource);
   }
 
-  const autoRun = <label><input type="checkbox" defaultChecked onChange={event => {
-    automatic.current = event.target.checked;
-    if (automatic.current) run();
-    else player.current?.edit(editor.current!.state.doc.toString(), false);
-  }} /> Auto-run</label>;
-  const file = <>
-    {(allowInput || attached) && <DatasetPicker onSelect={id => {
-      setAttached(!!id);
-      player.current?.selectInput(id, editor.current!.state.doc.toString());
-    }} />}
-    <div className="code" ref={code} />
-  </>;
+  const pane: EditorPane = {
+    attached,
+    capture: () => player.current!.capture(),
+    replace(source) {
+      const view = editor.current!;
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
+    },
+  };
 
   return <div className="model-editor">
     <header>
       <div className="brand">
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="#275949" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z"/>
-          <path fill="#84af92" d="m10 3 8 5v17l-8-5z"/>
+        <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
+          <path fill="#4f9a7a" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z"/>
+          <path fill="#a6d3b4" d="m10 3 8 5v17l-8-5z"/>
         </svg>
-        Models
+        <span>Models</span>
       </div>
       {heading}
       <div className="actions">
+        {previewLink}
         {resetSource !== undefined && <button onClick={reset}>Reset</button>}
-        {actions?.(() => player.current!.capture())}
+        {actions?.(pane)}
       </div>
     </header>
     <div className="workspace">
       <section className="source" aria-label="Source editor">
-        {renderSource ? renderSource({
-          attached, autoRun, children: file,
-          replace(source) {
-            const view = editor.current!;
-            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
-          },
-        }) : <>
-          <div className="toolbar">
-            <span className="file"><b>&lt;/&gt;</b> {entry}</span>
-            {autoRun}
-          </div>
-          {file}
-        </>}
-        <div className="foot"><span>TSX · <kbd>⌘↵</kbd> run</span><span>{sourceStatus}</span></div>
-      </section>
-      <section className="result" aria-label="Result">
-        <div className="toolbar">
-          <div className="title">Preview <span role="status" className={status}>{status}</span></div>
-          <div className="actions">{previewLink}</div>
+        <div className="tabs">
+          <span className="tab" title={entry}>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="none" stroke="currentColor" strokeWidth="1.6" d="M5.5 4 1.5 8l4 4M10.5 4l4 4-4 4"/>
+            </svg>
+            {entry}
+          </span>
         </div>
+        {(allowInput || attached) && <DatasetPicker onSelect={id => {
+          setAttached(!!id);
+          player.current?.selectInput(id, editor.current!.state.doc.toString());
+        }} />}
+        <div className="code" ref={code} />
+      </section>
+      <section className="result" aria-label="Preview">
         {error && <div className="error" role="alert">{error}</div>}
         <div className="stage" ref={stage} style={{ opacity: params ? 1 : 0 }} />
         <Controls params={params ?? []} values={values} onChange={(name, value) => player.current?.set(name, value)} />
-        <div className="foot"><strong>Model, not results</strong><span>{previewInfo}</span></div>
       </section>
     </div>
+    <footer className="statusbar">
+      <span role="status" className={"state " + status}>{status}</span>
+      <span>{sourceStatus}</span>
+      <span className="spacer" />
+      <label title="Run the preview as you type">
+        <input type="checkbox" defaultChecked onChange={event => {
+          automatic.current = event.target.checked;
+          if (automatic.current) run();
+          else player.current?.edit(editor.current!.state.doc.toString(), false);
+        }} /> Auto-run
+      </label>
+      <span className="hint"><kbd>⌘↵</kbd> Run</span>
+      <span className="info">{previewInfo}</span>
+    </footer>
   </div>;
 }

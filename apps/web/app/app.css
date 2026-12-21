@@ -427,29 +427,6 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   overflow: auto;
 }
 
-.model-editor .home-link {
-  color: var(--green);
-  white-space: nowrap;
-  text-underline-offset: 3px;
-}
-
-.model-editor .page {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.model-editor header .actions {
-  flex-shrink: 0;
-}
-
-.model-editor header button:disabled {
-  cursor: default;
-  color: var(--muted);
-  background: #f5f6f5;
-}
-
 .save-error {
   display: flex;
   align-items: center;
@@ -464,14 +441,6 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   background: #fff3eb;
   border: 1px solid currentColor;
   border-radius: 6px;
-}
-
-@media (max-width: 480px) {
-  .model-editor .home-link { font-size: 12px; white-space: normal; }
-}
-
-@media (max-width: 800px) {
-  .model-editor .source .foot:has([aria-live]) { display: flex; }
 }
 
 .dataset-picker {

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { chatDurations, chatEndpoint, defaultChatMinutes, type ChatSlot, type ChatStatus } from "../lib/chat";
 import "./chat.css";
@@ -6,12 +6,12 @@ import "./chat.css";
 type Session = ChatSlot & { original: string };
 type Props = {
   id: string; entry: string; source: string; attached: boolean;
-  replace: (source: string) => void; children: ReactNode; autoRun: ReactNode;
+  replace: (source: string) => void;
 };
 
 const destinations = { ChatGPT: "https://chatgpt.com/", Claude: "https://claude.ai/new" };
-const tabs = ["File", "ChatGPT", "Claude"] as const;
-type Tab = typeof tabs[number];
+const choices = ["Any chat", "ChatGPT", "Claude"] as const;
+type Choice = typeof choices[number];
 
 function chatLink(provider: keyof typeof destinations, request: string) {
   const url = new URL(destinations[provider]);
@@ -48,13 +48,13 @@ function unwrap(text: string) {
   return block ? block[1] : text;
 }
 
-export function ChatPrompt({ id, entry, source, attached, replace, children, autoRun }: Props) {
-  const [tab, setTab] = useState<Tab>("File");
+export function ChatPrompt({ id, entry, source, attached, replace }: Props) {
+  const [choice, setChoice] = useState<Choice>("Any chat");
   const [customRequest, setCustomRequest] = useState<string>();
   const request = customRequest ?? starter(!source.trim());
-  const provider = tab === "File" ? undefined : tab;
+  const provider = choice === "Any chat" ? undefined : choice;
   const panel = useRef<HTMLDivElement>(null);
-  const workspace = useRef<HTMLDivElement>(null);
+  const workspace = useRef<HTMLButtonElement>(null);
   const preview = useRef<HTMLTextAreaElement>(null);
   const ended = useRef<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -77,7 +77,7 @@ export function ChatPrompt({ id, entry, source, attached, replace, children, aut
       preview.current?.focus();
       preview.current?.select();
     }
-  }, [copyState, tab]);
+  }, [copyState, choice]);
 
   function reset(message: string) {
     setSession(undefined);
@@ -189,7 +189,7 @@ export function ChatPrompt({ id, entry, source, attached, replace, children, aut
   const busy = copyState === "busy";
   const containsCode = /X-Reply-(Code|Token)\s*:/i.test(request) || Boolean(session && request.includes(session.code));
   const canLaunch = !busy && Boolean(request.trim()) && !containsCode;
-  const title = received ? "Review edit" : reply?.redeemed ? "Connected" : "Ask chat";
+  const title = received ? "Review edit" : reply?.redeemed ? "Connected" : "Ask AI";
   const content = <>
     {provider && canCopy && <>
       <label className="chat-composer">Prompt for {provider}
@@ -269,47 +269,26 @@ export function ChatPrompt({ id, entry, source, attached, replace, children, aut
             setPasted(undefined);
             reset("");
             panel.current?.hidePopover();
-            setTab("File");
           }}>Apply to editor</button>
       </div>
     </>}
   </>;
 
   return <>
-    <div className="toolbar chat-toolbar" ref={workspace}>
-      <div role="tablist" aria-label="Editor workspace">
-        {tabs.map((name, i) => <button key={name} type="button" disabled={!hydrated} role="tab" id={"tab-" + name}
-          aria-selected={tab === name} tabIndex={tab === name ? 0 : -1}
-          aria-controls={"pane-" + name} onClick={() => setTab(name)}
-          onKeyDown={event => {
-            const next = event.key === "ArrowRight" ? (i + 1) % tabs.length
-              : event.key === "ArrowLeft" ? (i + tabs.length - 1) % tabs.length
-              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
-            if (next < 0) return;
-            event.preventDefault();
-            setTab(tabs[next]!);
-            document.getElementById("tab-" + tabs[next])?.focus();
-          }}>
-          {name === "File" ? <span title={entry}>{entry}</span> : name}
-        </button>)}
-      </div>
-      <button type="button" hidden={!!provider} disabled={!hydrated} popoverTarget="chat-request"
-        className="chat-trigger" data-active={session ? true : undefined} aria-live="polite">{title}</button>
-      {autoRun}
-    </div>
-    <div className="chat-file" role="tabpanel" id="pane-File" aria-labelledby="tab-File" hidden={!!provider}>
-      {children}
-    </div>
-    {tabs.map(name => name !== "File" && <div key={name} role="tabpanel" id={"pane-" + name}
-      aria-labelledby={"tab-" + name} hidden={provider !== name} className="chat-box chat-pane">
-      {provider === name && <>
-        <h2 aria-live="polite">{reviewing ? "Review edit" : reply?.redeemed ? "Connected" : session ? "Waiting for chat" : "New chat"}</h2>
-        {content}
-      </>}
-    </div>)}
-    {!provider && hydrated && createPortal(
-      <div id="chat-request" ref={panel} popover="auto" role="dialog" aria-label="Ask chat"
-        className={reviewing ? "chat-box chat-popover reviewing" : "chat-box chat-popover"}>
+    <button type="button" ref={workspace} disabled={!hydrated} popoverTarget="chat-request"
+      className="chat-trigger" data-active={session ? true : undefined} aria-live="polite">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+        <path fill="currentColor" d="M8 0l1.7 4.6L14.5 6 9.7 7.6 8 12.5 6.3 7.6 1.5 6l4.8-1.4zM13 10.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>
+      </svg>
+      {title}
+    </button>
+    {hydrated && createPortal(
+      <div id="chat-request" ref={panel} popover="auto" role="dialog" aria-label="Ask AI"
+        className={reviewing || provider ? "chat-box chat-popover wide" : "chat-box chat-popover"}>
+        {canCopy && <div className="chat-providers" role="group" aria-label="Chat">
+          {choices.map(name => <button key={name} type="button" aria-pressed={choice === name}
+            onClick={() => setChoice(name)}>{name}</button>)}
+        </div>}
         {content}
       </div>, document.body)}
   </>;

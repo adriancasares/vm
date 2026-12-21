@@ -122,20 +122,20 @@ isolated sandbox and replace the card preview after a successful render.
 
 ## Agent access
 
-**Starting a new chat?** Choose **ChatGPT** or **Claude** beside the filename.
-Edit the prefilled prompt and choose **Open ChatGPT** or **Open Claude**.
+**Starting a new chat?** Open **Ask AI** in the editor's top bar and choose
+**ChatGPT** or **Claude**. Edit the prefilled prompt and choose **Open ChatGPT** or **Open Claude**.
 The chat opens in a new browser tab. Only the visible prompt goes into the
 provider’s URL, so keep it free of private details. Paste the copied connection
 instructions in that chat. If the provider drops the prompt, use **Copy prompt
 and instructions** to get both. If copying fails, select the text manually.
 Hosted chats need access to the Models host to redeem the code.
 
-Keep the original Models tab open. Changing panes preserves the file, undo
-history and active request. Both provider tabs share one request, so only
-one chat can redeem it. Review the suggestion in either pane or select
-**Review edit** above the file. **Apply to editor** returns to the file.
+Keep the original Models tab open. Closing the menu preserves the file, undo
+history and active request. Both providers share one request, so only one
+chat can redeem it. Select **Review edit** in the top bar when a suggestion
+arrives.
 
-**Already chatting?** Open **Ask chat** in the single-file editor. Choose
+**Already chatting?** Open **Ask AI** and keep **Any chat** selected. Choose
 how long access should last, then **Copy prompt** and paste it into your
 conversation. For a new model, start with **New artifact → Blank file**.
 

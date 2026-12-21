@@ -143,18 +143,13 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
     <title>{`Edit ${title} · models`}</title>
     <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
       heading={<>
-        <Link className="home-link" to="/">My artifacts</Link>
-        <span className="page" title={title}>{title}</span>
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <Link className="home-link" to="/">My artifacts</Link>
+          <span aria-hidden="true">/</span>
+          <span className="page" title={title}>{title}</span>
+        </nav>
       </>}
-      actions={capture => <>
-        <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
-          {saving ? "Saving…" : "Save draft"}
-        </button>
-        <button disabled={dirty || saving || !artifact.draftHash}
-          title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
-          onClick={() => setPanel({ capture })}>Publish</button>
-      </>}
-      renderSource={pane => <>
+      actions={pane => <>
         <FollowDraft id={id} hash={artifact.draftHash} paused={dirty || saving || !!panel || pane.attached}
           update={(source, draftHash) => {
             if (dirty || saving || panel || pane.attached) return;
@@ -162,7 +157,14 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
             setSaved(source);
             setArtifact(prev => ({ ...prev, draftHash }));
           }} />
-        <ChatPrompt id={id} entry={entry} source={text} {...pane} />
+        <ChatPrompt id={id} entry={entry} source={text} attached={pane.attached} replace={pane.replace} />
+        <span className="divider" />
+        <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
+          {saving ? "Saving…" : "Save draft"}
+        </button>
+        <button className="primary" disabled={dirty || saving || !artifact.draftHash}
+          title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
+          onClick={() => setPanel({ capture: pane.capture })}>Publish</button>
       </>}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
       previewLink={<a href={viewerPath(artifact, lite)} target="_blank" rel="noopener">

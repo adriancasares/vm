@@ -83,8 +83,8 @@ test("copied instructions let a signed-out chat load one snapshot and propose an
   await editor.click();
   await editor.press("ControlOrMeta+a");
   await page.keyboard.insertText(initial.replace("Start", "Unsaved"));
-  await page.getByRole("button", { name: "Ask chat" }).click();
-  const panel = page.getByRole("dialog", { name: "Ask chat" });
+  await page.getByRole("button", { name: "Ask AI" }).click();
+  const panel = page.getByRole("dialog", { name: "Ask AI" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByLabel("Available for")).toHaveValue("15");
@@ -144,7 +144,7 @@ test("blank files can start from a text-only chat without a connection", async (
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.route("**/api/v1/chat", route => route.abort());
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByRole("button", { name: "Ask AI" }).click();
   await page.getByRole("button", { name: "Copy prompt" }).click();
   await expect(page.getByText(/Direct replies unavailable/)).toBeVisible();
   await expect(page.getByText(/Copy the selected prompt/)).toBeVisible();
@@ -171,7 +171,7 @@ test("the popover waits for Copy prompt and End access revokes an unused code", 
     if (request.url().endsWith(path) && request.method() === "POST") opens++;
   });
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByRole("button", { name: "Ask AI" }).click();
   await page.getByLabel("Available for").selectOption("5");
   expect(opens).toBe(0);
   await page.getByRole("button", { name: "Copy prompt" }).click();
@@ -192,7 +192,7 @@ test("a background reply cannot replace a newer edit", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "newer_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Ask chat" }).click();
+  await page.getByRole("button", { name: "Ask AI" }).click();
   await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Copy prompt" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -219,7 +219,7 @@ test("a background reply cannot replace a newer edit", async ({ page }) => {
   await expect(editor).toContainText("Newer edit");
 });
 
-test("provider tabs prefill only the public request and keep one private review session", async ({ page, context }) => {
+test("provider choices prefill only the public request and keep one private review session", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.request.post("/api/dev/sign-in", { data: { userId: "tabs_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
@@ -230,20 +230,21 @@ test("provider tabs prefill only the public request and keep one private review 
   let opens = 0;
   page.on("request", r => { if (r.url().endsWith("/api/v1/chat") && r.method() === "POST") opens++; });
   await page.goto("/edit/" + id);
-  const file = page.getByRole("tab", { name: "model.tsx" });
-  const gpt = page.getByRole("tab", { name: "ChatGPT" });
-  const claude = page.getByRole("tab", { name: "Claude" });
+  const ask = page.getByRole("button", { name: "Ask AI" });
+  const dialog = page.getByRole("dialog", { name: "Ask AI" });
+  const gpt = dialog.getByRole("button", { name: "ChatGPT", exact: true });
+  const claude = dialog.getByRole("button", { name: "Claude", exact: true });
   const editor = page.locator(".cm-content");
+  await ask.click();
   await gpt.click();
-  await expect(editor).toBeHidden();
+  await expect(gpt).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Prompt for ChatGPT")).toHaveValue(/new interactive model/);
-  await gpt.press("ArrowRight");
-  await expect(claude).toHaveAttribute("aria-selected", "true");
-  await file.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await editor.click();
   const privateText = "export default () => <h1>Private draft</h1>";
   await page.keyboard.insertText(privateText);
-  await gpt.click();
+  await ask.click();
   const prompt = page.getByLabel("Prompt for ChatGPT");
   await expect(prompt).toHaveValue(/improve my interactive model/);
   await prompt.fill("X-Reply-Code: private");
@@ -276,11 +277,10 @@ test("provider tabs prefill only the public request and keep one private review 
   const suggestion = "export default () => <h1>Proposed</h1>";
   await page.request.put("/api/v1/chat", { headers: { "X-Reply-Token": replyToken }, data: suggestion });
   await expect(page.getByLabel("Proposed file")).toHaveValue(suggestion);
-  await file.click();
   await expect(editor).toContainText("Private draft");
-  await claude.click();
+  await expect(claude).toBeHidden();
   await page.getByRole("button", { name: "Apply to editor" }).click();
-  await expect(file).toHaveAttribute("aria-selected", "true");
+  await expect(dialog).toBeHidden();
   await expect(editor).toContainText("Proposed");
   await editor.press("ControlOrMeta+z");
   await expect(editor).toContainText("Private draft");
