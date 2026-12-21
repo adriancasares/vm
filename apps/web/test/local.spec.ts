@@ -186,6 +186,20 @@ test("the viewer reveals the map and controls together after a delayed draw", as
   }
 });
 
+test("the viewer can reveal SVG while the hidden sandbox has no animation frames", async ({ page }) => {
+  await signIn(page, "preview_throttled");
+  const editor = await create(page, "swing");
+  await expect(page.locator("iframe")).toBeVisible();
+  await page.addInitScript(() => {
+    if (window !== top) window.requestAnimationFrame = () => 0;
+  });
+  await page.goto(editor.replace("/edit/", "/m/") + "?lite");
+  await expect(page.frameLocator("iframe").locator('path[data-level="state"]')).toHaveCount(51);
+  // The three-second fallback must not be what reveals an already complete map.
+  await expect(page.locator("iframe")).toBeVisible({ timeout: 1500 });
+  await expect(page.getByRole("slider")).toBeVisible();
+});
+
 test("the visible SVG stays interactive until WebGL takes over the same view", async ({ page }) => {
   await signIn(page, "preview_upgrade");
   const editor = await create(page, "swing");

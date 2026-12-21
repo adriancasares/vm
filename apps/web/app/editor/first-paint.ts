@@ -11,15 +11,12 @@ export function trackMap() {
 export async function firstPaint() {
   const maps = initialMaps ?? [];
   initialMaps = undefined;
-  // Let layout discover the faces actually used by the model. A map with
-  // no visible layers or a stalled font must never block the viewer forever.
-  const painted = async () => {
-    await new Promise(requestAnimationFrame);
-    await Promise.all([document.fonts.ready, ...maps]);
-    await new Promise(requestAnimationFrame);
-  };
+  // Discover fonts during layout now. Chrome can suspend animation frames in
+  // a hidden cross-origin iframe until the host has already revealed it.
+  document.body.getBoundingClientRect();
+  const ready = Promise.all([document.fonts.ready, ...maps]);
   let timer: number | undefined;
   const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 3000); });
-  await Promise.race([painted(), limit]);
+  await Promise.race([ready, limit]);
   window.clearTimeout(timer);
 }
