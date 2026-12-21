@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { redirect, useRevalidator } from "react-router";
+import { Link, redirect, useRevalidator } from "react-router";
 import { mcpEndpoint } from "../lib/agent";
 import { GrantFormFields, GrantFields, labels } from "../GrantFields";
 import { oauthConfig } from "../server/api/oauth";
@@ -99,7 +99,7 @@ export default function Agents({ loaderData: { account, models, keys, origin, oa
     <LibraryHeader {...account} />
     <div className="agents">
       <h1>Agent access</h1>
-      <p>Already in a conversation? <a href="/">Open a model</a> and choose <strong>Ask chat</strong> in the editor
+      <p>Already in a conversation? <Link to="/">Open a model</Link> and choose <strong>Ask chat</strong> in the editor
         to choose an expiry and copy a prompt with a one-time code. No connector needed.</p>
       {error && <p role="alert">{error}</p>}
       <div className="agent-grid">

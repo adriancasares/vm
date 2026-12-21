@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { guidePath, guideModel, mcpEndpoint } from "../lib/agent";
 import { getServices } from "../server/context";
 import { oauthConfig } from "../server/api/oauth";
@@ -18,9 +19,9 @@ export default function AgentGuide({ loaderData: { id, mcp, oauth } }: Route.Com
     <title>Edit a model with an agent · Models</title>
     <link rel="alternate" type="text/markdown" href={guidePath(id, "markdown")} />
     <nav className="row">
-      <a href="/">Models</a>
-      {id && <a href={viewerPath(id)}>Back to model</a>}
-      <a href="/docs/component-gallery">Component gallery</a>
+      <Link to="/">Models</Link>
+      {id && <Link to={viewerPath(id)}>Back to model</Link>}
+      <Link to="/docs/component-gallery">Component gallery</Link>
     </nav>
     <h1>Edit a model with an agent</h1>
     <p>Connect Models once, then give your agent the model URL and describe your change.
@@ -37,7 +38,7 @@ export default function AgentGuide({ loaderData: { id, mcp, oauth } }: Route.Com
     </ul>
     <p>Connect, sign in to Models, and review the permissions. One connection can list, read and
       edit all your saved drafts, create private models and fork public models. Only you can publish
-      or delete models. Revoke access anytime in <a href="/agents">Agent access</a>.</p>
+      or delete models. Revoke access anytime in <Link to="/agents">Agent access</Link>.</p>
     <p>For access to just one model, use a single-model token in a compatible client.
       Keep credentials out of chat.</p>
     <h2>Start an edit</h2>
@@ -82,9 +83,9 @@ export default function AgentGuide({ loaderData: { id, mcp, oauth } }: Route.Com
       and named exports from <code>@models/ui</code>, <code>@models/map</code> or <code>@models/data</code>.
       Model code runs in the sandbox. Compilation does not check types or verify rendering.
       Only signed-in users can upload datasets. Temporary previews have no private file or live quote access.</p>
-    <h3><a href="/docs/component-gallery?component=Slider">Adjust a percentage</a></h3>
+    <h3><Link to="/docs/component-gallery?component=Slider">Adjust a percentage</Link></h3>
     <pre>{slider}</pre>
-    <h3><a href="/docs/component-gallery?component=Map">Change map borders</a></h3>
+    <h3><Link to="/docs/component-gallery?component=Map">Change map borders</Link></h3>
     <pre>{map}</pre>
   </main>;
 }

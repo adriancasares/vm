@@ -100,6 +100,23 @@ async function holdResources(page: Page, pattern: string, type: string) {
   return release;
 }
 
+test("slow page changes show progress over the current page until the next page is ready", async ({ page }) => {
+  await page.goto("/");
+  const main = page.getByRole("navigation", { name: "Main" });
+  const progress = page.getByRole("progressbar", { name: "Loading page" });
+  await expect(progress).toHaveCount(0);
+  const release = await holdResources(page, "**/datasets.data*", "fetch");
+  try {
+    await main.getByText("Datasets").click();
+    await expect(progress).toBeVisible();
+    await expect(main.getByText("Artifacts")).toHaveAttribute("aria-current", "page");
+  } finally {
+    release();
+  }
+  await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
+  await expect(progress).toHaveCount(0);
+});
+
 test("the editor has its split layout before CodeMirror starts", async ({ page }) => {
   await signIn(page, "editor_layout");
   const editor = await create(page);

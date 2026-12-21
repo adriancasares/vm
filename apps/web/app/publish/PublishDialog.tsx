@@ -1,6 +1,7 @@
 import type { ArtifactMeta, Visibility } from "@models/protocol";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
 import type { ErrorBody } from "../server/http";
 import { ArtifactCard } from "./ArtifactCard";
@@ -177,7 +178,7 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
             <button type="button" className="plain" onClick={cover.reset}>Reset crop</button>
           </div> :
           <small>Paste or upload a PNG, JPEG or WebP up to 16 MB.
-            {editor && <> <a href={editorPath(id)}>Capture in the editor ↗</a></>}
+            {editor && <> <Link to={editorPath(id)}>Capture in the editor ↗</Link></>}
             {capture && hash !== draftHash && " Select the saved draft to capture its preview."}
           </small>}
       </div>

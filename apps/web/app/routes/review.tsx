@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { data, Form, redirect, useNavigation, useRevalidator } from "react-router";
+import { data, Form, Link, redirect, useNavigation, useRevalidator } from "react-router";
 import Preview from "../editor/LocalPreview";
 import { localIdPattern } from "../lib/local-user";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
@@ -79,7 +79,7 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
     <title>Temporary edit unavailable · Models</title>
     <h1>This temporary edit is no longer available</h1>
     <p>Temporary edits last one hour. You can start another edit from the published model.</p>
-    <a href="/">Browse models</a>
+    <Link to="/">Browse models</Link>
   </main>;
   const { title, parent, account, owner, hash, result, frame, conflict, id } = loaderData;
   const minutes = Math.ceil(remaining / 60000);
@@ -88,7 +88,7 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
     <title>{title + " · Temporary edit · Models"}</title>
     <header className="chrome">
       <div className="row">
-        <a href="/">Models</a><h1>{title}</h1>
+        <Link to="/">Models</Link><h1>{title}</h1>
         <a href={viewerPath(parent)} target="_blank" rel="noopener">View original ↗</a>
         <button aria-pressed={code} onClick={() => showCode(!code)}>{code ? "Show preview" : "View source"}</button>
       </div>
@@ -100,7 +100,7 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
         <time className={minutes <= 10 ? "urgent" : ""} dateTime={new Date(loaderData.expires).toISOString()}>
           Expires in {minutes} min
         </time>
-        <small>{owner ? <>Apply to your draft or save a private copy. <a href="/agents">Connect via MCP for direct edits</a></>
+        <small>{owner ? <>Apply to your draft or save a private copy. <Link to="/agents">Connect via MCP for direct edits</Link></>
           : account.user ? "Save a private copy to keep these changes." : "Sign in to save this edit before it expires."}</small>
       </div>
       {account.user ? <Form method="post" className="row">

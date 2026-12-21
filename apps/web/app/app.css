@@ -29,6 +29,38 @@ body {
   background: var(--bg);
 }
 
+.navigation-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: 3px;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--accent);
+  animation: navigation-reveal 100ms 150ms backwards;
+}
+
+@keyframes navigation-reveal {
+  from { visibility: hidden; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-progress { background: var(--line); }
+  .navigation-progress::after {
+    content: "";
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--accent);
+    animation: navigation-sweep 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes navigation-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 a {
   color: var(--accent);
 }

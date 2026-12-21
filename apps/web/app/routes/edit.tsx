@@ -1,6 +1,6 @@
 import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
-import { data, useBlocker } from "react-router";
+import { data, Link, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
 import { getServices } from "../server/context";
@@ -40,7 +40,7 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
     return <main>
       <h1>This editor supports single-file models</h1>
       <p>Use the files API to edit a model with multiple files.</p>
-      <a href={viewerPath(loaderData, loaderData.lite)}>Back to viewer</a>
+      <Link to={viewerPath(loaderData, loaderData.lite)}>Back to viewer</Link>
     </main>;
   }
   return <Suspense fallback={<div className="empty">Loading editor…</div>}>
@@ -143,7 +143,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
     <title>{`Edit ${title} · models`}</title>
     <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
       heading={<>
-        <a className="home-link" href="/">My artifacts</a>
+        <Link className="home-link" to="/">My artifacts</Link>
         <span className="page" title={title}>{title}</span>
       </>}
       actions={capture => <>

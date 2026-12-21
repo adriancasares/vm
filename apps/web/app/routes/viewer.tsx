@@ -1,5 +1,5 @@
 import Preview from "../editor/LocalPreview";
-import { data, redirect } from "react-router";
+import { data, Link, redirect } from "react-router";
 import { avatarLabel, avatarPath } from "../publish/options";
 import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
@@ -115,13 +115,13 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
       {/* Host chrome: drawn by the trusted host, outside the sandbox, so user code can't remove or fake it. */}
       <header className="chrome">
         <div className="row">
-          <a href="/">models</a>
+          <Link to="/">models</Link>
           {loaderData.icon && <img className="state-avatar" width={38} height={38}
             src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
           <h1>{title}</h1>
-          {loaderData.canEdit && <a href={editorPath(loaderData.id, loaderData.lite)}>Edit code</a>}
+          {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit code</Link>}
           {editing && <span className="agent-link">
-            <a href={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</a>
+            <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
             <span role="tooltip" id="agent-instructions">
               Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
               Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
