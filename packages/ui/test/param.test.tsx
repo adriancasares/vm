@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useParam } from '../src/index.ts';
+import { ParamHostContext, useParam } from '../src/index.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -67,4 +67,24 @@ it('rejects off-step defaults but permits fractional steps', () => {
   }
   expect(renderToString(<Swing value={0.3} />)).toContain('0.3');
   expect(() => renderToString(<Swing value={0.35} />)).toThrow(/swing/);
+});
+
+it('scopes identical parameter names to their nearest host', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const makeHost = (value: string) => ({
+    register: vi.fn(() => () => {}), get: () => value, set: vi.fn(), subscribe: () => () => {},
+  });
+  const left = makeHost('state');
+  const right = makeHost('county');
+  const element = document.createElement('div');
+  const root = createRoot(element);
+  act(() => root.render(<>
+    <ParamHostContext.Provider value={left}><Menu /></ParamHostContext.Provider>
+    <ParamHostContext.Provider value={right}><Menu /></ParamHostContext.Provider>
+  </>));
+  expect(element.textContent).toBe('statecounty');
+  act(() => element.querySelector('button')!.click());
+  expect(left.set).toHaveBeenCalledWith('mode', 'county');
+  expect(right.set).not.toHaveBeenCalled();
+  act(() => root.unmount());
 });

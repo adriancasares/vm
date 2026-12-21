@@ -1,5 +1,8 @@
-import type { ParamSchema, ParamValue } from '@models/protocol';
-import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ModelsHost, ParamSchema, ParamValue } from '@models/protocol';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+
+// A page can embed several independent sets of controls, even with identical names.
+export const ParamHostContext = createContext<Pick<ModelsHost, 'register' | 'get' | 'set' | 'subscribe'> | null>(null);
 
 export interface Param<T extends ParamValue> {
   value: T;
@@ -49,7 +52,7 @@ export function useParam(name: string, initial: boolean, options?: Label): Param
 export function useParam(name: string, initial: ParamValue, options: NumberOptions | EnumOptions | Label = {}): {
   value: ParamValue; setValue(value: ParamValue): void; schema: ParamSchema;
 } {
-  const host = globalThis.__models;
+  const host = useContext(ParamHostContext) ?? globalThis.__models;
   // Inline option arrays are common in artifacts. Reregister only when the declaration changes.
   const declaration = declare(name, initial, options);
   const key = JSON.stringify(declaration);

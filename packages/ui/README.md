@@ -72,7 +72,10 @@ export default function Controls() {
   host values fall back to the declared default.
 - In a frame the hook registers and subscribes with `globalThis.__models`.
   URL synchronization belongs to the host. Without a host each hook has
-  its own state, even when names match.
+  its own state, even when names match. To embed several independent examples
+  on one page, wrap each in `ParamHostContext.Provider` with its own
+  `register`, `get`, `set` and `subscribe` methods from `ModelsHost`.
+  The nearest provider takes precedence over the frame host for `useParam`.
 - `className` and `style` apply to the outer element. Custom properties
   `--models-accent`, `--models-dem` and `--models-rep` override control and bar colors.
 

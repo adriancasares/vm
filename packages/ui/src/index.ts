@@ -1,6 +1,6 @@
 export { typography, colors } from './theme.ts';
 export { useMarket } from './market.ts';
-export { useParam, type Param } from './param.ts';
+export { ParamHostContext, useParam, type Param } from './param.ts';
 export { Slider, Select, Segmented, Toggle, type SliderProps, type SelectProps, type ToggleProps } from './controls.tsx';
 export { Legend, SeatsBar, ElectoralBar, type LegendProps, type SeatsBarProps, type ElectoralBarProps } from './charts.tsx';
 export { Tooltip, type TooltipProps } from './Tooltip.tsx';
