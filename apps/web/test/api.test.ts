@@ -1,3 +1,4 @@
+import { editApi } from "../app/server/api/edit";
 import { chatApi } from "../app/server/api/chat";
 import { createHash } from "node:crypto";
 import { consent, discovery, exchange } from "../app/server/api/oauth";
@@ -273,6 +274,77 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(await s.store.getArtifact(id)).toMatchObject({ ownerId: devUserId, visibility: "private" });
   });
 
+  it("forks only public releases and keeps edit credentials separate from preview, account and dataset access", async () => {
+    const files = (label: string) => ({ "model.tsx": "export default () => <p>" + label + "</p>" });
+    const a = await s.store.createArtifact({ ownerId: devUserId, title: "Forecast", entry: "model.tsx", runtime: "v0" });
+    const published = await s.store.saveRevision(a.id, devUserId, files("public"));
+    const draft = await s.store.saveRevision(a.id, devUserId, files("secret"));
+    const start = (headers = {}, method = "POST") => editApi(req(method, "/", { headers }), s, a.id);
+    expect((await start()).status).toBe(404);
+    await s.store.publish(a.id, published.hash, { visibility: "unlisted" });
+    expect((await start()).status).toBe(404);
+    await s.store.publish(a.id, published.hash, { visibility: "public" });
+    expect((await start({}, "GET")).status).toBe(405);
+    expect((await start({ cookie, origin: "null" })).status).toBe(403);
+    expect((await start({ cookie, authorization: "Bearer invalid" })).status).toBe(401);
+    const read = await token({ scope: "read", artifactId: a.id });
+    for (const headers of [otherBearer, { ...read.headers, cookie }]) {
+      expect(await (await start(headers)).json()).toMatchObject({ mode: "fork" });
+    }
+    const response = await start();
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const { modelId, previewUrl, editToken, mode, expiresAt } = await response.json();
+    expect(mode).toBe("fork");
+    expect(previewUrl).toBe(ORIGIN + "/review/" + modelId);
+    expect(previewUrl).not.toContain(editToken);
+    expect(expiresAt - Date.now()).toBeGreaterThan(3590000);
+    const headers = { authorization: "Bearer " + editToken, cookie };
+    const call = (method: string, body?: object, path = "/") => modelApi(req(method, path, { headers, body }), s);
+    expect(await (await call("GET")).json()).toMatchObject({ files: files("public"), draftHash: published.hash });
+    expect((await call("GET", undefined, "/?revision=" + draft.hash)).status).toBe(404);
+    expect((await call("POST", { files: files("create") })).status).toBe(403);
+    expect((await start(headers)).status).toBe(401);
+    expect((await upload("demo.csv", "a\n1", headers)).status).toBe(401);
+    expect((await publishArtifact(req("POST", "/", { headers }), s, a.id)).status).toBe(401);
+    const change = { baseHash: published.hash, files: files("edit") };
+    const invalid = { ...change, files: { "model.tsx": "export default <" } };
+    expect(await (await modelApi(req("POST", "/", { headers, body: invalid }), s, true)).json())
+      .toMatchObject({ ok: false, diagnostics: [{ file: "model.tsx" }] });
+    expect((await call("PATCH", change)).status).toBe(200);
+    expect((await call("PATCH", change)).status).toBe(409);
+    expect(await (await call("GET")).json()).toMatchObject({ files: files("edit") });
+    expect(await (await call("GET", undefined, "/?revision=" + published.hash)).json()).toMatchObject({ files: files("public") });
+    expect(await s.store.getArtifact(a.id)).toMatchObject({ draftHash: draft.hash, publishedHash: published.hash });
+    await s.store.publish(a.id, published.hash, { visibility: "private" });
+    expect((await call("GET")).status).toBe(404);
+  });
+
+  it("issues direct credentials for the owner and honors scope, revocation and expiry", async () => {
+    const a = await s.store.createArtifact({ ownerId: devUserId, title: "Direct", entry: "model.tsx", runtime: "v0" });
+    const start = (headers: Record<string, string>) => editApi(req("POST", "/", { headers }), s, a.id);
+    expect((await start((await token({ scope: "read", artifactId: a.id })).headers)).status).toBe(404);
+    expect((await start((await token({ scope: "create" })).headers)).status).toBe(404);
+    for (const headers of [{ cookie }, bearer]) {
+      expect(await (await start(headers)).json()).toMatchObject({ mode: "direct", previewUrl: ORIGIN + "/edit/" + a.id });
+    }
+    const grant = await token({ scope: "edit", artifactId: a.id });
+    const { editToken, modelId, mode } = await (await start(grant.headers)).json();
+    expect([modelId, mode]).toEqual([a.id, "direct"]);
+    const headers = { authorization: "Bearer " + editToken };
+    const body = { baseHash: null, files: { "model.tsx": "export default () => null" } };
+    const saved = await modelApi(req("PATCH", "/", { headers, body }), s);
+    expect(saved.status).toBe(200);
+    const { draftHash } = await saved.json();
+    expect(await s.store.getArtifact(a.id)).toMatchObject({ draftHash, publishedHash: null });
+    expect((await revokeKey(req("DELETE", "/", { headers: { cookie }, body: { id: grant.id } }), s)).status).toBe(204);
+    expect((await modelApi(req("GET", "/", { headers }), s)).status).toBe(401);
+    const next = await (await start({ cookie })).json();
+    await db.updateTable("edit_session").set({ expires: 1 }).where("artifact_id", "=", a.id).execute();
+    expect((await modelApi(req("GET", "/", { headers: { authorization: "Bearer " + next.editToken } }), s)).status).toBe(401);
+    expect((await s.store.getArtifact(a.id))?.draftHash).toBe(draftHash);
+  });
+
   it("negotiates MCP, applies grants on every request and advertises only allowed tools", async () => {
     const { headers } = await token({ scope: "create" });
     const rpc = (method: string, params: object, auth: Record<string, string> = headers) =>
@@ -291,6 +363,18 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(id).toBeTruthy();
     await result("save_model", { baseHash: draftHash, files: { "model.tsx": "second" } });
     expect(await result("read_model", {})).toMatchObject({ id, files: { "model.tsx": "second" } });
+    const session = await result("start_edit", { modelId: id });
+    expect(session.mode).toBe("direct");
+    expect(session.editToken).toBeUndefined();
+    const { sessionId } = session;
+    expect(sessionId).toBeTruthy();
+    const current = await result("read_model", { sessionId });
+    const input = { sessionId, baseHash: current.draftHash, files: { "model.tsx": "export default () => null" } };
+    expect(await result("validate_model", input)).toMatchObject({ ok: true });
+    expect(await result("save_model", input)).toMatchObject({ id });
+    const other = await token({ scope: "edit", artifactId: id });
+    const wrong = await rpc("tools/call", { name: "read_model", arguments: { sessionId } }, other.headers);
+    expect(await wrong.text()).toContain("unauthorized");
     const reader = await token({ scope: "read", artifactId: id });
     expect(await (await rpc("tools/list", {}, reader.headers)).json()).toMatchObject({
       result: { tools: [{ name: "read_model" }] },

@@ -19,7 +19,7 @@ test("a browser grants one private draft to an MCP client and revokes it", async
   const client = new Client({ name: "test", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", baseURL), { requestInit: { headers } }));
   try {
-    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["create_model", "read_model", "save_model"]);
+    expect((await client.listTools()).tools.map(t => t.name).sort()).toEqual(["create_model", "read_model", "save_model", "start_edit", "validate_model"]);
     const files = { "model.tsx": "export default function Model() { return <p>Hello</p> }" };
     const created = await client.callTool({ name: "create_model", arguments: { title: "From MCP", files } });
     expect(created.isError).toBeFalsy();

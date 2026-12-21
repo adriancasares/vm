@@ -23,6 +23,8 @@ export default [
   route("api/v1/datasets/:id/input", "routes/api.v1.datasets.$id.input.ts"),
   route("api/v1/inputs/:id", "routes/api.v1.inputs.$id.ts"),
   route("api/v1/keys", "routes/api.v1.keys.ts"),
+  route("api/v1/models/:id/edit", "routes/api.v1.models.$id.edit.ts"),
+  route("api/v1/model/validate", "routes/api.v1.model.validate.ts"),
   route("api/v1/model", "routes/api.v1.model.ts"),
   route(".well-known/*", "routes/oauth.discovery.ts"),
   route("oauth/authorize", "routes/oauth.authorize.tsx"),

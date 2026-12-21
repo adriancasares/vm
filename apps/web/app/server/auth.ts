@@ -133,7 +133,7 @@ export async function getUser(
   const key = bearerToken(request.headers);
   if (key) {
     // Scoped credentials never become a general user, even alongside cookies.
-    if (key.startsWith("mdl_agent_")) return null;
+    if (key.startsWith("mdl_agent_") || key.startsWith("mdl_edit_")) return null;
     const result = await auth.api.verifyApiKey({ body: { key } }).catch(() => null);
     if (!result?.valid || !result.key || result.key.permissions != null) return null;
     const user = await db

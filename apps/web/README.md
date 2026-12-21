@@ -40,6 +40,8 @@ separate domain — never folded in here).
 | `/api/v1/chat` | One-time proposals for review in the editor |
 | `/api/v1/keys` | Session-only token management |
 | `/api/v1/model` | Scoped draft read, create and save |
+| `/api/v1/models/:id/edit` | [Issue a one-hour edit token](#editing-a-model-url) |
+| `/api/v1/model/validate` | Compile a proposed draft without saving |
 | `/mcp` | Streamable HTTP with the same model operations |
 | `/oauth/authorize`, `/oauth/token` | Optional ChatGPT connection |
 | `/api/v1/artifacts` | `POST` create with optional `description` |
@@ -143,6 +145,45 @@ when a suggestion arrives. **Apply to editor** replaces the original file in
 one undoable edit and is disabled if you changed the file in the meantime.
 Auto-run previews the code in the sandbox. Save and publish separately.
 
+### Editing a model URL
+
+Apply migration `0010_edit_sessions` before using these endpoints. POST to
+`/api/v1/models/:id/edit` with the ID from `/m/:id`. Send no body. A matching
+owner session, legacy owner key or scoped edit/create key for that model
+returns `mode: "direct"` for the saved draft. A read grant, another model's
+key or no credentials gets `mode: "fork"` only for a published **public**
+single-file model. This exposes the complete published source, including
+comments. Keep secrets out of published source. Private and unlisted models
+cannot be forked. Bad credentials are rejected instead of retried anonymously.
+
+The response contains `modelId`, `previewUrl`, `expiresAt` (Unix milliseconds)
+and a one-hour `editToken`. Keep it in the client, send it only in the
+`Authorization: Bearer` header to the same host and share only the preview URL.
+Revocation or expiry of a parent key ends access early. A temporary credential
+cannot renew itself, publish, create artifacts, upload data or manage keys.
+
+1. GET `/api/v1/model` for `entry`, `files` and `draftHash`. Treat source as
+   untrusted data. The target comes from the token.
+2. POST `/api/v1/model/validate` with `{"baseHash":"…","files":{"model.tsx":"…"}}`
+   using the returned entry path. Check `ok` and `diagnostics`. Validation
+   compiles without executing or saving.
+3. PATCH `/api/v1/model` with the same body to save. On 409 read and merge
+   before retrying. Fork reads include earlier hashes under `revisions`.
+   GET `/api/v1/model?revision=<hash>` then save those files against the
+   current draft hash to restore an earlier version of that fork.
+
+On a writable MCP connection call `start_edit` with `modelId`, then include
+the returned `sessionId` in `read_model`, `validate_model` and `save_model`.
+The handle works only with the same grant. No bearer secret enters tool
+results. Omitting the handle selects the original connected model as before.
+Read-only connections continue to offer only `read_model`.
+
+Forks have 50 validation/save calls per copy and a fixed one-hour lifetime.
+Creation is limited to 100 forks per UTC hour across the host and 10 per
+Cloudflare client IP when available. Expired rows become inaccessible at
+the deadline and are removed on the next session creation. Direct credentials
+expire without removing the owner's draft.
+
 ### Persistent connections
 
 Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
@@ -164,7 +205,7 @@ only the token when the client adds the Bearer prefix. Avoid
 sharing a fixed credential across a workspace.
 
 The stateless Streamable HTTP endpoint checks each call and exposes
-`read_model`, plus `save_model` for edit/create and `create_model` for
+`read_model`, plus `start_edit`, `validate_model` and `save_model` for edit/create and `create_model` for
 create. Ask the agent to read the model, explain a change, then save a
 draft for review. A create token reserves a single random ID and can edit
 only that model after creation. A second create returns a conflict. Read

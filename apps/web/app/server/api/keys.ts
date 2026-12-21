@@ -41,7 +41,9 @@ export async function issueKey(s: Services, grant: Grant, name: string, mcpOnly 
   };
 }
 
-export async function requireGrant(request: Request, s: Services, mcp = false): Promise<Grant> {
+export type VerifiedGrant = Grant & { parent: { id: string; expiresAt: number } };
+
+export async function requireGrant(request: Request, s: Services, mcp = false): Promise<VerifiedGrant> {
   const key = bearerToken(request.headers);
   if (!key?.startsWith("mdl_agent_")) throw unauthorized("Provide a model token.");
   if (!mcp && key.startsWith("mdl_agent_oauth_")) throw unauthorized("This token is for MCP only.");
@@ -49,7 +51,8 @@ export async function requireGrant(request: Request, s: Services, mcp = false): 
   const parsed = permissions.safeParse(result?.key?.permissions);
   if (!result?.valid || !result.key || !parsed.success) throw unauthorized("Invalid or expired model token.");
   const [scope, artifactId] = parsed.data.model;
-  return { ownerId: result.key.referenceId, scope, artifactId };
+  return { ownerId: result.key.referenceId, scope, artifactId,
+    parent: { id: result.key.id, expiresAt: result.key.expiresAt?.getTime() ?? Infinity } };
 }
 
 export async function listKeys(request: Request, s: Services) {
