@@ -24,6 +24,11 @@ it("rejects incompatible snapshots before reading data", async () => {
   manifest.geographies.cd.vintage = "120";
   await expect(read()).rejects.toThrow("vintage mismatch");
   manifest.geographies.cd.vintage = "119";
+  manifest.geographies.cd.drawing = " ";
+  await expect(read()).rejects.toThrow("cd drawing");
+  manifest.geographies.cd.drawing = "census-500k";
+  await expect(read()).resolves.toMatchObject({ geographies: { cd: { drawing: "census-500k" } } });
+  delete manifest.geographies.cd.drawing;
   manifest.tables.push(manifest.tables[0]);
   await expect(read()).rejects.toThrow("duplicate table");
   manifest.tables.pop();

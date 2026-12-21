@@ -264,6 +264,7 @@ vintage per level. An artifact can pin a release for reproducibility.
 | New election or source | Add a table ID and release. Existing table references still resolve. |
 | Corrected counts | Increment the table revision, publish a new release and reuse unchanged geography. A pinned older release yields the original counts. |
 | Changed upstream columns | Update that adapter and its fixture. Preserve normalized meanings and units or publish a distinct table. Incompatible manifest formats require a new schema version. |
+| Redrawn boundaries | Same plan, more accurate shapes. Keep the vintage and set a new `drawing` in [readBoundaries](sources/boundaries/index.ts). IDs, names and parents must not change. Without a new drawing, changed shapes fail as a possible redistricting. |
 | Redistricting | Create a new geography vintage, matching IDs, shapes and tables. Even if both plans contain `4807`, reject a direct join across vintages. Load historical data with its own release or use an explicit crosswalk. |
 
 Future crosswalks are separate from the current build. A crosswalk under `crosswalks/` identifies both vintages, source and target

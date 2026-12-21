@@ -43,6 +43,11 @@ export interface Manifest {
   release: string;
   geographies: Record<Level, {
     vintage: string;
+    /**
+     * Revision of the drawing of this vintage's shapes. Changes when the same
+     * plan is redrawn more accurately; the ids, names and parents do not change.
+     */
+    drawing?: string;
     /** Arrow IPC of canonical ids and names, plus parent state ids below state level. */
     file: string;
   }>;
@@ -80,6 +85,7 @@ export async function readManifest(source: DataSource): Promise<Manifest> {
   for (const level of levels) {
     const geo = manifest.geographies?.[level];
     check(text(geo?.vintage), `${level} vintage`);
+    check(geo.drawing === undefined || text(geo.drawing), `${level} drawing`);
     file(geo.file);
     const shape = manifest.shapes.national?.[level];
     check(text(shape?.object), `${level} shape object`);

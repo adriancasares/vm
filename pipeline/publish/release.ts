@@ -24,16 +24,21 @@ function arrow(rows: Row[], columns?: TableInfo["columns"]) {
 
 const levels = ["state", "county", "cd"] as const;
 
-/** Published identities remain immutable, even when an older vintage is reintroduced. */
+/**
+ * Published identities remain immutable, even when an older vintage is reintroduced.
+ * Identical ids can hide a redistricting, so changed shapes under one vintage
+ * also fail unless they declare a new drawing of the same units.
+ */
 export function checkHistory(previous: Manifest, next: Manifest) {
   for (const level of levels) {
     const before = previous.geographies[level];
     const after = next.geographies[level];
     if (before.vintage !== after.vintage) continue;
-    if (before.file !== after.file ||
-        previous.shapes.national[level].file !== next.shapes.national[level].file ||
-        previous.shapes.detail[level]?.file !== next.shapes.detail[level]?.file) {
-      throw new Error(`${level} boundaries changed without a new vintage`);
+    if (before.file !== after.file) throw new Error(`${level} units changed without a new vintage`);
+    const redrawn = previous.shapes.national[level].file !== next.shapes.national[level].file ||
+      previous.shapes.detail[level]?.file !== next.shapes.detail[level]?.file;
+    if (redrawn && before.drawing === after.drawing) {
+      throw new Error(`${level} boundaries changed without a new vintage or drawing`);
     }
   }
   for (const table of next.tables) {
@@ -55,8 +60,8 @@ export async function writeRelease(dir: string, boundaries: Record<Level, Bounda
   const shapes: Manifest["shapes"] = { national: {} as Manifest["shapes"]["national"], detail: {} };
   const geographies = {} as Manifest["geographies"];
   for (const level of levels) {
-    const { national, detail, vintage, rows, object } = boundaries[level];
-    geographies[level] = { vintage, file: asset(arrow(rows), "arrow") };
+    const { national, detail, vintage, drawing, rows, object } = boundaries[level];
+    geographies[level] = { vintage, ...drawing && { drawing }, file: asset(arrow(rows), "arrow") };
     shapes.national[level] = { object, file: asset(national, "topojson") };
     if (detail) {
       const states = boundaries.state.rows.map(r => r.id);

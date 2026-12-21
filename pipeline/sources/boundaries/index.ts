@@ -6,6 +6,8 @@ import { APPORTIONMENTS, STATES } from "./states.ts";
 
 export interface Boundaries {
   vintage: string;
+  /** Set a new value when redrawing the same plan's shapes. See checkHistory. */
+  drawing?: string;
   rows: Row[];
   object: string;
   national: Uint8Array;

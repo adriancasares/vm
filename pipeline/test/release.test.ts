@@ -80,6 +80,24 @@ it("rejects a changed plan under an existing vintage and stale rows under a new 
   expect(readArrow(next.tables[0].file)).toEqual([{ id: cd.rows[0].id, dem: 0, rep: 0, other: 0, total: 0, margin: null }]);
 });
 
+it("accepts a declared redrawing of the same units and rejects one that changes them", async () => {
+  const first = await writeRelease(dir, boundaries, [demoTable()]);
+  const topology = JSON.parse(new TextDecoder().decode(boundaries.cd.national));
+  topology.arcs[0][0][0]++;
+  const cd = { ...boundaries.cd, national: Buffer.from(JSON.stringify(topology)), drawing: "sharper" };
+  const next = await writeRelease(dir, { ...boundaries, cd }, [demoTable()]);
+  expect(next.geographies.cd).toMatchObject({ vintage: first.geographies.cd.vintage, drawing: "sharper", file: first.geographies.cd.file });
+  expect(next.shapes.national.cd.file).not.toBe(first.shapes.national.cd.file);
+  // The same drawing name cannot hide a second change.
+  topology.arcs[0][0][0]++;
+  const again = { ...cd, national: Buffer.from(JSON.stringify(topology)) };
+  await expect(writeRelease(dir, { ...boundaries, cd: again }, [demoTable()])).rejects.toThrow(/new vintage or drawing/);
+  // A drawing cannot change the units: names and ids stay with the vintage.
+  const renamed = { ...cd, drawing: "renamed", rows: cd.rows.map((r, i) => i ? r : { ...r, name: r.name + " (new)" }) };
+  await expect(writeRelease(dir, { ...boundaries, cd: renamed }, [demoTable()])).rejects.toThrow(/units changed/);
+  expect(latest()).toEqual(next);
+});
+
 it("fails on corrupt immutable content before advancing latest", async () => {
   const first = await writeRelease(dir, boundaries, [demoTable()]);
   writeFileSync(join(dir, first.geographies.cd.file), "corrupted");
