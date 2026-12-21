@@ -130,11 +130,24 @@ or an empty string to hide a unit. For example, use
 `<Labels level="county" text={(id, name) => notes[id] ?? name} />`
 inside `<Focused>` for county annotations. More specific regions take priority,
 then later siblings. The overlay skips labels that overlap or leave the
-viewport and passes pointer events through to fills. Labels use Manrope
-when available, falling back to the system font. All labels and city dots
+viewport. Regular labels pass pointer events through to fills. Labels use
+Manrope Medium when available, falling back to the system font. All labels and city dots
 default to white with a thin navy outline and no shadow. Set `color` and
 `halo` with CSS colors, or use `halo="none"` to remove the outline.
 Set `fontSize` in pixels and `minZoom` relative to national fit.
+
+### Northeast boxes
+
+Set `<Map northeastLabels="boxes">` with `<Labels level="state" />` to
+replace the national leader lines with a column of boxes for MA, RI, CT,
+NJ, DE, MD and DC. The default is `"lines"`. Try **Northeast boxes** and
+**2024 margins** together in the Labels story.
+
+Each box uses the state's fill color and keeps its custom label and
+subtitle. Hovering or clicking a box works like pointing at the state.
+Tab to a box and press Enter or Space to activate it. Without a state
+fill the box is neutral and non-interactive. The column disappears
+when a state is focused.
 
 ### Numeric subtitles
 

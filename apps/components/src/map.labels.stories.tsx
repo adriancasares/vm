@@ -15,6 +15,7 @@ export const MapLabels: Story = () => {
   const [hover, setHover] = useState<MapEvent>();
   const [renderer, setRenderer] = useState<'svg' | 'webgl' | 'progressive'>('svg');
   const [labels, setLabels] = useState(true);
+  const [boxes, setBoxes] = useState(false);
   const [counties, setCounties] = useState(false);
   const [subtitles, setSubtitles] = useState(false);
   const [cities, setCities] = useState(true);
@@ -34,6 +35,9 @@ export const MapLabels: Story = () => {
               if (e.target.checked) (focus ? setCounties : setLabels)(true);
             }} /> 2024 margins
         </label>
+        {!focus && <label>
+          <input type="checkbox" disabled={!labels} checked={boxes} onChange={e => setBoxes(e.target.checked)} /> Northeast boxes
+        </label>}
         <label><input type="checkbox" checked={cities} onChange={e => setCities(e.target.checked)} /> Cities</label>
         {!focus && <label>
           <input type="checkbox" disabled={!cities} checked={national} onChange={e => setNational(e.target.checked)} /> National cities
@@ -46,7 +50,7 @@ export const MapLabels: Story = () => {
         <span>{hover ? `${stateName(hover.unit.state)} · ${hover.unit.id}` : focus ? 'Hover the map' : 'Click a state to zoom in'}</span>
       </div>
       <MapRendererContext.Provider value={renderer}>
-        <Map focus={focus ?? null} onFocusChange={setFocus} onHover={setHover}>
+        <Map northeastLabels={boxes ? 'boxes' : 'lines'} focus={focus ?? null} onFocusChange={setFocus} onHover={setHover}>
           <Fill values={PRESIDENT_2024} />
           <Borders />
           {!focus && labels && <Labels subtitle={subtitles ? stateMargins : undefined} />}

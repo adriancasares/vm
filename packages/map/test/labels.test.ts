@@ -4,9 +4,9 @@ import { fitBounds, focusFrame } from '../src/camera.ts';
 import { US_CITIES, type City } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { STATES } from '../src/ids.ts';
-import { planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
-import { compileLabels, labelFrame, labelTransform, placeLabels } from '../src/scene/LabelOverlay.tsx';
-import type { CitiesRegistration, LabelsRegistration } from '../src/scene/registry.ts';
+import { compileFills, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
+import { compileLabels, labelFrame, labelTransform, placeLabels, stateBoxPaint } from '../src/scene/LabelOverlay.tsx';
+import type { CitiesRegistration, FillRegistration, LabelsRegistration } from '../src/scene/registry.ts';
 import { toy } from './fixtures/toy.ts';
 
 const topology = JSON.parse(readFileSync(new URL('../../../apps/components/public/geo/shapes/national.topojson', import.meta.url), 'utf8'));
@@ -61,6 +61,53 @@ describe('map labels', () => {
     const result = layout(scene([{ ...defaults, subtitle: { RI: 0, DE: 12, MD: 10 } }]));
     const rows = result.filter(p => p.leader).sort((a, b) => a.y - b.y);
     expect(rows.map(p => p.text)).toEqual(['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC']);
+  });
+
+  it('replaces only leader lines with ordered boxes and keeps numeric subtitles on small screens', () => {
+    const input = scene([{ ...defaults, subtitle: { MA: 0, DC: '12.3%' } }]);
+    const labels = compileLabels(input, new SceneCache());
+    for (const size of [{ width: 980, height: 610 }, { width: 350, height: 220 }]) {
+      const camera = fitBounds(states.bounds, size.width, size.height, 24);
+      const result = placeLabels({ camera, labels, size, zoom: 0, northeastBoxes: new Map() }, t => t.length * 7);
+      const rows = result.filter(p => p.tile);
+      expect(result.some(p => p.leader)).toBe(false);
+      expect(rows.map(p => p.text)).toEqual(['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC']);
+      expect(rows[0].label.subtitle).toBe('0');
+      expect(rows[6].label.subtitle).toBe('12.3%');
+      let previousBottom = 0;
+      for (const { x, y, tile } of rows) {
+        expect(y - tile!.height / 2).toBeGreaterThan(previousBottom);
+        expect(x + tile!.width / 2).toBeLessThan(size.width);
+        previousBottom = y + tile!.height / 2;
+      }
+      expect(previousBottom).toBeLessThan(size.height);
+    }
+  });
+
+  it('uses the same fill color, feature and value as a scoped state pick and respects hidden text', () => {
+    const scope = [{ level: 'state' as const, ids: new Set(['25', '44']) }];
+    const fill: FillRegistration = {
+      kind: 'fill', key: 'regional', level: 'state', scope, order: [0], values: { MA: 27 },
+      paint: () => [12, 34, 56, 255], patternBackground: [255, 255, 255, 255],
+    };
+    const input = scene([fill, defaults, {
+      ...defaults, key: 'regional-label', scope, text: id => id === '25' ? 'Mass.' : null,
+    }]);
+    const [layer] = compileFills(input, new SceneCache());
+    const northeastBoxes = stateBoxPaint([layer]);
+    const labels = compileLabels(input, new SceneCache());
+    const size = { width: 980, height: 610 };
+    const camera = fitBounds(states.bounds, size.width, size.height);
+    const result = placeLabels({ camera, labels, size, zoom: 0, northeastBoxes }, t => t.length * 7);
+    expect(result.some(p => p.label.postal === 'RI')).toBe(false);
+    const paint = result.find(p => p.text === 'Mass.')!.tile!.paint!;
+    expect(paint.layer.id).toBe(layer.id);
+    expect(paint.fill).toBe('rgba(12,34,56,1)');
+    const feature = states.polygonFeature[layer.mesh.parts[paint.index]];
+    expect(states.ids[feature]).toBe('25');
+    expect(layer.values[feature]).toBe(27);
+    const focused = compileLabels({ ...input, focus: '25' }, new SceneCache());
+    expect(placeLabels({ camera, labels: focused, size, zoom: 0, northeastBoxes }, () => 32)[0].tile).toBeUndefined();
   });
 
   it('uses geometry IDs and state names for custom text, honoring scope, order, missing text and zoom', () => {

@@ -11,7 +11,7 @@ import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { compileLabels, LabelOverlay, labelFrame, type LabelFrame } from './scene/LabelOverlay.tsx';
+import { compileLabels, LabelOverlay, labelFrame, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
@@ -40,6 +40,8 @@ export interface MapProps {
   onRenderError?: (error: Error) => void;
   /** Default palette for fills. */
   palette?: Palette;
+  /** National callouts for small East Coast states. Defaults to leader lines. */
+  northeastLabels?: 'lines' | 'boxes';
   /** Pixels kept clear around the fitted shapes. */
   padding?: number;
   className?: string;
@@ -100,7 +102,7 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 
 function MapRoot({
   geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
-  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, padding = 24, className, style, 'aria-label': label, children,
+  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
   const rawId = useId();
@@ -199,8 +201,10 @@ function MapRoot({
   const zoom = camera ? camera.zoom - nationalZoom : 0;
   // Resolve collisions and abbreviations only at a fitted camera. The drawn
   // frame can interrupt an earlier fade, so retain its opacity as well.
+  const northeastBoxes = useMemo(() => !focus && northeastLabels === 'boxes'
+    ? stateBoxPaint(fills) : undefined, [focus, northeastLabels, fills]);
   const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
-    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels,
+    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, northeastBoxes,
   });
   useLayoutEffect(() => { visibleLabels.current = overlay; }, [overlay]);
 
@@ -296,7 +300,7 @@ function MapRoot({
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
       {Renderer && camera && overlay && !error && (
-        <LabelOverlay {...overlay} current={camera} />
+        <LabelOverlay {...overlay} current={camera} onHover={handleHover} onClick={handleClick} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (

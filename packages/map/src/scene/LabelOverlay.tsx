@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import type { Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
 import { canonicalId } from '../values.ts';
-import { layerSources, type SceneCache, type SceneInput } from './compile.ts';
+import { layerSources, type FillLayer, type SceneCache, type SceneInput } from './compile.ts';
+import type { RendererProps } from './renderer.ts';
 import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
 
 interface Label {
@@ -76,6 +77,7 @@ interface View {
   size: { width: number; height: number };
   zoom: number;
   labels: Label[];
+  northeastBoxes?: ReadonlyMap<string, BoxPaint>;
 }
 
 interface Box { left: number; right: number; top: number; bottom: number }
@@ -86,6 +88,7 @@ interface Placed {
   y: number;
   font: number;
   dot?: { x: number; y: number };
+  tile?: { width: number; height: number; paint?: BoxPaint };
   leader?: { x: number; y: number; end: number };
 }
 
@@ -94,7 +97,33 @@ const CALLOUTS = ['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC'];
 
 const SUBTITLE_SIZE = 0.86;
 
-export function placeLabels({ camera, zoom, size, labels }: View, measure: (text: string, size: number) => number) {
+interface BoxPaint {
+  fill: string;
+  name: string;
+  layer: { id: string };
+  index: number;
+}
+
+/** Reuse the state fill's color and pick index, including regional overrides. */
+export function stateBoxPaint(fills: readonly FillLayer[]) {
+  const paint = new Map<string, BoxPaint>();
+  for (const { level, mesh, colors, id } of fills) {
+    if (level !== 'state') continue;
+    const g = mesh.geometry;
+    for (let index = 0; index < mesh.parts.length; index++) {
+      const offset = 4 * index;
+      if (!colors[offset + 3]) continue;
+      const state = g.ids[g.polygonFeature[mesh.parts[index]]];
+      const postal = statePostal(state);
+      if (!postal || !CALLOUTS.includes(postal)) continue;
+      const fill = `rgba(${colors[offset]},${colors[offset+1]},${colors[offset+2]},${colors[offset+3] / 255})`;
+      paint.set(postal, { fill, name: stateName(state) ?? postal, layer: { id }, index });
+    }
+  }
+  return paint;
+}
+
+export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View, measure: (text: string, size: number) => number) {
   const scale = 2 ** camera.zoom;
   const projectX = (x: number) => size.width / 2 + (x - camera.target[0]) * scale;
   const projectY = (y: number) => size.height / 2 - (y - camera.target[1]) * scale;
@@ -109,6 +138,38 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
     postal && CALLOUTS.includes(postal) && zoom >= reg.minZoom
       ? Math.max(gap, stateFont(reg.fontSize) * (subtitle ? 2.45 : 1.45)) : gap, scale * 121000);
   const seen = new Set<string>();
+  if (northeastBoxes) {
+    // Reserve the inset before placing nearby names. Keep the winning scoped
+    // label for each state, including a deliberate omission from a formatter.
+    const rows: { label: Label; text: string; paint?: BoxPaint }[] = [];
+    for (const postal of CALLOUTS) {
+      const label = labels.find(l => l.postal === postal && l.reg.minZoom <= zoom);
+      if (!label) continue;
+      seen.add(label.key);
+      const text = label.text === undefined ? postal : label.text;
+      if (text) rows.push({ label, text, paint: northeastBoxes.get(postal) });
+    }
+    if (rows.length) {
+      const gap = compactMap ? 1 : 4;
+      const width = Math.min(size.width - 2 * gap, compactMap ? 38 : 54);
+      const withValues = rows.some(row => row.label.subtitle);
+      // On phones the right margin is narrow. Start below Long Island and
+      // fit the rows into the remaining height instead of covering the coast.
+      const left = Math.min(projectX(2180000) - width / 2, size.width - width - gap);
+      const top = projectY(compactMap ? 420000 : 620000);
+      const height = Math.min((size.height - top) / rows.length - gap, compactMap ? 23 : withValues ? 38 : 31);
+      const total = rows.length * (height + gap) - gap;
+      if (height >= 12 && width >= 16 && left >= 0 && top >= 0) {
+        boxes.push({ left: left - gap, right: left + width + gap, top: top - gap, bottom: top + total + gap });
+        rows.forEach(({ label, text, paint }, i) => {
+          const font = Math.min(stateFont(label.reg.fontSize), height / (label.subtitle ? 2.25 : 1.5));
+          const length = Math.max(measure(text, font), label.subtitle ? measure(label.subtitle, font * SUBTITLE_SIZE) : 0);
+          placed.push({ label, text, x: left + width / 2, y: top + i * (height + gap) + height / 2,
+            font: font * Math.min(1, (width - 5) / length), tile: { width, height, paint } });
+        });
+      }
+    }
+  }
   for (const label of labels) {
     const { reg, key, postal } = label;
     if (zoom < reg.minZoom || seen.has(key)) continue;
@@ -186,10 +247,18 @@ export function labelTransform(layout: Camera, current: Camera, size: View['size
 }
 
 const FAMILY = '"Manrope Variable", Manrope, system-ui, sans-serif';
-const WEIGHT = 600;
+const WEIGHT = 500;
 
-/** One non-interactive surface shared by SVG, WebGL and the progressive handoff. */
-export function LabelOverlay({ camera, zoom, labels, size, current, opacity }: LabelFrame & { current: Camera }) {
+function pointer(event: MouseEvent<SVGRectElement>) {
+  const rect = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+type Interaction = Pick<RendererProps, 'onHover' | 'onClick'>;
+
+/** Only state boxes with a corresponding fill intercept pointer events. */
+export function LabelOverlay({ camera, zoom, labels, size, current, opacity, northeastBoxes, onHover, onClick }:
+  LabelFrame & Interaction & { current: Camera }) {
   const { x, y, ratio } = labelTransform(camera, current, size);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -201,12 +270,12 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity }: L
   }, []);
   const ctx = useMemo(() => document.createElement('canvas').getContext('2d'), []);
   const placed = useMemo(() => {
-    return placeLabels({ camera, zoom, size, labels }, (text, size) => {
+    return placeLabels({ camera, zoom, size, labels, northeastBoxes }, (text, size) => {
       if (!ctx) return text.length * size * 0.7;
       ctx.font = `${WEIGHT} ${size}px ${FAMILY}`;
       return ctx.measureText(text).width;
     });
-  }, [camera, zoom, size, labels, loaded, ctx]);
+  }, [camera, zoom, size, labels, northeastBoxes, loaded, ctx]);
   return (
     <svg width="100%" height="100%" style={{
       position: 'absolute', inset: 0, pointerEvents: 'none', textShadow: 'none', opacity,
@@ -216,11 +285,32 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity }: L
       {placed.map(({ label: { key }, leader, y }) => leader && (
         <line key={key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} strokeOpacity={0.55} />
       ))}
+      {placed.map(({ label, tile, x, y, text }) => {
+        if (!tile) return null;
+        const { width, height, paint } = tile;
+        const pick = paint && opacity === 1 ? { layer: paint.layer, index: paint.index, x, y } : undefined;
+        return (
+          <rect key={label.key} x={x - width / 2} y={y - height / 2} width={width} height={height}
+            rx={3} fill={paint?.fill ?? '#526071'} stroke="#fff" data-state={label.postal}
+            role={pick ? 'button' : undefined} tabIndex={pick ? 0 : undefined}
+            aria-label={[paint?.name ?? text, label.subtitle].filter(Boolean).join(' ')}
+            pointerEvents={pick ? 'all' : 'none'} cursor={pick ? 'pointer' : undefined}
+            onMouseMove={e => pick && onHover({ ...pick, ...pointer(e) })}
+            onMouseLeave={() => onHover({ index: -1, x, y })}
+            onClick={e => pick && onClick({ ...pick, ...pointer(e) })}
+            onKeyDown={e => {
+              if (pick && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                onClick(pick);
+              }
+            }} />
+        );
+      })}
       {placed.map(({ label: { key, reg }, dot }) => dot && (
         <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(({ label: { key, reg, subtitle }, font, text, x, y }) => (
-        <text key={key} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
+      {placed.map(({ label: { key, reg, subtitle }, tile, font, text, x, y }) => (
+        <text key={key} aria-hidden={tile?.paint ? true : undefined} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
           x={x} y={subtitle ? y - font * 0.48 : y} dominantBaseline="central" fontSize={font}
           fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
           {text}
