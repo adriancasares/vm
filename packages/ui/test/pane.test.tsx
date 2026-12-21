@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Pane } from '../src/index.ts';
+import { Pane, type PaneLimits } from '../src/index.ts';
 
 const element = document.createElement('div');
 let root: ReturnType<typeof createRoot>;
@@ -15,8 +15,8 @@ const press = (el: HTMLElement, key: string) => act(() => {
   el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 });
 
-function Example({ label = 'Notes' }) {
-  return <Pane defaultLayout={{ direction: 'row', first: 'map', second: 'notes' }}>
+function Example({ label = 'Notes', limits }: { label?: string; limits?: PaneLimits }) {
+  return <Pane limits={limits}>
     <Pane.Item id="map" title="Map">Map content</Pane.Item>
     <Pane.Item id="notes" title={label}><textarea /></Pane.Item>
   </Pane>;
@@ -45,7 +45,7 @@ it('retains the original view through grouping, tab navigation, splitting and re
   click('Group as tabs');
   expect(find('[role=separator]')).toBeNull();
   expect(document.activeElement).toBe(tab('Notes'));
-  press(tab('Notes'), 'ArrowLeft');
+  press(tab('Notes'), 'ArrowUp');
   expect(notes.parentElement!.hidden).toBe(true);
   expect(tab('Map').getAttribute('aria-selected')).toBe('true');
   press(tab('Map'), 'End');
@@ -113,4 +113,42 @@ it('previews pointer moves, cancels without a change, and commits drops on relea
   pointer('pointermove', 400, 490);
   pointer('pointerup', 400, 490);
   expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
+});
+
+it('switches tab direction without moving the divider or replacing content', () => {
+  const notes = element.querySelector('textarea')!;
+  click('Arrange Notes');
+  click('Group as tabs');
+  expect(tab('Map').parentElement!.getAttribute('aria-orientation')).toBe('vertical');
+  click('Arrange Notes');
+  click('Use horizontal tabs');
+  expect(tab('Map').parentElement!.getAttribute('aria-orientation')).toBe('horizontal');
+  press(tab('Notes'), 'ArrowLeft');
+  expect(tab('Map').getAttribute('aria-selected')).toBe('true');
+  expect(element.querySelector('textarea')).toBe(notes);
+  expect(find('[role=separator]')).toBeNull();
+});
+
+it('removes forbidden actions and applies new limits without losing form state', () => {
+  const notes = element.querySelector('textarea')!;
+  notes.value = 'Saved locally';
+  click('Picture in picture for Notes');
+  const render = (maxPanes: number) => act(() => root.render(
+    <Example limits={{ maxPanes, splits: ['vertical'], tabs: ['horizontal'], pictureInPicture: false }} />,
+  ));
+  render(1);
+  expect(find('[role=separator]')).toBeNull();
+  expect(button('Dock Notes')).toBeUndefined();
+  expect(button('Picture in picture for Map')).toBeUndefined();
+  click('Arrange Map');
+  expect(button('Use vertical tabs')).toBeUndefined();
+  expect(button('Picture in picture')).toBeUndefined();
+  expect(button('Split left')).toBeUndefined();
+  render(2);
+  click('Arrange Map');
+  expect(button('Stack vertically')).toBeUndefined();
+  expect(button('Split above')).toBeUndefined();
+  expect(button('Split right')).toBeDefined();
+  expect(element.querySelector('textarea')).toBe(notes);
+  expect(notes.value).toBe('Saved locally');
 });

@@ -6,6 +6,29 @@ export type PaneLayout = string | { tabs: readonly string[]; active?: string } |
   second: PaneLayout;
 };
 
+type Orientation = 'vertical' | 'horizontal';
+export interface PaneLimits {
+  /** Includes the docking slot of a floating view. Defaults to two. */
+  maxPanes?: number;
+  /** Splits along any path from root to leaf. Defaults to two. */
+  maxDepth?: number;
+  /** Divider orientations, in order of preference. An empty list disables splitting. */
+  splits?: readonly Orientation[];
+  /** Tab list orientations, in order of preference. An empty list disables grouping. */
+  tabs?: readonly Orientation[];
+  pictureInPicture?: boolean;
+}
+
+export function resolveLimits({
+  maxPanes = 2, maxDepth = 2, splits = ['vertical', 'horizontal'],
+  tabs = ['vertical', 'horizontal'], pictureInPicture = true,
+}: PaneLimits = {}) {
+  if (!Number.isSafeInteger(maxPanes) || maxPanes < 1 || !Number.isSafeInteger(maxDepth) || maxDepth < 0) {
+    throw new Error('Pane needs a positive integer maxPanes and nonnegative integer maxDepth.');
+  }
+  return { maxPanes, maxDepth, splits, tabs, pictureInPicture };
+}
+
 export type Folder = { tabs: readonly string[]; active: string };
 export type Split = { direction: 'row' | 'column'; ratio: number; first: Tree; second: Tree };
 export type Tree = Folder | Split;
@@ -16,16 +39,36 @@ export type Box = Size & { left: number; top: number };
 const single = (id: string): Folder => ({ tabs: [id], active: id });
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
-export function initialTree(ids: string[], layout?: PaneLayout): Tree {
+// Validate the entire proposed layout after collapsing the source. Moving the
+// last tab out of a pane can free a slot even at the limit.
+function allowed(tree: Tree, limits: Required<PaneLimits>) {
+  let panes = 0;
+  function visit(node: Tree, depth: number): boolean {
+    if ('tabs' in node) return ++panes <= limits.maxPanes && (node.tabs.length === 1 || limits.tabs.length > 0);
+    return depth < limits.maxDepth && limits.splits.includes(node.direction === 'row' ? 'vertical' : 'horizontal')
+      && visit(node.first, depth + 1) && visit(node.second, depth + 1);
+  }
+  return visit(tree, 0);
+}
+
+export function initialTree(ids: string[], layout?: PaneLayout, limits = resolveLimits()): Tree {
   if (!ids.length || ids.some(id => !id) || new Set(ids).size !== ids.length) {
     throw new Error('Pane requires one or more items with unique, nonempty IDs.');
   }
-  function row(items: string[]): Tree {
-    if (items.length === 1) return single(items[0]);
-    const half = Math.ceil(items.length / 2);
-    return { direction: 'row', ratio: half / items.length, first: row(items.slice(0, half)), second: row(items.slice(half)) };
+  if (layout === undefined) {
+    const count = limits.splits.length ? Math.min(ids.length, limits.maxPanes, 2 ** limits.maxDepth) : 1;
+    if (count < ids.length && !limits.tabs.length) {
+      throw new Error('Pane needs more slots or tabs enabled to show every item.');
+    }
+    const direction = limits.splits[0] === 'vertical' ? 'row' : 'column';
+    function divide(start: number, end: number): Tree {
+      if (end - start === 1) return { tabs: ids.slice(start, end === count ? undefined : end), active: ids[start] };
+      const half = Math.ceil((end - start) / 2);
+      return { direction, ratio: half / (end - start),
+        first: divide(start, start + half), second: divide(start + half, end) };
+    }
+    return divide(0, count);
   }
-  if (layout === undefined) return row(ids);
 
   const unused = new Set(ids);
   function build(node: PaneLayout): Tree {
@@ -43,6 +86,7 @@ export function initialTree(ids: string[], layout?: PaneLayout): Tree {
   }
   const tree = build(layout);
   if (unused.size) throw new Error('Pane layout is missing ' + [...unused].join(', '));
+  if (!allowed(tree, limits)) throw new Error('Pane defaultLayout exceeds the configured split or tab limits.');
   return tree;
 }
 
@@ -72,18 +116,26 @@ function without(tree: Tree, id: string): Tree | undefined {
   return first === tree.first && second === tree.second ? tree : { ...tree, first, second };
 }
 
-export function move(tree: Tree, id: string, target: string, placement: Placement): Tree {
+export function rotate(tree: Tree, node: Split, limits: Required<PaneLimits>) {
+  const next = replace(tree, node, { ...node, direction: node.direction === 'row' ? 'column' : 'row' });
+  return allowed(next, limits) ? next : tree;
+}
+
+export function move(tree: Tree, id: string, target: string, placement: Placement, limits = resolveLimits()): Tree {
   const source = folderOf(tree, id);
   if (!source || id === target || (placement === 'tab' && source.tabs.includes(target))) return tree;
   const rest = without(tree, id);
   const folder = rest && folderOf(rest, target);
   if (!rest || !folder) return tree;
-  if (placement === 'tab') return replace(rest, folder, { tabs: [...folder.tabs, id], active: id });
+  if (placement === 'tab') {
+    return limits.tabs.length ? replace(rest, folder, { tabs: [...folder.tabs, id], active: id }) : tree;
+  }
   const before = placement === 'left' || placement === 'above';
-  return replace(rest, folder, {
+  const next = replace(rest, folder, {
     direction: placement === 'left' || placement === 'right' ? 'row' : 'column', ratio: 0.5,
     first: before ? single(id) : folder, second: before ? folder : single(id),
   });
+  return allowed(next, limits) ? next : tree;
 }
 
 const gap = 10;
@@ -144,7 +196,7 @@ export function fitFloat(box: Box, size: Size): Box {
   return { width, height, left: clamp(box.left, 0, size.width - width), top: clamp(box.top, 0, size.height - height) };
 }
 
-export function dropAt(groups: Group[], id: string, x: number, y: number) {
+export function dropAt(tree: Tree, groups: Group[], id: string, x: number, y: number, limits = resolveLimits()) {
   const group = groups.find(g => x >= g.left && x <= g.left + g.width && y >= g.top && y <= g.top + g.height);
   const target = group?.tabs.find(tab => tab !== id);
   if (!group || !target) return;
@@ -152,6 +204,6 @@ export function dropAt(groups: Group[], id: string, x: number, y: number) {
   const dy = (y - group.top) / group.height - 0.5;
   const placement: Placement = Math.max(Math.abs(dx), Math.abs(dy)) < 0.25 ? 'tab'
     : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'above' : 'below');
-  if (placement === 'tab' && group.tabs.includes(id)) return;
-  return { group, target, placement };
+  const next = move(tree, id, target, placement, limits);
+  if (next !== tree) return { group, target, placement, next };
 }

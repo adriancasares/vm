@@ -51,10 +51,17 @@ import { Pane } from '@models/ui';
 
 export function Workspace() {
   return (
-    <Pane style={{ height: '70vh' }} defaultLayout={{
-      direction: 'row', ratio: 0.65, first: 'preview',
-      second: { tabs: ['settings', 'notes'] },
-    }}>
+    <Pane style={{ height: '70vh' }}
+      limits={{
+        maxPanes: 2,
+        splits: ['vertical'],
+        tabs: ['vertical', 'horizontal'],
+        pictureInPicture: true,
+      }}
+      defaultLayout={{
+        direction: 'row', ratio: 0.65, first: 'preview',
+        second: { tabs: ['settings', 'notes'] },
+      }}>
       <Pane.Item id="preview" title="Preview"><Preview /></Pane.Item>
       <Pane.Item id="settings" title="Settings"><Settings /></Pane.Item>
       <Pane.Item id="notes" title="Notes"><textarea aria-label="Notes" /></Pane.Item>
@@ -63,10 +70,29 @@ export function Workspace() {
 }
 ```
 
-- Omit `defaultLayout` for equal columns. A `PaneLayout` is an item ID, a
-  folder with `tabs` and an optional `active` ID, or two layouts split in a
-  `row` (left to right) or `column` (top to bottom). The first view gets
-  `ratio` of the available space, defaulting to half. Include each ID once.
+The author sets `limits`. The **Arrange** menu and drag previews only offer
+moves within them. [Try this layout](http://localhost:61000/?story=ui--pane)
+with `pnpm stories`.
+
+| `PaneLimits` option | Default | Effect |
+| --- | --- | --- |
+| `maxPanes` | `2` | Maximum docked regions. A tab group counts as one. Floating a view reserves its docking slot. |
+| `maxDepth` | `2` | Maximum splits along any path. Use `1` for a single divider or `0` for tabs only. |
+| `splits` | `['vertical', 'horizontal']` | A vertical divider puts views side by side. A horizontal divider stacks them. Use `[]` to disable splits. |
+| `tabs` | `['vertical', 'horizontal']` | Vertical tabs appear down the left, horizontal tabs across the top. Offer both to let users switch or `[]` to disable grouping. |
+| `pictureInPicture` | `true` | Allow one floating view inside the workspace. |
+
+The first allowed orientation is the starting one. Without `defaultLayout`,
+Pane splits evenly up to the limits and groups extra views as tabs in the
+last pane. If grouping is disabled, provide enough slots for all views.
+
+A `PaneLayout` is an item ID, a folder with `tabs` and an optional `active`
+ID, or two layouts split in a `row` (left to right) or `column` (top to
+bottom). The first view gets `ratio` of the space, defaulting to half.
+Explicit layouts must respect the limits and include each ID once. For
+example, a main view with two stacked companions needs `maxPanes: 3`
+and both divider orientations.
+
 - Drag a tab to the center of another view to group them, or to an edge
   to split. Drag a divider to resize or double-click to balance it.
   The **Arrange** menu also lets you move a view, change the split direction
@@ -75,8 +101,9 @@ export function Workspace() {
   title to move it or its bottom-right corner to resize. Both accept arrow
   keys. **Dock** returns the view to its slot.
 - Hidden tabs stay mounted. Moving a view or resetting the layout preserves
-  local state. The layout lives in memory and starts over when the set of
-  item IDs changes or the component remounts.
+  local state. Changing the limits restores the initial layout and keeps
+  the views mounted. Changing the set of item IDs remounts the workspace.
+  Layout changes live in memory.
 
 ## Declare a parameter
 

@@ -6,4 +6,4 @@ export { Select, type SelectProps } from './Select.tsx';
 export { Legend, SeatsBar, ElectoralBar, type LegendProps, type SeatsBarProps, type ElectoralBarProps } from './charts.tsx';
 export { Tooltip, type TooltipProps } from './Tooltip.tsx';
 export { Pane, type PaneProps, type PaneItemProps } from './Pane.tsx';
-export type { PaneLayout } from './paneLayout.ts';
+export type { PaneLayout, PaneLimits } from './paneLayout.ts';

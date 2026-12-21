@@ -7,9 +7,10 @@ change the geography, focus a state, hover a unit or turn borders off.
 
 - [Map stories](src/map.stories.tsx) cover states, counties, congressional
   districts, focus, regional overrides and input formats.
-- [Pane](http://localhost:61000/?story=ui--pane) lets you resize a map and its
-  controls, group views as tabs, or float one view inside the workspace.
-  Try writing in Notes before moving the tab.
+- [Pane](http://localhost:61000/?story=ui--pane) allows two docked regions and
+  one floating view. The story sets a vertical divider on wide screens
+  and a horizontal one on narrow screens. Try writing in Notes, switching
+  tab direction in **Arrange**, then floating and docking the view.
 - [Typography](http://localhost:61000/?story=ui--typography) lets you pair fonts for headlines, body, controls and data in a fictional electoral vote scenario.
 - [County search](http://localhost:61000/?story=ui--county-search) filters a virtualized list by name, state or FIPS code.
 - [Layer controls](http://localhost:61000/?story=ui--layer-controls) previews rich palette options and the switch, checkbox and button variants of Toggle.

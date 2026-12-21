@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { Story } from '@ladle/react';
 import { Borders, Fill, Map, marginLegend, stateFips, stateName } from '@models/map';
 import { colors, Pane as Workspace, Slider, Toggle, typography, useParam } from '@models/ui';
@@ -9,6 +10,13 @@ const legend = marginLegend({ showMissing: false });
 const margin = (pp: number) => pp === 0 ? 'Tie' : (pp > 0 ? 'D +' : 'R +') + Math.abs(pp).toFixed(1);
 
 export const Pane: Story = () => {
+  const [screen] = useState(() => matchMedia('(max-width: 760px)'));
+  const [narrow, setNarrow] = useState(screen.matches);
+  useEffect(() => {
+    const update = () => setNarrow(screen.matches);
+    screen.addEventListener('change', update);
+    return () => screen.removeEventListener('change', update);
+  }, [screen]);
   const swing = useParam('swing', 0, { label: 'Uniform swing', min: -10, max: 10, step: 0.5 });
   const borders = useParam('borders', true, { label: 'State borders' });
   const results = Object.entries(PRESIDENT_2024).map(([id, value]) => ({
@@ -19,14 +27,13 @@ export const Pane: Story = () => {
   return <div style={{ padding: '16px 8px' }}>
     <h1 style={{ ...typography.heading, margin: 0 }}>Presidential swing</h1>
     <p style={{ ...typography.control, color: colors.muted, margin: '6px 0 20px' }}>
-      Drag a tab to the center to group views or to an edge to split. Drag a divider to resize.
+      Drag the divider to resize. Use the ⋯ menu to switch tab direction or float a view.
     </p>
-    <Workspace style={{ height: 'clamp(520px, 72vh, 740px)' }} defaultLayout={matchMedia('(max-width: 760px)').matches ? {
-      direction: 'column', ratio: 0.55, first: 'map', second: { tabs: ['controls', 'closest', 'notes'] },
-    } : {
-      direction: 'row', ratio: 0.64, first: 'map',
-      second: { direction: 'column', ratio: 0.4, first: 'controls', second: { tabs: ['closest', 'notes'] } },
-    }}>
+    <Workspace style={{ height: 'clamp(520px, 72vh, 740px)' }}
+      limits={{ maxPanes: 2, splits: [narrow ? 'horizontal' : 'vertical'],
+        tabs: narrow ? ['horizontal', 'vertical'] : ['vertical', 'horizontal'], pictureInPicture: true }}
+      defaultLayout={{ direction: narrow ? 'column' : 'row', ratio: 0.55, first: 'map',
+        second: { tabs: ['controls', 'closest', 'notes'] } }}>
       <Workspace.Item id="map" title="Map">
         <div style={{ display: 'grid', gridTemplateRows: '1fr auto', height: '100%' }}>
           <Map style={{ height: '100%', minHeight: 0 }} padding={16}>

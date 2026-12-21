@@ -3,8 +3,8 @@ import {
   type CSSProperties, type PointerEvent, type ReactNode,
 } from 'react';
 import {
-  arrange, clamp, dropAt, fitFloat, folderOf, initialTree, move, replace,
-  type Box, type Group, type PaneLayout, type Placement, type Split, type Tree,
+  arrange, clamp, dropAt, fitFloat, folderOf, initialTree, move, replace, resolveLimits, rotate,
+  type Box, type Group, type PaneLayout, type PaneLimits, type Placement, type Tree,
 } from './paneLayout.ts';
 import { colors, typography } from './theme.ts';
 
@@ -18,6 +18,7 @@ export interface PaneProps {
   /** One Pane.Item per independent view. */
   children: ReactNode;
   defaultLayout?: PaneLayout;
+  limits?: PaneLimits;
   className?: string;
   style?: CSSProperties;
 }
@@ -26,7 +27,7 @@ function Item({ children }: PaneItemProps) {
   return children;
 }
 
-export function Pane({ children, defaultLayout, className, style }: PaneProps) {
+export function Pane({ children, defaultLayout, limits, className, style }: PaneProps) {
   const items: PaneItemProps[] = [];
   Children.forEach(children, child => {
     if (child == null) return;
@@ -34,8 +35,9 @@ export function Pane({ children, defaultLayout, className, style }: PaneProps) {
     items.push(child.props);
   });
   return <div className={className} style={{ height: '100%', minHeight: 0, minWidth: 0, ...style }}>
-    {/* A new set of views starts a new layout. Prop updates keep the current arrangement. */}
-    <Workspace key={JSON.stringify(items.map(item => item.id).sort())} items={items} defaultLayout={defaultLayout} />
+    {/* A new set of views starts a new workspace. Content changes keep the current arrangement. */}
+    <Workspace key={JSON.stringify(items.map(item => item.id).sort())} items={items}
+      defaultLayout={defaultLayout} limits={resolveLimits(limits)} />
   </div>;
 }
 Pane.Item = Item;
@@ -69,16 +71,33 @@ type Drag = {
 };
 type Floating = Box & { id: string };
 
-function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLayout?: PaneLayout }) {
-  const initial = () => initialTree(items.map(item => item.id), defaultLayout);
+function Workspace({ items, defaultLayout, limits }: {
+  items: PaneItemProps[];
+  defaultLayout?: PaneLayout;
+  limits: Required<PaneLimits>;
+}) {
+  const initial = () => initialTree(items.map(item => item.id), defaultLayout, limits);
+  const signature = JSON.stringify(limits);
+  const [previousLimits, setPreviousLimits] = useState(signature);
+  const [orientation, setOrientation] = useState(limits.tabs[0]);
   const [tree, setTree] = useState(initial);
   const [floating, setFloating] = useState<Floating>();
   const [menu, setMenu] = useState<{ id: string; trigger: HTMLButtonElement }>();
   const [preview, setPreview] = useState<ReturnType<typeof dropAt>>();
+  // Changing the author's limits resets the layout without unmounting the views.
+  if (previousLimits !== signature) {
+    setPreviousLimits(signature);
+    setTree(initial());
+    setOrientation(limits.tabs[0]);
+    setFloating(undefined);
+    setPreview(undefined);
+    setMenu(undefined);
+  }
   const [size, setSize] = useState({ width: 0, height: 0 });
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag>(null);
   const moved = useRef(false);
+  useLayoutEffect(() => { drag.current = null; }, [signature]);
   const focus = useRef<string>(null);
   const prefix = useId();
   const tabId = (id: string) => prefix + '-tab-' + encodeURIComponent(id);
@@ -103,6 +122,10 @@ function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLa
     }
   });
 
+  function railWidth(group: Group) {
+    return group.tabs.length > 1 && orientation === 'vertical' ? Math.min(136, group.width * 0.32) : 0;
+  }
+  const canFloat = limits.pictureInPicture && !floating && items.length > 1;
   const { groups, dividers } = arrange(tree, size, floating?.id);
   const pip = floating && fitFloat(floating, size);
   const open = groups.find(g => g.active === menu?.id);
@@ -167,7 +190,8 @@ function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLa
 
   function header(group: Group, floatingBar = false) {
     const { active, tabs, left, top, width, node } = group;
-    const showFloat = floatingBar || (!floating && items.length > 1 && width >= (tabs.length > 1 ? 260 : 170));
+    const rail = railWidth(group);
+    const showFloat = floatingBar || (canFloat && width >= (tabs.length > 1 ? 260 : 170));
     const label = (floatingBar ? 'Dock ' : 'Picture in picture for ') + title(active);
     function activate(id: string) {
       commit(replace(tree, node, { ...node, active: id }), id);
@@ -176,42 +200,51 @@ function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLa
       position: 'absolute', left, top, width, height: bar, zIndex: floatingBar ? 3 : 1,
       display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px', boxSizing: 'border-box',
       border: edge, borderRadius: '9px 9px 0 0', background: '#f6f8f7', overflow: 'hidden',
+      ...(rail && { width: rail, height: group.height, flexDirection: 'column', padding: 4, borderRadius: '9px 0 0 9px' }),
     }}>
-      <div role="tablist" aria-label="Pane tabs" style={{ display: 'flex', flex: 1, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div role="tablist" aria-label="Pane tabs" aria-orientation={rail ? 'vertical' : 'horizontal'}
+        style={{ display: 'flex', flex: 1, overflow: 'auto', scrollbarWidth: 'none',
+          ...(rail && { width: '100%', flexDirection: 'column', gap: 3 }) }}>
         {tabs.map((id, index) => (
           <button key={id} data-pane-action="" type="button" role="tab" aria-selected={active === id} aria-controls={panelId(id)}
             id={tabId(id)} tabIndex={id === active ? 0 : -1} title={title(id)}
             style={{ ...button, justifyContent: 'start', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-              whiteSpace: 'nowrap', flex: tabs.length === 1 ? 1 : '0 1 auto', minWidth: 'min(52px, 100%)', maxWidth: '100%',
+              whiteSpace: 'nowrap', flex: rail ? 'none' : tabs.length === 1 ? 1 : '0 1 auto',
+              minWidth: 'min(52px, 100%)', maxWidth: '100%',
               color: active === id ? colors.ink : colors.muted, padding: '5px 8px 5px 4px', gap: 3,
               ...(tabs.length > 1 && active === id && { background: 'white', boxShadow: 'inset 0 0 0 1px ' + colors.line }) }}
             onClick={event => { if (!floatingBar && (!event.detail || !moved.current)) activate(id); }}
             onKeyDown={event => {
               if (floatingBar) return arrow(event, adjustFloat(false));
-              const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+              const next = {
+                [rail ? 'ArrowUp' : 'ArrowLeft']: index - 1, [rail ? 'ArrowDown' : 'ArrowRight']: index + 1,
+                Home: 0, End: tabs.length - 1,
+              }[event.key];
               if (next === undefined) return;
               event.preventDefault();
               activate(tabs[(next + tabs.length) % tabs.length]);
             }}
             onPointerDown={start(floatingBar ? adjustFloat(false) : (_, __, x, y, done) => {
-              const drop = dropAt(groups, id, x, y);
+              const drop = dropAt(tree, groups, id, x, y, limits);
               if (!done) setPreview(drop);
-              else if (drop) commit(move(tree, id, drop.target, drop.placement), id);
+              else if (drop) commit(drop.next, id);
             })}>
-            {width >= 130 * tabs.length && <span style={{ display: 'flex', color: '#879790' }}><Icon name="grip" /></span>}
+            {(rail >= 132 || (!rail && width >= 130 * tabs.length)) && <span style={{ display: 'flex', color: '#879790' }}><Icon name="grip" /></span>}
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{title(id)}</span>
           </button>
         ))}
       </div>
-      {showFloat && <button type="button" data-pane-action="" style={button} title={label} aria-label={label}
-        onClick={() => floatingBar ? dock(active) : float(active)}>
-        <Icon name={floatingBar ? 'dock' : 'float'} />
-      </button>}
-      {!floatingBar && items.length > 1 && <button type="button" data-pane-action="" aria-label={'Arrange ' + title(active)}
-        title="Arrange pane" aria-expanded={menu?.id === active} style={button}
-        onClick={event => setMenu(menu?.id === active ? undefined : { id: active, trigger: event.currentTarget })}>
-        <Icon name="more" />
-      </button>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
+        {showFloat && <button type="button" data-pane-action="" style={button} title={label} aria-label={label}
+          onClick={() => floatingBar ? dock(active) : float(active)}>
+          <Icon name={floatingBar ? 'dock' : 'float'} />
+        </button>}
+        {!floatingBar && items.length > 1 && <button type="button" data-pane-action="" aria-label={'Arrange ' + title(active)}
+          title="Arrange pane" aria-expanded={menu?.id === active} style={button}
+          onClick={event => setMenu(menu?.id === active ? undefined : { id: active, trigger: event.currentTarget })}>
+          <Icon name="more" />
+        </button>}
+      </div>
     </div>;
   }
 
@@ -238,11 +271,16 @@ function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLa
     {/* Keep the content under one stable parent even when the tabs move. */}
     {items.map(({ id, children }) => {
       const isFloating = floating?.id === id;
-      const box = isFloating ? pip : groups.find(group => group.active === id);
+      const group = groups.find(g => g.active === id);
+      const rail = group ? railWidth(group) : 0;
+      const box = isFloating ? pip : group;
       return <div key={id} id={panelId(id)} role="tabpanel" aria-labelledby={tabId(id)} hidden={!box}
         style={box && { position: 'absolute', left: box.left, top: box.top + bar, width: box.width,
           height: Math.max(0, box.height - bar), zIndex: isFloating ? 3 : 0, contain: 'layout paint',
-          boxSizing: 'border-box', border: edge, borderTop: 0, borderRadius: '0 0 9px 9px', background: 'white', overflow: 'auto' }}>
+          boxSizing: 'border-box', borderRight: edge, borderBottom: edge, borderLeft: rail ? 0 : edge,
+          borderTop: rail ? edge : 0, borderRadius: '0 0 9px 9px', background: 'white', overflow: 'auto',
+          ...(rail && { left: box.left + rail, top: box.top, width: box.width - rail, height: box.height,
+            borderRadius: '0 9px 9px 0' }) }}>
         {children}
       </div>;
     })}
@@ -262,13 +300,18 @@ function Workspace({ items, defaultLayout }: { items: PaneItemProps[]; defaultLa
         <span style={{ background: '#aab9b1', width: row ? 3 : 28, height: row ? 28 : 3, borderRadius: 4 }} />
       </div>;
     })}
-    {menu && open && <Arrange trigger={menu.trigger} group={open} groups={groups} title={title} canFloat={!floating}
+    {menu && open && <Arrange trigger={menu.trigger} group={open} groups={groups} title={title} canFloat={canFloat}
+      limits={limits} tree={tree} orientation={orientation}
+      onTabs={() => {
+        setOrientation(orientation === 'vertical' ? 'horizontal' : 'vertical');
+        commit(tree, open.active);
+      }}
       close={() => setMenu(undefined)} onActivate={id => commit(replace(tree, open.node, { ...open.node, active: id }), id)}
       onFloat={() => float(open.active)}
-      onMove={(target, placement) => commit(move(tree, open.active, target, placement), open.active)}
-      onRotate={parent => commit(replace(tree, parent, { ...parent, direction: parent.direction === 'row' ? 'column' : 'row' }), open.active)}
+      onLayout={next => commit(next, open.active)}
       onReset={() => {
         const next = initial();
+        setOrientation(limits.tabs[0]);
         setFloating(undefined);
         commit(next, folderOf(next, open.active)!.active);
       }} />}
@@ -301,7 +344,12 @@ function Preview({ group, placement }: { group: Group; placement: Placement }) {
   </div>;
 }
 
-function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, onFloat, onMove, onRotate, onReset }: {
+function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, onFloat, onLayout,
+  limits, tree, orientation, onTabs, onReset }: {
+  limits: Required<PaneLimits>;
+  tree: Tree;
+  orientation: 'horizontal' | 'vertical';
+  onTabs: () => void;
   trigger: HTMLButtonElement;
   onActivate: (id: string) => void;
   group: Group;
@@ -310,17 +358,28 @@ function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, o
   canFloat: boolean;
   close: () => void;
   onFloat: () => void;
-  onMove: (id: string, placement: Placement) => void;
-  onRotate: (node: Split) => void;
+  onLayout: (next: Tree) => void;
   onReset: () => void;
 }) {
   const { active, parent } = group;
-  const targets = groups.flatMap(g => g.active === active ? g.tabs.filter(id => id !== active).slice(0, 1) : [g.active]);
+  const rotation = parent && rotate(tree, parent, limits);
+  const options = (id: string) => (Object.keys(actions) as Placement[])
+    .map(side => ({ side, next: move(tree, active, id, side, limits) }))
+    .filter(option => option.next !== tree);
+  const targets = groups.flatMap(g => g.active === active ? g.tabs.filter(id => id !== active).slice(0, 1) : [g.active])
+    .filter(id => options(id).length);
   const [target, setTarget] = useState(targets.find(id => !group.tabs.includes(id)) ?? targets[0]);
+  const moves = target ? options(target) : [];
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = panel.current!;
-    element.style.top = Math.max(0, Math.min(group.top + bar, element.parentElement!.clientHeight - element.offsetHeight)) + 'px';
+    const bounds = element.parentElement!.getBoundingClientRect();
+    const anchor = trigger.getBoundingClientRect();
+    const below = anchor.bottom - bounds.top + 4;
+    const above = anchor.top - bounds.top - element.offsetHeight - 4;
+    const top = below + element.offsetHeight > bounds.height && above >= 0 ? above : below;
+    element.style.top = clamp(top, 0, bounds.height - element.offsetHeight) + 'px';
+    element.style.left = clamp(anchor.right - bounds.left - element.offsetWidth, 0, bounds.width - element.offsetWidth) + 'px';
     const outside = (event: Event) => {
       if (!element.contains(event.target as Node) && !trigger.contains(event.target as Node)) close();
     };
@@ -338,7 +397,7 @@ function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, o
   return <div ref={panel} role="dialog" aria-label={'Arrange ' + title(active)}
     onKeyDown={event => { if (event.key === 'Escape') { close(); trigger.focus(); } }}
     style={{ ...typography.caption, position: 'absolute', zIndex: 5, width: 236, maxWidth: '100%',
-      left: Math.max(0, group.left + group.width - 236), maxHeight: '100%', overflow: 'auto',
+      maxHeight: '100%', overflow: 'auto',
       boxSizing: 'border-box', background: 'white', border: edge, borderRadius: 9, boxShadow: shadow,
       display: 'grid', gap: 3, padding: 8 }}>
     {group.tabs.length > 1 && <label style={{ padding: 4 }}>
@@ -347,24 +406,27 @@ function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, o
         {group.tabs.map(id => <option key={id} value={id}>{title(id)}</option>)}
       </select>
     </label>}
+    {group.tabs.length > 1 && limits.tabs.includes(orientation === 'vertical' ? 'horizontal' : 'vertical') &&
+      <button type="button" data-pane-action="" style={action} onClick={onTabs}>
+        {orientation === 'vertical' ? 'Use horizontal tabs' : 'Use vertical tabs'}
+      </button>}
     {targets.length > 0 && <>
       <label style={{ display: 'grid', gap: 6, padding: 4, fontWeight: 700 }}>
-        Move {title(active)} next to
+        Move {title(active)} relative to
         <select autoFocus value={target} onChange={event => setTarget(event.target.value)}
           style={select}>
           {targets.map(id => <option key={id} value={id}>{title(id)}</option>)}
         </select>
       </label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, margin: 4 }}>
-        {(['left', 'right', 'above', 'below'] as const).map(side =>
-          <button type="button" data-pane-action="" key={side} style={{ ...action, border: edge }}
-            onClick={() => onMove(target, side)}>{actions[side]}</button>)}
+        {moves.map(({ side, next }) =>
+          <button type="button" data-pane-action="" key={side}
+            style={{ ...action, border: edge, gridColumn: side === 'tab' ? '1 / -1' : undefined }}
+            onClick={() => onLayout(next)}>{actions[side]}</button>)}
       </div>
-      {!group.tabs.includes(target) && <button type="button" data-pane-action="" style={action}
-        onClick={() => onMove(target, 'tab')}>{actions.tab}</button>}
     </>}
-    {parent && <button type="button" data-pane-action="" style={action}
-      onClick={() => onRotate(parent)}>{parent.direction === 'row' ? 'Stack vertically' : 'Place side by side'}</button>}
+    {parent && rotation && rotation !== tree && <button type="button" data-pane-action="" style={action}
+      onClick={() => onLayout(rotation)}>{parent.direction === 'row' ? 'Stack vertically' : 'Place side by side'}</button>}
     {canFloat && <button type="button" data-pane-action="" style={action} onClick={onFloat}>
       <Icon name="float" /> Picture in picture
     </button>}
