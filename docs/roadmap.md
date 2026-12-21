@@ -81,15 +81,14 @@ separately supports reading an editor snapshot and suggesting an edit.
   and behavior across MCP, the editor and quick chat. Use standard MCP
   tools for actions, resources for readable context and prompts for
   reusable instructions.
-- Keep **Add agents** as a shortcut for one-off
-  tasks when setting up a connection would take longer than the edit.
-  Expose only the operations allowed by the one-time grant. Keep access
-  codes out of URLs and require the author to apply suggestions.
+- Keep **Add agents** as a shortcut to the saved model. The editor shows
+  connected accounts and offers one prompt for ChatGPT and Claude on the
+  web and desktop.
 
-**How to verify** — Submit the same edit through a standard MCP client
-and a one-time prompt. Both should reach the same review screen, flag
-changes made since the snapshot and leave the saved draft and published
-revision untouched. Verify that expired or revoked access fails on both paths.
+**How to verify** — Submit the same proposed edit through an MCP client
+and the one-time chat API. Both should flag changes made since the snapshot
+and leave the saved draft and published revision untouched until review.
+Verify that expired or revoked access fails on both paths.
 
 ## Later — add infrastructure when a model needs it
 

@@ -16,8 +16,7 @@
 
 .chat-box :is(h1, h2, p) { margin: 0; }
 .chat-box :is(h1, h2) { font-size: 1.3rem; letter-spacing: -.035em; }
-.chat-box label:not(.chat-line), .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 600; }
-.chat-box summary { cursor: pointer; color: var(--accent); }
+.chat-box label, .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 600; }
 .chat-box textarea, .chat-box input {
   font: .86rem/1.4 var(--models-font-mono);
   width: 100%;
@@ -29,20 +28,12 @@
   border-radius: .5rem;
   resize: vertical;
 }
-.chat-box details textarea { margin-top: .5rem; }
 .chat-box .primary { background: #245946; color: white; white-space: nowrap; }
 .chat-box button:disabled { opacity: .55; cursor: default; }
 .chat-box small { color: var(--muted); }
 .chat-line { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 
 .chat-trigger { anchor-name: --ask-chat; white-space: nowrap; }
-.chat-trigger[data-active]::before {
-  content: "";
-  width: .45rem;
-  height: .45rem;
-  border-radius: 50%;
-  background: #4cc27f;
-}
 .chat-popover:not(:popover-open) { display: none; }
 /* Drops from the editor's dark top bar, so it shares its palette. */
 .chat-popover {
@@ -69,8 +60,7 @@
   border-radius: .6rem;
   box-shadow: 0 16px 40px #0008, 0 1px 3px #0006;
 }
-label.chat-line { font-weight: 600; }
-.chat-popover :is(button, select) {
+.chat-popover button {
   color: inherit;
   background: #262d31;
   border: 1px solid var(--line);
@@ -80,7 +70,7 @@ label.chat-line { font-weight: 600; }
   padding: .4rem .7rem;
   cursor: pointer;
 }
-.chat-popover :is(button, select):hover:not(:disabled) { background: #2e363a; }
+.chat-popover button:hover:not(:disabled) { background: #2e363a; }
 .chat-popover .primary {
   background: #2f7a55;
   border-color: #2f7a55;
@@ -89,7 +79,6 @@ label.chat-line { font-weight: 600; }
 }
 .chat-popover .primary:hover:not(:disabled) { background: #38906a; }
 .chat-popover small { font-size: .76rem; }
-.chat-popover details details { margin-top: .5rem; }
 .chat-popover textarea:focus { outline: 1px solid var(--accent); outline-offset: 0; }
 #chat-prompt { font: 400 .9rem/1.5 var(--models-font-sans); }
 .chat-destinations {
@@ -97,7 +86,7 @@ label.chat-line { font-weight: 600; }
   grid-template-columns: repeat(2, 1fr);
   gap: .5rem;
 }
-.chat-destinations strong { grid-column: 1 / -1; }
+.chat-destinations .chat-line { grid-column: 1 / -1; flex-wrap: wrap; gap: .25rem; }
+.chat-destinations a { color: var(--accent); }
 .chat-destinations button { padding: .55rem .25rem; }
-.chat-tools { display: grid; gap: .35rem; padding: .75rem; background: var(--chrome); border-radius: .6rem; }
-.chat-tools p { color: var(--muted); font-size: .8rem; }
+.chat-destinations button[data-connected] { border-color: #438865; color: #a0e0bc; }

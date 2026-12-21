@@ -160,7 +160,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
             setSaved(source);
             setArtifact(prev => ({ ...prev, draftHash }));
           }} />
-        <ChatPrompt id={id} entry={entry} source={text} attached={pane.attached} replace={pane.replace} />
+        <ChatPrompt id={id} dirty={dirty} />
         <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
           {saving ? "Saving…" : "Save draft"}
         </button>

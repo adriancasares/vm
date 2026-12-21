@@ -72,154 +72,62 @@ test("an open editor keeps unsaved text when an agent advances the draft", async
   expect((await remote.json()).files).toEqual(files("Agent"));
 });
 
-test("copied instructions let a signed-out chat load one snapshot and propose an edit", async ({ page, browser, baseURL }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.request.post("/api/dev/sign-in", { data: { userId: "prompt_" + Date.now() } });
-  const initial = "export default () => <h1>Start</h1>";
-  const created = await page.request.post("/api/v1/artifacts", { data: { files: { "model.tsx": initial } } });
-  const { id, draftHash } = await created.json();
-  await page.goto("/edit/" + id);
-  const editor = page.locator(".cm-content");
-  await editor.click();
-  await editor.press("ControlOrMeta+a");
-  await page.keyboard.insertText(initial.replace("Start", "Unsaved"));
-  await page.getByRole("button", { name: "Add agents" }).click();
-  const panel = page.getByRole("dialog", { name: "Add agents" });
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole("textbox")).toHaveCount(1);
-  await expect(page.getByLabel("Available for")).toHaveValue("15");
-  await page.getByLabel("Available for").selectOption("30");
-  const opening = page.waitForRequest(r => r.url().endsWith("/api/v1/chat") && r.method() === "POST");
-  await page.getByRole("button", { name: "Copy prompt" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect((await opening).postDataJSON().minutes).toBe(30);
-  expect(prompt).toContain("what we've discussed");
-  expect(prompt).toContain("instructions and tools");
-  expect(prompt).not.toContain("X-Reply-Token");
-  await expect(panel.getByText("Available tools")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
-  expect(prompt).not.toContain("Unsaved");
-  expect(prompt).not.toContain(id);
-  expect(prompt).not.toContain("mdl_agent_");
-  const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
-  const suggestion = initial.replace("Start", "Forecast");
+test("the standalone reply page can still exchange a code issued through the chat API", async ({ page, browser, baseURL }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "reply_" + Date.now() } });
+  const { id: artifactId } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
+  const source = "export default () => <h1>Start</h1>";
+  const response = await page.request.post("/api/v1/chat", { data: { artifactId, source } });
+  const { code, id } = await response.json();
   const chat = await browser.newPage();
   try {
     await chat.goto(baseURL + "/reply");
     await chat.getByLabel("Reply code").fill(code);
     await chat.getByRole("button", { name: "Load file" }).click();
-    await expect(chat.getByLabel("Proposed file")).toHaveValue(initial.replace("Start", "Unsaved"));
-    await expect(chat.getByLabel("Reply code")).toHaveCount(0);
-    const replay = await chat.request.post(baseURL + "/api/v1/chat", { headers: { "X-Reply-Code": code } });
-    expect(replay.status()).toBe(404);
-    await page.bringToFront();
-    await page.getByRole("button", { name: "Connected" }).click();
-    await expect(panel.getByText("File loaded")).toBeVisible();
-    await expect(panel.getByText("Available tools")).toBeVisible();
-    await expect(panel.getByText("Suggest an edit")).toBeVisible();
-    await expect(panel.getByRole("button", { name: /Copy prompt|Copied/ })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await chat.bringToFront();
+    await expect(chat.getByLabel("Proposed file")).toHaveValue(source);
+    const suggestion = source.replace("Start", "Forecast");
     await chat.getByLabel("Proposed file").fill(suggestion);
     await chat.getByRole("button", { name: "Send suggestion" }).click();
     await expect(chat.getByText(/Suggestion sent/)).toBeVisible();
+    const reply = await page.request.get("/api/v1/chat", { headers: { "X-Reply-Id": id } });
+    expect(await reply.json()).toMatchObject({ redeemed: true, source: suggestion });
   } finally { await chat.close(); }
-  await page.bringToFront();
-  await page.getByRole("button", { name: "Review edit" }).click();
-  await expect(page.getByLabel("Proposed file")).toHaveValue(suggestion);
-  await expect(editor).toContainText("Unsaved");
-  await page.getByRole("button", { name: "Apply to editor" }).click();
-  await expect(editor).toContainText("Forecast");
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
-  expect((await (await page.request.get("/api/v1/artifacts/" + id)).json()).artifact.draftHash).toBe(draftHash);
-  await editor.press("ControlOrMeta+z");
-  await expect(editor).toContainText("Unsaved");
 });
 
-test("blank files can start from a text-only chat without a connection", async ({ page }) => {
-  await page.request.post("/api/dev/sign-in", { data: { userId: "offline_" + Date.now() } });
+test("Add agents updates MCP account status without replacing edits or requiring clipboard access", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.request.post("/api/dev/sign-in", { data: { userId: "providers_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
-  await page.route("**/api/v1/chat", route => route.abort());
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Add agents" }).click();
-  await page.getByRole("button", { name: "Copy prompt" }).click();
-  await expect(page.getByText(/Direct replies unavailable/)).toBeVisible();
-  await expect(page.getByText(/Copy the selected prompt/)).toBeVisible();
-  const prompt = await page.getByRole("textbox", { name: "Prompt" }).inputValue();
-  expect(prompt).toContain("Create my Models file");
-  expect(prompt).not.toContain("X-Reply-Code");
-  const source = "export default () => <h1>New forecast</h1>";
-  await page.getByLabel("Paste the chat’s code").fill("```tsx\n" + source + "\n```");
-  await page.getByRole("button", { name: "Apply to editor" }).click();
-  await expect(page.locator(".cm-content")).toHaveText(source);
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved")).toBeVisible();
-  await page.reload();
-  await expect(page.locator(".cm-content")).toHaveText(source);
+  const ask = page.getByRole("button", { name: "Add agents" });
+  const dialog = page.getByRole("dialog", { name: "Add agents" });
+  await ask.click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(dialog).toContainText("MCP not connected");
+  await expect(dialog.getByRole("link", { name: "Set up" })).toHaveAttribute("href", "/agents");
+  const prompt = dialog.getByRole("textbox");
+  await prompt.fill("Describe this draft");
+  await page.keyboard.press("Escape");
+  const status = "**/api/v1/keys?view=mcp";
+  await page.route(status, route => route.fulfill({ json: ["Claude"] }));
+  await ask.click();
+  await expect(dialog).toContainText("Claude connected via MCP");
+  await expect(dialog.getByRole("link", { name: "Manage" })).toHaveAttribute("href", "/agents");
+  await expect(dialog.locator("button[data-connected]")).toHaveText(["Claude", "Claude Desktop"]);
+  await page.unroute(status);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(dialog).toContainText("MCP not connected");
+  await expect(dialog.locator("button[data-connected]")).toHaveCount(0);
+  await page.route(status, route => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(dialog).toContainText("MCP status unavailable");
+  await dialog.getByRole("button", { name: "Copy prompt" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Copy the selected prompt manually");
+  await expect(prompt).toHaveValue("Describe this draft");
+  expect(await prompt.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart)).toBe("Describe this draft".length);
 });
 
-test("the popover waits for Copy prompt and End access revokes an unused code", async ({ page }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.request.post("/api/dev/sign-in", { data: { userId: "cancel_" + Date.now() } });
-  const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
-  const path = "/api/v1/chat";
-  let opens = 0;
-  page.on("request", request => {
-    if (request.url().endsWith(path) && request.method() === "POST") opens++;
-  });
-  await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Add agents" }).click();
-  await page.getByLabel("Available for").selectOption("5");
-  expect(opens).toBe(0);
-  await page.getByRole("button", { name: "Copy prompt" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect(opens).toBe(1);
-  const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
-  const closed = page.waitForResponse(r => r.url().endsWith(path) && r.request().method() === "DELETE");
-  await page.getByRole("dialog").getByRole("button", { name: "End access" }).click();
-  expect((await closed).status()).toBe(204);
-  const replay = await page.request.post(path, { headers: { "X-Reply-Code": code } });
-  expect(replay.status()).toBe(404);
-});
-
-test("a background reply cannot replace a newer edit", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.request.post("/api/dev/sign-in", { data: { userId: "newer_" + Date.now() } });
-  const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
-  await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Add agents" }).click();
-  await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
-  await page.getByRole("button", { name: "Copy prompt" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  const code = prompt.match(/X-Reply-Code: (\w{24})/)![1];
-  const editor = page.locator(".cm-content");
-  await editor.click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await page.keyboard.insertText("export default () => <h1>Newer edit</h1>");
-  const exchange = await page.request.post("/api/v1/chat", { headers: { "X-Reply-Code": code } });
-  const { tools, replyToken } = await exchange.json();
-  const [tool] = tools;
-  expect(tool.name).toBe("submit_suggestion");
-  expect(tool.path).toBe("/api/v1/chat");
-  const proposed = await page.request.fetch(tool.path, {
-    method: tool.method, headers: { [tool.tokenHeader]: replyToken, "Content-Type": tool.contentType },
-    data: "export default () => <h1>Suggestion</h1>",
-  });
-  expect(proposed.ok()).toBeTruthy();
-  await page.getByRole("button", { name: "Review edit" }).click();
-  await expect(page.getByRole("alert")).toContainText("editor changed");
-  await expect(page.getByRole("button", { name: "Apply to editor" })).toBeDisabled();
-  await page.getByRole("button", { name: "Discard" }).click();
-  await expect(editor).toContainText("Newer edit");
-});
-
-test("all four launchers copy the same prompt and share one private review session", async ({ page, context }) => {
+test("all four launchers copy the visible saved-model prompt without creating a chat request", async ({ page, context, baseURL }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.request.post("/api/dev/sign-in", { data: { userId: "tabs_" + Date.now() } });
   const { id } = await (await page.request.post("/api/v1/artifacts", { data: {} })).json();
@@ -237,7 +145,7 @@ test("all four launchers copy the same prompt and share one private review sessi
     };
   });
   let opens = 0;
-  page.on("request", r => { if (r.url().endsWith("/api/v1/chat") && r.method() === "POST") opens++; });
+  page.on("request", r => { if (r.url().endsWith("/api/v1/chat")) opens++; });
   await page.goto("/edit/" + id);
   const ask = page.getByRole("button", { name: "Add agents" });
   const dialog = page.getByRole("dialog", { name: "Add agents" });
@@ -245,21 +153,29 @@ test("all four launchers copy the same prompt and share one private review sessi
   const editor = page.locator(".cm-content");
   await ask.click();
   const prompt = dialog.getByRole("textbox", { name: "Prompt" });
-  await expect(prompt).toHaveValue(/Create my Models file/);
+  await expect(dialog.getByRole("textbox")).toHaveCount(1);
+  await expect(dialog.getByRole("combobox")).toHaveCount(0);
+  await expect(dialog.getByRole("button")).toHaveCount(5);
+  const initial = await prompt.inputValue();
+  expect(initial).toContain(baseURL + "/m/" + id);
+  expect(initial).toContain("start_edit");
+  expect(initial).not.toMatch(/X-Reply|api\/v1\/chat|mdl_agent/);
+  await dialog.getByRole("button", { name: "Copy prompt" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(initial);
   await expect(launchers.getByRole("button")).toHaveCount(4);
   await page.keyboard.press("Escape");
   await editor.click();
   const privateText = "export default () => <h1>Private draft</h1>";
   await page.keyboard.insertText(privateText);
   await ask.click();
-  await expect(prompt).toHaveValue(/Update my Models file/);
+  await expect(dialog).toContainText("Agents see the saved draft");
+  await expect(prompt).toHaveValue(initial);
   await prompt.fill(" ");
   await expect(dialog.getByRole("button", { name: "Copy prompt" })).toBeDisabled();
   await expect(launchers.getByRole("button", { disabled: true })).toHaveCount(4);
   const request = "Plot A & B + 10%\nWhat about Δ?";
   await prompt.fill(request);
   expect(opens).toBe(0);
-  let instructions = "";
   for (const [name, url] of [
     ["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"],
     ["ChatGPT Desktop", "codex://threads/new"], ["Claude Desktop", "claude://claude.ai/new"],
@@ -281,28 +197,10 @@ test("all four launchers copy the same prompt and share one private review sessi
     }
     await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied.startsWith(request + "\n\n")).toBe(true);
-    expect(copied).not.toContain("Private draft");
-    if (!instructions) instructions = copied;
-    expect(copied).toBe(instructions);
+    expect(copied).toBe(request);
   }
-  await prompt.fill("Change the title");
-  await dialog.getByRole("button", { name: "Copy prompt" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(instructions.replace(request, "Change the title"));
-  expect(opens).toBe(1);
-  const code = instructions.match(/X-Reply-Code: (\w{24})/)![1];
-  const exchange = await page.request.post("/api/v1/chat", { headers: { "X-Reply-Code": code } });
-  const { source, replyToken } = await exchange.json();
-  expect(source).toBe(privateText);
-  const suggestion = "export default () => <h1>Proposed</h1>";
-  await page.request.put("/api/v1/chat", { headers: { "X-Reply-Token": replyToken }, data: suggestion });
-  await expect(page.getByLabel("Proposed file")).toHaveValue(suggestion);
-  await expect(editor).toContainText("Private draft");
-  await expect(launchers).toBeHidden();
-  await page.getByRole("button", { name: "Apply to editor" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(editor).toContainText("Proposed");
-  await editor.press("ControlOrMeta+z");
+  expect(opens).toBe(0);
+  await page.keyboard.press("Escape");
   await expect(editor).toContainText("Private draft");
 });
 

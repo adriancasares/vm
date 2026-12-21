@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import { mcpEndpoint } from "../../lib/agent";
 import { bearerToken } from "../auth";
 import { unauthorized } from "../http";
+import { requireUser } from "../session";
 import type { Services } from "../services";
 import { newId } from "../store/id";
 import { toMs } from "../store/schema";
 import { requireGrant, type VerifiedGrant } from "./keys";
+import { predefined, registeredClients } from "./mcp-clients";
 
 const accessPrefix = "mdl_agent_mcp_";
 const connectionSeconds = 90 * 86400;
@@ -43,6 +45,19 @@ export async function connectAccount(s: Services, ownerId: string, client: strin
     ...pair.values, expires: parent.expiresAt!.getTime(),
   }).execute();
   return pair.response;
+}
+
+// Only report account authorizations. A short-lived access token can be
+// refreshed, and a manually named model key says nothing about its client.
+export async function connectedProviders(request: Request, s: Services) {
+  const { user } = await requireUser(request, s, { sessionOnly: true });
+  const rows = await s.db.selectFrom("mcp_connection").select("client").distinct()
+    .where("owner_id", "=", user.id)
+    .where("resource", "=", mcpEndpoint(new URL(s.env.BETTER_AUTH_URL).origin))
+    .where("expires", ">", Date.now()).execute();
+  const ids = new Set(rows.map(row => row.client));
+  const names = [...registeredClients, predefined].filter(client => ids.has(client.id)).map(client => client.name);
+  return [...new Set(names)];
 }
 
 export async function refreshAccount(s: Services, token: string, client: string, resource: string) {

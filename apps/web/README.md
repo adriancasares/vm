@@ -128,33 +128,23 @@ isolated sandbox and replace the card preview after a successful render.
 ## Agent access
 
 Open **Add agents** in the editor’s top bar. Edit the prompt and choose
-how long access should last. For an existing conversation, choose **Copy
-prompt**. For a new chat, choose **ChatGPT**, **ChatGPT Desktop**, **Claude**
-or **Claude Desktop**. Each button copies the same prompt and opens a blank
-chat. Paste the prompt there. If copying fails, copy the selected text
-manually. Desktop links require the app to be installed. Launch URLs contain
-no prompt or credentials.
+**Copy prompt** for an existing conversation. For a new chat, choose
+**ChatGPT**, **ChatGPT Desktop**, **Claude** or **Claude Desktop**. Each
+button copies the visible prompt and opens a blank chat. Paste the prompt
+there. If copying fails, copy the selected text manually. Desktop links
+require the app to be installed. Launch URLs contain no prompt or credentials.
 
-All four buttons share one request. Only one chat can redeem it. For a new
-model, start with **New artifact → Blank file**.
+The default prompt includes the model URL and asks the agent to use
+`start_edit` and `read_model` through Models MCP. Agents work with the
+saved draft. Save any local changes you want them to see. Opening the menu
+or copying the prompt grants no access and creates no snapshot.
 
-Copying creates a temporary snapshot, including unsaved edits. The clipboard
-contains a one-time code and connection instructions. It excludes source,
-datasets, cookies and account tokens. **Anyone with the unused code can
-load the snapshot once**, so check for secrets first. A chat may retain
-the source it reads. Disconnect private input before sharing.
-
-Keep the editor open. You can dismiss the popover and continue working.
-After the chat loads the file, **Connected** shows the available tools and
-expiry time. Choose **End access** to revoke early. Access lasts 5, 15
-(default), 30 or 60 minutes from copying. Connecting does not extend it.
-
-Chats with HTTP or browser tools can use the [reply endpoint](#one-time-chat-replies)
-or `/reply`. Hosted chats need a reachable host. If tools are unavailable,
-share source separately and use **Paste a reply**. Choose **Review edit**
-when a suggestion arrives. **Apply to editor** replaces the original file in
-one undoable edit and is disabled if you changed the file in the meantime.
-The preview runs the code in the sandbox as you type. Save and publish separately.
+The menu highlights providers with an unexpired [account connection](#persistent-connections)
+on this host. Choose **Set up** or **Manage** to open Agent access. The
+status refreshes when the menu opens or the window regains focus.
+`GET /api/v1/keys?view=mcp` returns only provider names for the signed-in
+account. A connection does not guarantee the tool is enabled in a particular
+chat. Single-model keys do not identify a provider.
 
 ### Markdown for public pages
 
@@ -309,6 +299,9 @@ access to the older APIs until revoked. Replace those keys where possible.
 The host no longer issues unscoped keys.
 
 ### One-time chat replies
+
+This standalone API and the `/reply` page remain available to existing
+clients. The editor uses the model URL and MCP instead.
 
 Apply migrations through `0009_chat_exchange`. All steps use `/api/v1/chat`.
 Keep credentials in headers and out of URLs, logs and assistant messages.

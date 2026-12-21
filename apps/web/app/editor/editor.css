@@ -28,7 +28,6 @@ body { margin: 0; }
   button.primary:disabled{background:var(--raised);color:var(--muted);opacity:1}
   .chat-trigger{border-color:var(--line)}
   .chat-trigger svg{color:var(--accent)}
-  .chat-trigger[data-active]{border-color:#3f6b55}
   input{accent-color:#5aa57c;margin:0;cursor:pointer}
 
   .workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}

@@ -15,7 +15,7 @@ import { createArtifact, getArtifact, getPublicPreview, getThumbnail, publishArt
 import { compiledKey, publishedModule } from "../app/server/compiled";
 import { devSignIn } from "../app/server/api/dev";
 import { modelApi } from "../app/server/api/model";
-import { connectAccount, refreshAccount } from "../app/server/api/connections";
+import { connectAccount, connectedProviders, refreshAccount } from "../app/server/api/connections";
 import { mcp } from "../app/server/api/mcp";
 import { createApiKey, listKeys, revokeKey } from "../app/server/api/keys";
 import { pathProblem, validateFiles } from "../app/server/api/validate";
@@ -525,6 +525,33 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect((await revokeKey(req("DELETE", "/", { headers: { cookie }, body: { id: grant.parent_key } }), s)).status).toBe(204);
     expect((await rpc(second.access_token)).status).toBe(401);
     expect(await rotate(second.refresh_token)).toBeNull();
+  });
+
+  it("reports only this account's unexpired MCP providers for the current host", async () => {
+    const providers = () => connectedProviders(req("GET", "/", { headers: { cookie } }), s);
+    await expect(connectedProviders(req("GET", "/", { headers: bearer }), s)).rejects.toMatchObject({ status: 403 });
+    const resource = ORIGIN + "/mcp";
+    const chat = "https://chatgpt.com/oauth/client.json";
+    const claude = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+    const other = await devSignIn(req("POST", "/api/dev/sign-in", { body: { userId: "other-mcp" } }), s);
+    const { user } = await other.json() as { user: { id: string } };
+    await connectAccount(s, user.id, claude, "Claude", resource);
+    await connectAccount(s, devUserId, claude, "Claude", "https://other.example/mcp");
+    await token({ scope: "create", name: "ChatGPT" });
+    expect(await providers()).toEqual([]);
+    await connectAccount(s, devUserId, "models-chatgpt", "ChatGPT", resource);
+    expect(await providers()).toEqual(["ChatGPT"]);
+    await connectAccount(s, devUserId, chat, "ChatGPT", resource);
+    await connectAccount(s, devUserId, claude, "Claude", resource);
+    expect(await providers()).toEqual(["ChatGPT", "Claude"]);
+    await db.updateTable("mcp_connection").set({ expires: Date.now() - 1 }).where("client", "=", claude)
+      .where("owner_id", "=", devUserId).where("resource", "=", resource).execute();
+    expect(await providers()).toEqual(["ChatGPT"]);
+    const keys = await listKeys(req("GET", "/", { headers: { cookie } }), s);
+    for (const key of keys.filter(k => k.scope === "account" && k.name === "ChatGPT")) {
+      await revokeKey(req("DELETE", "/", { headers: { cookie }, body: { id: key.id } }), s);
+    }
+    expect(await providers()).toEqual([]);
   });
 
   it("connects ChatGPT and Claude via their public OAuth clients and binds each exchange to its client", async () => {

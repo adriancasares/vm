@@ -99,8 +99,8 @@ export default function Agents({ loaderData: { account, models, keys, origin, oa
     <LibraryHeader {...account} />
     <div className="agents">
       <h1>Agent access</h1>
-      <p>Already in a conversation? <Link to="/">Open a model</Link> and choose <strong>Add agents</strong> in the editor
-        to choose an expiry and copy a prompt with a one-time code. No connector needed.</p>
+      <p>Once connected, <Link to="/">open a model</Link> and choose <strong>Add agents</strong> in the editor
+        to copy a prompt for its saved draft.</p>
       {error && <p role="alert">{error}</p>}
       <div className="agent-grid">
         <Setup origin={origin} oauth={oauth} />
