@@ -27,6 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
 | `/?starred=1#all` | Your starred artifacts, newest star first |
+| `/docs/component-gallery` | Public SDK examples with editable sandbox previews. Open several tabs and switch between them. Edits last until you leave or refresh. |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
 | `/m/:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell |

@@ -33,6 +33,7 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
       <nav aria-label="Main">
         <NavLink to="/" end>Artifacts</NavLink>
         <NavLink to="/datasets">Datasets</NavLink>
+        <NavLink to="/docs/component-gallery">Components</NavLink>
       </nav>
       {user && <Account name={user.name} />}
       {google && (

@@ -347,7 +347,7 @@ test("main navigation and creation fit on a phone and reset after cancellation",
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, name);
   const main = page.getByRole("navigation", { name: "Main" });
-  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets"]);
+  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets", "Components"]);
   await main.getByText("Datasets").click();
   await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Public datasets" }).click();
