@@ -11,7 +11,7 @@ type Race = {
   winner: string | null;
   unopposedUnits?: string[];
 };
-type Input = { references: Record<string, number>; races: Record<string, Race>; unassigned: { year: string; state_po: string; votes: string }[] };
+type Input = { references: Record<string, number>; races: Record<string, Race>; unassigned: { year: string; state_po: string; county_fips: string; county_name: string; votes: string }[] };
 export const cache = new URL("../../raw/backfill/counts.json", import.meta.url);
 const pins: Record<string, [string, string]> = JSON.parse(readFileSync(new URL("./inputs.json", import.meta.url), "utf8"));
 

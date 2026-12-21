@@ -14,6 +14,7 @@ pnpm --filter @models/pipeline test
 | `build:demo` | [Demo](sources/demo/index.ts) and [MEDSL](sources/medsl/index.ts) adapters | `pipeline/dist/demo/manifest.json` and its assets. Fictional `demo-state` and real `president-{2016,2020,2024}-county` tables. |
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
 | `build:mn` | [Minnesota adapter](sources/minnesota/index.ts) | `pipeline/dist/minnesota/manifest.json` and its assets. Local county results for 59 contests across six general elections, 2016–2026. |
+| `build:elections` | [General elections CSV](publish/elections.ts) | A single private input for the app from both national adapters. Run `fetch:backfill` first. |
 | `build:backfill` | [2016–2025 adapter](sources/backfill/index.ts) | Local `pipeline/dist/general-2016-2025/manifest.json` and `coverage.json`. Run `fetch:backfill` first. |
 | `build:2026` | [Call the Map adapter](sources/callthemap/index.ts) | `pipeline/dist/general-2026/manifest.json` and `coverage.json`. Local provisional tables and a record for every race, including holds. |
 
@@ -32,6 +33,28 @@ manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains
 `id`, `dem`, `rep`, `other`, `total` and `margin` (Democratic minus Republican,
 divided by total, null for zero total).
+
+## General elections CSV
+
+Run `pnpm --filter @models/pipeline fetch:backfill` once, then
+`pnpm --filter @models/pipeline build:elections`. This runs both national
+adapters against the cached extract and checked-in snapshots. See below to
+reproduce each source. The local output is
+`pipeline/dist/elections/general-elections-2016-2026.csv` with a checksum
+and per-contest source references in `sources.json`. Keep the file private.
+It fits the app's 10 MiB upload limit. Leave IDs as strings.
+
+Each counted row describes a contest and a reporting unit. House rows
+represent district portions. Distinguish special Senate seats by `seat`.
+The `kind` column distinguishes mapped and historical counts, separately
+reported ballots, unopposed outcomes without counts, and House votes
+without district assignments. Only mapped rows fit the bundled shapes.
+Do not add separate votes or unassigned lines to a county. Do not treat
+an unopposed seat as zero. Use `contest` to look up provenance and the
+original coverage report. The earlier `difference` is the signed difference
+from the comparison total, repeated for each row in the contest. For 2026
+the status is `unfinished` if any reporting unit is unfinished, otherwise
+the source race status. All results remain provisional.
 
 ## National 2016–2025 backfill
 
