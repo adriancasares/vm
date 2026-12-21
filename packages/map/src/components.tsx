@@ -6,7 +6,7 @@ import type { Level } from './geometry/types.ts';
 import type { Palette, RGBA } from './palette.ts';
 import type { MapEvent } from './scene/events.ts';
 import { MapContext, Ordered, ScopeContext, useMapContext, useRegistration } from './scene/context.tsx';
-import type { LabelsRegistration, RegionScope } from './scene/registry.ts';
+import type { CitiesRegistration, LabelsRegistration, RegionScope } from './scene/registry.ts';
 import { canonicalId, isArrayValues, sameValues, type Values } from './values.ts';
 
 export interface FillProps {
@@ -114,6 +114,8 @@ export interface LabelsProps {
   level?: Level;
   /** Default: adaptive state abbreviations or feature names. Return null to omit a unit. */
   text?: LabelsRegistration['text'];
+  /** Smaller line below the label. Accepts a number, formatted string, ID-keyed record or formatter. */
+  subtitle?: LabelsRegistration['subtitle'];
   /** CSS colors for the text and its outline. Defaults to white with a thin navy outline. */
   color?: string;
   halo?: string;
@@ -122,12 +124,12 @@ export interface LabelsProps {
   minZoom?: number;
 }
 
-export function Labels({ level, text, color, halo, fontSize = 12, minZoom = 0 }: LabelsProps) {
+export function Labels({ level, text, subtitle, color, halo, fontSize = 12, minZoom = 0 }: LabelsProps) {
   const ctx = useMapContext('Labels');
   const resolvedLevel = level ?? ctx.geography;
   useRegistration('Labels', base => ({
-    ...base, kind: 'labels', level: resolvedLevel, text, color, halo, fontSize, minZoom,
-  }), [resolvedLevel, text, color, halo, fontSize, minZoom]);
+    ...base, kind: 'labels', level: resolvedLevel, text, subtitle, color, halo, fontSize, minZoom,
+  }), [resolvedLevel, text, subtitle, color, halo, fontSize, minZoom]);
   return null;
 }
 
@@ -136,13 +138,15 @@ export interface CitiesProps extends Pick<LabelsProps, 'color' | 'halo' | 'fontS
   national?: boolean;
   /** Replaces the built-in selection. Earlier entries have priority when crowded. */
   cities?: readonly City[];
+  /** Smaller line below each city name. */
+  subtitle?: CitiesRegistration['subtitle'];
 }
 
 /** Dots and place names in the focused state. No additional shape files. */
-export function Cities({ cities = US_CITIES, national = false, color, halo, fontSize = 12.5, minZoom = 0 }: CitiesProps) {
+export function Cities({ cities = US_CITIES, national = false, subtitle, color, halo, fontSize = 12.5, minZoom = 0 }: CitiesProps) {
   useRegistration('Cities', base => ({
-    ...base, kind: 'cities', cities, national, color, halo, fontSize, minZoom,
-  }), [cities, national, color, halo, fontSize, minZoom]);
+    ...base, kind: 'cities', cities, national, subtitle, color, halo, fontSize, minZoom,
+  }), [cities, national, subtitle, color, halo, fontSize, minZoom]);
   return null;
 }
 
@@ -154,6 +158,8 @@ export interface RegionProps {
   fill?: Color;
   /** Label at the region's own level. */
   label?: string;
+  /** A second line below the custom or default label. */
+  subtitle?: string | number;
   /** Fires before the map's handler for units in the region. */
   onClick?: (event: MapEvent) => void;
   /** With the unit under the pointer, or undefined when the pointer leaves the region. */
@@ -165,7 +171,7 @@ export interface RegionProps {
  * Limits the layers inside it to some units. Renders nothing itself; the map
  * compiles all regions at a level into the same few layers.
  */
-export function Region({ ids, level = 'state', fill, label, onClick, onHover, children }: RegionProps) {
+export function Region({ ids, level = 'state', fill, label, subtitle, onClick, onHover, children }: RegionProps) {
   const parent = useContext(ScopeContext);
   const list = typeof ids === 'string' ? [ids] : [...ids];
   const key = list.map(id => canonicalId(level, id)).sort().join();
@@ -179,7 +185,7 @@ export function Region({ ids, level = 'state', fill, label, onClick, onHover, ch
       <Ordered>
         {(onClick || onHover) && <RegionEvents onClick={onClick} onHover={onHover} />}
         {fill !== undefined && <Fill color={fill} />}
-        {label !== undefined && <Labels level={level} text={label} />}
+        {(label !== undefined || subtitle !== undefined) && <Labels level={level} text={label} subtitle={subtitle} />}
         {children}
       </Ordered>
     </ScopeContext.Provider>

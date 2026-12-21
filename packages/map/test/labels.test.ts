@@ -38,6 +38,31 @@ describe('map labels', () => {
     expect(narrow.every(p => p.x >= 0 && p.x <= 310)).toBe(true);
   });
 
+  it('matches subtitle records by canonical ID and keeps zero without printing missing values', () => {
+    const input = scene([{ ...defaults, subtitle: { TX: 0, '06': '52.4%', OR: null, WA: NaN, ID: Infinity } }]);
+    const labels = compileLabels(input, new SceneCache());
+    expect(labels.filter(l => l.subtitle).map(l => [l.key, l.subtitle]).sort()).toEqual([
+      ['state/06', '52.4%'], ['state/48', '0'],
+    ]);
+    expect(layout(scene([{ ...defaults, subtitle: 42 }], '48'))[0].label.subtitle).toBe('42');
+  });
+
+  it('reserves space for both lines and never renders a subtitle without its label', () => {
+    const reg: LabelsRegistration = {
+      ...defaults, level: 'county', text: id => id === '13001' ? null : 'A',
+      subtitle: (id, name) => id === '01001' && name === 'A' ? '1234567890' : 1,
+    };
+    const input = { ...scene([reg]), base: 'county' as const };
+    expect(layout(input, 200).map(p => p.label.subtitle)).toEqual(['1234567890']);
+    expect(layout(input, 980).map(p => p.label.subtitle)).toEqual(['1234567890', '1']);
+  });
+
+  it('keeps callouts in order when only some states have subtitles', () => {
+    const result = layout(scene([{ ...defaults, subtitle: { RI: 0, DE: 12, MD: 10 } }]));
+    const rows = result.filter(p => p.leader).sort((a, b) => a.y - b.y);
+    expect(rows.map(p => p.text)).toEqual(['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC']);
+  });
+
   it('uses geometry IDs and state names for custom text, honoring scope, order, missing text and zoom', () => {
     const scope = [{ level: 'state' as const, ids: new Set(['48']) }];
     const input = scene([
@@ -102,6 +127,12 @@ describe('city overlays', () => {
     const scope = [{ level: 'state' as const, ids: new Set(['15']) }];
     expect(layout(scene([{ ...cities, scope }], '48'))).toEqual([]);
     expect(layout(scene([{ ...cities, scope, national: true }])).map(p => p.text)).toEqual(['Honolulu']);
+  });
+
+  it('formats city subtitles from the selected place', () => {
+    const reg: CitiesRegistration = { ...cities, subtitle: city => city.name === 'Austin' ? 0 : null };
+    const shown = layout(scene([reg], '48'));
+    expect(shown.filter(p => p.label.subtitle).map(p => [p.text, p.label.subtitle])).toEqual([['Austin', '0']]);
   });
 
   it('keeps the first of colliding custom places and accepts postal codes', () => {

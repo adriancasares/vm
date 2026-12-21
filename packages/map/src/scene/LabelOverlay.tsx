@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
+import { canonicalId } from '../values.ts';
 import { layerSources, type SceneCache, type SceneInput } from './compile.ts';
 import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
 
@@ -12,7 +13,13 @@ interface Label {
   width: number;
   postal?: string;
   text?: string | null;
+  subtitle?: string;
   reg: LabelsRegistration | CitiesRegistration;
+}
+
+function subtitleText(value: string | number | null | undefined) {
+  if (value == null || (typeof value === 'number' && !Number.isFinite(value))) return undefined;
+  return String(value).trim() || undefined;
 }
 
 /** Resolve text once per geometry/registration change, independent of the camera. */
@@ -27,11 +34,18 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
         const state = stateFips(city.state);
         if (!state || (input.focus ? state !== input.focus : !city.national)) continue;
         if (!inScope(reg.scope, 'state', state, state)) continue;
-        labels.push({ reg, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0 });
+        labels.push({
+          reg, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0,
+          subtitle: subtitleText(typeof reg.subtitle === 'function' ? reg.subtitle(city) : reg.subtitle),
+        });
       }
       continue;
     }
-    const { level, scope, text } = reg;
+    const { level, scope, text, subtitle } = reg;
+    const byId = subtitle && typeof subtitle === 'object'
+      ? cache.memo(`subtitles:${reg.key}`, [level, subtitle], () =>
+          new Map(Object.entries(subtitle).map(([id, value]) => [canonicalId(level, id), value])))
+      : undefined;
     for (const src of layerSources(level, [reg], !scope.length, input)) {
       const g = src.geometry;
       const entries = cache.memo(`labels:${reg.key}:${src.name}`, [reg, g, input.focus, src.hide], () => {
@@ -44,6 +58,8 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
           result.push({
             reg, key: `${level}/${id}`, postal: input.focus ? undefined : postal,
             x: g.anchors[2*i], y: g.anchors[2*i+1], width: g.featureBounds[4*i+2] - g.featureBounds[4*i],
+            subtitle: subtitleText(typeof subtitle === 'function' ? subtitle(id, name)
+              : typeof subtitle === 'object' ? byId?.get(id) : subtitle),
             text: typeof text === 'function' ? text(id, name) ?? null : text ?? (postal && !input.focus ? undefined : name),
           });
         }
@@ -76,6 +92,8 @@ interface Placed {
 // East coast callouts, north to south, in the ocean on the US Albers map.
 const CALLOUTS = ['MA', 'RI', 'CT', 'NJ', 'DE', 'MD', 'DC'];
 
+const SUBTITLE_SIZE = 0.86;
+
 export function placeLabels({ camera, zoom, size, labels }: View, measure: (text: string, size: number) => number) {
   const scale = 2 ** camera.zoom;
   const projectX = (x: number) => size.width / 2 + (x - camera.target[0]) * scale;
@@ -84,6 +102,12 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
   const fits = ({ left, right, top, bottom }: Box) =>
     left >= 0 && right <= size.width && top >= 0 && bottom <= size.height &&
     !boxes.some(b => left < b.right && right > b.left && top < b.bottom && bottom > b.top);
+  const compactMap = scale * 4600000 < 600;
+  const stateFont = (size: number) => compactMap ? Math.min(size, 10) : size;
+  // All callouts share one row spacing, including those without a value.
+  const calloutGap = labels.reduce((gap, { postal, subtitle, reg }) =>
+    postal && CALLOUTS.includes(postal) && zoom >= reg.minZoom
+      ? Math.max(gap, stateFont(reg.fontSize) * (subtitle ? 2.45 : 1.45)) : gap, scale * 121000);
   const seen = new Set<string>();
   for (const label of labels) {
     const { reg, key, postal } = label;
@@ -91,15 +115,15 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
     seen.add(key);
     const x = projectX(label.x), y = projectY(label.y);
     if (!(x >= 0 && y >= 0 && x <= size.width && y <= size.height)) continue;
-    const compact = postal && scale * 4600000 < 600;
-    const font = compact ? Math.min(reg.fontSize, 10) : reg.fontSize;
+    const font = postal ? stateFont(reg.fontSize) : reg.fontSize;
     const slot = postal ? CALLOUTS.indexOf(postal) : -1;
     const text = label.text === undefined && postal
-      ? slot >= 0 || compact ? postal : stateLabel(postal, label.width * scale * 7 / font)
+      ? slot >= 0 || compactMap ? postal : stateLabel(postal, label.width * scale * 7 / font)
       : label.text;
     if (!text) continue;
-    const half = measure(text, font) / 2;
-    const height = font * 0.65;
+    const second = label.subtitle;
+    const half = Math.max(measure(text, font), second ? measure(second, font * SUBTITLE_SIZE) : 0) / 2;
+    const height = font * (second ? 1.15 : 0.65);
     const box = (cx: number, cy: number): Box => ({
       left: cx - half - 2, right: cx + half + 2, top: cy - height, bottom: cy + height,
     });
@@ -125,13 +149,13 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
     let leader: Placed['leader'];
     if (slot >= 0) {
       cx = Math.min(size.width - half - 4, projectX(2180000));
-      const gap = Math.max(font * 1.45, scale * 121000);
-      cy = projectY(820000) + slot * gap;
+      cy = projectY(820000) + slot * calloutGap;
       if (cx - half > x + 5) leader = { x, y, end: cx - half - 3 };
       else { cx = x; cy = y; }
     } else if (postal === 'VT' || postal === 'NH') {
-      cx += (postal === 'VT' ? -1 : 1) * Math.max(0, font - 44000 * scale);
+      cx += (postal === 'VT' ? -1 : 1) * Math.max(0, Math.max(font, half + 2) - 44000 * scale);
     }
+    if (postal === 'WV' && second) cx -= 40000 * scale;
     if (postal === 'FL') cx += 67000 * scale;
     if (postal === 'LA') { cx -= 40000 * scale; cy -= 50000 * scale; }
     const bounds = box(cx, cy);
@@ -195,9 +219,13 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity }: L
       {placed.map(({ label: { key, reg }, dot }) => dot && (
         <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(({ label: { key, reg }, font, text, x, y }) => (
-        <text key={key} x={x} y={y} dominantBaseline="central" fontSize={font}
-          fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">{text}</text>
+      {placed.map(({ label: { key, reg, subtitle }, font, text, x, y }) => (
+        <text key={key} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
+          x={x} y={subtitle ? y - font * 0.48 : y} dominantBaseline="central" fontSize={font}
+          fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
+          {text}
+          {subtitle && <tspan x={x} y={y + font * 0.58} fontSize={font * SUBTITLE_SIZE}>{subtitle}</tspan>}
+        </text>
       ))}
     </svg>
   );

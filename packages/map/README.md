@@ -136,6 +136,25 @@ default to white with a thin navy outline and no shadow. Set `color` and
 `halo` with CSS colors, or use `halo="none"` to remove the outline.
 Set `fontSize` in pixels and `minZoom` relative to national fit.
 
+### Numeric subtitles
+
+Use `subtitle` for a smaller second line. Try **2024 margins** in the Labels
+story. The name and value move together and share one collision box.
+Numbers display as supplied, including zero. Use a string for formatting.
+Missing, blank and non-finite values leave just the name.
+
+```tsx
+<Labels level="state" subtitle={{ TX: 40, CA: 54, NY: 28 }} />
+<State id="GA" label="Georgia" subtitle={16} />
+<Cities subtitle={city => counts[city.state]?.[city.name]} />
+```
+
+`<Labels>` accepts a constant, a record keyed by unit ID (including postal
+codes for states), or a function of `(id, name)`. For example,
+`subtitle={id => shares[id]?.toFixed(1)}` keeps one decimal place.
+`<Cities>` accepts a constant or a function of the city object. Neither
+layer automatically uses the fill value.
+
 ### Cities
 
 `<Cities />` draws dots and names in the focused state. Add `national`

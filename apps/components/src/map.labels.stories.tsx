@@ -1,9 +1,14 @@
 import type { Story } from '@ladle/react';
 import { Borders, Cities, Fill, Focused, Labels, Map, MapRendererContext, State, stateName, type MapEvent } from '@models/map';
 import { useState } from 'react';
-import { PRESIDENT_2024 } from './fixtures/results.ts';
+import { PRESIDENT_2024, PRESIDENT_2024_COUNTIES } from './fixtures/results.ts';
 
 const countyName = (_id: string, name: string) => name.replace(/ County$/, '');
+
+const margin = (value: number | undefined) => value == null ? null
+  : value === 0 ? 'Tie' : `${value > 0 ? 'D' : 'R'}+${Math.abs(value * 100).toFixed(1)}`;
+const stateMargins = Object.fromEntries(Object.entries(PRESIDENT_2024).map(([id, value]) => [id, margin(value)]));
+const countyMargin = (id: string) => margin(PRESIDENT_2024_COUNTIES[id]);
 
 export const MapLabels: Story = () => {
   const [focus, setFocus] = useState<string>();
@@ -11,6 +16,7 @@ export const MapLabels: Story = () => {
   const [renderer, setRenderer] = useState<'svg' | 'webgl' | 'progressive'>('svg');
   const [labels, setLabels] = useState(true);
   const [counties, setCounties] = useState(false);
+  const [subtitles, setSubtitles] = useState(false);
   const [cities, setCities] = useState(true);
   const [national, setNational] = useState(false);
   return (
@@ -20,6 +26,13 @@ export const MapLabels: Story = () => {
         <label>
           <input type="checkbox" checked={focus ? counties : labels}
             onChange={e => (focus ? setCounties : setLabels)(e.target.checked)} /> {focus ? 'County' : 'State'} labels
+        </label>
+        <label>
+          <input type="checkbox" checked={subtitles && (focus ? counties : labels)}
+            onChange={e => {
+              setSubtitles(e.target.checked);
+              if (e.target.checked) (focus ? setCounties : setLabels)(true);
+            }} /> 2024 margins
         </label>
         <label><input type="checkbox" checked={cities} onChange={e => setCities(e.target.checked)} /> Cities</label>
         {!focus && <label>
@@ -36,11 +49,11 @@ export const MapLabels: Story = () => {
         <Map focus={focus ?? null} onFocusChange={setFocus} onHover={setHover}>
           <Fill values={PRESIDENT_2024} />
           <Borders />
-          {!focus && labels && <Labels />}
-          {!focus && labels && <State id="TX" label="Texas" />}
+          {!focus && labels && <Labels subtitle={subtitles ? stateMargins : undefined} />}
+          {!focus && labels && <State id="TX" label="Texas" subtitle={subtitles ? stateMargins.TX ?? undefined : undefined} />}
           <Focused>
             <Borders level="county" width={0.6} />
-            {counties && <Labels level="county" text={countyName} />}
+            {counties && <Labels level="county" text={countyName} subtitle={subtitles ? countyMargin : undefined} />}
             {cities && <Cities />}
           </Focused>
           {!focus && cities && national && <Cities national />}

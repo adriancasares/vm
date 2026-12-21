@@ -49,15 +49,19 @@ interface TextStyle {
   minZoom: number;
 }
 
+type Subtitle = string | number | null | undefined;
+
 export interface LabelsRegistration extends Base, TextStyle {
   kind: 'labels';
   level: Level;
   text?: string | ((id: string, name: string) => string | null | undefined);
+  subtitle?: Subtitle | Readonly<Record<string, Subtitle>> | ((id: string, name: string) => Subtitle);
 }
 
 export interface CitiesRegistration extends Base, TextStyle {
   kind: 'cities';
   cities: readonly City[];
+  subtitle?: Subtitle | ((city: City) => Subtitle);
   national: boolean;
 }
 
