@@ -75,7 +75,8 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
 }
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
-                           controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx") {
+                           controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
+                           initialValues: Values = {}) {
   let stopMarket: (() => void) | undefined;
   let inputId: string | undefined;
   let revision = 0;
@@ -83,7 +84,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
   let current: ReturnType<typeof frame> | undefined;
   let active = 0;
   let schema: ParamSchema[] = [];
-  let values: Values = {};
+  let values = initialValues;
   let timer: number;
 
   let captureId = 0;

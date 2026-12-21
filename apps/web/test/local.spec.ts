@@ -1026,3 +1026,67 @@ test("the county starter opens in the editor and saved viewer with historical co
   await page.getByLabel("Election or swing").selectOption("2020 → 2024");
   await expect(frame.getByRole("region", { name: "County swing 2020 → 2024" })).toBeVisible();
 });
+
+test("component gallery keeps the examples interactive beside the source editor", async ({ page }) => {
+  await page.goto("/docs/component-gallery");
+  const bar = page.getByRole("article", { name: "ElectoralBar" });
+  const slider = page.getByRole("article", { name: "Slider" });
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await bar.hover();
+  await bar.getByRole("slider").press("End");
+  await expect(bar.getByText("500", { exact: true }).first()).toBeVisible();
+  await bar.getByRole("button", { name: "Edit ElectoralBar code" }).click();
+  const code = page.locator(".cm-content");
+  await expect(code).toContainText("ElectoralBar");
+  await expect(slider).toBeVisible();
+  expect((await bar.boundingBox())!.x).toBeLessThan((await code.boundingBox())!.x);
+  await expect(page.locator("iframe")).toHaveCount(0);
+
+  await code.press("ControlOrMeta+End");
+  await page.keyboard.insertText("// local edit");
+  const frame = bar.frameLocator("iframe");
+  await expect(frame.getByText("500", { exact: true })).toBeVisible();
+  await expect(bar.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+  await bar.getByRole("slider").press("Home");
+  await expect(frame.getByText("0", { exact: true })).toBeVisible();
+
+  await slider.hover();
+  await slider.getByRole("button", { name: "Edit Slider code" }).click();
+  await expect(code).toContainText("Turnout");
+  await code.press("ControlOrMeta+a");
+  await page.keyboard.insertText(`import { useParam } from "@models/ui";
+export default function Model() {
+  const on = useParam("on", true, { label: "Enabled" });
+  return <p>{on.value ? "On" : "Off"}</p>;
+}`);
+  await slider.getByLabel("Enabled").uncheck();
+  await expect(slider.frameLocator("iframe").getByText("Off")).toBeVisible();
+  await code.press("ControlOrMeta+End");
+  await page.keyboard.insertText("***");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(slider.frameLocator("iframe").getByText("Off")).toBeVisible();
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(slider.locator("iframe")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "ElectoralBar.tsx" }).click();
+  await expect(code).toContainText("// local edit");
+  await page.getByRole("button", { name: "Close editor" }).click();
+  await expect(code).toHaveCount(0);
+  await expect(frame.getByText("0", { exact: true })).toBeVisible();
+});
+
+test("component gallery fits the selected card above the mobile editor", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto("/docs/component-gallery");
+    const card = page.getByRole("article", { name: "Legend" });
+    await card.getByLabel("Reverse colors").tap();
+    await card.getByRole("button", { name: "Edit Legend code" }).tap();
+    await expect(page.locator(".cm-content")).toContainText("Legend");
+    const box = (await card.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual((await page.locator("aside").boundingBox())!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  } finally { await page.close(); }
+});

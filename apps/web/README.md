@@ -27,7 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
 | `/?starred=1#all` | Your starred artifacts, newest star first |
-| `/docs/component-gallery` | Public SDK examples with editable sandbox previews. Open several tabs and switch between them. Edits last until you leave or refresh. |
+| `/docs/component-gallery` | Interactive SDK examples with inline parameters and a split code editor. |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
 | `/m/:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell |
@@ -92,6 +92,19 @@ public gallery, it also disappears from your starred list. Run the local
 migrations to add the `artifact_star` table.
 
 Open your account menu to access **Markets**, manage agent access or sign out.
+
+## Component gallery
+
+At [Components](http://localhost:2700/docs/component-gallery), hover over a
+card or focus it with the keyboard to adjust parameters. Touchscreens show
+the controls directly. **Edit code** opens the editor beside the gallery
+or below it on small screens. Switch tabs to revisit edits. **Reset** restores
+the example source. Changes stay local until you leave or refresh.
+
+Add a standalone TSX file to [examples](app/gallery/examples) and list it
+in [the catalog](app/gallery/catalog.ts). Declare controls with `useParam`.
+Only checked-in examples render directly in the host. Edits run in the
+isolated sandbox and replace the card preview after a successful render.
 
 ## Agent access
 

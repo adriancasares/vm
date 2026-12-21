@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { createShapeSource, MapRendererContext, ShapeSourceContext } from "@models/map";
 import national from "../../../components/public/geo/shapes/national.topojson?url";
 import districts from "../../../components/public/geo/shapes/cd.topojson?url";
@@ -10,13 +10,18 @@ import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/component-gallery";
-import "../editor/editor.css";
+import { ExampleCard } from "../gallery/ExampleCard";
 import "./component-gallery.css";
 
-const Editor = lazy(async () => ({ default: (await import("../editor/Editor")).Editor }));
 const groups = ["All", ...new Set(examples.map(item => item.group))];
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
+
+// Selecting a component changes only the local workspace.
+export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  if (!formMethod && currentUrl.search !== nextUrl.search) return false;
+  return defaultShouldRevalidate;
+}
 
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const services = getServices(context);
@@ -28,12 +33,11 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
 export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
   const { account, origin, frameSrc } = loaderData;
   const [params, navigate] = useSearchParams();
-  const active = examples.find(item => item.name === params.get("component"));
+  const active = frameSrc ? examples.find(item => item.name === params.get("component")) : undefined;
   const [tabs, setTabs] = useState<string[]>(active ? [active.name] : []);
-  const drafts = useRef(new Map<string, string>());
-  const update = useCallback((text: string) => {
-    if (active) drafts.current.set(active.name, text);
-  }, [active]);
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  const selectedTab = useRef<HTMLSpanElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const [group, setGroup] = useState("All");
   const [query, setQuery] = useState("");
   const [shapes] = useState(() => createShapeSource({
@@ -48,57 +52,35 @@ export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
     },
   }));
 
-  useEffect(() => {
-    if (active) setTabs(open => open.includes(active.name) ? open : [...open, active.name]);
-  }, [active]);
-
-  function close(name: string) {
-    const rest = tabs.filter(tab => tab !== name);
-    setTabs(rest);
-    if (name === active?.name) {
-      const next = rest[tabs.indexOf(name)] ?? rest.at(-1);
-      navigate(next ? { component: next } : {}, { replace: true });
-    }
+  function matches(item: typeof examples[number]) {
+    return (group === "All" || item.group === group) &&
+      (item.name + " " + item.description).toLowerCase().includes(query.trim().toLowerCase());
   }
 
-  const navigation = <nav className="component-tabs" aria-label="Component tabs">
-    <Link to="." aria-current={!active ? "page" : undefined}>
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-        <path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" />
-      </svg>
-      Gallery
-    </Link>
-    <div>
-      {tabs.map(name => <span key={name} ref={element => {
-        if (element && name === active?.name) element.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }}>
-        <Link to={"?component=" + name} aria-current={name === active?.name ? "page" : undefined}>{name}</Link>
-        <button aria-label={"Close " + name} onClick={() => close(name)}>×</button>
-      </span>)}
-    </div>
-  </nav>;
+  function select(name?: string) {
+    if (name && !tabs.includes(name)) setTabs([...tabs, name]);
+    navigate(name ? { component: name } : {}, { replace: true, preventScrollReset: true });
+  }
 
-  if (active && frameSrc) return <div className="component-workspace">
-    <title>{active.name + " · Components · Models"}</title>
-    <Suspense fallback={<div className="empty">Loading editor…</div>}>
-      <Editor key={active.name} entry={active.name + ".tsx"} heading={navigation}
-        initialSource={drafts.current.get(active.name) ?? active.source} resetSource={active.source}
-        onChange={update} frameSrc={frameSrc} sourceStatus="Edits last until refresh"
-        previewInfo={active.name} />
-    </Suspense>
-  </div>;
+  function closeTab(name: string) {
+    const remaining = tabs.filter(tab => tab !== name);
+    setTabs(remaining);
+    if (name === active?.name) select(remaining[tabs.indexOf(name)] ?? remaining.at(-1));
+  }
 
-  const matches = examples.filter(item => (group === "All" || item.group === group) &&
-    (item.name + " " + item.description).toLowerCase().includes(query.trim().toLowerCase()));
+  // Reflowing the grid or changing tabs can move the selected example offscreen.
+  useLayoutEffect(() => {
+    selectedTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    grid.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
-  return <main className="library component-gallery">
+  return <main className="library component-gallery" data-split={!!active}>
     <title>Component gallery · Models</title>
     <LibraryHeader {...account} />
-    {tabs.length > 0 && navigation}
     <div className="dataset-heading">
       <div className="section-heading"><h1>Component gallery</h1></div>
       <p className="muted">{frameSrc
-        ? "Open an example to edit its code and see the preview side by side."
+        ? "Try a component, adjust its parameters or edit its code."
         : "Live editing is unavailable until the preview sandbox is configured."}</p>
     </div>
     <div className="component-filters">
@@ -109,26 +91,33 @@ export default function ComponentGallery({ loaderData }: Route.ComponentProps) {
       <input type="search" aria-label="Search components" placeholder="Search components"
         value={query} onChange={event => setQuery(event.target.value)} />
     </div>
-    <ShapeSourceContext.Provider value={shapes}>
-      <MapRendererContext.Provider value="svg">
-        <div className="component-grid">
-          {matches.map(({ name, description, Preview, group }) => <article key={name}
-            className="component-card" data-open={tabs.includes(name)}>
-            <div className="component-sample" inert>
-              <div><Preview /></div>
-            </div>
-            <div className="component-caption">
-              <h2>{frameSrc ? <Link to={"?component=" + name}>{name}</Link> : name}</h2>
-              <span>{group}</span>
-              <p className="muted">{description}</p>
-            </div>
-          </article>)}
+    <div className="component-workspace">
+      <ShapeSourceContext.Provider value={shapes}>
+        <MapRendererContext.Provider value="svg">
+          <div className="component-grid" ref={grid}>
+            {examples.map(example => <ExampleCard key={example.name} example={example}
+              hidden={!matches(example) && active !== example} active={active === example}
+              pane={pane} frameSrc={frameSrc} onEdit={() => select(active === example ? undefined : example.name)} />)}
+            {!active && !examples.some(matches) && <div className="empty-list">
+              <p role="status">No matching components</p>
+              <button onClick={() => { setGroup("All"); setQuery(""); }}>Clear filters</button>
+            </div>}
+          </div>
+        </MapRendererContext.Provider>
+      </ShapeSourceContext.Provider>
+      {active && <aside className="component-editor" aria-label="Code editor">
+        <div className="component-tabs">
+          <nav aria-label="Component tabs">
+            {tabs.map(name => <span key={name} ref={active.name === name ? selectedTab : undefined}>
+              <button aria-current={active.name === name ? "true" : undefined}
+                onClick={() => select(name)}>{name}.tsx</button>
+              {tabs.length > 1 && <button aria-label={"Close " + name} onClick={() => closeTab(name)}>×</button>}
+            </span>)}
+          </nav>
+          <button aria-label="Close editor" onClick={() => select()}>×</button>
         </div>
-      </MapRendererContext.Provider>
-    </ShapeSourceContext.Provider>
-    {!matches.length && <div className="empty-list">
-      <p role="status">No matching components</p>
-      <button onClick={() => { setGroup("All"); setQuery(""); }}>Clear filters</button>
-    </div>}
+        <div className="component-pane" ref={setPane} />
+      </aside>}
+    </div>
   </main>;
 }
