@@ -1,5 +1,5 @@
 import type { Kysely } from "kysely";
-import { type Auth, type AuthEnv, authFor } from "./auth";
+import { type Auth, type AuthEnv, createAuth } from "./auth";
 import type { Database } from "./store/schema";
 import { createStore, type Store } from "./store/store";
 
@@ -35,7 +35,8 @@ export interface Services {
   env: ServiceEnv;
   db: Kysely<Database>;
   store: Store;
-  auth: Auth;
+  readonly auth: Auth;
+  sessionCookies?: string[];
   artifacts: BlobBucket;
 }
 
@@ -44,5 +45,9 @@ export function createServices(
   db: Kysely<Database>,
   artifacts: BlobBucket,
 ): Services {
-  return { env, db, store: createStore(db), auth: authFor(env, db), artifacts };
+  let auth: Auth | undefined;
+  return {
+    env, db, store: createStore(db), artifacts,
+    get auth() { return auth ??= createAuth(env, db); },
+  };
 }

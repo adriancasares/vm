@@ -1,5 +1,6 @@
 import { getMigrations } from "better-auth/db/migration";
-import type { Kysely } from "kysely";
+import Sqlite from "better-sqlite3";
+import { Kysely, SqliteDialect } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type Auth,
@@ -19,6 +20,28 @@ const req = (headers: Record<string, string>) => new Request("http://localhost:2
 /** `Set-Cookie` response headers → a `Cookie` request header. */
 const cookieHeader = (res: Response) =>
   res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+it("skips auth without a session token and verifies cached sessions without SQL on a fresh request", async () => {
+  const queries: string[] = [];
+  const db = new Kysely<Database>({
+    dialect: new SqliteDialect({ database: new Sqlite(":memory:") }),
+    log: event => { queries.push(event.query.sql); },
+  });
+  try {
+    await migrateToLatest(db);
+    const cookie = cookieHeader(await devSignIn(env, createAuth(env, db)));
+    const cache = cookie.split("; ").find(part => part.includes("session_data="))!;
+    expect(cache).toBeDefined();
+    queries.length = 0;
+    const anonymous = { db, get auth(): Auth { throw new Error("Unexpected auth initialization"); } };
+    expect(await getUser(req({}), anonymous)).toBeNull();
+    expect(await getUser(req({ cookie: cache }), anonymous)).toBeNull();
+    expect(await getUser(req({ cookie }), { db, auth: createAuth(env, db) })).toMatchObject({ email: DEV_USER.email });
+    expect(queries).toEqual([]);
+  } finally {
+    await db.destroy();
+  }
+});
 
 describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("auth on %s", (name) => {
   let db: Kysely<Database>;
@@ -48,7 +71,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("auth on %s", 
     // Second call signs the existing dev user in rather than failing.
     expect((await devSignIn(env, auth)).ok).toBe(true);
 
-    const viaCookie = await getUser(req({ cookie }), env, db, auth);
+    const viaCookie = await getUser(req({ cookie }), { db, auth });
     expect(viaCookie).toMatchObject({ email: DEV_USER.email, name: DEV_USER.name });
 
     const created = await auth.api.createApiKey({ body: { userId: viaCookie!.id, name: "agent" } });
@@ -56,17 +79,17 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("auth on %s", 
 
     // Repeated use must not hit the plugin's default 10/day rate limit.
     for (let i = 0; i < 12; i++) {
-      expect(await getUser(req({ authorization: `Bearer ${created.key}` }), env, db, auth)).toEqual({
+      expect(await getUser(req({ authorization: `Bearer ${created.key}` }), { db, auth })).toEqual({
         id: viaCookie!.id,
         email: DEV_USER.email,
         name: DEV_USER.name,
       });
     }
 
-    expect(await getUser(req({ authorization: "Bearer mdl_not-a-real-key" }), env, db, auth)).toBeNull();
+    expect(await getUser(req({ authorization: "Bearer mdl_not-a-real-key" }), { db, auth })).toBeNull();
     // A bad key never falls back to the cookie.
-    expect(await getUser(req({ cookie, authorization: "Bearer nope" }), env, db, auth)).toBeNull();
-    expect(await getUser(req({}), env, db, auth)).toBeNull();
+    expect(await getUser(req({ cookie, authorization: "Bearer nope" }), { db, auth })).toBeNull();
+    expect(await getUser(req({}), { db, auth })).toBeNull();
   });
 });
 

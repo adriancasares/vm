@@ -29,6 +29,17 @@ test("docs use the reading font for headings and tables and the interface font f
   await expect(page.locator(".masthead nav a").first()).toHaveCSS("font-family", /Manrope/);
 });
 
+test("a page load restores a missing session cache from the signed session token", async ({ page }) => {
+  await signIn(page, "cache_refresh");
+  const browser = page.context();
+  const name = "better-auth.session_data";
+  await browser.clearCookies({ name });
+  expect((await browser.cookies()).some(cookie => cookie.name === name)).toBe(false);
+  await page.goto("/datasets");
+  await expect(page.getByRole("button", { name: "cache_refresh" })).toBeVisible();
+  expect((await browser.cookies()).some(cookie => cookie.name === name)).toBe(true);
+});
+
 test("local IDs reopen private previews and keep them out of other accounts", async ({ page }) => {
   await signIn(page, "Preview_owner");
   const editor = await create(page);

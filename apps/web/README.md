@@ -418,8 +418,14 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 
 ## Auth
 
-- Session cookie lives on `models.app` only. The sandbox domain never sees cookies.
-- Cookie cache (`jwe`) means most requests verify without D1; revocation lag ≤ cache max age.
+- The session cookie stays on the host. The sandbox domain never sees cookies.
+- Requests without a session token or authorization header skip authentication.
+  Better Auth verifies the signed token and encrypted five-minute session cache
+  locally. A cache miss reads D1 and returns a fresh cookie. Revocation can
+  take up to five minutes to reach other browsers.
+- Each Worker request has its own database client. To avoid repeated D1 schema
+  queries, [auth tests](test/auth.test.ts) check the migrations against Better
+  Auth on SQLite and Postgres. Apply migrations before deploying the host.
 - Agents: API keys (Better Auth `apiKey` plugin) as `Authorization: Bearer`.
 - Dev: if Google credentials are absent, choose **Sign in** and enter a **Local user ID** on
   `http://localhost:2700`. Each ID creates or reopens a local test account.

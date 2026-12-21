@@ -21,9 +21,17 @@ export const servicesContext = createContext<Services & { ctx: ExecutionContext 
  * Root server middleware: derives services from the Cloudflare env once per
  * request. Runs for every matched route, resource routes included.
  */
-export const servicesMiddleware: MiddlewareFunction<Response> = ({ context }) => {
+export const servicesMiddleware: MiddlewareFunction<Response> = async ({ context }, next) => {
   const { env, ctx } = context.get(cloudflareContext);
-  context.set(servicesContext, { ...servicesFromEnv(env), ctx });
+  // Preserve the lazy auth getter for requests without credentials.
+  const services = Object.assign(servicesFromEnv(env), { ctx });
+  context.set(servicesContext, services);
+  const response = await next();
+  if (services.sessionCookies?.length && !response.headers.has("Set-Cookie")) {
+    for (const cookie of services.sessionCookies) response.headers.append("Set-Cookie", cookie);
+    response.headers.set("Cache-Control", "private, no-store");
+  }
+  return response;
 };
 
 export function getServices(context: Readonly<RouterContextProvider>) {

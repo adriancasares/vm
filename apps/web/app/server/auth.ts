@@ -1,7 +1,9 @@
 import { apiKey } from "@better-auth/api-key";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { getSessionCookie } from "better-auth/cookies";
 import type { Kysely } from "kysely";
 import { localId } from "../lib/local-user";
+import type { Services } from "./services";
 import { sqlFamily } from "./store/dialect";
 import type { Database } from "./store/schema";
 
@@ -82,6 +84,9 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
     secret,
     // Same Kysely instance as the Store. `transaction: false`: D1 has none.
     database: { db, type: sqlFamily(db), transaction: false },
+    // Each Worker request gets its own adapter. Check migrations in auth.test.ts
+    // instead of introspecting D1 on the first auth call of every request.
+    advanced: { database: { validateSchema: false } },
     socialProviders: google,
     emailAndPassword: { enabled: isDevSignInEnabled(env) },
     session: {
@@ -108,17 +113,6 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
 
 export type Auth = ReturnType<typeof createAuth>;
 
-const authCache = new WeakMap<Kysely<Database>, { env: AuthEnv; auth: Auth }>();
-
-/** `createAuth`, memoised per (db, env) so per-request callers don't rebuild it. */
-export function authFor(env: AuthEnv, db: Kysely<Database>): Auth {
-  const hit = authCache.get(db);
-  if (hit && hit.env === env) return hit.auth;
-  const auth = createAuth(env, db);
-  authCache.set(db, { env, auth });
-  return auth;
-}
-
 /**
  * The signed-in user, from `Authorization: Bearer <api key>` if that header is
  * present (and nothing else — a bad key is `null`, never a cookie fallback),
@@ -126,29 +120,30 @@ export function authFor(env: AuthEnv, db: Kysely<Database>): Auth {
  */
 export async function getUser(
   request: Request,
-  env: AuthEnv,
-  db: Kysely<Database>,
-  auth: Auth = authFor(env, db),
+  services: Pick<Services, "db" | "auth" | "sessionCookies">,
 ): Promise<AuthUser | null> {
   const key = bearerToken(request.headers);
   if (key) {
     // Scoped credentials never become a general user, even alongside cookies.
     if (key.startsWith("mdl_agent_") || key.startsWith("mdl_edit_")) return null;
-    const result = await auth.api.verifyApiKey({ body: { key } }).catch(() => null);
+    const result = await services.auth.api.verifyApiKey({ body: { key } }).catch(() => null);
     if (!result?.valid || !result.key || result.key.permissions != null) return null;
-    const user = await db
+    const user = await services.db
       .selectFrom("user")
       .select(["id", "email", "name"])
       .where("id", "=", result.key.referenceId)
       .executeTakeFirst();
     return user ?? null;
   }
-  if (request.headers.has("authorization")) return null;
+  if (request.headers.has("authorization") || !getSessionCookie(request)) return null;
 
-  const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
-  if (!session) return null;
-  const { id, email, name } = session.user;
-  return { id, email, name, emailVerified: session.user.emailVerified === true };
+  // Better Auth verifies the signed token and its matching encrypted cache.
+  // On a cache miss it reads the session and issues a fresh cookie.
+  const result = await services.auth.api.getSession({ headers: request.headers, returnHeaders: true }).catch(() => null);
+  if (!result?.response) return null;
+  services.sessionCookies = result.headers.getSetCookie();
+  const { id, email, name, emailVerified } = result.response.user;
+  return { id, email, name, emailVerified: emailVerified === true };
 }
 
 /** Resolve only synthetic local identities. Better Auth owns the real user

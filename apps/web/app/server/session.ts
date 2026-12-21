@@ -40,7 +40,7 @@ export function checkCsrf(request: Request, env: AuthEnv): void {
 
 /** The caller, or null if anonymous (or a bad bearer key). */
 export async function getCaller(request: Request, s: Services): Promise<Caller | null> {
-  const user = await getUser(request, s.env, s.db, s.auth);
+  const user = await getUser(request, s);
   if (!user) return null;
   return { user, via: bearerToken(request.headers) ? "bearer" : "cookie" };
 }
