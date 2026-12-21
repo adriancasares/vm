@@ -1,25 +1,26 @@
-import { Marked, type Token, type Tokens } from "marked";
+import { Marked, type Token } from "marked";
 
-// Builds the public docs site from repo-root `docs/*.md`. A page is published
-// only if `docs/README.md` links to it, so design notes stay repo-only until
-// someone lists them. Each page has one source, served verbatim at `.md`
-// apart from link rewriting, and rendered to HTML for the browser.
+// Builds the public docs site from every Markdown file under repo-root `docs/`.
+// docs/README.md is the overview; a folder's README.md is that folder's page.
+// Each page has one source, served verbatim at `.md` apart from link
+// rewriting, and rendered to HTML for the browser.
 
 export const repoUrl = "https://github.com/adriancasares/models";
 const branch = "main";
 
 export type Heading = { depth: number; text: string; id: string };
-export type NavGroup = { title: string; items: { title: string; href: string }[] };
+/** A page in the sidebar tree. Folders without a README have no href. */
+export type TreeNode = { title: string; href?: string; children: TreeNode[] };
 export type DocPage = {
   slug: string; // "" for the index
-  file: string; // repo path, e.g. docs/data-availability.md
+  file: string; // repo path, e.g. docs/data-availability.md or docs/guides/README.md
   title: string;
   markdown: string;
   html: string;
   headings: Heading[];
   backlinks: { slug: string; title: string }[];
 };
-export type DocsSite = { pages: Map<string, DocPage>; nav: NavGroup[]; problems: string[] };
+export type DocsSite = { pages: Map<string, DocPage>; tree: TreeNode[]; problems: string[] };
 
 export const docPath = (slug: string, format?: "markdown") =>
   "/docs" + (slug ? "/" + slug : "") + (format ? ".md" : "");
@@ -47,19 +48,24 @@ function resolveRepoPath(from: string, target: string) {
 
 const external = /^[a-z][a-z\d+.-]*:|^\/\/|^\/|^#/i;
 
+/** docs/guides/README.md → "guides"; docs/a.md → "a"; anything else → undefined. */
+function slugOf(repoPath: string) {
+  const path = /^docs\/(.+)\.md$/.exec(repoPath)?.[1];
+  return path === undefined ? undefined : path.replace(/(^|\/)README$/, "");
+}
+
 /** Rewrite one link target from a repo-relative path to a site URL. */
-export function rewriteHref(href: string, file: string, published: Set<string>, onMissing?: (path: string) => void) {
+export function rewriteHref(href: string, file: string, pages: Set<string>, onMissing?: (path: string) => void) {
   if (external.test(href)) return href;
   const hash = href.indexOf("#");
   const path = hash < 0 ? href : href.slice(0, hash);
   const fragment = hash < 0 ? "" : href.slice(hash);
   const repoPath = resolveRepoPath(file, decodeURI(path));
-  const doc = /^docs\/([^/]+)\.md$/.exec(repoPath)?.[1];
-  if (doc !== undefined) {
-    const slug = doc === "README" ? "" : doc;
-    if (published.has(slug)) return docPath(slug, "markdown") + fragment;
+  const slug = slugOf(repoPath);
+  if (slug !== undefined) {
+    if (pages.has(slug)) return docPath(slug, "markdown") + fragment;
+    onMissing?.(repoPath);
   }
-  onMissing?.(repoPath);
   return `${repoUrl}/blob/${branch}/${encodeURI(repoPath)}${fragment}`;
 }
 
@@ -112,54 +118,58 @@ function render(markdown: string) {
   return { html, headings, links };
 }
 
-function navFrom(markdown: string): NavGroup[] {
-  const groups: NavGroup[] = [];
-  let group: NavGroup | undefined;
-  const items = (tokens: Token[] | undefined): NavGroup["items"] => (tokens ?? []).flatMap(token =>
-    token.type === "link" ? [{ title: plainText((token as Tokens.Link).tokens), href: htmlHref(token.href) }]
-      : "tokens" in token ? items(token.tokens) : []);
-  for (const token of new Marked().lexer(markdown)) {
-    if (token.type === "heading" && token.depth === 2) groups.push(group = { title: plainText(token.tokens), items: [] });
-    else if (token.type === "list" && group) {
-      for (const item of (token as Tokens.List).items) group.items.push(...items(item.tokens).slice(0, 1));
+const folderTitle = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/[-_]/g, " ");
+
+/** Nest pages by folder, each level sorted by title. */
+function treeOf(pages: Map<string, DocPage>): TreeNode[] {
+  type Folder = TreeNode & { folders: Map<string, Folder> };
+  const root: Folder = { title: "", children: [], folders: new Map() };
+  const folder = (parts: string[]) => parts.reduce((parent, name, i) => {
+    let child = parent.folders.get(name);
+    if (!child) {
+      const slug = parts.slice(0, i + 1).join("/");
+      const page = pages.get(slug);
+      child = { title: page?.title ?? folderTitle(name), href: page && docPath(slug), children: [], folders: new Map() };
+      parent.folders.set(name, child);
+      parent.children.push(child);
     }
+    return child;
+  }, root);
+  for (const page of pages.values()) {
+    if (!page.slug) continue;
+    const parts = page.slug.split("/");
+    if (page.file.endsWith("/README.md")) folder(parts); // The folder itself.
+    else folder(parts.slice(0, -1)).children.push({ title: page.title, href: docPath(page.slug), children: [] });
   }
-  return groups.filter(g => g.items.length);
+  const sort = (nodes: TreeNode[]): TreeNode[] => nodes
+    .map(({ title, href, children }) => ({ title, href, children: sort(children) }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return sort(root.children);
 }
 
-/** `files` maps repo paths (docs/name.md) to their contents. */
+/** `files` maps paths under docs/ (README.md, guides/setup.md) to their contents. */
 export function buildDocs(files: Record<string, string>): DocsSite {
   const problems: string[] = [];
-  const bySlug = new Map(Object.entries(files).map(([file, text]) => {
-    const name = file.replace(/^.*\//, "").replace(/\.md$/, "");
-    return [name === "README" ? "" : name, { file: "docs/" + name + ".md", text }];
-  }));
-  const index = bySlug.get("");
-  if (!index) return { pages: new Map(), nav: [], problems: ["docs/README.md is missing"] };
-
-  // Publish the index and every doc it links to.
-  const published = new Set([""]);
-  rewriteLinks(index.text, href => {
-    const doc = /^docs\/([^/]+)\.md$/.exec(resolveRepoPath(index.file, href.split("#")[0]))?.[1];
-    if (doc && !external.test(href) && bySlug.has(doc)) published.add(doc === "README" ? "" : doc);
-    return href;
-  });
+  const sources = new Map<string, { file: string; text: string }>();
+  for (const [path, text] of Object.entries(files)) {
+    const file = "docs/" + path;
+    sources.set(slugOf(file)!, { file, text });
+  }
+  if (!sources.has("")) problems.push("docs/README.md is missing");
+  const slugs = new Set(sources.keys());
 
   const pages = new Map<string, DocPage>();
   const outgoing = new Map<string, Set<string>>();
-  for (const slug of published) {
-    const { file, text } = bySlug.get(slug)!;
-    const markdown = rewriteLinks(text, href => rewriteHref(href, file, published, path => {
-      if (path.startsWith("docs/") && path.endsWith(".md")) problems.push(`${file} links to unpublished ${path}`);
-    }));
+  for (const [slug, { file, text }] of sources) {
+    const markdown = rewriteLinks(text, href => rewriteHref(href, file, slugs, path => problems.push(`${file} links to missing ${path}`)));
     const { html, headings, links } = render(markdown);
     const targets = new Set(links.flatMap(href => {
-      const target = /^\/docs(?:\/([^#?.]+))?\.md(?:$|[#?])/.exec(href);
+      const target = /^\/docs(?:\/([^#?]+?))?\.md(?:$|[#?])/.exec(href);
       return target ? [target[1] ?? ""] : [];
     }));
     targets.delete(slug);
     outgoing.set(slug, targets);
-    const title = headings.find(h => h.depth === 1)?.text ?? (slug || "Docs");
+    const title = headings.find(h => h.depth === 1)?.text ?? (slug ? folderTitle(slug.split("/").pop()!) : "Docs");
     pages.set(slug, { slug, file, title, markdown, html, headings, backlinks: [] });
   }
 
@@ -172,10 +182,11 @@ export function buildDocs(files: Record<string, string>): DocsSite {
   }
 
   for (const [from, targets] of outgoing) {
-    if (!from) continue; // Every page is linked from the index; that says nothing.
+    if (!from) continue; // The overview links everywhere; that says nothing.
     for (const to of targets) pages.get(to)?.backlinks.push({ slug: from, title: pages.get(from)!.title });
   }
-  return { pages, nav: navFrom(pages.get("")!.markdown), problems };
+  for (const page of pages.values()) page.backlinks.sort((a, b) => a.title.localeCompare(b.title));
+  return { pages, tree: treeOf(pages), problems };
 }
 
 export const editUrl = (page: DocPage) => `${repoUrl}/edit/${branch}/${page.file}`;

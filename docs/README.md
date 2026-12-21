@@ -1,7 +1,7 @@
-# Models docs
+# Overview
 
-Guides and reference for building election models. Every page is also
-available as Markdown: append `.md` to its path.
+Guides, reference and design notes for Models. Every page is also available
+as Markdown: append `.md` to its path.
 
 ## Data
 
@@ -17,9 +17,16 @@ available as Markdown: append `.md` to its path.
 - [Component gallery](/docs/component-gallery.md) — complete TSX examples for
   each map layer and control.
 
-## Contributing to these docs
+## Design notes
 
-Each page is a Markdown file in [`docs/`](https://github.com/adriancasares/models/tree/main/docs).
-Add a page by linking it from this index. Link to other pages by filename,
-as you would on GitHub; links to repository files open on GitHub. Pages not
-listed here, such as the design notes, stay in the repository only.
+- [Product](product.md) — who Models is for and how it grows.
+- [Decisions](decisions.md) — settled design choices and what we rejected.
+- [Proposed release scope and roadmap](roadmap.md)
+- [Runtime versioning](runtime-versioning.md)
+
+## Writing docs
+
+Each page is a Markdown file in `docs/`, and every file there appears in the
+sidebar. A folder's `README.md` becomes that folder's page. Link to other
+pages by filename, as you would on GitHub; links to repository files open
+on GitHub.

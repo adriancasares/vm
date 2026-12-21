@@ -27,7 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
 | `/?starred=1#all` | Your starred artifacts, newest star first |
-| `/docs`, `/docs/:page` | Public docs rendered from repo-root [`docs/`](../../docs/README.md) Markdown. Pages appear once `docs/README.md` links to them. Sidebar, on-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
+| `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/datasets` | Your files after sign-in, public files for visitors |

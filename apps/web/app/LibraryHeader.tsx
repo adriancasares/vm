@@ -1,4 +1,4 @@
-import { Form, Link, NavLink } from "react-router";
+import { Form, Link, NavLink, useLocation } from "react-router";
 import { localIdPattern } from "./lib/local-user";
 import type { libraryAccount } from "./server/session";
 
@@ -21,6 +21,9 @@ function Account({ name }: { name: string }) {
 }
 
 export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
+  // Docs pages share /docs with the component gallery, which has its own tab.
+  const { pathname } = useLocation();
+  const inDocs = /^\/docs(\/|$)/.test(pathname) && !pathname.startsWith("/docs/component-gallery");
   return (
     <header className="masthead">
       <Link className="wordmark" to="/">
@@ -34,7 +37,7 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
         <NavLink to="/" end>Artifacts</NavLink>
         <NavLink to="/datasets">Datasets</NavLink>
         <NavLink to="/docs/component-gallery">Components</NavLink>
-        <NavLink to="/docs" end>Docs</NavLink>
+        <Link to="/docs" className={inDocs ? "active" : undefined} aria-current={inDocs ? "page" : undefined}>Docs</Link>
       </nav>
       {user && <Account name={user.name} />}
       {google && (

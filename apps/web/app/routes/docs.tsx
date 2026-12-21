@@ -1,15 +1,16 @@
 import { data, Link, NavLink, useNavigate } from "react-router";
-import { docPath, editUrl, historyUrl } from "../docs/site";
+import { LibraryHeader } from "../LibraryHeader";
+import { docPath, editUrl, historyUrl, type TreeNode } from "../docs/site";
 import { docsSite } from "../docs/content";
 import { wantsMarkdown } from "../server/agent-viewer";
+import { getServices } from "../server/context";
 import { markdown } from "../server/markdown";
+import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/docs";
 import "./docs.css";
 
-// Serves /docs, /docs.md and /docs/<page>[.md] from repo-root docs/*.md.
+// Serves /docs, /docs.md and /docs/<page>[.md] from repo-root docs/**/*.md.
 // Static routes such as /docs/agents take precedence over the splat.
-
-const cache = { "Cache-Control": "public, max-age=300" };
 
 function pageSlug(params: Route.LoaderArgs["params"]) {
   const path = params["*"] ?? "";
@@ -25,30 +26,44 @@ export const middleware: Route.MiddlewareFunction[] = [
     if (!suffix && url.pathname !== "/docs.md" && !wantsMarkdown(request.headers.get("Accept"))) return;
     const page = docsSite().pages.get(slug);
     if (!page) return markdown(request, `Page not found. [All docs](${docPath("", "markdown")})\n`, { status: 404 });
-    return markdown(request, page.markdown, { headers: { ...cache, "X-Robots-Tag": "all" } });
+    return markdown(request, page.markdown, { headers: { "Cache-Control": "public, max-age=300", "X-Robots-Tag": "all" } });
   },
 ];
 
-export const headers = () => ({ ...cache, Vary: "Accept" });
+// The header shows who is signed in, so the HTML is per-viewer.
+export const headers = () => ({ "Cache-Control": "private, no-store", Vary: "Accept" });
 
-export function loader({ params }: Route.LoaderArgs) {
-  const { pages, nav } = docsSite();
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const { pages, tree } = docsSite();
   const page = pages.get(pageSlug(params).slug);
   if (!page) throw data("Not found", { status: 404 });
+  const s = getServices(context);
   const { markdown: _, ...rest } = page;
-  return { page: { ...rest, edit: editUrl(page), history: historyUrl(page) }, nav };
+  return {
+    account: libraryAccount(s.env, await getCaller(request, s)),
+    page: { ...rest, edit: editUrl(page), history: historyUrl(page) },
+    tree,
+    overview: pages.get("")?.title ?? "Overview",
+  };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · Models docs" }];
   const { page } = loaderData;
   return [
-    { title: page.slug ? `${page.title} · Models docs` : "Models docs" },
+    { title: page.slug ? `${page.title} · Models docs` : "Docs · Models" },
     { tagName: "link", rel: "alternate", type: "text/markdown", href: docPath(page.slug, "markdown") },
   ];
 }
 
-export default function Docs({ loaderData: { page, nav } }: Route.ComponentProps) {
+function Tree({ nodes }: { nodes: TreeNode[] }) {
+  return <ul>{nodes.map(node => <li key={node.href ?? node.title}>
+    {node.href ? <NavLink to={node.href} end>{node.title}</NavLink> : <span className="docs-folder">{node.title}</span>}
+    {node.children.length > 0 && <Tree nodes={node.children} />}
+  </li>)}</ul>;
+}
+
+export default function Docs({ loaderData: { account, page, tree, overview } }: Route.ComponentProps) {
   const toc = page.headings.filter(h => h.depth === 2 || h.depth === 3);
   const navigate = useNavigate();
   // Keep in-site links from rendered Markdown on client-side navigation.
@@ -59,39 +74,33 @@ export default function Docs({ loaderData: { page, nav } }: Route.ComponentProps
     event.preventDefault();
     void navigate(href);
   }
-  return <div className="docs">
-    <aside className="docs-nav">
-      <Link className="docs-home" to="/">Models</Link>
-      <nav aria-label="Docs">
-        <NavLink to="/docs" end>Overview</NavLink>
-        {nav.map(group => <section key={group.title}>
-          <h2>{group.title}</h2>
-          <ul>{group.items.map(item => <li key={item.href}>
-            <NavLink to={item.href} end>{item.title}</NavLink>
-          </li>)}</ul>
-        </section>)}
+  return <main className="library docs">
+    <LibraryHeader {...account} />
+    <div className="docs-layout">
+      <nav className="docs-nav" aria-label="Docs">
+        <NavLink to="/docs" end>{overview}</NavLink>
+        <Tree nodes={tree} />
       </nav>
-    </aside>
 
-    <main className="docs-page">
-      {page.slug && <p className="docs-crumbs"><Link to="/docs">Docs</Link> / {page.title}</p>}
-      <article onClick={follow} dangerouslySetInnerHTML={{ __html: page.html }} />
-      {page.backlinks.length > 0 && <section className="docs-backlinks">
-        <h2>Linked from</h2>
-        <ul>{page.backlinks.map(link => <li key={link.slug}><Link to={docPath(link.slug)}>{link.title}</Link></li>)}</ul>
-      </section>}
-      <footer className="docs-footer">
-        <a href={page.edit} rel="noopener">Edit this page</a>
-        <a href={page.history} rel="noopener">History</a>
-        <a href={docPath(page.slug, "markdown")} type="text/markdown">View as Markdown</a>
-      </footer>
-    </main>
+      <div className="docs-page">
+        <article onClick={follow} dangerouslySetInnerHTML={{ __html: page.html }} />
+        {page.backlinks.length > 0 && <section className="docs-backlinks">
+          <h2>Linked from</h2>
+          <ul>{page.backlinks.map(link => <li key={link.slug}><Link to={docPath(link.slug)}>{link.title}</Link></li>)}</ul>
+        </section>}
+        <footer className="docs-footer">
+          <a href={page.edit} rel="noopener">Edit this page</a>
+          <a href={page.history} rel="noopener">History</a>
+          <a href={docPath(page.slug, "markdown")} type="text/markdown">View as Markdown</a>
+        </footer>
+      </div>
 
-    {toc.length > 1 && <nav className="docs-toc" aria-label="On this page">
-      <h2>On this page</h2>
-      <ul>{toc.map(h => <li key={h.id} className={h.depth === 3 ? "sub" : undefined}>
-        <a href={"#" + h.id}>{h.text}</a>
-      </li>)}</ul>
-    </nav>}
-  </div>;
+      {toc.length > 1 && <nav className="docs-toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>{toc.map(h => <li key={h.id} className={h.depth === 3 ? "sub" : undefined}>
+          <a href={"#" + h.id}>{h.text}</a>
+        </li>)}</ul>
+      </nav>}
+    </div>
+  </main>;
 }
