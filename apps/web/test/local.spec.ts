@@ -121,6 +121,21 @@ async function holdResources(page: Page, pattern: string, type: string) {
   return release;
 }
 
+test("main navigation waits for hover or focus before prefetching", async ({ page }) => {
+  await page.goto("/");
+  const main = page.getByRole("navigation", { name: "Main" });
+  const datasets = page.locator('link[rel="prefetch"][href="/datasets.data"]');
+  const components = page.locator('link[rel="prefetch"][href="/docs/component-gallery.data"]');
+  await expect(datasets).toHaveCount(0);
+  await main.getByText("Datasets").hover();
+  await expect(datasets).toHaveCount(1);
+  await expect(components).toHaveCount(0);
+  await main.getByText("Components").focus();
+  await expect(components).toHaveCount(1);
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+});
+
 test("slow page changes show progress over the current page until the next page is ready", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("navigation", { name: "Main" });
@@ -421,7 +436,7 @@ test("main navigation and creation fit on a phone and reset after cancellation",
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, name);
   const main = page.getByRole("navigation", { name: "Main" });
-  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets", "Components"]);
+  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets", "Components", "Docs"]);
   await main.getByText("Datasets").click();
   await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Public datasets" }).click();
@@ -475,6 +490,12 @@ test("personal and public artifacts share a page without exposing drafts or unli
   await expect(mine.getByText("Published", { exact: true })).toHaveCount(2);
   await expect(all.getByRole("link", { name: titles[0], exact: true })).toBeVisible();
   for (const title of titles.slice(1)) await expect(all.getByText(title)).toHaveCount(0);
+  const previews = page.locator('link[rel="prefetch"][href^="/m/"]');
+  await expect(previews).toHaveCount(0);
+  await mine.getByRole("link", { name: titles[4], exact: true }).focus();
+  await all.getByRole("link", { name: titles[0], exact: true }).hover();
+  await expect(previews).toHaveCount(1);
+  await expect(previews).toHaveAttribute("href", `/m/published-${suffix}-${ids[0]}.data`);
   const cardTitles = mine.getByRole("article").getByRole("heading");
   const first = await cardTitles.allTextContents();
   await mine.getByRole("link", { name: /Next/ }).click();

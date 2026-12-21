@@ -26,7 +26,7 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
   const inDocs = /^\/docs(\/|$)/.test(pathname) && !pathname.startsWith("/docs/component-gallery");
   return (
     <header className="masthead">
-      <Link className="wordmark" to="/">
+      <Link prefetch="intent" className="wordmark" to="/">
         <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
           <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
           <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
@@ -34,10 +34,10 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
         Models
       </Link>
       <nav aria-label="Main">
-        <NavLink to="/" end>Artifacts</NavLink>
-        <NavLink to="/datasets">Datasets</NavLink>
-        <NavLink to="/docs/component-gallery">Components</NavLink>
-        <Link to="/docs" className={inDocs ? "active" : undefined} aria-current={inDocs ? "page" : undefined}>Docs</Link>
+        <NavLink prefetch="intent" to="/" end>Artifacts</NavLink>
+        <NavLink prefetch="intent" to="/datasets">Datasets</NavLink>
+        <NavLink prefetch="intent" to="/docs/component-gallery">Components</NavLink>
+        <Link prefetch="intent" to="/docs" className={inDocs ? "active" : undefined} aria-current={inDocs ? "page" : undefined}>Docs</Link>
       </nav>
       {user && <Account name={user.name} />}
       {google && (

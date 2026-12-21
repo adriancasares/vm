@@ -68,6 +68,11 @@ Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
 
+Hovering or focusing a main navigation link or a public release card lets
+React Router prefetch the destination. Private and unpublished cards wait for
+a click so browsing the gallery never triggers draft compilation. The host
+keeps account data private and shows a progress bar after 150 ms of navigation.
+
 The gallery renders cards on the server, with a state avatar or the Models
 mark for missing thumbnails. After changing the national shapes, regenerate
 the small SVG outlines from `apps/web` with

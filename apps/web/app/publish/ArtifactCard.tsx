@@ -25,6 +25,8 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 
 export function ArtifactCard({ id, title, author, publication, description, icon, image, date, star, children }: CardProps) {
   const published = publication?.publishedHash;
+  // Only public releases use the lightweight viewer loader. Opening a draft can compile it.
+  const publicRelease = !publication || (publication.visibility === "public" && published);
   const changed = published && publication.draftHash !== published;
   const tint = icon ? colors[icon.color as keyof typeof colors] : "#99c8aa";
   return <article className="artifact-card">
@@ -44,7 +46,9 @@ export function ArtifactCard({ id, title, author, publication, description, icon
     </span>}
     <div className="card-caption">
       <div className="card-title">
-        <h2 title={title}>{id ? <Link to={viewerPath({ id, title })}>{title}</Link> : title || "Untitled"}</h2>
+        <h2 title={title}>{id
+          ? <Link to={viewerPath({ id, title })} prefetch={publicRelease ? "intent" : "none"}>{title}</Link>
+          : title || "Untitled"}</h2>
         {star}
       </div>
       <p>{description}</p>
