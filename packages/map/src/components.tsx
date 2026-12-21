@@ -1,4 +1,5 @@
 import { useContext, useMemo, useRef, type ReactNode } from 'react';
+import { US_CITIES, type City } from './cities.ts';
 import { marginColor, rgba, type Color, type Cutoffs } from './color.ts';
 import { warn } from './dev.ts';
 import type { Level } from './geometry/types.ts';
@@ -127,6 +128,21 @@ export function Labels({ level, text, color = '#242933', halo = '#ffffffed', fon
   useRegistration('Labels', base => ({
     ...base, kind: 'labels', level: resolvedLevel, text, color, halo, fontSize, minZoom,
   }), [resolvedLevel, text, color, halo, fontSize, minZoom]);
+  return null;
+}
+
+export interface CitiesProps extends Pick<LabelsProps, 'color' | 'halo' | 'fontSize' | 'minZoom'> {
+  /** Also show cities marked national while no state is focused. */
+  national?: boolean;
+  /** Replaces the built-in selection. Earlier entries have priority when crowded. */
+  cities?: readonly City[];
+}
+
+/** Dots and place names in the focused state. No additional shape files. */
+export function Cities({ cities = US_CITIES, national = false, color = '#252932', halo = '#ffffffed', fontSize = 12, minZoom = 0 }: CitiesProps) {
+  useRegistration('Cities', base => ({
+    ...base, kind: 'cities', cities, national, color, halo, fontSize, minZoom,
+  }), [cities, national, color, halo, fontSize, minZoom]);
   return null;
 }
 

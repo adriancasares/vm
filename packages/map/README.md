@@ -9,7 +9,7 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
 ## Owns
 
 - **Components**: `<Map>`, layer components (`<Fill>`, `<Borders>`,
-  `<Labels>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
+  `<Labels>`, `<Cities>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
   (`<Region>`, `<State>`, `<District>`, `<County>`, `<Focused>`); hover/click
   events with unit ids.
 - **Geometry**: loads TopoJSON shapes per level from the data CDN
@@ -117,18 +117,57 @@ small East Coast states. A focused map only labels units in that state.
   <Borders />
   {!focus && <Labels level="state" />}
   {!focus && <State id="GA" label="Runoff" />}
-  <Focused>
-    <Borders level="county" />
-    <Labels level="county" text={(id, name) => notes[id] ?? name} />
-  </Focused>
+  <Focused><Borders level="county" /></Focused>
+  <Cities />
 </Map>
 ```
 
 `text` takes a string or a function of geometry ID and name. Return null
-or an empty string to hide a unit. More specific regions take priority,
+or an empty string to hide a unit. For example, use
+`<Labels level="county" text={(id, name) => notes[id] ?? name} />`
+inside `<Focused>` for county annotations. More specific regions take priority,
 then later siblings. The overlay skips labels that overlap or leave the
 viewport and passes pointer events through to fills. Set `color` and `halo`
 with CSS colors, `fontSize` in pixels and `minZoom` relative to national fit.
+
+### Cities
+
+`<Cities />` draws dots and names in the focused state. Add `national`
+to also show a smaller selection across the country. Both options work
+with any map geography. State regions can restrict cities. County and
+district scopes have no matches because the list only carries state IDs.
+
+You can pass a different list in priority order, including a subset of
+`US_CITIES`. The first place with room for its dot and name wins. Cities
+and unit labels share collision checks, styling props and zoom thresholds.
+
+```tsx
+const selected = US_CITIES.filter(c => c.state === '48' || c.state === '35');
+// Inside Map
+<Cities cities={selected} national fontSize={13} />
+```
+
+Custom entries use `{ state, name, x, y, national? }`. Supply a postal code
+or FIPS and projected coordinates in meters. Mark entries with
+`national: true` for the optional nationwide view.
+
+The [built-in list](src/cities.ts) is cartographic reference data bundled
+with the SDK. It needs no table, API key, tile service or runtime fetch.
+The 381 places across all states and DC, including the 31 national
+candidates, are editorial selections for orientation. The dots represent
+place locations. The list omits municipal boundaries and population rankings.
+
+To refresh positions, match the seven-digit GEOIDs to the
+[2024 Census Gazetteer places file](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2024.html).
+Use `INTPTLONG` and `INTPTLAT` as GeoJSON points. For coastal cities
+and Alaska's large municipalities, substitute the primary coordinates
+from [USGS GNIS Populated Places](https://www.usgs.gov/us-board-on-geographic-names/download-gnis-data)
+(November 2026). The feature IDs are San Francisco 277593, Portland ME
+573692, Boston 617565, Newport RI 1217986, Corpus Christi 1333380,
+Anchorage 1398242, Juneau 1404263 and Monterey CA 1659762.
+Project with mapshaper 0.8.10 `-proj albersusa`, as for the boundaries,
+and round to whole meters. The map tests check each point against its
+state's simplified land geometry.
 
 ## SVG rendering
 
@@ -144,7 +183,8 @@ This differs from the standalone sample with its prebuilt state paths.
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
-with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, the `label` shorthand and `marginLegend()`. Not yet:
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, `<Cities>`,
+the `label` shorthand and `marginLegend()`. Not yet:
 `<Arrows>`, `<Points>`, scales (`scale="partisan"`) and custom `geography={topo}`.
 
 Implementation notes:

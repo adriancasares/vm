@@ -1,3 +1,4 @@
+import type { City } from '../cities.ts';
 import type { Level } from '../geometry/types.ts';
 import type { RGBA } from '../palette.ts';
 import type { Values } from '../values.ts';
@@ -41,14 +42,23 @@ export interface BordersRegistration extends Base {
   outline: boolean;
 }
 
-export interface LabelsRegistration extends Base {
-  kind: 'labels';
-  level: Level;
-  text?: string | ((id: string, name: string) => string | null | undefined);
+interface TextStyle {
   color: string;
   halo: string;
   fontSize: number;
   minZoom: number;
+}
+
+export interface LabelsRegistration extends Base, TextStyle {
+  kind: 'labels';
+  level: Level;
+  text?: string | ((id: string, name: string) => string | null | undefined);
+}
+
+export interface CitiesRegistration extends Base, TextStyle {
+  kind: 'cities';
+  cities: readonly City[];
+  national: boolean;
 }
 
 export interface RegionRegistration extends Base {
@@ -57,7 +67,7 @@ export interface RegionRegistration extends Base {
   onHover?: (event: MapEvent | undefined) => void;
 }
 
-export type Registration = FillRegistration | BordersRegistration | LabelsRegistration | RegionRegistration;
+export type Registration = FillRegistration | BordersRegistration | CitiesRegistration | LabelsRegistration | RegionRegistration;
 
 export function compareOrder(a: Order, b: Order) {
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];

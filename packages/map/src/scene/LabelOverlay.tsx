@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import type { Camera } from '../camera.ts';
-import { stateName, statePostal } from '../ids.ts';
+import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
 import { layerSources, type SceneCache, type SceneInput } from './compile.ts';
-import { compareOrder, inScope, specificity, type LabelsRegistration } from './registry.ts';
+import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
 
 interface Label {
   key: string;
@@ -12,15 +12,25 @@ interface Label {
   width: number;
   postal?: string;
   text?: string | null;
-  reg: LabelsRegistration;
+  reg: LabelsRegistration | CitiesRegistration;
 }
 
 /** Resolve text once per geometry/registration change, independent of the camera. */
 export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
   const labels: Label[] = [];
-  const regs = input.regs.filter((r): r is LabelsRegistration => r.kind === 'labels')
+  const regs = input.regs.filter((r): r is LabelsRegistration | CitiesRegistration => r.kind === 'labels' || r.kind === 'cities')
     .sort((a, b) => specificity(b.scope) - specificity(a.scope) || compareOrder(b.order, a.order));
   for (const reg of regs) {
+    if (reg.kind === 'cities') {
+      if (!input.focus && !reg.national) continue;
+      for (const city of reg.cities) {
+        const state = stateFips(city.state);
+        if (!state || (input.focus ? state !== input.focus : !city.national)) continue;
+        if (!inScope(reg.scope, 'state', state, state)) continue;
+        labels.push({ reg, key: `city/${state}/${city.name}`, text: city.name, x: city.x, y: city.y, width: 0 });
+      }
+      continue;
+    }
     const { level, scope, text } = reg;
     for (const src of layerSources(level, [reg], !scope.length, input)) {
       const g = src.geometry;
@@ -59,6 +69,7 @@ interface Placed {
   x: number;
   y: number;
   font: number;
+  dot?: { x: number; y: number };
   leader?: { x: number; y: number; end: number };
 }
 
@@ -70,6 +81,9 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
   const projectX = (x: number) => size.width / 2 + (x - camera.target[0]) * scale;
   const projectY = (y: number) => size.height / 2 - (y - camera.target[1]) * scale;
   const placed: Placed[] = [], boxes: Box[] = [];
+  const fits = ({ left, right, top, bottom }: Box) =>
+    left >= 0 && right <= size.width && top >= 0 && bottom <= size.height &&
+    !boxes.some(b => left < b.right && right > b.left && top < b.bottom && bottom > b.top);
   const seen = new Set<string>();
   for (const label of labels) {
     const { reg, key, postal } = label;
@@ -85,6 +99,23 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
       : label.text;
     if (!text) continue;
     const half = measure(text, font) / 2;
+    const height = font * 0.65;
+    const box = (cx: number, cy: number): Box => ({
+      left: cx - half - 2, right: cx + half + 2, top: cy - height, bottom: cy + height,
+    });
+    if (reg.kind === 'cities') {
+      const marker = { left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 };
+      if (!fits(marker)) continue;
+      // Keep the dot fixed, trying either side, above, then below it.
+      for (const [cx, cy] of [[x + half + 7, y], [x - half - 7, y], [x, y - height - 5], [x, y + height + 5]]) {
+        const bounds = box(cx, cy);
+        if (!fits(bounds)) continue;
+        boxes.push(marker, bounds);
+        placed.push({ label, font, text, x: cx, y: cy, dot: { x, y } });
+        break;
+      }
+      continue;
+    }
     let cx = x, cy = y;
     let leader: Placed['leader'];
     if (slot >= 0) {
@@ -98,10 +129,9 @@ export function placeLabels({ camera, zoom, size, labels }: View, measure: (text
     }
     if (postal === 'FL') cx += 67000 * scale;
     if (postal === 'LA') { cx -= 40000 * scale; cy -= 50000 * scale; }
-    const left = cx - half - 2, right = cx + half + 2, top = cy - font * 0.65, bottom = cy + font * 0.65;
-    if (left < 0 || right > size.width || top < 0 || bottom > size.height) continue;
-    if (boxes.some(b => left < b.right && right > b.left && top < b.bottom && bottom > b.top)) continue;
-    boxes.push({ left, right, top, bottom });
+    const bounds = box(cx, cy);
+    if (!fits(bounds)) continue;
+    boxes.push(bounds);
     placed.push({ label, font, text, x: cx, y: cy, leader });
   }
   return placed;
@@ -125,6 +155,9 @@ export function LabelOverlay(props: View) {
       fontFamily={FAMILY} fontWeight="bold" textAnchor="middle">
       {placed.map(({ label, leader, y }) => leader && (
         <line key={label.key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} stroke="#333944" strokeOpacity={0.65} />
+      ))}
+      {placed.map(({ label: { key, reg }, dot }) => dot && (
+        <circle key={key} cx={dot.x} cy={dot.y} r={3.25} fill={reg.color} stroke={reg.halo} strokeWidth={1.5} />
       ))}
       {placed.map(({ label: { key, reg }, font, text, x, y }) => (
         <text key={key} x={x} y={y} dominantBaseline="central" fontSize={font}

@@ -234,7 +234,7 @@ function MapRoot({
       const state = unit?.state;
       if (state && state !== focus) {
         h.timer = setTimeout(() => {
-          for (const r of regs) if (r.kind !== 'region' && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
+          for (const r of regs) if ('level' in r && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
         }, PREFETCH_DELAY);
       }
     }

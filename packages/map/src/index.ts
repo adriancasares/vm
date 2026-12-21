@@ -3,10 +3,11 @@ export { createShapeSource, DEFAULT_SHAPE_FILES, type ShapeFile, type ShapeFiles
 export { ShapeSourceContext, useGeometry, useShapeSource, type GeometryState } from './geometry/useGeometry.ts';
 export { boundsOf, fitBounds } from './camera.ts';
 export { STATES, stateFips, stateName, statePostal } from './ids.ts';
+export { US_CITIES, type City } from './cities.ts';
 export { stateLabel } from './labels.ts';
 export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, type ColorInput, type Palette, type PaletteSpec, type RGB, type RGBA } from './palette.ts';
 export { Map, MapRendererContext, type MapProps } from './Map.tsx';
-export { Borders, County, District, Fill, Focused, Labels, Region, State, useMapFocus, type BordersProps, type FillProps, type LabelsProps, type RegionProps } from './components.tsx';
+export { Borders, Cities, County, District, Fill, Focused, Labels, Region, State, useMapFocus, type BordersProps, type CitiesProps, type FillProps, type LabelsProps, type RegionProps } from './components.tsx';
 export type { MapEvent, MapUnit } from './scene/events.ts';
 export { DEFAULT_CUTOFFS, marginBand, marginColor, marginLegend, rgba, type Color, type Cutoffs, type MarginRule } from './color.ts';
 export { canonicalId, normalizeValues, type Values } from './values.ts';

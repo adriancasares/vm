@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fitBounds } from '../src/camera.ts';
+import { US_CITIES, type City } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { STATES } from '../src/ids.ts';
 import { planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
 import { compileLabels, placeLabels } from '../src/scene/LabelOverlay.tsx';
-import type { LabelsRegistration } from '../src/scene/registry.ts';
+import type { CitiesRegistration, LabelsRegistration } from '../src/scene/registry.ts';
 import { toy } from './fixtures/toy.ts';
 
 const topology = JSON.parse(readFileSync(new URL('../../../apps/components/public/geo/shapes/national.topojson', import.meta.url), 'utf8'));
@@ -57,5 +58,57 @@ describe('map labels', () => {
     expect(result.map(p => p.text)).toEqual(['A', 'B']);
     expect(result[0].x).toBeLessThan(result[1].x);
     expect(result[0].y).toEqual(300);
+  });
+});
+
+// Check the actual simplified coastlines, including both insets. Some Census
+// place reference points fall over water even inside the state's bounds.
+function onLand({ state, x, y }: City) {
+  const { ids, positions, polygonFeature, startIndices, ringStarts } = states;
+  let inside = false;
+  let part = 0;
+  for (let r = 0; r < ringStarts.length - 1; r++) {
+    const start = ringStarts[r], end = ringStarts[r + 1];
+    while (start >= startIndices[part + 1]) part++;
+    if (ids[polygonFeature[part]] !== state) continue;
+    for (let i = start, j = end - 1; i < end; j = i++) {
+      const ax = positions[i * 2], ay = positions[i * 2 + 1];
+      const bx = positions[j * 2], by = positions[j * 2 + 1];
+      if ((ay > y) !== (by > y) && x < ax + (bx - ax) * (y - ay) / (by - ay)) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+describe('city overlays', () => {
+  const cities: CitiesRegistration = {
+    key: 'cities', kind: 'cities', order: [1], scope: [], cities: US_CITIES, national: false,
+    fontSize: 12, color: 'black', halo: 'white', minZoom: 0,
+  };
+
+  it('covers every state and DC with unique places on the shipped land geometry', () => {
+    expect(new Set(US_CITIES.map(c => c.state))).toEqual(new Set(STATES.map(([id]) => id)));
+    expect(new Set(US_CITIES.map(c => c.id)).size).toBe(US_CITIES.length);
+    expect(US_CITIES.filter(city => !onLand(city))).toEqual([]);
+  });
+
+  it('defaults to focused cities, respects scopes and needs no extra files', () => {
+    expect(layout(scene([cities]))).toEqual([]);
+    const input = scene([cities], '48');
+    expect(planRequests(input).map(r => r.key)).toEqual(['state']);
+    const texas = layout(input);
+    expect(texas.map(p => p.text)).toContain('Austin');
+    expect(texas.every(p => p.dot && p.label.key.startsWith('city/48/'))).toBe(true);
+    const scope = [{ level: 'state' as const, ids: new Set(['15']) }];
+    expect(layout(scene([{ ...cities, scope }], '48'))).toEqual([]);
+    expect(layout(scene([{ ...cities, scope, national: true }])).map(p => p.text)).toEqual(['Honolulu']);
+  });
+
+  it('keeps the first of colliding custom places and accepts postal codes', () => {
+    const city = { ...US_CITIES.find(c => c.name === 'Austin')!, state: 'TX' };
+    const custom = { ...cities, cities: [city, { ...city, name: 'Same position' }] };
+    const places = layout(scene([custom], '48'));
+    expect(places.map(p => p.text)).toEqual(['Austin']);
+    expect(places[0].dot?.x).toBeLessThan(places[0].x);
   });
 });

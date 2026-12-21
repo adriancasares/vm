@@ -45,7 +45,7 @@ export function planRequests({ regs, base, focus, shapes, failed }: Omit<SceneIn
   const add = (level: Level, state?: string) => out.set(requestKey(level, state), { key: requestKey(level, state), level, state });
   add(base);
   for (const reg of regs) {
-    if (reg.kind === 'region') continue;
+    if (reg.kind === 'region' || reg.kind === 'cities') continue;
     const states = scopeStates(reg.scope);
     if (!states) {
       add(reg.level);
