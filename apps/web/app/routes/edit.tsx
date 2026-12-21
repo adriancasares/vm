@@ -1,5 +1,5 @@
 import { ChatPrompt } from "../editor/ChatPrompt";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
 import { data, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
@@ -46,6 +46,34 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
   return <Suspense fallback={<div className="empty">Loading editor…</div>}>
     <Draft key={loaderData.id} {...loaderData} />
   </Suspense>;
+}
+
+function FollowDraft({ id, hash, paused, update }: {
+  id: string;
+  hash: string | null;
+  paused: boolean;
+  update: (source: string, draftHash: string) => void;
+}) {
+  const apply = useEffectEvent(update);
+  useEffect(() => {
+    if (paused) return;
+    const controller = new AbortController();
+    let pending = false;
+    const timer = setInterval(async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const response = await fetch(`/edit/${encodeURIComponent(id)}/draft?since=${hash ?? ""}`,
+          { signal: controller.signal });
+        if (response.status !== 200) return;
+        const next = await response.json() as { source: string; draftHash: string };
+        if (!controller.signal.aborted) apply(next.source, next.draftHash);
+      } catch { /* Keep the live editor intact if the host is unavailable. */ }
+      finally { pending = false; }
+    }, 4000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [id, hash, paused]);
+  return null;
 }
 
 function Draft({ entry, source, frameSrc, author, lite, ...initial }:
@@ -126,8 +154,16 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
           title={dirty || !artifact.draftHash ? "Save your draft to publish" : "Publication settings"}
           onClick={() => setPanel({ capture })}>Publish</button>
       </>}
-      renderSource={pane =>
-        <ChatPrompt id={id} entry={entry} source={text} {...pane} />}
+      renderSource={pane => <>
+        <FollowDraft id={id} hash={artifact.draftHash} paused={dirty || saving || !!panel || pane.attached}
+          update={(source, draftHash) => {
+            if (dirty || saving || panel || pane.attached) return;
+            pane.replace(source);
+            setSaved(source);
+            setArtifact(prev => ({ ...prev, draftHash }));
+          }} />
+        <ChatPrompt id={id} entry={entry} source={text} {...pane} />
+      </>}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
       previewLink={<a href={viewerPath(artifact, lite)} target="_blank" rel="noopener">
         {publishedHash ? "View published" : "View saved"} ↗

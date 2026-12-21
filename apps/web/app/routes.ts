@@ -9,6 +9,7 @@ export default [
   route("docs/component-gallery", "routes/component-gallery.tsx"),
   route("review/:id", "routes/review.tsx"),
   route("review/:id/status", "routes/review-status.ts"),
+  route("edit/:id/draft", "routes/edit-draft.ts"),
   route("edit/:id", "routes/edit.tsx"),
   route("m/:id", "routes/viewer.tsx"),
 

@@ -326,3 +326,30 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
     await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "private", hash: draftHash } });
   }
 });
+
+test("a direct editing token updates an idle owner's editor and preserves local changes", async ({ page, request }) => {
+  const files = (label: string) => ({ "model.tsx": `export default () => <h1>${label}</h1>` });
+  await page.request.post("/api/dev/sign-in", { data: { userId: "follow_" + Date.now() } });
+  const created = await page.request.post("/api/v1/artifacts", { data: { files: files("Start") } });
+  const { id, draftHash } = await created.json();
+  const session = await page.request.post("/api/v1/models/" + id + "/edit");
+  const { previewUrl, editToken, mode } = await session.json();
+  expect(mode).toBe("direct");
+  expect((await request.get("/edit/" + id + "/draft")).status()).toBe(404);
+  const headers = { authorization: "Bearer " + editToken };
+  const save = (baseHash: string, label: string) => request.patch("/api/v1/model", { headers, data: { baseHash, files: files(label) } });
+  await page.goto(previewUrl);
+  const editor = page.locator(".cm-content");
+  await expect(editor).toContainText("Start");
+  const saved = await save(draftHash, "Agent version");
+  expect(saved.status()).toBe(200);
+  await expect(editor).toContainText("Agent version");
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await editor.click();
+  await editor.press("ControlOrMeta+a");
+  await page.keyboard.insertText(files("Unsaved")["model.tsx"]);
+  expect((await save((await saved.json()).draftHash, "Newer")).status()).toBe(200);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("alert")).toContainText("The draft changed");
+  await expect(editor).toContainText("Unsaved");
+});

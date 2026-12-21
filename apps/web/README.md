@@ -202,7 +202,10 @@ or **Read and edit draft** for one of your models, or **Create one private
 model and edit it**. Copy the token once. It lasts seven days and can be
 revoked here immediately. It grants access to the complete saved source of
 that model, including any secrets embedded there. Review edits before
-publishing or attaching a private dataset. Unsaved editor text stays local.
+publishing or attaching a private dataset. Unsaved editor text stays local. A visible editor checks for newer saved
+drafts every four seconds. A remote save appears as an undoable edit.
+Following changes pauses while you have unsaved text, a save in progress,
+an open publication dialog or a private input attached.
 
 The page generates setup snippets for the current host. For
 [Codex](https://developers.openai.com/codex/mcp/) or
