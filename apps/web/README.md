@@ -154,6 +154,14 @@ Auto-run previews the code in the sandbox. Save and publish separately.
 
 ### Editing a model URL
 
+Fetch a public viewer URL with `Accept: text/markdown` or append
+`?format=markdown` for a short title, description, edit endpoint, MCP
+model ID and guide. This read never issues a credential or loads model
+code. Private, unlisted and unpublished models have no Markdown summary.
+HTML remains the default for browsers and wildcard requests. It links
+to the Markdown alternative and includes the edit instructions in the
+server-rendered header.
+
 Apply migration `0010_edit_sessions` before using these endpoints. POST to
 `/api/v1/models/:id/edit` with the ID or full slug from the viewer URL. Send no body. A matching
 owner session, legacy owner key or scoped edit/create key for that model
@@ -164,7 +172,9 @@ comments. Keep secrets out of published source. Private and unlisted models
 cannot be forked. Bad credentials are rejected instead of retried anonymously.
 
 The response contains `modelId`, `previewUrl`, `expiresAt` (Unix milliseconds)
-and a one-hour `editToken`. Keep it in the client, send it only in the
+and a one-hour `editToken`. Follow `operations.read`, `operations.validate`
+and `operations.save` using their same-host URLs and methods. Keep the
+token in the client, send it only in the
 `Authorization: Bearer` header to the same host and share only the preview URL.
 Revocation or expiry of a parent key ends access early. A temporary credential
 cannot renew itself, publish, create artifacts, upload data or manage keys.

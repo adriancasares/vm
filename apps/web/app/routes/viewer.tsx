@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { data, redirect } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
 import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
+import { editingLinks } from "../lib/agent";
+import { markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
 import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices } from "../server/context";
@@ -10,7 +12,18 @@ import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller } from "../server/session";
 import type { Route } from "./+types/viewer";
 
-export const headers = () => ({ "Cache-Control": "private, no-store" });
+export const headers = () => viewerHeaders;
+
+export const middleware: Route.MiddlewareFunction[] = [
+  ({ request, params, context }) => {
+    if (request.method !== "GET" && request.method !== "HEAD") return;
+    const url = new URL(request.url);
+    if (!url.pathname.endsWith(".data") &&
+        (url.searchParams.get("format") === "markdown" || wantsMarkdown(request.headers.get("Accept")))) {
+      return markdownViewer(request, getServices(context), params.id);
+    }
+  },
+];
 
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
@@ -55,6 +68,8 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     preview,
     frameSrc,
     pageUrl: origin + path,
+    editing: artifact.visibility === "public" && artifact.publishedHash
+      ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null,
     icon,
     favicon: svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : undefined,
     description: artifact.presentation?.description,
@@ -71,6 +86,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { title: `${title} · models` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: pageUrl },
+    ...(loaderData.editing ? [
+      { tagName: "link", rel: "alternate", type: "text/markdown", href: pageUrl + "?format=markdown" },
+      { tagName: "link", rel: "help", href: loaderData.editing.guide },
+    ] : []),
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: pageUrl },
@@ -82,7 +101,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
-  const { title, frameSrc, isDraft, preview } = loaderData;
+  const { title, frameSrc, isDraft, preview, editing } = loaderData;
   return (
     <div className="viewer">
       {/* Host chrome: drawn by the trusted host, outside the sandbox, so user code can't remove or fake it. */}
@@ -92,8 +111,14 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           {loaderData.icon && <StateAvatar icon={loaderData.icon} size={38} />}
           <h1>{title}</h1>
           {loaderData.canEdit && <a href={editorPath(loaderData.id, loaderData.lite)}>Edit code</a>}
-          {loaderData.visibility === "public" && !isDraft && loaderData.hash &&
-            <a href={"/docs/agents?model=" + encodeURIComponent(loaderData.id)}>Edit with an agent</a>}
+          {editing && <span className="agent-link">
+            <a href={editing.guide} aria-describedby="agent-instructions">Edit with an agent</a>
+            <span role="tooltip" id="agent-instructions">
+              To edit, send an empty <code>{`POST ${editing.edit}`}</code> or use MCP <code>start_edit</code>.
+              Owner edit access updates the draft. Otherwise you get a one-hour fork.
+              Keep the edit token private and share only the preview URL.
+            </span>
+          </span>}
           {isDraft && <span className="badge">draft (only you can see this)</span>}
         </div>
         <span className="label-model">Model, not results</span>

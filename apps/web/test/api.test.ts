@@ -1,3 +1,4 @@
+import { markdownViewer } from "../app/server/agent-viewer";
 import { reviewDecision } from "../app/server/api/review";
 import { editApi } from "../app/server/api/edit";
 import { chatApi } from "../app/server/api/chat";
@@ -275,6 +276,32 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(await s.store.getArtifact(id)).toMatchObject({ ownerId: devUserId, visibility: "private" });
   });
 
+  it("describes public releases without retrieving code or issuing a credential", async () => {
+    const a = await s.store.createArtifact({ ownerId: devUserId, title: "Map", entry: "model.tsx", runtime: "v0",
+      description: "Demo\n# Heading <script>" });
+    const path = "/m/map-" + a.id;
+    const read = (url = path) => markdownViewer(req("GET", url, { headers: { cookie } }), s, a.id);
+    const revision = await s.store.saveRevision(a.id, devUserId, { "model.tsx": "large source" });
+    const denied = await read("/m/" + a.id);
+    expect(denied.status).toBe(404);
+    expect(denied.headers.has("location")).toBe(false);
+    await s.store.publish(a.id, revision.hash, { visibility: "unlisted" });
+    expect((await read()).status).toBe(404);
+    await s.store.publish(a.id, revision.hash, { visibility: "public" });
+    await s.store.saveRevision(a.id, devUserId, { "model.tsx": "private draft" });
+    const redirect = await read("/m/old-" + a.id + "?format=markdown");
+    expect(redirect.headers.get("location")).toBe(path + "?format=markdown");
+    const source = vi.spyOn(s.store, "getRevisionFiles");
+    const response = await read();
+    const text = await response.text();
+    expect(source).not.toHaveBeenCalled();
+    source.mockRestore();
+    expect(text).toContain("POST " + ORIGIN + "/api/v1/models/" + a.id + "/edit");
+    expect(text).toContain("Demo \\# Heading \\<script\\>");
+    expect(text).not.toMatch(/large source|private draft|mdl_edit_|<script>/);
+    expect(await db.selectFrom("edit_session").select("id").where("artifact_id", "=", a.id).execute()).toEqual([]);
+  });
+
   it("forks only public releases and keeps edit credentials separate from preview, account and dataset access", async () => {
     const files = (label: string) => ({ "model.tsx": "export default () => <p>" + label + "</p>" });
     const a = await s.store.createArtifact({ ownerId: devUserId, title: "Forecast", entry: "model.tsx", runtime: "v0" });
@@ -295,7 +322,13 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     const response = await start();
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    const { modelId, previewUrl, editToken, mode, expiresAt } = await response.json();
+    const { modelId, previewUrl, editToken, mode, expiresAt, operations, instructions } = await response.json();
+    expect(operations).toEqual({
+      read: { method: "GET", url: "/api/v1/model" },
+      validate: { method: "POST", url: "/api/v1/model/validate" },
+      save: { method: "PATCH", url: "/api/v1/model" },
+    });
+    expect(instructions).toContain("Authorization: Bearer");
     expect(mode).toBe("fork");
     expect(previewUrl).toBe(ORIGIN + "/review/" + modelId);
     expect(previewUrl).not.toContain(editToken);
