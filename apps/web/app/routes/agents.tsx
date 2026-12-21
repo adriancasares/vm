@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { redirect, useRevalidator } from "react-router";
+import { mcpEndpoint } from "../lib/agent";
 import { GrantFormFields, GrantFields, labels } from "../GrantFields";
 import { oauthConfig } from "../server/api/oauth";
 import { LibraryHeader } from "../LibraryHeader";
@@ -31,7 +32,7 @@ function Copy({ value }: { value: string }) {
 }
 
 function Setup({ origin, chatgpt }: { origin: string; chatgpt: boolean }) {
-  const url = origin + "/mcp";
+  const url = mcpEndpoint(origin);
   const clients = {
     Codex: ["Set MODELS_TOKEN in the environment that launches Codex. Add this to ~/.codex/config.toml.",
       `[mcp_servers.models]

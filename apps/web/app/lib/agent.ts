@@ -3,16 +3,19 @@ export function guideModel(url: URL) {
   return id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null;
 }
 
-export function guideMarkdown(modelId: string | null) {
-  return "/docs/agents.md" + (modelId ? "?model=" + encodeURIComponent(modelId) : "");
+export function guidePath(modelId: string | null, format: "html" | "markdown" = "html") {
+  return "/docs/agents" + (format === "markdown" ? ".md" : "") + (modelId ? "?model=" + encodeURIComponent(modelId) : "");
 }
+
+export const mcpEndpoint = (origin: string) => origin + "/mcp";
 
 /** Discovery itself never starts a session. Only POST issues credentials. */
 export function editingLinks(origin: string, modelId: string) {
   const id = encodeURIComponent(modelId);
   return {
+    mcp: mcpEndpoint(origin),
     edit: origin + "/api/v1/models/" + id + "/edit",
-    markdown: origin + guideMarkdown(modelId),
-    guide: origin + "/docs/agents?model=" + id,
+    markdown: origin + guidePath(modelId, "markdown"),
+    guide: origin + guidePath(modelId),
   };
 }

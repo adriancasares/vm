@@ -179,6 +179,15 @@ with `plain()`. Only include publicly readable data.
 
 ### Editing a model URL
 
+A plain GET of a public release advertises the Models MCP server and
+the model-specific setup guide in HTML and in the HTTP `Link` header.
+HEAD and Markdown requests return the same links. The server URL uses
+the configured host and ends in `/mcp`. The HTML and Markdown include
+the exact `start_edit` arguments for the model. An agent that can only
+fetch pages can give the user the public setup link and retry after a
+writable MCP connection is available. Discovery never connects a client
+or grants access. Hosted agents need a reachable HTTPS deployment.
+
 Append `.md` to a public model path before the query string, for example
 `/m/state-by-state-gCu4OjWMziJR.md?lite`. The response includes a short
 title, description, edit endpoint, MCP model ID and a link to
