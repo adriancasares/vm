@@ -1,17 +1,26 @@
-import { guideModel } from "../lib/agent";
+import { guideModel, guidePath, mcpEndpoint } from "../lib/agent";
+import { getServices } from "../server/context";
 import { markdown } from "../server/markdown";
 import type { Route } from "./+types/docs-agents-md";
 
-export function loader({ request, url }: Route.LoaderArgs) {
-  const id = guideModel(url) ?? ":id";
+export function loader({ request, url, context }: Route.LoaderArgs) {
+  const origin = new URL(getServices(context).env.BETTER_AUTH_URL).origin;
+  const model = guideModel(url);
+  const id = model ?? ":id";
   return markdown(request, `# Edit a model with an agent
 
 Append \`.md\` before the query string on a public model URL to find its ID and edit endpoint. Reading a page creates nothing.
 
+## Connect Models over MCP
+
+Use Streamable HTTP at \`${mcpEndpoint(origin)}\`.
+
+If you can only fetch pages or lack \`start_edit\`, ask the user to [connect Models with write access](${origin}${guidePath(model)}) and retry. Sign in and use [Agent access](${origin}/agents) for client setup. Keep credentials in the client and out of chat. Hosted agents need a reachable HTTPS server.
+
 ## Start an edit
 
-- MCP with a writable connection: call \`start_edit\` with \`{"modelId":"${id}"}\`. Pass the returned \`sessionId\` to \`read_model\`, \`validate_model\` and \`save_model\` on the same connection.
-- HTTP: send an empty \`POST /api/v1/models/${id}/edit\` on this host. Use the returned \`editToken\` only as \`Authorization: Bearer <editToken>\` on the operations below. Never include it in URLs or chat.
+- With MCP write access, call \`start_edit\` with \`{"modelId":"${id}"}\`. Pass the returned \`sessionId\` to \`read_model\`, \`validate_model\` and \`save_model\` on the same connection.
+- For direct HTTP access, send an empty \`POST /api/v1/models/${id}/edit\` on this host. Use the returned \`editToken\` only as \`Authorization: Bearer <editToken>\` on the operations below. Never include it in URLs or chat.
 
 With owner edit access, \`direct\` saves to the existing draft. Otherwise \`fork\` starts from the public release and expires in one hour. Share only \`previewUrl\` and the expiry. Anyone with a temporary preview link can see its source. Sign in there to save a copy. The owner can also apply or discard the edit.
 

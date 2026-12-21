@@ -1,40 +1,56 @@
-import { guideMarkdown, guideModel } from "../lib/agent";
+import { guidePath, guideModel, mcpEndpoint } from "../lib/agent";
+import { getServices } from "../server/context";
+import { oauthConfig } from "../server/api/oauth";
 import { viewerPath } from "../lib/urls";
 import slider from "../gallery/examples/Slider.tsx?raw";
 import map from "../gallery/examples/Map.tsx?raw";
 import type { Route } from "./+types/docs-agents";
 import "./docs-agents.css";
 
-export function loader({ url }: Route.LoaderArgs) {
-  return { id: guideModel(url) };
+export function loader({ url, context }: Route.LoaderArgs) {
+  const { env } = getServices(context);
+  return { id: guideModel(url), mcp: mcpEndpoint(new URL(env.BETTER_AUTH_URL).origin), chatgpt: !!oauthConfig(env) };
 }
 
-export default function AgentGuide({ loaderData: { id } }: Route.ComponentProps) {
+export default function AgentGuide({ loaderData: { id, mcp, chatgpt } }: Route.ComponentProps) {
   const modelId = id ?? ":id";
   return <main className="agent-guide">
     <title>Edit a model with an agent · Models</title>
-    <link rel="alternate" type="text/markdown" href={guideMarkdown(id)} />
+    <link rel="alternate" type="text/markdown" href={guidePath(id, "markdown")} />
     <nav className="row">
       <a href="/">Models</a>
       {id && <a href={viewerPath(id)}>Back to model</a>}
       <a href="/docs/component-gallery">Component gallery</a>
     </nav>
     <h1>Edit a model with an agent</h1>
-    <p>Give your agent the model URL and describe your change. An agent with HTTP access can
-      return a live, temporary preview. Sign in on that preview to save a private copy.
+    <p>Connect Models once, then give your agent the model URL and describe your change.
+      If your agent can only open links, check whether it supports MCP connections.</p>
+    <h2>Connect Models</h2>
+    <p>Add this URL in your client’s MCP settings and choose Streamable HTTP.</p>
+    <pre><code>{mcp}</code></pre>
+    {mcp.startsWith("http://") && <p>This is a local server. For a hosted agent, use the public HTTPS deployment.</p>}
+    <ol>
+      <li><a href="/">Sign in to Models</a> and open <a href="/agents">Agent access</a> from your account menu.</li>
+      <li>To edit your own draft, choose <strong>Read and edit draft</strong> and select your model.
+        For a temporary copy of someone else’s public model, use an existing writable connection
+        or choose <strong>Create one private model and edit it</strong>. That option also lets your agent
+        create a private model. Read-only connections cannot start edits.</li>
+      <li>Follow the setup instructions for your client in Agent access. Enter the token only in the
+        client’s credential settings. Never paste it into chat.
+        {chatgpt && " If the Models plugin is available in ChatGPT, connect it and approve access there instead."}</li>
+    </ol>
+    <h2>Start an edit</h2>
+    <p>Call <code>start_edit</code> with <code>{JSON.stringify({ modelId })}</code>.
+      Pass the returned <code>sessionId</code> to <code>read_model</code>, <code>validate_model</code> and
+      <code> save_model</code> on the same connection. Share only <code>previewUrl</code> and the expiry.</p>
+    <p>Owner edit access updates the saved draft. Otherwise, sign in on the temporary preview to save a copy.
       The original author can also apply the edit to their draft or discard it.</p>
     <p>Temporary edits expire after <strong>one hour</strong>. Anyone with the preview link can see
       the proposed source. Keep private data and credentials out of the code.</p>
 
     <p>For a compact Markdown version, append <code>.md</code> before any query string.
-      Try <code>/m/{modelId}.md</code> for a public model or <a href={guideMarkdown(id)}>read this guide as Markdown</a>.
+      Try <code>/m/{modelId}.md</code> for a public model or <a href={guidePath(id, "markdown")}>read this guide as Markdown</a>.
       Reading a page never starts an edit.</p>
-
-    <h2>Using a connected MCP client</h2>
-    <p>Call <code>start_edit</code> with <code>{JSON.stringify({ modelId })}</code> on a writable
-      connection. Pass the returned <code>sessionId</code> to <code>read_model</code>, <code>validate_model</code> and
-      <code> save_model</code>. The same grant must be connected throughout.
-      Owners can <a href="/agents">connect via MCP</a> to edit saved drafts directly.</p>
 
     <h2>Using HTTP</h2>
     <p>Use the same host as the model URL. For a URL like <code>/m/{modelId}</code>,

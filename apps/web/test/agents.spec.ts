@@ -305,6 +305,45 @@ test("public pages advertise compact Markdown and link to individual component e
   expect((await request.get("/agents.md")).status()).toBe(404);
 });
 
+test("a public fetch points to a working MCP server and supplies the start_edit arguments", async ({ page, request, baseURL }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "mcp_discovery_" + Date.now() } });
+  const files = { "model.tsx": "export default () => <p>Example</p>" };
+  const created = await page.request.post("/api/v1/artifacts", { data: { title: "MCP example", files } });
+  const { id, draftHash } = await created.json();
+  const publish = "/api/v1/artifacts/" + id + "/publish";
+  const grant = await page.request.post("/api/v1/keys", { data: { scope: "edit", artifactId: id } });
+  expect(grant.status()).toBe(201);
+  const token = await grant.json();
+  const client = new Client({ name: "discovery-test", version: "1" });
+  try {
+    await page.request.post(publish, { data: { visibility: "public" } });
+    const pageUrl = "/m/" + id;
+    const html = await request.get(pageUrl);
+    const server = html.headers().link.match(/<([^>]+)>; rel="related"/)?.[1];
+    expect(server).toBe(new URL("/mcp", baseURL).href);
+    expect(html.headers().link).toContain("/docs/agents?model=" + id);
+    expect((await request.head(pageUrl)).headers().link).toBe(html.headers().link);
+    const summary = await request.get(pageUrl + ".md");
+    expect(summary.headers().link).toBe(html.headers().link);
+    const text = await summary.text();
+    expect(text).toContain(server);
+    expect(text.indexOf(server!)).toBeLessThan(text.indexOf("POST "));
+    const args = text.match(/`start_edit` with `(\{[^`]+\})`/)?.[1];
+    expect(args).toBe(JSON.stringify({ modelId: id }));
+    expect((await request.get(server!)).status()).toBe(401);
+    await client.connect(new StreamableHTTPClientTransport(new URL(server!), {
+      requestInit: { headers: { Authorization: "Bearer " + token.key } },
+    }));
+    const result = await client.callTool({ name: "start_edit", arguments: JSON.parse(args!) });
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse((result.content as { text: string }[])[0].text)).toMatchObject({ mode: "direct", modelId: id });
+  } finally {
+    await client.close();
+    await page.request.delete("/api/v1/keys", { data: { id: token.id } });
+    await page.request.post(publish, { data: { visibility: "private", hash: draftHash } });
+  }
+});
+
 test("a public link gives an agent a temporary live preview, a reader a copy and the owner a draft", async ({ page, browser, request }) => {
   const files = (label: string) => ({ "model.tsx": `export default () => <h1>${label}</h1>` });
   const stamp = Date.now();
@@ -314,6 +353,7 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   const denied = await page.request.get("/m/" + id + ".md", { maxRedirects: 0 });
   expect(denied.status()).toBe(404);
   expect(denied.headers().location).toBeUndefined();
+  expect(denied.headers().link).toBeUndefined();
   const index = await (await page.request.get("/.md?mine=1&starred=1")).text();
   expect(index).toContain("# Public models");
   expect(index).not.toContain(id);
@@ -338,6 +378,8 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   expect(text).toContain(guide);
   const instructions = await request.get(guide);
   expect(instructions.headers()["content-type"]).toContain("text/markdown");
+  const mcp = new URL("/mcp", summary.url()).href;
+  expect(await instructions.text()).toContain(mcp);
   expect(await instructions.text()).toContain("POST /api/v1/models/" + id + "/edit");
   const endpoint = text.match(/POST (https?:[^\s`]+)/)?.[1];
   expect(endpoint).toBe(new URL("/api/v1/models/" + id + "/edit", summary.url()).href);
@@ -347,6 +389,9 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   const document = await html.text();
   expect(document).not.toContain("Published");
   expect(document).toContain("/api/v1/artifacts/" + id + "/preview/" + draftHash);
+  const body = document.split("<body>")[1].split("<iframe")[0];
+  expect(body).toContain(mcp);
+  expect(body.indexOf(mcp)).toBeLessThan(body.indexOf("POST " + endpoint));
   expect(document).toContain("POST " + endpoint);
   expect(document.indexOf("POST " + endpoint)).toBeLessThan(document.indexOf("<iframe"));
   expect(document).toContain('rel="alternate" type="text/markdown" href="' + summary.url() + '.md"');
@@ -388,6 +433,7 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
     await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
     expect(loads).toBe(1);
     await reader.getByRole("link", { name: "Edit with an agent" }).click();
+    await expect(reader.getByText(mcp, { exact: true })).toBeVisible();
     await expect(reader.getByText("POST /api/v1/models/" + id + "/edit")).toBeVisible();
     await expect(reader.getByText("start_edit", { exact: true })).toBeVisible();
   } finally {
