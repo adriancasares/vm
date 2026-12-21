@@ -1,7 +1,7 @@
 import { typography, useParam } from "@models/ui";
 
 export default function Model() {
-  const face = useParam("face", "Manrope", {
+  const face = useParam("face", "Lato", {
     label: "Heading font", options: ["Manrope", "Crimson", "Lato", "Plex"],
   });
   const size = useParam("size", 22, { label: "Heading size", min: 14, max: 32 });

@@ -113,11 +113,12 @@ code, pre {
   font-family: var(--models-font-mono);
 }
 
-h1, h2, h3, h4, h5, h6, .viewer output {
-  font-family: var(--models-font-sans);
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--models-font-body);
 }
 
 .viewer output {
+  font-family: var(--models-font-sans);
   font-variant-numeric: tabular-nums;
 }
 

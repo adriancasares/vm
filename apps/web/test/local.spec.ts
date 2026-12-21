@@ -19,6 +19,16 @@ async function create(page: Page, starter = "hello", source?: string, visibility
   return page.url();
 }
 
+test("docs use the reading font for headings and tables and the interface font for navigation", async ({ page }) => {
+  await page.goto("/docs/data-availability");
+  const article = page.locator(".docs-page article");
+  for (const selector of ["h1", "h2", "p", "td"]) {
+    await expect(article.locator(selector).first()).toHaveCSS("font-family", /Lato/);
+  }
+  await expect(page.locator(".docs-nav a").first()).toHaveCSS("font-family", /Manrope/);
+  await expect(page.locator(".masthead nav a").first()).toHaveCSS("font-family", /Manrope/);
+});
+
 test("local IDs reopen private previews and keep them out of other accounts", async ({ page }) => {
   await signIn(page, "Preview_owner");
   const editor = await create(page);

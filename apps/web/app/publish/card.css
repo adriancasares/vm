@@ -134,7 +134,7 @@
 .star-filter [aria-current] svg { fill: #f8c846; stroke: #9a6500; }
 .card-caption h2 {
   margin: 0;
-  font: 700 1rem/1.3 var(--models-font-sans);
+  font: 700 1rem/1.3 var(--models-font-body);
   letter-spacing: -.03em;
   overflow: hidden;
   text-overflow: ellipsis;

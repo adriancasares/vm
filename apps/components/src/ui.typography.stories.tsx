@@ -14,7 +14,7 @@ const stack: CSSProperties = { display: 'grid', gap: 20, alignContent: 'start', 
 export const Typography: Story = () => {
   const sans = useParam('sans', 'Manrope', { label: 'Interface', options: names.slice(0, 2) });
   const body = useParam('body', 'Lato', { label: 'Body', options: names.slice(0, 3) });
-  const display = useParam('display', 'Manrope', { label: 'Headline', options: names.slice(0, 3) });
+  const display = useParam('display', 'Lato', { label: 'Headline', options: names.slice(0, 3) });
   const mono = useParam('mono', 'IBM Plex Mono', { label: 'Code', options: names.slice(3) });
   const votes = useParam('votes', 268, { label: 'Democratic votes', min: 200, max: 338 });
   const family = (name: string) => families[names.indexOf(name)];

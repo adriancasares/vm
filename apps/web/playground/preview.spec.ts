@@ -86,7 +86,7 @@ test("editor and sandbox load the local typefaces under their own policies", asy
   const code = page.locator(".cm-scroller");
   const heading = preview.getByRole("heading").first();
   await expect(code).toHaveCSS("font-family", /IBM Plex Mono/);
-  await expect(heading).toHaveCSS("font-family", /Manrope/);
+  await expect(heading).toHaveCSS("font-family", /Lato/);
   await expect(preview.locator("body")).toHaveCSS("font-family", /Lato/);
   await expect(preview.getByText("23 Democratic")).toHaveCSS("font-family", /Manrope/);
   await expect(page.locator(".controls output")).toHaveCSS("font-family", /Manrope/);
