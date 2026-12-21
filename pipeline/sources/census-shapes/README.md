@@ -1,45 +1,40 @@
 # Census shapes
 
-Builds per-state county and congressional district shapes from the Census
-Bureau's 2024 cartographic boundary files (1:500,000,
+Builds every boundary shape file the map uses from the Census Bureau's 2024
+cartographic boundary files (1:500,000,
 [county](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip)
 and [119th Congress](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_cd119_500k.zip),
 public domain). [inputs.json](inputs.json) pins both downloads by SHA-256.
 
 ```sh
-pnpm --filter @models/pipeline build:shapes            # NY, MD, FL, LA
-pnpm --filter @models/pipeline build:shapes -- TX,CA --interval 50
+pnpm --filter @models/pipeline build:shapes                 # every state + national files
+pnpm --filter @models/pipeline build:shapes -- NY,MD        # just these states (+ national)
+pnpm --filter @models/pipeline build:shapes -- --install    # copy into apps/components/public/geo/shapes
 ```
 
 Needs curl, unzip and network access for the first run. Downloads go to
-`pipeline/raw/census-shapes/`. Output goes to
-`pipeline/dist/census-shapes/state/<fips>.topojson`.
+`pipeline/raw/census-shapes/`, output to `pipeline/dist/census-shapes/`.
 
-Each state file holds `counties` and `cds` in **one topology**. Mapshaper
-0.8.10 imports both layers together, projects them with `albersusa` like the
-current fixtures, and simplifies the shared arcs once (`interval`, in meters,
-default 100). Counties and districts then have the same shoreline, and a
-district line that follows a county line is the same line. Output is quantized
-to about 7 m, like the current detail files. Water-only `ZZ` districts are
-dropped.
+1. Mapshaper 0.8.10 imports counties and districts into **one topology**,
+   snapping near-identical points. Kalawao (15005) joins Maui (15009), as in
+   the reporting units. County gaps and overlaps are cleaned, districts are
+   cut to county land and everything is projected once with `albersusa`.
+   Water-only `ZZ` districts are dropped.
+2. Each state file `state/<fips>.topojson` holds `counties` and `cds`,
+   simplified together (`--interval`, meters, default 100) and quantized to
+   about 7 m.
+3. `national.topojson` (`counties`, `states`) and `cd.topojson` (`cds`) are
+   simplified more (`--national`, default 1500). States are dissolved from
+   counties, so state lines are county lines.
 
-The build fails a state unless:
+Counties, districts and states therefore share one shoreline in every file,
+and a district line that follows a county line is the same line.
 
-- both layers have the same outer edge (state line and shoreline), and
-- county IDs match the checked-in detail file and district IDs match the
-  national `cd.topojson`.
+Alaska's reporting units are its 40 state House districts, which this source
+lacks. The build keeps the current Alaska shapes and draws its at-large
+district as the whole state.
 
-It also prints point counts and mean segment length compared with the
-current fixtures.
-
-## Status
-
-Prototype. The checked-in shapes in `apps/components/public/geo/shapes/`
-are unchanged. Still to do before replacing them:
-
-- All states. Alaska's reporting units are state House districts, which this
-  source does not provide. Connecticut uses planning regions, which the 2024
-  county file has.
-- Matching national files, so state and national views share a shoreline.
-- A `cd` entry in `shapes.detail` (same file, object `cds`) in
-  [boundaries](../boundaries/index.ts) and the release.
+The build fails unless every file keeps the ids, names and feature order of
+the shapes it replaces (geography tables follow national shape order) and
+counties and districts have exactly the same outer edge. It prints point
+counts, mean segment length and sizes next to the current files.

@@ -81,3 +81,20 @@ function decode(topology: Topology & { transform?: { scale: number[]; translate:
     return [x * t.scale[0] + t.translate[0], y * t.scale[1] + t.translate[1]];
   });
 }
+
+/**
+ * Give a built object the ids, properties and feature order of the shapes it
+ * replaces. Geography tables follow national shape order, so a redrawing must
+ * keep it. Throws unless both have exactly the same ids.
+ */
+export function adopt(topology: Topology, object: string, reference: Topology, referenceObject = object) {
+  const built = new Map(topology.objects[object].geometries.map(g => [String(g.id), g]));
+  const order = reference.objects[referenceObject].geometries;
+  const diff = idDiff([...built.keys()], order.map(g => String(g.id)));
+  if (built.size !== topology.objects[object].geometries.length) throw new Error(`${object}: duplicate ids`);
+  if (diff.missing.length || diff.extra.length) {
+    throw new Error(`${object}: missing ${diff.missing.join(",") || "none"}, extra ${diff.extra.join(",") || "none"}`);
+  }
+  topology.objects[object].geometries = order.map(r => ({ ...built.get(String(r.id))!, id: r.id, properties: r.properties }));
+  return topology;
+}
