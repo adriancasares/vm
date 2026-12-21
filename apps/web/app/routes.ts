@@ -6,6 +6,7 @@ export default [
   route("api/v1/markets/input", "routes/api.v1.markets.input.ts"),
   route("api/v1/markets", "routes/api.v1.markets.ts"),
   route("datasets", "routes/datasets.tsx"),
+  route("docs/agents.md", "routes/docs-agents-md.ts"),
   route("docs/agents", "routes/docs-agents.tsx"),
   route("docs/component-gallery", "routes/component-gallery.tsx"),
   route("review/:id", "routes/review.tsx"),

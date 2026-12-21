@@ -287,6 +287,9 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   await page.request.post("/api/dev/sign-in", { data: { userId: "fork_owner_" + stamp } });
   const response = await page.request.post("/api/v1/artifacts", { data: { title: "Water use", files: files("Published") } });
   const { id, draftHash } = await response.json();
+  const denied = await page.request.get("/m/" + id + ".md", { maxRedirects: 0 });
+  expect(denied.status()).toBe(404);
+  expect(denied.headers().location).toBeUndefined();
   const publish = await page.request.post("/api/v1/artifacts/" + id + "/publish", { data: { visibility: "public" } });
   expect(publish.status(), await publish.text()).toBe(200);
   const path = "/m/water-use-" + id;
@@ -297,6 +300,16 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   expect(text).toContain("# Water use");
   expect(text).not.toMatch(/iframe|<script|<svg|Published|mdl_edit_/);
   expect(await (await request.get(path + "?format=markdown")).text()).toBe(text);
+  const suffix = await request.get("/m/old-" + id + ".md?lite", { headers: { accept: "text/html" } });
+  expect(suffix.url()).toBe(summary.url() + ".md?lite");
+  expect(suffix.headers()["content-type"]).toContain("text/markdown");
+  expect(await suffix.text()).toBe(text);
+  expect((await request.head(path + ".md")).headers()["content-type"]).toContain("text/markdown");
+  const guide = new URL("/docs/agents.md?model=" + id, summary.url()).href;
+  expect(text).toContain(guide);
+  const instructions = await request.get(guide);
+  expect(instructions.headers()["content-type"]).toContain("text/markdown");
+  expect(await instructions.text()).toContain("POST /api/v1/models/" + id + "/edit");
   const endpoint = text.match(/POST (https?:[^\s`]+)/)?.[1];
   expect(endpoint).toBe(new URL("/api/v1/models/" + id + "/edit", summary.url()).href);
   const html = await request.get(path);
@@ -307,7 +320,7 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   expect(document).toContain("/api/v1/artifacts/" + id + "/preview/" + draftHash);
   expect(document).toContain("POST " + endpoint);
   expect(document.indexOf("POST " + endpoint)).toBeLessThan(document.indexOf("<iframe"));
-  expect(document).toContain('rel="alternate" type="text/markdown"');
+  expect(document).toContain('rel="alternate" type="text/markdown" href="' + summary.url() + '.md"');
   const start = await request.post(endpoint!);
   expect(start.status(), await start.text()).toBe(201);
   const { previewUrl, editToken, mode } = await start.json();

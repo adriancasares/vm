@@ -1,3 +1,4 @@
+import { guideMarkdown, guideModel } from "../lib/agent";
 import { viewerPath } from "../lib/urls";
 import slider from "../gallery/examples/Slider.tsx?raw";
 import map from "../gallery/examples/Map.tsx?raw";
@@ -5,14 +6,14 @@ import type { Route } from "./+types/docs-agents";
 import "./docs-agents.css";
 
 export function loader({ url }: Route.LoaderArgs) {
-  const id = url.searchParams.get("model");
-  return { id: id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null };
+  return { id: guideModel(url) };
 }
 
 export default function AgentGuide({ loaderData: { id } }: Route.ComponentProps) {
   const modelId = id ?? ":id";
   return <main className="agent-guide">
     <title>Edit a model with an agent · Models</title>
+    <link rel="alternate" type="text/markdown" href={guideMarkdown(id)} />
     <nav className="row">
       <a href="/">Models</a>
       {id && <a href={viewerPath(id)}>Back to model</a>}
@@ -24,6 +25,10 @@ export default function AgentGuide({ loaderData: { id } }: Route.ComponentProps)
       The original author can also apply the edit to their draft or discard it.</p>
     <p>Temporary edits expire after <strong>one hour</strong>. Anyone with the preview link can see
       the proposed source. Keep private data and credentials out of the code.</p>
+
+    <p>For a compact Markdown version, append <code>.md</code> before any query string.
+      Try <code>/m/{modelId}.md</code> for a public model or <a href={guideMarkdown(id)}>read this guide as Markdown</a>.
+      Reading a page never starts an edit.</p>
 
     <h2>Using a connected MCP client</h2>
     <p>Call <code>start_edit</code> with <code>{JSON.stringify({ modelId })}</code> on a writable

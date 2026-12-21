@@ -18,7 +18,8 @@ export const middleware: Route.MiddlewareFunction[] = [
     if (request.method !== "GET" && request.method !== "HEAD") return;
     const url = new URL(request.url);
     if (!url.pathname.endsWith(".data") &&
-        (url.searchParams.get("format") === "markdown" || wantsMarkdown(request.headers.get("Accept")))) {
+        (params.id.endsWith(".md") || url.searchParams.get("format") === "markdown" ||
+         wantsMarkdown(request.headers.get("Accept")))) {
       return markdownViewer(request, getServices(context), params.id);
     }
   },
@@ -90,7 +91,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: pageUrl },
     ...(loaderData.editing ? [
-      { tagName: "link", rel: "alternate", type: "text/markdown", href: pageUrl + "?format=markdown" },
+      { tagName: "link", rel: "alternate", type: "text/markdown", href: pageUrl + ".md" },
       { tagName: "link", rel: "help", href: loaderData.editing.guide },
     ] : []),
     { property: "og:title", content: title },

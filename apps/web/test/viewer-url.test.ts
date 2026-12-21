@@ -9,6 +9,8 @@ it("keeps the case-sensitive ID independent of the title and renderer", () => {
   expect(viewerPath(artifact, true)).toBe(`/m/2028-state-county-swing-${id}?lite`);
   expect(viewerPath(id, true)).toBe(`/m/${id}?lite`);
   expect(viewerId(id)).toBe(id);
+  expect(viewerId(id + ".md")).toBe(id);
+  expect(viewerId("old-title-" + id + ".md")).toBe(id);
   expect(viewerId(`an-earlier-title-${id}`)).toBe(id);
 });
 

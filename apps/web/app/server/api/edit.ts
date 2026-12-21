@@ -64,7 +64,7 @@ export async function startEdit(request: Request, s: Services, input: string, co
     modelId: direct ? id : session.id, mode: direct ? "direct" : "fork",
     previewUrl: new URL(path, s.env.BETTER_AUTH_URL).href, expiresAt: session.expiresAt,
     // An MCP handle is useful only alongside the same verified parent key.
-    documentation: editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, id).guide,
+    documentation: editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, id).markdown,
     ...(connection ? {
       sessionId: session.id,
       instructions: "Pass sessionId to read_model, validate_model and save_model. Share only previewUrl.",

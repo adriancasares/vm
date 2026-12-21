@@ -446,7 +446,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     await result("save_model", { baseHash: draftHash, files: { "model.tsx": "second" } });
     expect(await result("read_model", {})).toMatchObject({ id, files: { "model.tsx": "second" } });
     expect(await result("start_edit", { modelId: "https://elsewhere.example/m/" + id })).toMatchObject({ code: "invalid_request" });
-    const session = await result("start_edit", { modelId: ORIGIN + "/m/old-title-" + id + "?lite" });
+    const session = await result("start_edit", { modelId: ORIGIN + "/m/old-title-" + id + ".md?lite" });
     expect(session.mode).toBe("direct");
     expect(session.editToken).toBeUndefined();
     const { sessionId } = session;

@@ -158,9 +158,11 @@ Auto-run previews the code in the sandbox. Save and publish separately.
 
 ### Editing a model URL
 
-Fetch a public viewer URL with `Accept: text/markdown` or append
-`?format=markdown` for a short title, description, edit endpoint, MCP
-model ID and guide. This read never issues a credential or loads model
+Append `.md` to a public model path before the query string, for example
+`/m/state-by-state-gCu4OjWMziJR.md?lite`. The response includes a short
+title, description, edit endpoint, MCP model ID and a link to
+`/docs/agents.md?model=gCu4OjWMziJR`. Model URLs also support
+`Accept: text/markdown` and `?format=markdown`. This read never issues a credential or loads model
 code. Private, unlisted and unpublished models have no Markdown summary.
 HTML remains the default for browsers and wildcard requests. It links
 to the Markdown alternative and includes the edit instructions in the

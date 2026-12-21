@@ -1,5 +1,6 @@
 import { editingLinks } from "../lib/agent";
 import { viewerId, viewerPath } from "../lib/urls";
+import { markdown, plain } from "./markdown";
 import type { Services } from "./services";
 
 // Only an explicit Markdown range opts in. A browser's */* must still get HTML.
@@ -18,28 +19,20 @@ export function wantsMarkdown(accept: string | null) {
   return markdown > 0 && (markdown > html || (markdown === html && !weights.has("text/html")));
 }
 
-// Author text must not introduce Markdown headings, links or HTML.
-const plain = (text: string) => text.replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]()<>#!|~]/g, "\\$&");
-
 export const viewerHeaders = { "Cache-Control": "private, no-store", Vary: "Accept" };
 
 export async function markdownViewer(request: Request, s: Services, segment: string) {
   const url = new URL(request.url);
-  const headers = new Headers({
-    ...viewerHeaders, "Content-Type": "text/markdown; charset=utf-8",
-    "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
-  });
   // This represents a public release only. No session, source, R2 or sandbox lookup.
   const model = await s.store.getArtifact(viewerId(segment));
   if (!model?.publishedHash || model.visibility !== "public") {
-    return new Response("Public model unavailable.\n", { status: 404, headers });
+    return markdown(request, "Public model unavailable.\n", { status: 404, headers: viewerHeaders });
   }
-  const path = viewerPath(model);
+  const path = viewerPath(model) + (segment.endsWith(".md") ? ".md" : "");
   if (url.pathname !== path) {
-    headers.set("Location", path + url.search);
-    return new Response(null, { status: 301, headers });
+    return new Response(null, { status: 301, headers: { ...viewerHeaders, Location: path + url.search } });
   }
-  const { edit, guide } = editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, model.id);
+  const { edit, markdown: guide } = editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, model.id);
   const description = model.presentation?.description;
   const text = [
     "# " + plain(model.title),
@@ -49,5 +42,5 @@ export async function markdownViewer(request: Request, s: Services, segment: str
     "Owner edit access updates the draft. Otherwise you get a one-hour fork. Keep editToken private. Share only previewUrl.",
     "[Editing guide](" + guide + ")",
   ].join("\n\n") + "\n";
-  return new Response(request.method === "HEAD" ? null : text, { headers });
+  return markdown(request, text, { headers: viewerHeaders });
 }
