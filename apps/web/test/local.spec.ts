@@ -1199,6 +1199,32 @@ test("component gallery exposes the searchable county combobox in Controls and i
   await expect(frame.getByRole("option")).toHaveAccessibleName("Maricopa County, AZ");
 });
 
+test("component gallery moves a Pane tab and runs the edited example in the sandbox", async ({ page }) => {
+  await page.goto("/docs/component-gallery");
+  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  const card = page.getByRole("article", { name: "Pane", exact: true });
+  await card.getByRole("tab", { name: "Notes" }).click();
+  const notes = card.getByRole("textbox", { name: "Map notes" });
+  await notes.fill("Keep this note");
+  await card.getByRole("button", { name: "Move Notes" }).click();
+  await card.getByRole("button", { name: "Right", exact: true }).click();
+  await expect(card.getByRole("tablist", { name: "Right" }).getByRole("tab", { name: "Notes" })).toBeVisible();
+  await expect(notes).toHaveValue("Keep this note");
+
+  await card.getByRole("button", { name: "Adjust Pane" }).click();
+  await card.getByRole("button", { name: "Edit code" }).click();
+  await expect(page).toHaveURL(/component=Pane/);
+  const code = page.getByRole("textbox", { name: "Model source" });
+  await expect(code).toContainText("Pane.Item");
+  await code.press("ControlOrMeta+Home");
+  await page.keyboard.insertText("// edited preview\n");
+  const frame = card.frameLocator("iframe");
+  await frame.getByRole("tab", { name: "Layers" }).click();
+  await frame.getByRole("switch", { name: "State borders" }).click();
+  await card.getByRole("button", { name: "Adjust Pane" }).click();
+  await expect(card.getByRole("dialog").getByRole("switch", { name: "State borders" })).not.toBeChecked();
+});
+
 test("component gallery scrolls House margins and reranks races after a swing", async ({ page }) => {
   await page.goto("/docs/component-gallery?component=MarginChart");
   const card = page.getByRole("article", { name: "MarginChart" });

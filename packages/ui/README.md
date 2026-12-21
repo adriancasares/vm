@@ -43,6 +43,9 @@ Artifact TSX can import the JS exports without importing CSS.
 
 ## Arrange views with Pane
 
+Import `Pane` from `@models/ui`. [Open the editable example](http://localhost:2700/docs/component-gallery?component=Pane)
+or [view its source](../../apps/web/app/gallery/examples/Pane.tsx).
+
 Give `Pane` a height or put it in a parent with a defined height. Each
 `Pane.Item` wraps an independent React view. Use stable, unique IDs.
 
