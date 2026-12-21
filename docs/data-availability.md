@@ -5,18 +5,33 @@ county-level vote counts for every US House district, presidential election,
 US Senate race and governor's race across all 50 states, including odd-year
 elections. Include DC for president.
 
-As of 2026-12-20, the public build covers parts of three presidential elections.
-You can compare **3,104 reporting units** across 2016, 2020 and 2024.
-The [national 2026 build](../pipeline/README.md#national-2026-snapshot)
-accounts for **506 of 506 contests across all 50 states**. It has 505
-provisional county tables and one unopposed outcome without a vote count.
-House, Senate and governor returns are still missing from the public build.
+As of 2026-12-21 the local builds account for **2,978 of 2,978 contests**
+in our Tier 1 roster across all 50 states. This measures whether we found
+returns or documented an unopposed outcome. **Public coverage is still
+partial.** The public build has 3,104 comparable reporting units across
+the three presidential elections. No House, Senate or governor tables have
+cleared release review.
+
+| Local data | Contests | What we have |
+| --- | ---: | --- |
+| [2016–2025](#20162025-local-coverage) | 2,472 | 2,424 tables with mapped rows, 37 with historical units only, 11 unopposed outcomes |
+| [2026](#2026-across-all-50-states) | 506 | 505 provisional tables, 1 unopposed outcome |
+| Total | 2,978 | 2,929 tables with mapped rows, 37 historical only, 12 unopposed |
+
+The roster counts 435 regular voting House seats per cycle, three national
+presidential contests including DC, 211 Senate elections including the
+specials listed below, and 154 governor elections. It excludes House vacancy
+elections, nonvoting delegates, territories, recalls and separate runoff
+rounds. Count the election once even if it had multiple rounds. State
+sources can report different rounds, so check the round before comparing
+candidate totals. Finding every contest still leaves work to verify each
+county portion and the votes in it.
 
 ## Priorities
 
 | Tier | Years | Proposed order of work |
 | --- | --- | --- |
-| 1 | 2016–2026 | Start with 2026 and a 2024 comparison. Fill the remaining races and county gaps across the period. |
+| 1 | 2016–2026 | Reconcile the county returns, check election-year boundaries and clear public releases. |
 | 2 | 2008–2016 | Extend the public presidential series to 2012 and 2008, then backfill House, Senate and governor. |
 | 3 | 2000–2007 | Inventory sources and boundary changes, starting with the 2000 and 2004 presidential elections. |
 
@@ -25,8 +40,9 @@ same returns for Tier 2 comparisons.
 
 ## County coverage by election year
 
-**Partial** means the public build has some returns. **Local** means only
-a local build has them. **MN only** marks local Minnesota coverage.
+**Partial** means the public build has some returns. **Local** means a local
+build has counts or an outcome for each listed contest, including returns
+on historical geography.
 **Gap** means no build supplies returns for that office and year.
 **—** means no regularly scheduled election.
 The table groups older years with identical coverage. Track special elections
@@ -35,22 +51,63 @@ separately when adding them so they never displace regular races.
 | Year | US House by district | President | US Senate | Governor |
 | --- | --- | --- | --- | --- |
 | 2026 | Local 434 tables + 1 unopposed | — | Local 35/35 | Local 36/36 |
-| 2025 | — | — | — | Gap |
-| 2024 | MN only | Partial | MN only | Gap |
-| 2023 | — | — | — | Gap |
-| 2022 | MN only | — | Gap | MN only |
-| 2021 | — | — | — | Gap |
-| 2020 | MN only | Partial | MN only | Gap |
-| 2019 | — | — | — | Gap |
-| 2018 | MN only | — | MN only | MN only |
-| 2017 | — | — | — | Gap |
-| 2016 | MN only | Partial | Gap | Gap |
+| 2025 | — | — | — | Local 2/2 |
+| 2024 | Local 433 with counts + 2 unopposed | Partial public, local historical units | Local 35/35 | Local 11/11 |
+| 2023 | — | — | — | Local 3/3 |
+| 2022 | Local 433 with counts + 2 unopposed | — | Local 36/36 | Local 36/36 |
+| 2021 | — | — | — | Local 2/2 |
+| 2020 | Local 434 with counts + 1 unopposed | Partial public, local historical units | Local 35/35 | Local 11/11 |
+| 2019 | — | — | — | Local 3/3 |
+| 2018 | Local 431 with counts + 4 unopposed | — | Local 35/35 | Local 36/36 |
+| 2017 | — | — | Local 1 special | Local 2/2 |
+| 2016 | Local 433 with counts + 2 unopposed | Partial public, local historical units | Local 34/34 | Local 12/12 |
 | 2008, 2012 | Gap | Local | Gap | Gap |
 | 2010, 2014 | Gap | — | Gap | Gap |
 | 2009, 2011, 2013, 2015 | — | — | — | Gap |
 | 2000, 2004 | Gap | Gap | Gap | Gap |
 | 2002, 2006 | Gap | — | Gap | Gap |
 | 2001, 2003, 2005, 2007 | — | — | — | Gap |
+
+### 2016–2025 local coverage
+
+The [backfill](../pipeline/README.md#national-20162025-backfill) checks the
+roster against the two apportionments. It includes Senate specials in Alabama
+(2017), Minnesota and Mississippi (2018), Arizona and Georgia (2020),
+California and Oklahoma (2022), and California and Nebraska (2024).
+All statewide races have rows for every expected reporting unit on the
+geography we use for that election. Every county is represented in at least
+one House district per cycle, including documented unopposed seats. These
+checks cannot detect a missing portion of a county present in another district.
+
+**The main blockers are measurable.** The local report compares county sums
+including separate units with general-election candidate totals from the
+[House](https://electiondata.dev/datasets/house-results/) and
+[Senate](https://electiondata.dev/datasets/senate-results/) files. Exclude
+identified blank, invalid and exhausted ballots from the comparison.
+
+| 2016–2025 vote counts | Same total | Different total | No corresponding reference |
+| --- | ---: | ---: | ---: |
+| Regular House | 1,470 | 694 | 0 |
+| Senate | 84 | 90 | 2 |
+| Total | 1,554 | 784 | 2 |
+
+Use the per-race differences in the generated report to prioritize review.
+
+- The comparison files lack Alabama's 2017 special and Connecticut's 2022
+  Senate race. There is no equivalent nationwide governor check yet.
+- Missouri's 5th in 2020 is 135,679 votes short of the comparison total.
+  Check Kansas City reporting separately. Missing reporting authorities,
+  write-ins, invalid ballots and different rounds can all cause mismatches.
+  Even a matching total needs a county and party check.
+- The bulk file has 16 lines without a usable House district. Keep their
+  3,343 votes separate until sourced by district. These include 1,361 votes
+  in Arizona in 2016 and 769 in New York and 1,213 in Rhode Island in 2024.
+- Connecticut's eight counties and Alaska's pre-2022 House districts do
+  not match the bundled map. The report keeps original counts for 31
+  Connecticut contests and six Alaska contests, plus the historical
+  portions of the three national presidential elections.
+- Some sources require attribution or have unclear redistribution terms.
+  Check the original records before publishing any backfill table.
 
 ### 2026 across all 50 states
 
@@ -124,7 +181,7 @@ certification.
 | --- | --- |
 | Prepare Minnesota for public use | Check final canvasses, resolve redistribution rights and retain source versions for each correction. Verify the election-year district plan before showing district boundaries. |
 | Verify 2026 results | Start with the 138 called contests and the 179 final contests with conflicting unit flags. Pin any later corrections separately. |
-| Backfill 2016–2024 | Check [MIT Election Lab precinct returns](https://electionlab.mit.edu/data) against state totals. For split counties, require district identifiers. Avoid counting both total and component vote modes. Source odd-year governor races separately. |
+| Verify 2016–2025 | Check the largest differences against state canvasses and confirm district membership for split counties. Establish independent governor totals. |
 | Close presidential gaps | Reaggregate Connecticut town returns into planning regions. Find compatible Alaska reporting units for 2016 and 2020 or keep those results on their original geography. |
 
 ### Presidential returns
@@ -153,7 +210,7 @@ these partial county tables.
   plan. The existing 119th Congress shapes alone provide no returns.
 - **President, Senate and governor** need every reporting unit in each
   contest's jurisdiction. Distinguish seats when a state has two races
-  for the same office. The archived Senate data
+  for the same office. The older Git archive of Senate data
   from 2016–2024 omits races and has a [known count error](../pipeline/README.md#historical-source-notes).
 - **All offices** include uncontested races. Mark a cell **Complete** only
   after checking the full contest list, reconciling counts to official totals
@@ -166,9 +223,10 @@ these partial county tables.
 
 When a release changes, [rebuild the datasets](../pipeline/README.md#local-dataset-releases)
 and compare the manifests under `pipeline/dist/demo/` (public),
-`pipeline/dist/` (archive), `pipeline/dist/minnesota/` (local pilot)
-and `pipeline/dist/general-2026/` (national snapshot). Use the latter's
-`coverage.json` for per-race holds and unfinished units.
+`pipeline/dist/` (archive), `pipeline/dist/minnesota/` (local pilot),
+`pipeline/dist/general-2016-2025/` (backfill) and
+`pipeline/dist/general-2026/` (national snapshot). Check both national
+`coverage.json` reports for historical units, differences and unfinished units.
 Check the reporting IDs in the Arrow
 files against the expected units for each race. Update the date, split any
 year groups whose coverage now differs, and list remaining gaps alongside

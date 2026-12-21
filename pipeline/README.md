@@ -14,6 +14,7 @@ pnpm --filter @models/pipeline test
 | `build:demo` | [Demo](sources/demo/index.ts) and [MEDSL](sources/medsl/index.ts) adapters | `pipeline/dist/demo/manifest.json` and its assets. Fictional `demo-state` and real `president-{2016,2020,2024}-county` tables. |
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
 | `build:mn` | [Minnesota adapter](sources/minnesota/index.ts) | `pipeline/dist/minnesota/manifest.json` and its assets. Local county results for 59 contests across six general elections, 2016–2026. |
+| `build:backfill` | [2016–2025 adapter](sources/backfill/index.ts) | Local `pipeline/dist/general-2016-2025/manifest.json` and `coverage.json`. Run `fetch:backfill` first. |
 | `build:2026` | [Call the Map adapter](sources/callthemap/index.ts) | `pipeline/dist/general-2026/manifest.json` and `coverage.json`. Local provisional tables and a record for every race, including holds. |
 
 **Copy only the contents of `pipeline/dist/demo/` for a public playground.**
@@ -31,6 +32,70 @@ manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains
 `id`, `dem`, `rep`, `other`, `total` and `margin` (Democratic minus Republican,
 divided by total, null for zero total).
+
+## National 2016–2025 backfill
+
+From the repository root with curl and uv installed, run
+
+```sh
+pnpm --filter @models/pipeline fetch:backfill
+pnpm --filter @models/pipeline build:backfill
+pnpm contracts
+```
+
+The [extractor](sources/backfill/extract.py) uses uv's Python 3.12 script
+environment. It verifies [85 downloads](sources/backfill/inputs.json) by
+SHA-256 and caches them under `pipeline/raw/backfill/`. Allow about 165 MB.
+For versioned Wikipedia pages it pins the revision and hashes the extracted
+county grid because the surrounding navigation can change. A throttled
+download can be resumed by repeating the fetch. Review changed inputs before
+updating a pin. The normalized `counts.json` stays local. The build works
+offline after extraction and reuses the [public presidential extract](#public-county-results).
+
+The roster checks seat counts before and after reapportionment, the states
+holding each statewide election, and special Senate seats. The build rejects
+an unexpected unit, a missing statewide unit or a county absent from every
+House district. It cannot establish that all parts of a split county are
+present. A local table is a research input and may disagree with the
+comparison file. See the [tracker](../docs/data-availability.md) before use.
+
+In `coverage.json`, look up a contest such as `house-2024-tx-18`. The
+`table` field gives the manifest ID. Check these fields before summing votes.
+
+- `historical` holds returns for earlier Alaska districts and Connecticut
+  counties that cannot be mapped to the current shapes. `separate` holds
+  non-geographic reporting units. Include each once alongside mapped rows.
+- `winner` identifies an unopposed House seat without counts. Its
+  `unopposedUnits` come from the source's estimates of district membership.
+- `reference` is the comparison sum of candidate votes from MIT Election Lab
+  via [Election Data House](https://electiondata.dev/datasets/house-results/)
+  or [Senate](https://electiondata.dev/datasets/senate-results/). Exclude
+  identified blank, void, overvote, undervote and exhausted entries.
+  `difference` is counted votes minus that sum. Null means untested.
+  Check the stage, treatment of write-ins and reporting authorities when
+  totals differ. The files can share upstream sources.
+- Top-level `unassigned` preserves House lines without a usable district.
+  They are excluded from all tables and comparisons of county sums.
+  Do not allocate a discrepancy to a county.
+
+### Credits and limitations
+
+- Paul Heideman (2026), [U.S. county-level election results, v1.0.0](https://doi.org/10.5281/zenodo.22976553),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The adapter
+  groups candidate lines by party and county portion, keeps no-ballot
+  outcomes separately and supplements gaps. See the release's `SOURCES.csv`
+  for underlying records and restrictions.
+- Carlos Algara and Sharif Amlani, [county election returns](https://doi.org/10.7910/DVN/DGUMFI),
+  supply earlier governor totals. The adapter also uses [MEDSL](https://github.com/MEDSL),
+  [OpenElections](https://github.com/openelections), state election offices,
+  Census subdivisions and county grids by Wikipedia contributors
+  ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), exact
+  revisions in the input list). Review original terms before redistribution.
+- The extractor sums precincts by party, prefers a candidate's total over
+  component modes, and omits known non-vote rows. Some sources combine
+  fusion lines or report only leading nominees. Ranked-choice and runoff
+  elections require round-specific review. These party groupings cannot
+  identify the winning candidate in every race.
 
 ## National 2026 snapshot
 

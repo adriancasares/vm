@@ -8,6 +8,8 @@
     "test": "vitest run",
     "build:demo": "node --experimental-strip-types publish/demo.ts",
     "build:mn": "node --experimental-strip-types publish/minnesota.ts",
+    "fetch:backfill": "uv run --script sources/backfill/extract.py",
+    "build:backfill": "node --experimental-strip-types publish/backfill.ts",
     "fetch:2026": "python3 sources/returns2026/extract.py && node --experimental-strip-types sources/callthemap/fetch.ts",
     "build:2026": "node --experimental-strip-types publish/general-2026.ts",
     "build": "node --experimental-strip-types publish/historical.ts"
