@@ -1,10 +1,13 @@
 # examples
 
 The [playground](../apps/web/playground/README.md) loads these files as
-editable TSX. Its browser tests exercise both.
+editable TSX. Its browser tests exercise all three.
 
 - [State swing](swingometer/model.tsx) fetches synthetic votes, projects a
   uniform swing, toggles borders and shows the projected margin on hover.
+- [County swing](counties/model.tsx) compares 2016, 2020 and 2024 presidential
+  margins and every pairwise change. It keys `marginShift` by reporting ID so
+  state detail can use a different shape order. See [data coverage](../pipeline/README.md#public-county-results).
 - [Boundary atlas](atlas/model.tsx) displays three US geographies and
   synchronizes its in-frame selector with the host controls.
 

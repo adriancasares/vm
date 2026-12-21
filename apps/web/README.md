@@ -293,7 +293,7 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
 Open http://localhost:2700 and sign in. Choose **New artifact** to enter
 a title, add an optional description (up to 240 characters), set visibility
-and pick a starter. Options include **State swing**,
+and pick a starter. Options include **State swing**, **County swing** (2016–2024 presidential results),
 **Boundary atlas**, a blank file and your own pasted code.
 **Create** opens the editor. **Edit code** reopens the latest draft from
 the dashboard or viewer. Only the owner can load the editor.
@@ -311,7 +311,7 @@ empty artifact). A 409 keeps local edits in the editor if another writer
 saved first. Copy your changes before reloading to merge them. Existing
 clients that omit the field retain unconditional saves.
 
-The dev command builds the sandbox and synthetic data before starting both servers. Restart it
+The dev command builds the sandbox and demo data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 Maps in the viewer and editor start as interactive SVG. After the host
@@ -340,7 +340,7 @@ with no visible layers.
 Content the model fetches later can still appear after the initial render.
 
 The separate [sandbox Worker](../../workers/usercontent/README.md)
-serves the SDK and synthetic data. It has no D1, R2 or auth bindings.
+serves the SDK and demo data. It has no D1, R2 or auth bindings.
 The local shell uses `http://127.0.0.1:8788/frame` and accepts only
 `http://localhost:2700` as its parent.
 

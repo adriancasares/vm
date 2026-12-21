@@ -1015,3 +1015,14 @@ test("a published model blends a public table with new quotes without overwritin
     await page.request.delete(file);
   }
 });
+
+test("the county starter opens in the editor and saved viewer with historical comparisons", async ({ page }) => {
+  await signIn(page, "preview_counties");
+  const editor = await create(page, "counties");
+  const frame = page.frameLocator("iframe:visible");
+  await expect(frame.getByRole("region", { name: "County margin 2024" })).toBeVisible();
+  await page.goto(editor.replace("/edit/", "/m/"));
+  await expect(frame.locator("canvas")).toBeVisible();
+  await page.getByLabel("Election or swing").selectOption("2020 → 2024");
+  await expect(frame.getByRole("region", { name: "County swing 2020 → 2024" })).toBeVisible();
+});

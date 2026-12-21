@@ -135,3 +135,40 @@ test("lite previews switch geography and keep scoped fills, events and hatching 
   await expect(preview.locator("canvas")).toHaveCount(0);
   expect(gpu).toEqual([]);
 });
+
+test("county results and swings keep the selected state and mark missing returns", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?example=counties&lite");
+  const frame = page.frameLocator("iframe:visible");
+  const view = page.getByLabel("Election or swing");
+  const state = frame.getByLabel("Zoom to state");
+  const county = (id: string) => frame.locator(`path[data-id="${id}"]`);
+  const maricopa = county("04013");
+  const tooltip = frame.getByRole("tooltip");
+  await expect(view).toHaveValue("2024");
+  await expect(county("09110")).toHaveCSS("fill", "rgb(214, 211, 204)");
+  await expect(county("02-HD01")).not.toHaveCSS("fill", "rgb(214, 211, 204)");
+  await maricopa.click();
+  await expect(state).toHaveValue("AZ");
+
+  for (const [label, text, color] of [
+    ["2024", "2024 · R+3.5", "rgb(209, 175, 166)"],
+    ["2020", "2020 · D+2.2", "rgb(173, 183, 199)"],
+    ["2016", "2016 · R+2.8", "rgb(209, 175, 166)"],
+    ["2016 → 2020", "5.0 pts toward D", "rgb(53, 98, 170)"],
+    ["2020 → 2024", "5.7 pts toward R", "rgb(184, 62, 55)"],
+    ["2016 → 2024", "0.6 pts toward R", "rgb(209, 175, 166)"],
+  ]) {
+    await frame.getByRole("button", { name: label, exact: true }).click();
+    await expect(view).toHaveValue(label);
+    await expect(state).toHaveValue("AZ");
+    await expect(maricopa).toHaveCSS("fill", color);
+    await maricopa.hover();
+    await expect(tooltip).toContainText("Maricopa County, AZ");
+    await expect(tooltip).toContainText(text);
+  }
+  await state.selectOption("");
+  await expect(county("02-HD01")).toHaveCSS("fill", "rgb(214, 211, 204)");
+  await view.selectOption("2020");
+  await expect(frame.getByRole("button", { name: "2020", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

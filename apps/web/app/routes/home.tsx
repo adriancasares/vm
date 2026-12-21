@@ -12,6 +12,7 @@ import { sandboxFrameUrl } from "../server/sandbox";
 import { ApiError } from "../server/http";
 import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
+import counties from "../../../../examples/counties/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
 
 import type { Route } from "./+types/home";
@@ -138,6 +139,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       if (!caller) throw data("Sign in first", { status: 401 });
       const starter = form.get("starter");
       const source = starter === "swing" ? swing
+        : starter === "counties" ? counties
         : starter === "atlas" ? atlas
         : starter === "table" ? tableStarter()
         : starter === "state-map" ? stateMapStarter()
@@ -195,6 +197,7 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
             <select name="starter" defaultValue="hello">
               <option value="hello">Hello model</option>
               <option value="swing">State swing</option>
+              <option value="counties">County swing</option>
               <option value="atlas">Boundary atlas</option>
               <option value="table">Personal table</option>
               <option value="state-map">State map from a table</option>

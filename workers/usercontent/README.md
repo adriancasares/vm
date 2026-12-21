@@ -49,7 +49,7 @@ has its own output directory and deployment.
 - The parent uses `sandbox="allow-scripts"`. The shell's CSP enforces the
   same restriction and limits framing to the build-time parent. The runtime
   checks the parent's window and origin before accepting a port.
-- The frame loads SDK modules and public synthetic data from this Worker.
+- The frame loads SDK modules and public demo data from this Worker.
   The only additional fetch destination is the host's `/api/v1/inputs/`
   path. File reads omit credentials. A selected file requires a short-lived
   single-use ticket in the URL fragment. Only share files with models you

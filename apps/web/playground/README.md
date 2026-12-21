@@ -2,6 +2,12 @@
 
 [Open the live playground](https://models.adrianfcasares.workers.dev).
 Change the uniform swing, hover a state, toggle borders or edit the TSX.
+Choose [County swing](http://localhost:2710/?example=counties) locally to
+switch between 2016, 2020 and 2024 presidential margins. Each margin is the Democratic vote share minus
+the Republican share. Swing is the change in that margin, in percentage points. Blue indicates movement toward Democrats and red toward Republicans.
+Click a state to zoom, hover a county for its numbers or choose All states
+to reset the map. Gray marks [unmatched reporting units](../../../pipeline/README.md#public-county-results).
+
 Choose Boundary atlas to compare states, counties and congressional districts.
 Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
 The drafts for each example stay in the tab until refresh.
@@ -95,8 +101,8 @@ pnpm --filter web exec wrangler deploy --config playground/wrangler.jsonc --env 
 PLAYGROUND_URL=https://models.adrianfcasares.workers.dev pnpm --filter web playground:test
 ```
 
-Keep `pipeline/dist/demo` exclusively for the public synthetic release. The
-[build](build.mjs) copies that directory, including shapes and the Arrow
+Keep `pipeline/dist/demo` for the public release of fictional state counts
+and CC0 county returns. The [build](build.mjs) copies that directory, including shapes and the Arrow
 tables. Historical releases in its parent remain local.
 
 ## Boundaries
