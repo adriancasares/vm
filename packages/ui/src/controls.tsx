@@ -59,6 +59,7 @@ function SwitchTrack({ checked }: { checked: boolean }) {
 export function Toggle({ param, variant = 'switch', disabled, className, style }: ToggleProps) {
   const { schema, value, setValue } = param;
   const button = variant === 'button';
+  const indicatorBorder = !value ? '#727e79' : button ? '#ffffff8c' : accentColor;
   const state = button ? { 'aria-pressed': value } : { role: variant, 'aria-checked': value };
   return (
     <button type="button" {...state} disabled={disabled} onClick={() => setValue(!value)} className={className}
@@ -71,7 +72,7 @@ export function Toggle({ param, variant = 'switch', disabled, className, style }
       {variant === 'switch' ? <SwitchTrack checked={value} /> : (
         <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', flexShrink: 0,
           boxSizing: 'border-box', width: 18, height: 18, borderRadius: button ? '50%' : 5,
-          border: `1.5px solid ${value ? accentColor : '#727e79'}`,
+          border: `1.5px solid ${indicatorBorder}`,
           background: value ? accentColor : 'transparent', color: 'white' }}>
           {value && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
             strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3.3 3.3L13 4.6" /></svg>}
