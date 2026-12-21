@@ -64,7 +64,7 @@ export default function Controls() {
 
 - Each hook returns `{ value, setValue, schema }`. Pass the same object to
   multiple controls to keep them in sync. `Segmented` is a radio group that
-  accepts the same props as `Select`. Both take an optional option formatter.
+  shares its string parameter and optional `format` callback with `Select`.
 - `Toggle` is a labeled switch. Click anywhere on the label or press Space
   or Enter to change its boolean value. Use `variant="checkbox"` for a check
   mark or `variant="button"` for a pill with a pressed state. All three
@@ -81,6 +81,26 @@ export default function Controls() {
   The nearest provider takes precedence over the frame host for `useParam`.
 - `className` and `style` apply to the outer element. Custom properties
   `--models-accent`, `--models-dem` and `--models-rep` override control and bar colors.
+
+## Show images in Select
+
+`Select` is a select-only combobox. Use `format` for text labels and
+`renderOption` for the content of each row and the selected value. The
+host still receives the original string. Include the label alongside images
+and keep links, buttons and other interactive elements outside the options.
+
+```tsx
+<Select param={level} format={value => value === 'state' ? 'States' : 'Counties'}
+  renderOption={(value, label) => <>
+    <img src={thumbnails[value]} alt="" width={32} height={22} />
+    {label}
+  </>} />
+```
+
+The sandbox allows data and blob image URLs. See the [gallery example](../../apps/web/app/gallery/examples/Select.tsx)
+for inline SVG thumbnails. Type a label prefix or use the arrow keys, Home
+or End to highlight an option. Enter or Space selects it. Escape or leaving
+the control cancels the highlight.
 
 ## Read a market input
 

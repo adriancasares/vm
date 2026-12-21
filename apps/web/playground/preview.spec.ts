@@ -52,8 +52,16 @@ test("atlas synchronizes host and in-frame controls on mobile", async ({ page })
   await expect(preview.locator("canvas")).toBeVisible();
   const layer = page.getByLabel("Boundary layer");
   await layer.selectOption("county");
-  await expect(preview.getByRole("combobox")).toHaveValue("county");
-  await preview.getByRole("combobox").selectOption("state");
+  const combo = preview.getByRole("combobox", { name: "Boundary layer" });
+  await expect(combo).toHaveText("Counties");
+  await combo.click();
+  await expect(preview.getByRole("option", { name: "Counties" })).toHaveAttribute("aria-selected", "true");
+  await combo.press("Home");
+  await combo.press("Escape");
+  await expect(layer).toHaveValue("county");
+  await combo.click();
+  await preview.getByRole("option", { name: "States" }).click();
+  await expect(combo).toBeFocused();
   await expect(layer).toHaveValue("state");
   await expect(preview.locator("canvas")).toBeVisible();
   await expect(preview.getByRole("alert")).toHaveCount(0);

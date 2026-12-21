@@ -13,7 +13,7 @@ export interface SliderProps extends ControlProps<number> {
   format?: (value: number) => string;
 }
 
-export interface SelectProps extends ControlProps<string> {
+export interface ChoiceProps extends ControlProps<string> {
   format?: (option: string) => string;
 }
 
@@ -41,19 +41,6 @@ export function Slider({ param, format = String, disabled, className, style }: S
         onChange={event => setValue(event.currentTarget.valueAsNumber)}
         style={{ accentColor, width: '100%', minWidth: 0, height: 24, margin: 0 }} />
     </div>
-  );
-}
-
-export function Select({ param, format = String, disabled, className, style }: SelectProps) {
-  const { schema, value, setValue } = param;
-  return (
-    <label className={className} style={{ ...field, ...style }}>
-      <span style={caption}>{schema.label ?? schema.name}</span>
-      <select value={value} disabled={disabled} onChange={event => setValue(event.currentTarget.value)}
-        style={{ padding: '7px 10px', font: 'inherit', minWidth: 0, borderRadius: 6, border: '1px solid #8b909966' }}>
-        {schema.options.map(option => <option key={option} value={option}>{format(option)}</option>)}
-      </select>
-    </label>
   );
 }
 
@@ -96,7 +83,7 @@ export function Toggle({ param, variant = 'switch', disabled, className, style }
 }
 
 /** Inline alternative to Select for short lists. Native radios support arrow keys and focus rings. */
-export function Segmented({ param, format = String, disabled, className, style }: SelectProps) {
+export function Segmented({ param, format = String, disabled, className, style }: ChoiceProps) {
   const { schema, value, setValue } = param;
   const name = useId();
   return (
