@@ -33,32 +33,34 @@ body {
   position: fixed;
   inset: 0 0 auto;
   z-index: 10;
-  height: 3px;
+  height: 2px;
   pointer-events: none;
-  overflow: hidden;
   background: var(--accent);
-  animation: navigation-reveal 100ms 150ms backwards;
 }
 
-@keyframes navigation-reveal {
-  from { visibility: hidden; opacity: 0; }
+.navigation-progress[aria-hidden="true"] {
+  animation: navigation-finish 450ms forwards;
+}
+
+@keyframes navigation-finish {
+  60% { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .navigation-progress { background: var(--line); }
-  .navigation-progress::after {
-    content: "";
-    display: block;
-    width: 40%;
-    height: 100%;
-    background: var(--accent);
-    animation: navigation-sweep 1.4s ease-in-out infinite;
+  .navigation-progress {
+    transform-origin: left;
+    transition: transform 250ms ease-out;
   }
-}
 
-@keyframes navigation-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
+  .navigation-progress:where([aria-hidden="false"]) {
+    transform: scaleX(.94);
+    transition: transform 8s cubic-bezier(0, .75, .15, 1);
+  }
+
+  @starting-style {
+    .navigation-progress { transform: scaleX(.2); }
+  }
 }
 
 a {

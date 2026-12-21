@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -41,9 +42,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function NavigationProgress() {
-  const navigation = useNavigation();
-  if (navigation.state === "idle") return null;
-  return <div className="navigation-progress" role="progressbar" aria-label="Loading page" />;
+  const pending = useNavigation().state !== "idle";
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setVisible(true), 150);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
+  if (!visible) return null;
+  return <div className="navigation-progress" role="progressbar" aria-label="Loading page"
+    aria-hidden={!pending} onAnimationEnd={() => setVisible(false)} />;
 }
 
 export default function App() {

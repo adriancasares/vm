@@ -109,12 +109,13 @@ test("slow page changes show progress over the current page until the next page 
   try {
     await main.getByText("Datasets").click();
     await expect(progress).toBeVisible();
+    await expect(progress).toHaveCSS("height", "2px");
     await expect(main.getByText("Artifacts")).toHaveAttribute("aria-current", "page");
   } finally {
     release();
   }
   await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
-  await expect(progress).toHaveCount(0);
+  await expect(page.locator(".navigation-progress")).toHaveCount(0);
 });
 
 test("the editor has its split layout before CodeMirror starts", async ({ page }) => {
