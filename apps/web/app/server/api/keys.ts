@@ -7,6 +7,7 @@ import type { ModelScope } from "../store/schema";
 import { newId } from "../store/id";
 
 const scope = z.enum(["read", "edit", "create"]);
+const accountPermissions = z.strictObject({ account: z.tuple([z.literal("models")]) });
 const permissions = z.object({ model: z.tuple([scope, z.string().min(1)]) }).strict();
 const options = z.strictObject({
   scope,
@@ -60,7 +61,8 @@ export async function listKeys(request: Request, s: Services) {
   const { apiKeys } = await s.auth.api.listApiKeys({ headers: request.headers });
   return apiKeys.map(key => {
     const grant = permissions.safeParse(key.permissions);
-    const [scope, artifactId] = grant.success ? grant.data.model : ["legacy", null] as const;
+    const [scope, artifactId] = grant.success ? grant.data.model
+      : accountPermissions.safeParse(key.permissions).success ? ["account", null] as const : ["legacy", null] as const;
     return { id: key.id, name: key.name, scope, artifactId, expiresAt: key.expiresAt?.getTime() };
   });
 }

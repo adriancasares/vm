@@ -70,6 +70,17 @@ export interface DatasetTable {
 export type ModelScope = "read" | "edit" | "create";
 
 export interface Database {
+  mcp_connection: {
+    parent_key: string;
+    owner_id: string;
+    client: string;
+    resource: string;
+    family: string;
+    refresh_digest: string;
+    access_digest: string;
+    access_expires: Millis;
+    expires: Millis;
+  };
   edit_session: {
     id: string;
     digest: string;
