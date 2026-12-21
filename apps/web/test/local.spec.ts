@@ -1065,6 +1065,29 @@ test("the county starter opens in the editor and saved viewer with historical co
   await expect(frame.getByRole("region", { name: "County swing 2020 → 2024" })).toBeVisible();
 });
 
+test("component gallery exposes the searchable county combobox in Controls and in edited previews", async ({ page }) => {
+  await page.goto("/docs/component-gallery");
+  await page.getByRole("button", { name: "Controls", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search components" }).fill("combobox");
+  const card = page.getByRole("article", { name: "Combobox" });
+  const combo = card.getByRole("combobox", { name: "Search counties" });
+  await combo.click();
+  const options = card.getByRole("option");
+  await expect(options.first()).toHaveAttribute("aria-setsize", /^3\d{3}$/);
+  expect(await options.count()).toBeLessThan(20);
+  await combo.fill("06037");
+  await combo.press("Enter");
+  await expect(combo).toHaveValue("Los Angeles County, CA");
+
+  await card.getByRole("button", { name: "Adjust Combobox" }).click();
+  await card.getByRole("button", { name: "Edit code" }).click();
+  await page.getByRole("textbox", { name: "Model source" }).press("ControlOrMeta+End");
+  await page.keyboard.insertText("// edited preview");
+  const frame = card.frameLocator("iframe");
+  await frame.getByRole("combobox", { name: "Search counties" }).fill("maricopa");
+  await expect(frame.getByRole("option")).toHaveAccessibleName("Maricopa County, AZ");
+});
+
 test("component gallery keeps the examples interactive beside the source editor", async ({ page }) => {
   await page.goto("/docs/component-gallery");
   const bar = page.getByRole("article", { name: "ElectoralBar" });

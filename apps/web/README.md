@@ -105,6 +105,11 @@ in the same popover to open the editor beside the gallery
 or below it on small screens. Switch tabs to revisit edits. **Reset** restores
 the example source. Changes stay local until you leave or refresh.
 
+Try the [Combobox](http://localhost:2700/docs/component-gallery?component=Combobox)
+card under **Controls** to search counties by name or FIPS code. It uses
+`Select` with `searchable` and `virtualize`. The county selection stays
+local because the host parameter panel accepts up to 500 enum options.
+
 Add a standalone TSX file to [examples](app/gallery/examples) and list it
 in [the catalog](app/gallery/catalog.ts). Declare controls with `useParam`.
 Only checked-in examples render directly in the host. Edits run in the
