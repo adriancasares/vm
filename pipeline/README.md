@@ -11,11 +11,11 @@ pnpm --filter @models/pipeline test
 
 | Build | Entry point | Output |
 | --- | --- | --- |
-| `build:demo` | [Synthetic adapter](sources/demo/index.ts) | `pipeline/dist/demo/manifest.json` and its assets. One `demo-state` table of fictional counts across 50 states and DC. |
+| `build:demo` | [Demo](sources/demo/index.ts) and [MEDSL](sources/medsl/index.ts) adapters | `pipeline/dist/demo/manifest.json` and its assets. Fictional `demo-state` and real `president-{2016,2020,2024}-county` tables. |
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
 
 **Copy only the contents of `pipeline/dist/demo/` for a public playground.**
-Keep the synthetic label visible. The historical build is for local testing.
+Keep the fictional state example labeled. The historical build is for local testing.
 Its redistribution rights are unverified. Neither command uploads anything.
 The demo works in shallow checkouts. The historical build reads pinned Arrow
 files from commit `6e6b7bc` via Git and requires that commit locally. Tests
@@ -96,8 +96,32 @@ defensible mapping, keep values missing or use a supported coarser level.
 ## Planned work areas
 
 - `sources/census-shapes/` builds pre-projected Albers USA TopoJSON.
-- `sources/medsl/` and `sources/tonmcg/` normalize election returns.
+- Add new elections and refresh the pinned MEDSL extract when available.
 - Add explicit rights checks and upload tooling before publishing real results.
+
+## Public county results
+
+[MIT Election Data and Science Lab, County Presidential Election Returns 2000–2024](https://doi.org/10.7910/DVN/VOQCHQ),
+Harvard Dataverse V20, CC0-1.0. The [extract](sources/medsl/counts.csv)
+keeps Democratic, Republican and total votes per reporting unit from the
+[Election Data mirror](https://electiondata.dev/datasets/county-president/).
+To reproduce it from the pinned CSV, run from the repository root:
+
+```sh
+mkdir -p pipeline/raw
+curl -fL https://api.electiondata.dev/v1/county-president@2026-10-26.a942e8daa5/download/county-president.csv -o pipeline/raw/county-president.csv
+node pipeline/sources/medsl/extract.mjs pipeline/raw/county-president.csv
+```
+
+The extractor checks the file checksum. The adapter uses reported totals
+as the denominator and treats the remainder after both major parties as
+other votes. Candidate rows do not always sum to that total in 2024.
+Kansas City returns are added to Jackson County. Statewide-only ballots,
+Alaska district 99 and the zero-count Bedford city row have no county shape.
+The source uses former Connecticut counties in all three years, so the nine
+planning regions are missing. Only 2024 Alaska House districts match the
+map. This leaves 3,144 mapped units in 2024 and 3,104 for comparisons.
+These partial tables cannot supply national totals.
 
 ## Historical source notes
 

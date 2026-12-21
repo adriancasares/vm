@@ -7,7 +7,7 @@ The reader works in a browser, worker or test. It has no map or React dependency
 
 ## Map an election
 
-Serve the generated synthetic release at `/data/`, with its `manifest.json`
+Serve the generated demo release at `/data/`, with its `manifest.json`
 and referenced objects under that directory. Open it once per artifact.
 
 ```tsx
@@ -42,7 +42,7 @@ strings or `Uint8Array` contents. Failed reads can be retried.
   licenses and column metadata. `readManifest(source)` validates metadata,
   relative paths and boundary references without loading any tables.
 - `ds.table("president-2024-county")` and
-  `ds.table("president-2024", "county")` load the same local historical table.
+  `ds.table("president-2024", "county")` load the same county table.
   Table IDs and available levels depend on the release.
 - `table.geography.ids` gives the canonical string IDs in Arrow geography
   order. `table.col(name)` returns a Float64Array in that order. Use
