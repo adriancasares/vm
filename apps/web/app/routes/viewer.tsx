@@ -1,4 +1,5 @@
 import Preview from "../editor/LocalPreview";
+import { renderToStaticMarkup } from "react-dom/server";
 import { data, redirect } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
 import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
@@ -40,6 +41,8 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       : await compileRevision(s, artifact, hash);
   }
   const origin = url.origin;
+  const icon = artifact.presentation?.icon;
+  const svg = icon && renderToStaticMarkup(<StateAvatar icon={icon} size={32} favicon />);
   return {
     id: artifact.id,
     title: artifact.title,
@@ -52,7 +55,8 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     preview,
     frameSrc,
     pageUrl: origin + path,
-    icon: artifact.presentation?.icon,
+    icon,
+    favicon: svg ? `data:image/svg+xml,${encodeURIComponent(svg)}` : undefined,
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
       ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,

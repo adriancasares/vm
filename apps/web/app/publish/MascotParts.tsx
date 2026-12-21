@@ -1,34 +1,34 @@
 export const ink = "#1d312d";
 
 // The brows, lids and mouth move together. Keep the marks legible at card size.
-export function Face({ face }: { face: string }) {
-  const strokes = { fill: "none", stroke: ink, strokeWidth: 2.9, strokeLinecap: "round" } as const;
+export function Face({ face, weight = 1 }: { face: string; weight?: number }) {
+  const strokes = { fill: "none", stroke: ink, strokeWidth: 2.9 * weight, strokeLinecap: "round" } as const;
   switch (face) {
     case "Happy": return <g {...strokes}>
-      <path d="M-11-4v3m22-3v3" strokeWidth="4.4"/>
+      <path d="M-11-4v3m22-3v3" strokeWidth={4.4 * weight}/>
       <path d="M-7 6Q0 14 8 5"/>
     </g>;
     case "Side-eye": return <g {...strokes}>
-      <path d="M-17-9q6-5 12-2M6-7l10 2" strokeWidth="2.4"/>
-      <path d="M-14-3v2M8-1v2" strokeWidth="4.4"/>
+      <path d="M-17-9q6-5 12-2M6-7l10 2" strokeWidth={2.4 * weight}/>
+      <path d="M-14-3v2M8-1v2" strokeWidth={4.4 * weight}/>
       <path d="M-6 9Q1 10 7 6"/>
     </g>;
     case "Laugh": return <g {...strokes}>
       <path d="M-16-1q5-8 11-1M5-2q6-7 11 1"/>
-      <path d="M-8 5Q1 7 9 4C6 15-5 16-8 5Z" fill={ink} strokeWidth="1.6"/>
+      <path d="M-8 5Q1 7 9 4C6 15-5 16-8 5Z" fill={ink} strokeWidth={1.6 * weight}/>
     </g>;
     case "Wink": return <g {...strokes}>
-      <path d="M-11-5v4" strokeWidth="4.4"/>
+      <path d="M-11-5v4" strokeWidth={4.4 * weight}/>
       <path d="M6-1q5-5 10-1M-6 7Q3 13 10 4"/>
     </g>;
     case "Worried": return <g {...strokes}>
-      <path d="M-16-7q7 0 10-5M6-12q4 5 10 5" strokeWidth="2.4"/>
-      <path d="M-10-2v3M10-2v3" strokeWidth="4.4"/>
+      <path d="M-16-7q7 0 10-5M6-12q4 5 10 5" strokeWidth={2.4 * weight}/>
+      <path d="M-10-2v3M10-2v3" strokeWidth={4.4 * weight}/>
       <path d="M-6 10Q0 5 6 10"/>
     </g>;
     case "Surprised": return <g {...strokes}>
-      <path d="M-16-10q5-5 10-2M6-12q5-3 10 2" strokeWidth="2.4"/>
-      <path d="M-11-4v3M11-4v3" strokeWidth="4.4"/>
+      <path d="M-16-10q5-5 10-2M6-12q5-3 10 2" strokeWidth={2.4 * weight}/>
+      <path d="M-11-4v3M11-4v3" strokeWidth={4.4 * weight}/>
       <ellipse cy="8" rx="3" ry="4"/>
     </g>;
     case "Sleepy": return <g {...strokes}>

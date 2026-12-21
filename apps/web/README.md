@@ -316,6 +316,10 @@ a facial expression independently. Either can be left off. Older icons keep
 their state, color and hat. Retired expressions use a similar expression,
 and older outfit fields are ignored.
 
+The viewer uses the saved avatar as its browser tab icon. It has a larger
+expression and bolder strokes at tab size. Updating the avatar changes the
+icon on the next page load. Without an avatar the tab shows the Models logo.
+
 In the editor, adjust the live model first, then choose **Capture
 thumbnail** in the dialog. The sandbox sends an image of the preview over
 the existing port. Review the result, especially with animated content or

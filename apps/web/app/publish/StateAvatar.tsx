@@ -20,7 +20,7 @@ const hatAnchors: Record<string, [number, number]> = {
   NY: [62, 27], OH: [52, 26], OK: [60, 32], TN: [52, 37], TX: [43, 17], VA: [60, 38], WV: [56, 29], WA: [55, 31], KS: [48, 31],
 };
 
-export function StateAvatar({ icon, size = 48 }: { icon: StateIcon; size?: number }) {
+export function StateAvatar({ icon, size = 48, favicon = false }: { icon: StateIcon; size?: number; favicon?: boolean }) {
   const shape = states[icon.state as keyof typeof states];
   if (!shape) return null;
   const [x, y, w, h] = shape.viewBox.split(" ").map(Number);
@@ -36,15 +36,18 @@ export function StateAvatar({ icon, size = 48 }: { icon: StateIcon; size?: numbe
   const span = Math.max(80, h * scale + clearance) + 12;
   const label = [icon.state, face, icon.color, hat].filter(part => part && part !== "None").join(" · ");
 
-  return <svg className="state-avatar" role="img" aria-label={label} width={size} height={size}
+  // At tab size, enlarge the expression and thicken its strokes and the state border.
+  const faceScale = favicon ? zoom * 1.23 : zoom;
+  const border = favicon ? 1.9 * 1.65 : 1.9;
+  return <svg xmlns="http://www.w3.org/2000/svg" className="state-avatar" role="img" aria-label={label} width={size} height={size}
     viewBox={`${50 - span/2} ${50 - (span + clearance)/2} ${span} ${span}`}>
     <path d={shape.d} transform={`translate(50 50) scale(${scale}) translate(${-x-w/2} ${-y-h/2})`}
-      fill={color} stroke={ink} strokeWidth={1.9/scale} strokeLinejoin="round"/>
+      fill={color} stroke={ink} strokeWidth={border/scale} strokeLinejoin="round"/>
     {hasHat && <g transform={`translate(${hx} ${hy}) rotate(-8) scale(${hatScale})`}>
       <Hat hat={hat}/>
     </g>}
-    <g transform={`translate(${cx} ${cy}) scale(${zoom})`}>
-      <Face face={face}/>
+    <g transform={`translate(${cx} ${cy}) scale(${faceScale})`}>
+      <Face face={face} weight={favicon ? 1.42 : 1}/>
     </g>
   </svg>;
 }
