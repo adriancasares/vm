@@ -48,9 +48,14 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   // The sandbox gets only the selected module over its private MessagePort.
   let preview = null;
   if (hash && frameSrc) {
-    preview = artifact.publishedHash
-      ? await publishedModule(s, artifact, hash)
-      : await compileRevision(s, artifact, hash);
+    // Keep public documents small regardless of the size of the model.
+    if (artifact.visibility === "public" && artifact.publishedHash) {
+      preview = `/api/v1/artifacts/${encodeURIComponent(artifact.id)}/preview/${hash}`;
+    } else {
+      preview = artifact.publishedHash
+        ? await publishedModule(s, artifact, hash)
+        : await compileRevision(s, artifact, hash);
+    }
   }
   const origin = url.origin;
   const icon = artifact.presentation?.icon;

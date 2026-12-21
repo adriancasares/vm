@@ -178,3 +178,15 @@ export function getThumbnail(request: Request, s: Services, id: string, image: s
     });
   });
 }
+
+/** The viewer fetches just the release it saw. Never serve arbitrary stored hashes. */
+export async function getPublicPreview(s: Services, id: string, hash: string) {
+  const response = await handle(async () => {
+    const artifact = await s.store.getArtifact(id);
+    if (artifact?.visibility !== "public" || artifact.publishedHash !== hash) throw notFound();
+    return Response.json(await publishedModule(s, artifact, hash));
+  });
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  return response;
+}

@@ -303,6 +303,8 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
   expect(html.headers()["content-type"]).toContain("text/html");
   expect(html.headers().vary).toContain("Accept");
   const document = await html.text();
+  expect(document).not.toContain("Published");
+  expect(document).toContain("/api/v1/artifacts/" + id + "/preview/" + draftHash);
   expect(document).toContain("POST " + endpoint);
   expect(document.indexOf("POST " + endpoint)).toBeLessThan(document.indexOf("<iframe"));
   expect(document).toContain('rel="alternate" type="text/markdown"');
@@ -336,8 +338,13 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
     await expect(page).toHaveURL(new RegExp("/edit/" + id));
     await expect(page.locator(".cm-content")).toContainText("Edited estimate");
     expect((await request.get("/api/v1/model", { headers })).status()).toBe(401);
+    let loads = 0;
+    reader.on("request", req => {
+      if (new URL(req.url()).pathname === "/api/v1/artifacts/" + id + "/preview/" + draftHash) loads++;
+    });
     await reader.goto("/m/" + id);
     await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
+    expect(loads).toBe(1);
     await reader.getByRole("link", { name: "Edit with an agent" }).click();
     await expect(reader.getByText("POST /api/v1/models/" + id + "/edit")).toBeVisible();
     await expect(reader.getByText("start_edit", { exact: true })).toBeVisible();

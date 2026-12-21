@@ -160,7 +160,10 @@ model ID and guide. This read never issues a credential or loads model
 code. Private, unlisted and unpublished models have no Markdown summary.
 HTML remains the default for browsers and wildcard requests. It links
 to the Markdown alternative and includes the edit instructions in the
-server-rendered header.
+server-rendered header. The public HTML starts the sandbox but leaves
+out the model code. The browser loads the compiled release separately at
+`/api/v1/artifacts/:id/preview/:hash`. Only the current public revision
+is available there. To edit the original TSX, use the scoped read below.
 
 Apply migration `0010_edit_sessions` before using these endpoints. POST to
 `/api/v1/models/:id/edit` with the ID or full slug from the viewer URL. Send no body. A matching

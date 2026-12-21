@@ -11,7 +11,7 @@ import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
 import type { ArtifactMeta, Revision } from "@models/protocol";
-import { createArtifact, getArtifact, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
+import { createArtifact, getArtifact, getPublicPreview, getThumbnail, publishArtifact, putFiles, r2Key } from "../app/server/api/artifacts";
 import { compiledKey, publishedModule } from "../app/server/compiled";
 import { devSignIn } from "../app/server/api/dev";
 import { modelApi } from "../app/server/api/model";
@@ -274,6 +274,27 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
       id, files: { ...files, ...changes.files }, publishedHash: draftHash,
     });
     expect(await s.store.getArtifact(id)).toMatchObject({ ownerId: devUserId, visibility: "private" });
+  });
+
+  it("loads only the current public compiled revision and rechecks visibility", async () => {
+    const a = await s.store.createArtifact({ ownerId: devUserId, title: "Viewer", entry: "model.tsx", runtime: "v0" });
+    const files = (label: string) => ({ "model.tsx": "export default () => <p>" + label + "</p>" });
+    const first = await s.store.saveRevision(a.id, devUserId, files("First"));
+    const next = await s.store.saveRevision(a.id, devUserId, files("Next"));
+    const get = (hash: string) => getPublicPreview(s, a.id, hash);
+    expect((await get(first.hash)).status).toBe(404);
+    await s.store.publish(a.id, first.hash, { visibility: "public" });
+    expect((await get(next.hash)).status).toBe(404);
+    const current = await get(first.hash);
+    expect(current.headers.get("cache-control")).toContain("no-store");
+    expect(await current.json()).toMatchObject({ ok: true, draft: { entry: "model.js" } });
+    await s.store.publish(a.id, next.hash);
+    expect((await get(first.hash)).status).toBe(404);
+    expect((await get(next.hash)).status).toBe(200);
+    for (const visibility of ["unlisted", "private"] as const) {
+      await s.store.publish(a.id, next.hash, { visibility });
+      expect((await get(next.hash)).status).toBe(404);
+    }
   });
 
   it("describes public releases without retrieving code or issuing a credential", async () => {

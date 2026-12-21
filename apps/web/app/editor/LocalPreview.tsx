@@ -14,21 +14,53 @@ function Loading() {
   return slow ? <p role="status">Loading preview…</p> : null;
 }
 
-export default function LocalPreview({ result, src, signedIn }: { result: CompileResult; src: string; signedIn: boolean }) {
+export default function LocalPreview({ result: input, src, signedIn }: {
+  result: CompileResult | string;
+  src: string;
+  signedIn: boolean;
+}) {
+  const [loaded, setLoaded] = useState<CompileResult>();
+  const result = typeof input === "string" ? loaded : input;
   const stage = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLIFrameElement>(null);
-  const [initial, setInitial] = useState(result.ok);
+  const [initial, setInitial] = useState(result?.ok ?? true);
   const player = useRef<ReturnType<typeof playground>>(null);
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();
   const [params, setParams] = useState<ParamSchema[]>([]);
   const [values, setValues] = useState<Record<string, ParamValue>>({});
 
+  // The public viewer mounts one keyed preview per release. Start its sandbox
+  // in the server-rendered HTML while the browser retrieves the module.
+  useEffect(() => {
+    if (typeof input !== "string") return;
+    const controller = new AbortController();
+    async function load(url: string) {
+      // Let Strict Mode dispose its first effect before starting the request.
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error();
+      const compiled = await response.json() as CompileResult;
+      if (!controller.signal.aborted) setLoaded(compiled);
+    }
+    void load(input).catch(() => {
+      if (controller.signal.aborted) return;
+      setInitial(false);
+      setError("Couldn’t load this release. Reload the page to try again.");
+      setStatus("Error");
+    });
+    return () => controller.abort();
+  }, [input]);
+
   useEffect(() => {
     if (status === "Live") return player.current?.shown();
   }, [status]);
 
   useEffect(() => {
+    if (!result) return;
+    if (!result.ok) setInitial(false);
     const session = playground(stage.current!, (state, message) => {
       setStatus(state);
       setError(message);
@@ -52,7 +84,7 @@ export default function LocalPreview({ result, src, signedIn }: { result: Compil
 
   const loading = status !== "Live" && status !== "Error";
   return <>
-    {signedIn && result.ok && result.usedExports.includes("@models/data/selectedTable") &&
+    {signedIn && result?.ok && result.usedExports.includes("@models/data/selectedTable") &&
       <DatasetPicker onSelect={id => player.current?.selectInput(id, result)} />}
     <div className="local-preview" ref={stage} aria-busy={loading}>
       {initial && <iframe ref={first} title="Model preview" sandbox="allow-scripts" referrerPolicy="no-referrer"
@@ -60,7 +92,7 @@ export default function LocalPreview({ result, src, signedIn }: { result: Compil
       {loading && <Loading />}
       {status === "Error" && <p className="error" role="alert">{error}</p>}
     </div>
-    {loading && !params.length && result.ok && result.usedExports.includes("@models/ui/useParam") &&
+    {loading && !params.length && result?.ok && result.usedExports.includes("@models/ui/useParam") &&
       <div className="controls" aria-hidden="true" />}
     <Controls params={params} values={values} onChange={(name, value) => player.current?.set(name, value)} />
   </>;

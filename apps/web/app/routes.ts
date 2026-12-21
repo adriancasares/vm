@@ -22,6 +22,7 @@ export default [
   route("api/v1/artifacts/:id", "routes/api.v1.artifacts.$id.ts"),
   route("api/v1/artifacts/:id/files", "routes/api.v1.artifacts.$id.files.ts"),
   route("api/v1/artifacts/:id/thumbnail/:image", "routes/api.v1.artifacts.$id.thumbnail.$image.ts"),
+  route("api/v1/artifacts/:id/preview/:hash", "routes/api.v1.artifacts.$id.preview.$hash.ts"),
   route("api/v1/artifacts/:id/publish", "routes/api.v1.artifacts.$id.publish.ts"),
   route("api/v1/datasets", "routes/api.v1.datasets.ts"),
   route("api/v1/datasets/:id", "routes/api.v1.datasets.$id.ts"),
