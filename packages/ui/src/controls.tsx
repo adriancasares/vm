@@ -17,7 +17,9 @@ export interface SelectProps extends ControlProps<string> {
   format?: (option: string) => string;
 }
 
-export type ToggleProps = ControlProps<boolean>;
+export interface ToggleProps extends ControlProps<boolean> {
+  variant?: 'switch' | 'checkbox' | 'button';
+}
 
 const field: CSSProperties = { display: 'grid', gap: 6, minWidth: 0, ...typography.control };
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10 };
@@ -55,21 +57,39 @@ export function Select({ param, format = String, disabled, className, style }: S
   );
 }
 
-export function Toggle({ param, disabled, className, style }: ToggleProps) {
-  const { schema, value, setValue } = param;
+function SwitchTrack({ checked }: { checked: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={value} disabled={disabled}
-      onClick={() => setValue(!value)} className={className}
+    <span aria-hidden="true" dir="ltr" style={{ display: 'flex', alignItems: 'center', flexShrink: 0,
+      boxSizing: 'border-box', width: 38, height: 22, padding: 2, border: '1px solid transparent',
+      borderRadius: 20, background: checked ? accentColor : '#727e79', transition: 'background 140ms' }}>
+      <span style={{ boxSizing: 'border-box', width: 16, height: 16, background: 'white',
+        border: '1px solid transparent', borderRadius: '50%', boxShadow: '0 1px 3px #0003',
+        transform: checked ? 'translateX(16px)' : 'none', transition: 'transform 140ms' }} />
+    </span>
+  );
+}
+
+export function Toggle({ param, variant = 'switch', disabled, className, style }: ToggleProps) {
+  const { schema, value, setValue } = param;
+  const button = variant === 'button';
+  const state = button ? { 'aria-pressed': value } : { role: variant, 'aria-checked': value };
+  return (
+    <button type="button" {...state} disabled={disabled} onClick={() => setValue(!value)} className={className}
       style={{ ...field, ...row, border: 0, padding: 0, minHeight: 32, background: 'transparent',
         color: 'inherit', textAlign: 'start', borderRadius: 6, outlineOffset: 3,
-        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, ...style }}>
-      <span aria-hidden="true" dir="ltr" style={{ display: 'flex', alignItems: 'center', flexShrink: 0,
-        boxSizing: 'border-box', width: 38, height: 22, padding: 2, border: '1px solid transparent',
-        borderRadius: 20, background: value ? accentColor : '#727e79', transition: 'background 140ms' }}>
-        <span style={{ boxSizing: 'border-box', width: 16, height: 16, background: 'white',
-          border: '1px solid transparent', borderRadius: '50%', boxShadow: '0 1px 3px #0003',
-          transform: value ? 'translateX(16px)' : 'none', transition: 'transform 140ms' }} />
-      </span>
+        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
+        ...(button && { padding: '7px 12px', justifyContent: 'center', gap: 7, borderRadius: 20,
+          border: `1px solid ${value ? accentColor : '#8b909988'}`,
+          background: value ? accentColor : 'transparent', color: value ? 'white' : 'inherit' }), ...style }}>
+      {variant === 'switch' ? <SwitchTrack checked={value} /> : (
+        <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', flexShrink: 0,
+          boxSizing: 'border-box', width: 18, height: 18, borderRadius: button ? '50%' : 5,
+          border: `1.5px solid ${value ? accentColor : '#727e79'}`,
+          background: value ? accentColor : 'transparent', color: 'white' }}>
+          {value && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3.3 3.3L13 4.6" /></svg>}
+        </span>
+      )}
       <span style={caption}>{schema.label ?? schema.name}</span>
     </button>
   );

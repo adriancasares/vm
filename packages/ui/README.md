@@ -66,7 +66,9 @@ export default function Controls() {
   multiple controls to keep them in sync. `Segmented` is a radio group that
   accepts the same props as `Select`. Both take an optional option formatter.
 - `Toggle` is a labeled switch. Click anywhere on the label or press Space
-  or Enter to change its boolean value.
+  or Enter to change its boolean value. Use `variant="checkbox"` for a check
+  mark or `variant="button"` for a pill with a pressed state. All three
+  support `disabled` and use the same boolean parameter.
 - Numbers require finite min and max, a positive step (defaults to 1) and a
   default on the step grid. Enum options must be distinct strings including
   the default. Invalid declarations or writes throw. Absent or incompatible
