@@ -30,7 +30,7 @@ separate domain — never folded in here).
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/datasets` | Your files after sign-in, public files for visitors |
 | `/datasets?view=public` | Public files for everyone |
-| `/m/:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell |
+| `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
 | `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |
 | `/markets` | Private comparison and creation of Polymarket models |
 | `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
@@ -369,11 +369,18 @@ clients that omit the field retain unconditional saves.
 The dev command builds the sandbox and demo data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
+Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
+Only the final ID identifies the artifact. After checking access, the host
+redirects old titles and bare IDs to the current path with a 301, preserving
+query parameters. Titles without letters or numbers use the bare ID.
+The canonical link and Open Graph URL omit query parameters. Editor and API
+links still use the ID alone.
+
 Maps in the viewer and editor start as interactive SVG. After the host
 shows the model and controls, the sandbox loads WebGL in the background.
 The first fitted WebGL draw replaces the SVG using the current camera and
 layer values. If WebGL is unavailable or fails, the SVG stays interactive.
-Append `?lite` to `/m/:id` or `/edit/:id` for SVG-only SDK maps. The
+Append `?lite` to a viewer or editor URL for SVG-only SDK maps. The
 editor and viewer carry this flag across their links. The frame receives
 the renderer flag and any single-use file ticket in its URL fragment.
 

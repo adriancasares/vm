@@ -41,7 +41,7 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
   const cover = useCover();
   const stored = presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail);
   const image = cover.thumbnail === undefined ? stored : cover.thumbnail ?? undefined;
-  const path = viewerPath(id);
+  const path = viewerPath(done ?? artifact);
   const revisions = publishedHash && draftHash && publishedHash !== draftHash;
 
   useEffect(() => {

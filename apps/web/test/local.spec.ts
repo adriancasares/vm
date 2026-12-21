@@ -42,6 +42,41 @@ test("local IDs reopen private previews and keep them out of other accounts", as
   await expect(page.locator(".cm-content")).toContainText("Hello from a model");
 });
 
+test("old viewer links follow renames without exposing private titles or indexing query variants", async ({ page, browser, baseURL }) => {
+  await signIn(page, "viewer_urls");
+  const editor = await create(page);
+  const id = editor.split("/").pop();
+  const publish = `/api/v1/artifacts/${id}/publish`;
+  const legacy = `/m/${id}`;
+  const first = `/m/2028-state-swing-${id}`;
+  const current = `/m/${encodeURIComponent("são-paulo")}-${id}`;
+  const reader = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    const denied = await reader.request.get(legacy, { maxRedirects: 0 });
+    expect(denied.status()).toBe(404);
+    expect(denied.headers().location).toBeUndefined();
+
+    expect((await page.request.post(publish, { data: { visibility: "public", title: "2028 — State Swing!" } })).ok()).toBe(true);
+    expect((await reader.request.get(first, { maxRedirects: 0 })).status()).toBe(200);
+    expect((await page.request.post(publish, { data: { title: "São Paulo" } })).ok()).toBe(true);
+
+    const query = "?lite&region=1&region=2";
+    for (const old of [legacy, first]) {
+      const response = await reader.request.get(old + query, { maxRedirects: 0 });
+      expect(response.status()).toBe(301);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(new URL(response.headers().location!, baseURL).href).toBe(baseURL + current + query);
+    }
+    await reader.goto(first + query);
+    await expect(reader).toHaveURL(baseURL + current + query);
+    await expect(reader.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + current);
+    await expect(reader.locator('meta[property="og:url"]')).toHaveAttribute("content", baseURL + current);
+    await expect(reader.locator("iframe")).toHaveAttribute("src", /#lite$/);
+  } finally {
+    await reader.close();
+  }
+});
+
 test("the saved swingometer loads synthetic data and responds to host controls", async ({ page }) => {
   await signIn(page, "preview_map");
   const editor = await create(page, "swing");
@@ -414,7 +449,7 @@ test("personal and public artifacts share a page without exposing drafts or unli
     const html = await response!.text();
     await expect(visitor.getByRole("heading", { name: "All artifacts" })).toBeVisible();
     await expect(visitor.getByRole("region", { name: "Your artifacts" })).toHaveCount(0);
-    await expect(visitor.getByRole("link", { name: titles[0], exact: true })).toHaveAttribute("href", "/m/" + ids[0]);
+    await expect(visitor.getByRole("link", { name: titles[0], exact: true })).toHaveAttribute("href", `/m/published-${suffix}-${ids[0]}`);
     for (const value of [...titles.slice(1), ...ids.slice(1)]) expect(html).not.toContain(value);
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   } finally {
@@ -623,7 +658,10 @@ test("publish a captured map and avatar, then change its card without releasing 
     await panel.getByLabel("Zoom").press("ArrowRight");
     await button("Publish").click();
     await expect(button("Copy link")).toBeVisible();
+    const path = `/m/state-swing-${suffix}-${editor.split("/").pop()}`;
+    await expect(panel.getByRole("link", { name: /Open artifact/ })).toHaveAttribute("href", path);
     await button("Done").click();
+    await expect(page.getByRole("link", { name: /View published/ })).toHaveAttribute("href", path);
 
     await reader.goto("/");
     const card = reader.getByRole("article").filter({ hasText: title });
@@ -771,7 +809,7 @@ test("lite saved artifacts render and focus without loading WebGL", async ({ pag
   await page.getByRole("link", { name: "Edit code" }).click();
   await expect(page).toHaveURL(editor + "?lite");
   await expect(kansas).toBeVisible();
-  await expect(page.getByRole("link", { name: /View saved/ })).toHaveAttribute("href", new URL(viewer).pathname + "?lite");
+  await expect(page.getByRole("link", { name: /View saved/ })).toHaveAttribute("href", `/m/browser-test-${editor.split("/").pop()}?lite`);
   expect(gpu).toEqual([]);
 });
 

@@ -27,7 +27,7 @@ export async function loader({ request, params, context, url }: Route.LoaderArgs
   const files = draftHash ? await services.store.getRevisionFiles(id, draftHash) : {};
   // PUT replaces the complete file set. Never discard supporting files.
   if (draftHash && (Object.keys(files).length !== 1 || !Object.hasOwn(files, entry))) {
-    return { id, lite, unsupported: true as const };
+    return { id, title, lite, unsupported: true as const };
   }
   return {
     unsupported: false as const, id, title, entry, visibility, lite, frameSrc: previewFrameUrl(frameSrc, lite),
@@ -40,7 +40,7 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
     return <main>
       <h1>This editor supports single-file models</h1>
       <p>Use the files API to edit a model with multiple files.</p>
-      <a href={viewerPath(loaderData.id, loaderData.lite)}>Back to viewer</a>
+      <a href={viewerPath(loaderData, loaderData.lite)}>Back to viewer</a>
     </main>;
   }
   return <Suspense fallback={<div className="empty">Loading editor…</div>}>
@@ -129,7 +129,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
       renderSource={pane =>
         <ChatPrompt id={id} entry={entry} source={text} {...pane} />}
       sourceStatus={<span aria-live="polite">{saving ? "Saving…" : dirty ? "Unsaved changes" : "Draft saved"}</span>}
-      previewLink={<a href={viewerPath(id, lite)} target="_blank" rel="noopener">
+      previewLink={<a href={viewerPath(artifact, lite)} target="_blank" rel="noopener">
         {publishedHash ? "View published" : "View saved"} ↗
       </a>}
       previewInfo={`Draft · ${visibility}`}

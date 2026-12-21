@@ -1,3 +1,5 @@
+import type { ArtifactMeta } from "@models/protocol";
+
 /**
  * The ONE place that builds usercontent (sandbox) URLs. Today every artifact
  * shares `USERCONTENT_ORIGIN` under `/a/:id/@:hash/`; moving to per-artifact
@@ -28,5 +30,17 @@ export const thumbnailPath = (id: string, image: string) =>
   `/api/v1/artifacts/${encodeURIComponent(id)}/thumbnail/${encodeURIComponent(image)}`;
 // The local frame receives only the renderer flag, never the rest of the host URL.
 export const previewFrameUrl = (src: string, lite: boolean) => lite ? src + "#lite" : src;
-export const viewerPath = (id: string, lite = false) => `/m/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;
+
+// Base62 artifact IDs never contain a hyphen. The prefix is optional and can go stale.
+export function viewerId(segment: string) {
+  return segment.slice(segment.lastIndexOf("-") + 1);
+}
+
+export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string, lite = false) {
+  const { id, title } = typeof artifact === "string" ? { id: artifact, title: "" } : artifact;
+  const slug = title.normalize().toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)?.join("-");
+  const segment = slug ? `${slug}-${id}` : id;
+  return `/m/${encodeURIComponent(segment)}${lite ? "?lite" : ""}`;
+}
+
 export const editorPath = (id: string, lite = false) => `/edit/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;

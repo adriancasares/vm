@@ -1,7 +1,7 @@
 import Preview from "../editor/LocalPreview";
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 import { StateAvatar } from "../publish/StateAvatar";
-import { editorPath, previewFrameUrl, thumbnailPath } from "../lib/urls";
+import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices } from "../server/context";
@@ -14,9 +14,18 @@ export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const artifact = await s.store.getArtifact(params.id);
+  const artifact = await s.store.getArtifact(viewerId(params.id));
   // Same rule as the API: private artifacts 404 for everyone but the owner.
   if (!artifact || !canRead(artifact, caller?.user.id)) throw data("Not found", { status: 404 });
+
+  const path = viewerPath(artifact);
+  if (url.pathname !== path) {
+    // Preserve the original query encoding for bookmarks, but omit router internals on data requests.
+    const requested = new URL(request.url);
+    const search = requested.pathname === url.pathname ? requested.search : url.search;
+    // A later rename can reuse this path. Don't let browsers cache a redirect loop.
+    throw redirect(path + search, { status: 301, headers: headers() });
+  }
 
   const isOwner = artifact.ownerId === caller?.user.id;
   const hash = artifact.publishedHash ?? (isOwner ? artifact.draftHash : null);
@@ -42,7 +51,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
     frameSrc,
-    pageUrl: `${origin}${url.pathname}${url.search}`,
+    pageUrl: origin + path,
     icon: artifact.presentation?.icon,
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
@@ -57,6 +66,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [
     { title: `${title} · models` },
     { name: "description", content: description },
+    { tagName: "link", rel: "canonical", href: pageUrl },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: pageUrl },

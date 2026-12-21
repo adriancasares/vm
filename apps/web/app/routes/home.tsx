@@ -153,7 +153,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           visibility: form.get("visibility") ?? undefined,
           files: source.trim() ? { "model.tsx": source } : undefined,
         });
-        return redirect(sandboxFrameUrl(s) ? editorPath(artifact.id) : viewerPath(artifact.id));
+        return redirect(sandboxFrameUrl(s) ? editorPath(artifact.id) : viewerPath(artifact));
       } catch (err) {
         if (err instanceof ApiError) return data({ createError: err.message }, { status: err.status });
         throw err;

@@ -44,7 +44,7 @@ export function ArtifactCard({ id, title, author, publication, description, icon
     </span>}
     <div className="card-caption">
       <div className="card-title">
-        <h2 title={title}>{id ? <Link to={viewerPath(id)}>{title}</Link> : title || "Untitled"}</h2>
+        <h2 title={title}>{id ? <Link to={viewerPath({ id, title })}>{title}</Link> : title || "Untitled"}</h2>
         {star}
       </div>
       <p>{description}</p>
