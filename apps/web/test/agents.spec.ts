@@ -8,6 +8,11 @@ test("a browser grants one private draft to an MCP client and revokes it", async
   await page.goto("/");
   await page.getByRole("button", { name: userId }).click();
   await page.getByRole("link", { name: "Agent access" }).click();
+  const setup = page.getByRole("combobox", { name: "Client" });
+  await expect(setup).toHaveValue("ChatGPT");
+  await expect(page.getByText("OAuth covers all saved drafts", { exact: false })).toBeVisible();
+  await setup.selectOption("Claude");
+  await expect(page.locator(".agent-grid pre")).toHaveText(new URL("/mcp", baseURL).href);
   await page.getByLabel("Token name").fill("Test client");
   await page.getByRole("combobox", { name: "Access" }).selectOption("create");
   await page.getByRole("button", { name: "Create token" }).click();

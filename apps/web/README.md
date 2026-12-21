@@ -45,7 +45,7 @@ separate domain — never folded in here).
 | `/api/v1/models/:id/edit` | [Issue a one-hour edit token](#editing-a-model-url) |
 | `/api/v1/model/validate` | Compile a proposed draft without saving |
 | `/mcp` | Streamable HTTP with the same model operations |
-| `/oauth/authorize`, `/oauth/token` | Optional ChatGPT connection |
+| `/oauth/authorize`, `/oauth/token` | [ChatGPT and Claude account connections](#chatgpt-and-claude-via-oauth) |
 | `/api/v1/artifacts` | `POST` create with optional `description` |
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
 | `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
@@ -232,7 +232,8 @@ cannot renew itself, publish, create artifacts, upload data or manage keys.
 On a writable MCP connection call `start_edit` with `modelId` (ID or same-host viewer URL), then include
 the returned `sessionId` in `read_model`, `validate_model` and `save_model`.
 The handle works only with the same grant. No bearer secret enters tool
-results. Omitting the handle selects the original connected model as before.
+results. Account connections require the handle. Single-model connections
+can omit it to select the originally approved model.
 Read-only connections continue to offer only `read_model`.
 
 Forks have 50 validation/save calls per copy and a fixed one-hour lifetime.
@@ -280,11 +281,6 @@ The page generates setup snippets for the current host. For
 [Claude Code](https://code.claude.com/docs/en/mcp), set `MODELS_TOKEN` in
 the launching environment and copy the config into `~/.codex/config.toml`
 or `.mcp.json` respectively. Keep the token out of chat, URLs and Git.
-For [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities),
-add a personal custom web connector for the deployed HTTPS `/mcp` endpoint
-using API key authentication. Choose **Authorization: Bearer** and paste
-only the token when the client adds the Bearer prefix. Avoid
-sharing a fixed credential across a workspace.
 
 The stateless Streamable HTTP endpoint checks each call and exposes
 `read_model`, plus `start_edit`, `validate_model` and `save_model` for edit/create and `create_model` for
@@ -336,30 +332,38 @@ original deadline (`expires` in Unix milliseconds). DELETE or opening a new requ
 the same model invalidates both immediately. Expired rows are inaccessible
 and cleaned up when another request opens.
 
-### ChatGPT via OAuth
+### ChatGPT and Claude via OAuth
 
-[ChatGPT’s MCP authentication guide](https://developers.openai.com/plugins/build/auth)
-describes the predefined OAuth client and stable callback used here. On
-an authenticated public HTTPS host, apply the D1 migrations (including
-`0007_agent_codes`). Generate a separate client secret with
-`openssl rand -hex 32` and store it as the Worker secret
-`CHATGPT_CLIENT_SECRET`. Keep it separate from the Better Auth secret.
-OAuth discovery stays disabled unless the origin uses HTTPS and the
-secret is 64 lowercase hex characters.
+Use the public HTTPS host’s `/mcp` URL. Configure Google sign-in and
+apply migrations through `0011_mcp_connections` before deploying. HTTP
+localhost does not advertise OAuth. Neither client needs a Models API
+key or a manually configured client secret for the public client flow.
 
-In ChatGPT’s custom MCP plugin setup, use the host’s `/mcp` URL, OAuth
-with predefined client ID `models-chatgpt`, and that same client secret.
-Check that the callback shown is exactly
-`https://chatgpt.com/connector_platform_oauth_redirect`. Only this callback
-is accepted. Availability and write permissions depend on your workspace.
+1. In [ChatGPT](https://developers.openai.com/plugins/build/auth), add a
+   custom MCP app with OAuth and client metadata (CIMD). In
+   [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
+   add a custom connector with OAuth and Claude’s OAuth client (CIMD).
+   Your workspace must allow custom connectors and writes.
+2. Connect, sign in to Models and approve the account permissions.
+   These include all existing and future models, including private source.
+   Use a single-model token instead if you only want to share one draft.
+3. Ask the agent to list your models or paste a model URL. Review the
+   result in Models. Revoke a connection anytime from **Agent access**.
 
-When connecting, sign in to Models and approve the model and access level.
-This flow requires no manual API key. OAuth uses authorization codes with
-S256 PKCE, issuer identification and the exact `/mcp` resource. The
-one-time code expires after two minutes. Access lasts seven days without
-automatic refresh. Reconnect to renew or change the model, and revoke
-previous connections from **Agent access**. The server checks permissions
-on every call, even if a client has cached its tool list.
+The two client metadata URLs and exact redirect URIs are registered in
+`app/server/api/mcp-clients.ts`. The host does not fetch client-supplied
+URLs or accept arbitrary registrations. Run `node scripts/check-mcp-clients.mjs`
+from `apps/web` to verify these registrations against both providers’ live
+documents. The optional legacy predefined ChatGPT client `models-chatgpt`
+still requires its existing `CHATGPT_CLIENT_SECRET` (64 lowercase hex
+characters). Existing single-model tokens keep their original permissions.
+
+The server binds two-minute, single-use codes to the client, redirect,
+S256 PKCE challenge and exact MCP resource. It returns the issuer on
+both approval and cancellation. Account access tokens expire after one
+hour. Refresh rotates both credentials, preserving active editing sessions.
+Reusing a spent refresh token invalidates the connection. Reconnect after
+90 days. Each provider has a separate revocable connection.
 
 ## Publishing
 

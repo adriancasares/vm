@@ -7,7 +7,7 @@ export function authorizationCodes(db: Kysely<Database>) {
       await db.deleteFrom("agent_code").where("expires", "<=", Date.now()).execute();
       await db.insertInto("agent_code").values(row).execute();
     },
-    // The single registered client and callback are fixed at the protocol boundary.
+    // The code digest binds the client and its registered callback.
     consume(digest: string, challenge: string, resource: string) {
       return db.deleteFrom("agent_code")
         .where("digest", "=", digest)

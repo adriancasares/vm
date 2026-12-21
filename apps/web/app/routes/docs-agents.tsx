@@ -9,10 +9,10 @@ import "./docs-agents.css";
 
 export function loader({ url, context }: Route.LoaderArgs) {
   const { env } = getServices(context);
-  return { id: guideModel(url), mcp: mcpEndpoint(new URL(env.BETTER_AUTH_URL).origin), chatgpt: !!oauthConfig(env) };
+  return { id: guideModel(url), mcp: mcpEndpoint(new URL(env.BETTER_AUTH_URL).origin), oauth: !!oauthConfig(env) };
 }
 
-export default function AgentGuide({ loaderData: { id, mcp, chatgpt } }: Route.ComponentProps) {
+export default function AgentGuide({ loaderData: { id, mcp, oauth } }: Route.ComponentProps) {
   const modelId = id ?? ":id";
   return <main className="agent-guide">
     <title>Edit a model with an agent · Models</title>
@@ -28,17 +28,18 @@ export default function AgentGuide({ loaderData: { id, mcp, chatgpt } }: Route.C
     <h2>Connect Models</h2>
     <p>Add this URL in your client’s MCP settings and choose Streamable HTTP.</p>
     <pre><code>{mcp}</code></pre>
-    {mcp.startsWith("http://") && <p>This is a local server. For a hosted agent, use the public HTTPS deployment.</p>}
-    <ol>
-      <li><a href="/">Sign in to Models</a> and open <a href="/agents">Agent access</a> from your account menu.</li>
-      <li>To edit your own draft, choose <strong>Read and edit draft</strong> and select your model.
-        For a temporary copy of someone else’s public model, use an existing writable connection
-        or choose <strong>Create one private model and edit it</strong>. That option also lets your agent
-        create a private model. Read-only connections cannot start edits.</li>
-      <li>Follow the setup instructions for your client in Agent access. Enter the token only in the
-        client’s credential settings. Never paste it into chat.
-        {chatgpt && " If the Models plugin is available in ChatGPT, connect it and approve access there instead."}</li>
-    </ol>
+    {!oauth && <p>This is a local server. For a hosted agent, use the public HTTPS deployment.</p>}
+    <ul>
+      <li><strong>ChatGPT</strong> — Add Models as a custom MCP app, enter the server URL
+        and choose OAuth with client metadata (CIMD).</li>
+      <li><strong>Claude</strong> — Add a custom connector, enter the server URL and choose
+        OAuth with Claude’s OAuth client (CIMD).</li>
+    </ul>
+    <p>Connect, sign in to Models, and review the permissions. One connection can list, read and
+      edit all your saved drafts, create private models and fork public models. Only you can publish
+      or delete models. Revoke access anytime in <a href="/agents">Agent access</a>.</p>
+    <p>For access to just one model, use a single-model token in a compatible client.
+      Keep credentials out of chat.</p>
     <h2>Start an edit</h2>
     <p>Call <code>start_edit</code> with <code>{JSON.stringify({ modelId })}</code>.
       Pass the returned <code>sessionId</code> to <code>read_model</code>, <code>validate_model</code> and
