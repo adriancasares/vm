@@ -1,7 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { PaneItemProps } from './Pane.tsx';
 import {
-  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, paneStyles, shadow, SplitHandle, usePaneSurface,
+  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, PaneGrip, paneStyles, reorder, shadow, SplitHandle, usePaneSurface,
 } from './paneControls.tsx';
 import { fitFloat, type Box } from './paneLayout.ts';
 import {
@@ -52,7 +52,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   const tabId = (id: string) => prefix + '-tab-' + encodeURIComponent(id);
   const panelId = (id: string) => prefix + '-panel-' + encodeURIComponent(id);
   const focus = useRef<string>(null);
-  const { surface, size, start, moved, root } = usePaneSurface(signature, () => {
+  const { surface, size, start, moved, root, dragBadge } = usePaneSurface(signature, () => {
     setPreview(undefined);
     setDragBox(undefined);
   });
@@ -65,10 +65,8 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   }, [docks]);
 
   const { main: mainBox, boxes, handles } = dockBoxes(docks, size, ratios);
-  const bounds = { width: size.width, height: Math.max(0, size.height - bar) };
-  const pip = fitFloat(dragBox ?? floating ?? defaultFloat(bounds), bounds);
-  const pipBox = { ...pip, top: pip.top + bar };
-  const regions: Partial<Record<PanePosition, Box>> = { ...boxes, pip: docks.pip && pipBox };
+  const pip = fitFloat(dragBox ?? floating ?? defaultFloat(size), size);
+  const regions: Partial<Record<PanePosition, Box>> = { ...boxes, pip: docks.pip && pip };
 
   function activate(place: PanePosition, id: string) {
     setDocks({ ...docks, [place]: { ...docks[place]!, active: id } });
@@ -82,22 +80,32 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
 
   function action(to: PanePosition) {
     const target = docks[to];
-    if (target && !isSide(to)) return 'Swap with ' + title(target.active);
+    if (target) return (isSide(to) ? 'Group with ' : 'Swap with ') + title(target.active);
     return labels[to];
   }
 
   function drag(from: PanePosition, id: string) {
     return start((dx, dy, x, y, done) => {
       const to = dropPosition(x, y, size, regions, from, positions);
-      if (from === 'pip' && !to) {
-        adjustFloat(pip, bounds, false, done ? setFloating : setDragBox)(dx, dy);
+      if (from === 'pip') {
+        if (to) setDragBox(undefined);
+        else adjustFloat(pip, size, false, done ? setFloating : setDragBox)(dx, dy);
       }
       if (!to) return setPreview(undefined);
-      if (done) return move(from, id, to);
+      // Put the grip under the pointer. The same clamped box drives preview and drop.
+      const floatBox = to === 'pip' && !docks.pip
+        ? fitFloat({ ...pip, left: x - pip.width / 2, top: y - 12 }, size) : pip;
+      if (done) {
+        if (to === 'pip') setFloating(floatBox);
+        return move(from, id, to);
+      }
       const next = relocate(docks, from, id, to);
-      const box = to === 'pip' ? pipBox : dockBoxes(next, size, ratios).boxes[to]!;
+      const box = to === 'pip' ? floatBox : dockBoxes(next, size, ratios).boxes[to]!;
       setPreview({ box, label: action(to) });
-    });
+    }, from === 'pip' ? undefined : title(id), isSide(from) && docks[from]!.ids.length > 1 ? index => {
+      setDocks({ ...docks, [from]: { ids: reorder(docks[from]!.ids, id, index), active: id } });
+      focus.current = id;
+    } : undefined);
   }
 
   function railWidth(place: PanePosition) {
@@ -112,11 +120,29 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
     const box = regions[place]!;
     const rail = railWidth(place);
     const tabbed = isSide(place) && ids.length > 1;
-    const picker = !tabbed && ids.length > 1;
+    const picker = !isSide(place);
     const toggle = rail ? 'Use horizontal tabs' : 'Use vertical tabs';
     const label = 'Move ' + title(active);
-    return <div key={place} style={{ ...frame, ...box, zIndex: place === 'pip' ? 2 : 0,
-      boxShadow: place === 'pip' ? shadow : undefined }}>
+    const menu = positions.length > 1 && <label data-pane-move="" title={label} style={{ ...button, position: 'relative' }}>
+      <Icon name="more" />
+      <select aria-label={label} value={place} onChange={event => move(place, active, event.target.value as PanePosition)}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}>
+        {placements.map(to => positions.includes(to) &&
+          <option key={to} value={to}>{to === place ? labels[to] : action(to)}</option>)}
+      </select>
+    </label>;
+    const floating = place === 'pip';
+    const moveFloat = (event: React.KeyboardEvent) => {
+      if (floating) arrow(event, adjustFloat(pip, size, false, setFloating));
+    };
+    const style = { ...frame, ...box, zIndex: floating ? 2 : 0, boxShadow: floating ? shadow : undefined };
+    if (ids.length === 1) return <Fragment key={place}>
+      <div style={style} />
+      {(floating || positions.length > 1) &&
+        <PaneGrip box={box} floating={floating} title={title(active)} id={tabId(active)} panel={panelId(active)}
+          onPointerDown={drag(place, active)} onKeyDown={moveFloat}>{menu}</PaneGrip>}
+    </Fragment>;
+    return <div key={place} style={style}>
       <div style={{ ...heading, ...(rail && { flexDirection: 'column', width: rail, height: '100%',
         padding: 3, borderBottom: 0, borderRight: edge }) }}>
         <div role={tabbed ? 'tablist' : undefined} aria-label={tabbed ? place + ' views' : undefined}
@@ -129,7 +155,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
               title={title(id)} aria-label={picker ? 'Drag ' + title(id) : undefined} data-pane-action="" onPointerDown={drag(place, id)}
               onClick={event => { if (tabbed && (!event.detail || !moved.current)) activate(place, id); }}
               onKeyDown={event => {
-                if (place === 'pip') return arrow(event, adjustFloat(pip, bounds, false, setFloating));
+                if (floating) return moveFloat(event);
                 if (!tabbed) return;
                 const target = nextTab(event, Boolean(rail), index, ids.length);
                 if (target !== undefined) activate(place, ids[target]);
@@ -154,14 +180,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
             onClick={() => setVertical({ ...vertical, [place]: !rail })} style={button}>
             <Icon name={rail ? 'top' : 'left'} />
           </button>}
-          {positions.length > 1 && <label data-pane-move="" title={label} style={{ ...button, position: 'relative' }}>
-            <Icon name="more" />
-            <select aria-label={label} value={place} onChange={event => move(place, active, event.target.value as PanePosition)}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}>
-              {placements.map(to => positions.includes(to) &&
-                <option key={to} value={to}>{to === place ? labels[to] : action(to)}</option>)}
-            </select>
-          </label>}
+          {menu}
         </div>
       </div>
     </div>;
@@ -170,8 +189,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   return <div {...surface}>
     {paneStyles}
     <section aria-label={main.title} style={{ ...frame, ...mainBox }}>
-      <div style={{ ...heading, paddingLeft: 10 }}>{main.title}</div>
-      <div style={{ ...body, height: `calc(100% - ${bar}px)` }}>{main.children}</div>
+      <div style={{ ...body, height: '100%' }}>{main.children}</div>
     </section>
     {placements.map(header)}
     {/* Flat, keyed content keeps local state intact when a view crosses between docks. */}
@@ -180,18 +198,19 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
       const dock = docks[place]!;
       const box = regions[place]!;
       const rail = railWidth(place);
-      const top = rail ? 1 : bar + 1;
+      const top = rail || dock.ids.length === 1 ? 1 : bar + 1;
       return <div key={id} role={isSide(place) && dock.ids.length > 1 ? 'tabpanel' : 'region'} id={panelId(id)}
         hidden={dock.active !== id} aria-label={title} style={{ ...body, position: 'absolute',
           left: box.left + rail + 1, top: box.top + top, width: Math.max(0, box.width - rail - 2),
-          height: Math.max(0, box.height - top - 1), zIndex: place === 'pip' ? 3 : 1, borderRadius: '0 0 8px 8px' }}>
+          height: Math.max(0, box.height - top - 1), zIndex: place === 'pip' ? 3 : 1, borderRadius: dock.ids.length === 1 ? 8 : '0 0 8px 8px' }}>
         {children}
       </div>;
     })}
     {handles.map((handle, index) =>
       <SplitHandle key={handle.edge} divider={handle} row={handle.edge !== 'bottom'} index={index} start={start}
         onResize={ratio => setRatios({ ...ratios, [handle.edge]: handle.edge === 'left' ? ratio : 1 - ratio })} />)}
-    {docks.pip && <FloatHandle pip={pipBox} start={start} resize={adjustFloat(pip, bounds, true, setFloating)} />}
+    {docks.pip && <FloatHandle pip={pip} start={start} resize={adjustFloat(pip, size, true, setFloating)} />}
+    {dragBadge}
     {preview && <div role="status" style={{ ...frame, ...preview.box, zIndex: 5, pointerEvents: 'none',
       display: 'grid', placeItems: 'center', border: '2px solid ' + colors.accent,
       background: 'color-mix(in srgb, ' + colors.accent + ' 13%, transparent)' }}>

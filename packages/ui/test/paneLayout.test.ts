@@ -44,6 +44,7 @@ it('distinguishes center and edge drops and ignores invalid targets', () => {
   const { groups } = arrange(tree, size);
   expect(dropAt(tree, groups, 'a', 650, 120)).toMatchObject({ target: 'b', placement: 'tab' });
   expect(dropAt(tree, groups, 'a', 650, 505, three)).toMatchObject({ target: 'c', placement: 'below' });
+  expect(dropAt(tree, groups, 'a', 650, 505)).toMatchObject({ target: 'c', placement: 'tab' });
   expect(dropAt(tree, groups, 'a', 485, 120)).toBeUndefined();
   expect(dropAt(tree, groups, 'a', 10, 120)).toBeUndefined();
 });

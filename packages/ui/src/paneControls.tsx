@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react';
 import { clamp, fitFloat, type Box, type Divider, type Size } from './paneLayout.ts';
 import { colors, typography } from './theme.ts';
 
@@ -28,8 +28,38 @@ export function Icon({ name }: { name: keyof typeof icons }) {
   </svg>;
 }
 
+// Reorder only inside the original tab strip. Crossing the midpoint of
+// another tab moves the insertion marker past it, without moving any tabs.
+function insertion(tab: HTMLElement, x: number, y: number, bounds: DOMRect) {
+  const list = tab.parentElement!;
+  const rect = list.getBoundingClientRect();
+  if (!rect.width || !rect.height || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+  const vertical = list.getAttribute('aria-orientation') === 'vertical';
+  const tabs = Array.from(list.children);
+  // A vertical rail can have a long blank tail. Keep that space available
+  // for splitting the group or docking the view to another edge.
+  const end = tabs[tabs.length - 1].getBoundingClientRect();
+  if (vertical ? y > end.bottom + 6 : x > end.right + 6) return;
+  const others = tabs.filter(item => item !== tab).map(item => item.getBoundingClientRect());
+  const index = others.filter(box => vertical ? y > box.top + box.height / 2 : x > box.left + box.width / 2).length;
+  if (index === tabs.indexOf(tab)) return { index };
+  const next = others[index];
+  const last = others[others.length - 1];
+  const line = vertical
+    ? { left: rect.left, top: next?.top ?? last.bottom, width: rect.width, height: 2 }
+    : { left: next?.left ?? last.right, top: rect.top, width: 2, height: rect.height };
+  return { index, line: { ...line, left: line.left - bounds.left, top: line.top - bounds.top } };
+}
+
+export function reorder(ids: readonly string[], id: string, index: number) {
+  const ordered = ids.filter(item => item !== id);
+  ordered.splice(index, 0, id);
+  return ordered;
+}
+
 type Drag = {
-  x: number; y: number; pointer: number;
+  x: number; y: number; pointer: number; title?: string;
+  tab?: { element: HTMLElement; move: (index: number) => void };
   update: (dx: number, dy: number, x: number, y: number, done: boolean) => void;
 };
 
@@ -38,7 +68,8 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag>(null);
   const moved = useRef(false);
-  useLayoutEffect(() => { drag.current = null; }, [signature]);
+  const [badge, setBadge] = useState<{ x: number; y: number; title: string; line?: Box }>();
+  useLayoutEffect(() => { drag.current = null; setBadge(undefined); }, [signature]);
 
   useLayoutEffect(() => {
     const element = root.current!;
@@ -50,17 +81,19 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
   }, []);
 
   // Capture the geometry from pointer-down, so deltas don't accumulate across renders.
-  function start(update: Drag['update']) {
+  function start(update: Drag['update'], title?: string, moveTab?: (index: number) => void) {
     return (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0 || drag.current) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       moved.current = false;
-      drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, update };
+      const tab = moveTab ? { element: event.currentTarget, move: moveTab } : undefined;
+      drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, title, update, tab };
     };
   }
 
   function cancel() {
     drag.current = null;
+    setBadge(undefined);
     onCancel?.();
   }
 
@@ -72,9 +105,19 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
     if (moved.current || Math.hypot(dx, dy) >= 4) {
       moved.current = true;
       const bounds = root.current!.getBoundingClientRect();
-      d.update(dx, dy, event.clientX - bounds.left, event.clientY - bounds.top, done);
+      const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+      const slot = d.tab && insertion(d.tab.element, event.clientX, event.clientY, bounds);
+      if (d.title && !done) setBadge({ x, y, title: d.title, line: slot?.line });
+      if (slot) {
+        onCancel?.();
+        if (done && slot.line) d.tab!.move(slot.index);
+      } else d.update(dx, dy, x, y, done);
     }
     if (done) cancel();
+  }
+
+  function interrupt(event: PointerEvent) {
+    if (event.pointerId === drag.current?.pointer) cancel();
   }
 
   const surface = {
@@ -82,10 +125,21 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
     style: { position: 'relative', isolation: 'isolate', width: '100%', height: '100%', overflow: 'clip', color: colors.ink } as CSSProperties,
     onPointerMove: (event: PointerEvent) => track(event, false),
     onPointerUp: (event: PointerEvent) => track(event, true),
-    onLostPointerCapture: cancel, onPointerCancel: cancel,
+    onLostPointerCapture: interrupt, onPointerCancel: interrupt,
     onKeyDown: (event: KeyboardEvent) => { if (event.key === 'Escape' && drag.current) cancel(); },
   };
-  return { surface, root, size, moved, start };
+  const dragBadge = badge && <>
+    {badge.line && <div aria-hidden="true" style={{ ...badge.line, pointerEvents: 'none',
+      position: 'absolute', zIndex: 7, background: colors.accent }} />}
+    <div aria-hidden="true" style={{
+      ...typography.caption, pointerEvents: 'none', position: 'absolute', zIndex: 8,
+      left: badge.x + (badge.x < size.width / 2 ? 12 : -12), top: badge.y + (badge.y < size.height / 2 ? 14 : -14),
+      transform: `translate(${badge.x < size.width / 2 ? 0 : -100}%, ${badge.y < size.height / 2 ? 0 : -100}%)`,
+      background: 'white', color: colors.ink, fontWeight: 700, padding: '5px 10px', borderRadius: 6,
+      border: edge, boxShadow: shadow, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '40%',
+    }}>{badge.title}</div>
+  </>;
+  return { surface, root, size, moved, start, dragBadge };
 }
 
 export function defaultFloat(size: Size): Box {
@@ -125,6 +179,30 @@ export function arrow(event: KeyboardEvent, adjust: (dx: number, dy: number) => 
   adjust(dx, dy);
 }
 
+/** A single view uses its whole box. Only the small handle covers content. */
+export function PaneGrip({ box, floating, id, panel, title, onPointerDown, onKeyDown, children }: {
+  box: Box;
+  floating: boolean;
+  id: string;
+  panel: string;
+  title: string;
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  children: ReactNode;
+}) {
+  return <div data-pane-grip="" style={{ position: 'absolute', zIndex: floating ? 4 : 2,
+    left: box.left + box.width / 2, top: box.top + 1, transform: 'translateX(-50%)', display: 'flex',
+    alignItems: 'center', borderRadius: '0 0 8px 8px' }}>
+    <button type="button" id={id} aria-label={'Drag ' + title} title={'Drag ' + title}
+      aria-controls={panel} onPointerDown={onPointerDown} onKeyDown={onKeyDown}
+      style={{ ...button, width: 50, height: 24, padding: 0, touchAction: 'none', cursor: 'grab', userSelect: 'none' }}>
+      <span style={{ width: 30, height: 4, borderRadius: 4, background: 'currentColor' }} />
+    </button>
+    <div style={{ display: 'flex', position: 'absolute', left: '100%', top: 0, borderRadius: '0 0 8px 0',
+      background: 'white' }}>{children}</div>
+  </div>;
+}
+
 export function SplitHandle({ divider, row, start, index, onResize }: {
   divider: Omit<Divider, 'node'>;
   row: boolean;
@@ -162,6 +240,14 @@ export function FloatHandle({ pip, start, resize }: {
 }
 
 export const paneStyles = <style>{`
+  [data-pane-grip] { color: #aab9b1; background: white; }
+  [data-pane-grip] > button { color: inherit !important; }
+  [data-pane-grip]:is(:hover, :focus-within) { color: ${colors.accent}; }
+  @media (hover: hover) and (pointer: fine) {
+    [data-pane-grip]:not(:hover, :focus-within) { background: transparent; }
+    [data-pane-grip]:not(:hover, :focus-within) > div { opacity: 0; pointer-events: none; }
+  }
+  [data-pane-grip] > button:active, [data-models-pane] [role=tab]:active { cursor: grabbing !important; }
   [data-pane-move]:focus-within { outline: 2px solid ${colors.accent}; }
   [data-pane-move]:hover,
   [data-models-pane] button[data-pane-action]:enabled:is(:hover,:focus-visible) { background-color: #e8eeeb !important; }

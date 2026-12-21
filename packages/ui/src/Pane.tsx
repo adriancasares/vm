@@ -10,7 +10,7 @@ import { PrimaryPane } from './PrimaryPane.tsx';
 import type { PanePosition } from './primaryLayout.ts';
 import { colors, typography } from './theme.ts';
 import {
-  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, paneStyles, shadow, SplitHandle, usePaneSurface,
+  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, nextTab, PaneGrip, paneStyles, reorder, shadow, SplitHandle, usePaneSurface,
 } from './paneControls.tsx';
 
 export interface PaneItemProps {
@@ -75,17 +75,22 @@ function Workspace({ items, defaultLayout, limits }: {
   const [tree, setTree] = useState(initial);
   const [floating, setFloating] = useState<Floating>();
   const [menu, setMenu] = useState<{ id: string; trigger: HTMLButtonElement }>();
-  const [preview, setPreview] = useState<ReturnType<typeof dropAt>>();
+  const [preview, setPreview] = useState<{ box: Box; placement: Placement }>();
+  const [dragBox, setDragBox] = useState<Box>();
   // Changing the author's limits resets the layout without unmounting the views.
   if (previousLimits !== signature) {
     setPreviousLimits(signature);
     setTree(initial());
     setOrientation(limits.tabs[0]);
     setFloating(undefined);
+    setDragBox(undefined);
     setPreview(undefined);
     setMenu(undefined);
   }
-  const { surface, root, size, moved, start } = usePaneSurface(signature, () => setPreview(undefined));
+  const { surface, root, size, moved, start, dragBadge } = usePaneSurface(signature, () => {
+    setPreview(undefined);
+    setDragBox(undefined);
+  });
   const focus = useRef<string>(null);
   const prefix = useId();
   const tabId = (id: string) => prefix + '-tab-' + encodeURIComponent(id);
@@ -106,7 +111,7 @@ function Workspace({ items, defaultLayout, limits }: {
   }
   const canFloat = limits.pictureInPicture && !floating && items.length > 1;
   const { groups, dividers } = arrange(tree, size, floating?.id);
-  const pip = floating && fitFloat(floating, size);
+  const pip = floating && fitFloat(dragBox ?? floating, size);
   const open = groups.find(g => g.active === menu?.id);
 
   function commit(next: Tree, id: string) {
@@ -138,8 +143,42 @@ function Workspace({ items, defaultLayout, limits }: {
     function activate(id: string) {
       commit(replace(tree, node, { ...node, active: id }), id);
     }
+    function drag(id: string) {
+      return start((_, __, x, y, done) => {
+        const drop = dropAt(tree, groups, id, x, y, limits);
+        if (!drop) return setPreview(undefined);
+        if (done) return commit(drop.next, id);
+        const box = arrange(drop.next, size, floating?.id).groups.find(g => g.active === id)!;
+        setPreview({ box, placement: drop.placement });
+      }, title(id), tabs.length > 1 ? index => {
+        const ordered = reorder(tabs, id, index);
+        // A floating tab still owns its original slot in the layout tree.
+        const next = node.tabs.map(tab => tab === floating?.id ? tab : ordered.shift()!);
+        commit(replace(tree, node, { tabs: next, active: id }), id);
+      } : undefined);
+    }
+    const tools = <>
+      {showFloat && <button type="button" data-pane-action="" style={button} title={label} aria-label={label}
+        onClick={() => floatingBar ? dock(active) : float(active)}>
+        <Icon name={floatingBar ? 'dock' : 'float'} />
+      </button>}
+      {!floatingBar && items.length > 1 && <button type="button" data-pane-action="" aria-label={'Arrange ' + title(active)}
+        title="Arrange pane" aria-expanded={menu?.id === active} style={button}
+        onClick={event => setMenu(menu?.id === active ? undefined : { id: active, trigger: event.currentTarget })}>
+        <Icon name="more" />
+      </button>}
+    </>;
+    if (tabs.length === 1) {
+      if (items.length === 1) return null;
+      return <PaneGrip key={active} box={group} floating={floatingBar} id={tabId(active)} panel={panelId(active)}
+        title={title(active)} onKeyDown={floatingBar ? event => arrow(event, adjust(false)) : undefined}
+        onPointerDown={floatingBar ? start((dx, dy, _x, _y, done) => {
+          if (done) adjust(false)(dx, dy);
+          else adjustFloat(pip, size, false, setDragBox)(dx, dy);
+        }) : drag(active)}>{tools}</PaneGrip>;
+    }
     return <div key={tabs[0]} style={{
-      position: 'absolute', left, top, width, height: bar, zIndex: floatingBar ? 3 : 1,
+      position: 'absolute', left, top, width, height: bar, zIndex: 1,
       display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px', boxSizing: 'border-box',
       border: edge, borderRadius: '9px 9px 0 0', background: '#f6f8f7', overflow: 'hidden',
       ...(rail && { width: rail, height: group.height, flexDirection: 'column', padding: 4, borderRadius: '9px 0 0 9px' }),
@@ -151,37 +190,22 @@ function Workspace({ items, defaultLayout, limits }: {
           <button key={id} data-pane-action="" type="button" role="tab" aria-selected={active === id} aria-controls={panelId(id)}
             id={tabId(id)} tabIndex={id === active ? 0 : -1} title={title(id)}
             style={{ ...button, justifyContent: 'start', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-              whiteSpace: 'nowrap', flex: rail ? 'none' : tabs.length === 1 ? 1 : '0 1 auto',
+              whiteSpace: 'nowrap', flex: rail ? 'none' : '0 1 auto',
               minWidth: 'min(52px, 100%)', maxWidth: '100%',
               color: active === id ? colors.ink : colors.muted, padding: '5px 8px 5px 4px', gap: 3,
-              ...(tabs.length > 1 && active === id && { background: 'white', boxShadow: 'inset 0 0 0 1px ' + colors.line }) }}
-            onClick={event => { if (!floatingBar && (!event.detail || !moved.current)) activate(id); }}
+              ...(active === id && { background: 'white', boxShadow: 'inset 0 0 0 1px ' + colors.line }) }}
+            onClick={event => { if (!event.detail || !moved.current) activate(id); }}
             onKeyDown={event => {
-              if (floatingBar) return arrow(event, adjust(false));
               const next = nextTab(event, Boolean(rail), index, tabs.length);
               if (next !== undefined) activate(tabs[next]);
             }}
-            onPointerDown={start(floatingBar ? adjust(false) : (_, __, x, y, done) => {
-              const drop = dropAt(tree, groups, id, x, y, limits);
-              if (!done) setPreview(drop);
-              else if (drop) commit(drop.next, id);
-            })}>
+            onPointerDown={drag(id)}>
             {(rail >= 132 || (!rail && width >= 130 * tabs.length)) && <span style={{ display: 'flex', color: '#879790' }}><Icon name="grip" /></span>}
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{title(id)}</span>
           </button>
         ))}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
-        {showFloat && <button type="button" data-pane-action="" style={button} title={label} aria-label={label}
-          onClick={() => floatingBar ? dock(active) : float(active)}>
-          <Icon name={floatingBar ? 'dock' : 'float'} />
-        </button>}
-        {!floatingBar && items.length > 1 && <button type="button" data-pane-action="" aria-label={'Arrange ' + title(active)}
-          title="Arrange pane" aria-expanded={menu?.id === active} style={button}
-          onClick={event => setMenu(menu?.id === active ? undefined : { id: active, trigger: event.currentTarget })}>
-          <Icon name="more" />
-        </button>}
-      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>{tools}</div>
     </div>;
   }
 
@@ -199,11 +223,14 @@ function Workspace({ items, defaultLayout, limits }: {
       const group = groups.find(g => g.active === id);
       const rail = group ? railWidth(group) : 0;
       const box = isFloating ? pip : group;
-      return <div key={id} id={panelId(id)} role="tabpanel" aria-labelledby={tabId(id)} hidden={!box}
-        style={box && { position: 'absolute', left: box.left, top: box.top + bar, width: box.width,
-          height: Math.max(0, box.height - bar), zIndex: isFloating ? 3 : 0, contain: 'layout paint',
+      const tabbed = group && group.tabs.length > 1;
+      const headerHeight = tabbed && !rail ? bar : 0;
+      return <div key={id} id={panelId(id)} role={tabbed ? 'tabpanel' : 'region'}
+        aria-label={tabbed ? undefined : title(id)} aria-labelledby={tabbed ? tabId(id) : undefined} hidden={!box}
+        style={box && { position: 'absolute', left: box.left, top: box.top + headerHeight, width: box.width,
+          height: Math.max(0, box.height - headerHeight), zIndex: isFloating ? 3 : 0, contain: 'layout paint',
           boxSizing: 'border-box', borderRight: edge, borderBottom: edge, borderLeft: rail ? 0 : edge,
-          borderTop: rail ? edge : 0, borderRadius: '0 0 9px 9px', background: 'white', overflow: 'auto',
+          borderTop: headerHeight ? 0 : edge, borderRadius: tabbed ? '0 0 9px 9px' : 9, background: 'white', overflow: 'auto',
           ...(rail && { left: box.left + rail, top: box.top, width: box.width - rail, height: box.height,
             borderRadius: '0 9px 9px 0' }) }}>
         {children}
@@ -227,17 +254,16 @@ function Workspace({ items, defaultLayout, limits }: {
         setFloating(undefined);
         commit(next, folderOf(next, open.active)!.active);
       }} />}
+    {dragBadge}
     {preview && <Preview {...preview} />}
   </div>;
 }
 
-function Preview({ group, placement }: { group: Group; placement: Placement }) {
-  const { left, top, width, height } = group;
-  return <div style={{
+function Preview({ box, placement }: { box: Box; placement: Placement }) {
+  const { left, top, width, height } = box;
+  return <div role="status" style={{
     position: 'absolute', zIndex: 6, pointerEvents: 'none', display: 'grid', placeItems: 'center',
-    left: placement === 'right' ? left + width / 2 : left, top: placement === 'below' ? top + height / 2 : top,
-    width: placement === 'left' || placement === 'right' ? width / 2 : width,
-    height: placement === 'above' || placement === 'below' ? height / 2 : height,
+    left, top, width, height,
     background: 'color-mix(in srgb, ' + colors.accent + ' 15%, transparent)',
     boxSizing: 'border-box', border: '2px solid ' + colors.accent, borderRadius: 9,
   }}>

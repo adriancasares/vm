@@ -206,4 +206,9 @@ export function dropAt(tree: Tree, groups: Group[], id: string, x: number, y: nu
     : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'above' : 'below');
   const next = move(tree, id, target, placement, limits);
   if (next !== tree) return { group, target, placement, next };
+  // A full workspace can still accept a tab along a blocked split edge.
+  if (placement !== 'tab') {
+    const grouped = move(tree, id, target, 'tab', limits);
+    if (grouped !== tree) return { group, target, placement: 'tab' as const, next: grouped };
+  }
 }

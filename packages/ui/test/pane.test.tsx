@@ -79,14 +79,16 @@ it('resizes and rotates nested views with keyboard-accessible controls', () => {
 
 it('bounds a floating view, fills the gap and docks it at the previous split', () => {
   const notes = element.querySelector('textarea')!.parentElement!;
-  const map = document.getElementById(tab('Map').getAttribute('aria-controls')!)!;
+  const map = find('[role=region][aria-label="Map"]');
+  expect(find('[role=tablist]')).toBeNull();
+  expect(map.style.height).toBe('510px');
   click('Picture in picture for Notes');
   expect(map.style.width).toBe('810px');
   expect(find('[role=separator]')).toBeNull();
   const width = parseFloat(notes.style.width);
   press(button('Resize picture in picture'), 'ArrowLeft');
   expect(parseFloat(notes.style.width)).toBeCloseTo(width - 10);
-  for (let i = 0; i < 6; i++) press(tab('Notes'), 'ArrowRight');
+  for (let i = 0; i < 6; i++) press(button('Drag Notes'), 'ArrowRight');
   expect(parseFloat(notes.style.left) + parseFloat(notes.style.width)).toBeCloseTo(810);
   click('Dock Notes');
   expect(map.style.width).toBe('400px');
@@ -96,13 +98,14 @@ it('bounds a floating view, fills the gap and docks it at the previous split', (
 it('previews pointer moves, cancels without a change, and commits drops on release', () => {
   function pointer(type: string, clientX: number, clientY: number) {
     act(() => {
-      tab('Notes').dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX, clientY }));
+      (tab('Notes') ?? button('Drag Notes')).dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX, clientY }));
     });
   }
   pointer('pointerdown', 440, 20);
   pointer('pointermove', 200, 250);
-  expect(element.textContent).toContain('Group as tabs');
-  press(tab('Notes'), 'Escape');
+  expect(find('[role=status]').textContent).toBe('Group as tabs');
+  expect(find('[role=status]').style.width).toBe('810px');
+  press(button('Drag Notes'), 'Escape');
   pointer('pointerup', 200, 250);
   expect(find('[role=separator]')).not.toBeNull();
   pointer('pointerdown', 440, 20);
@@ -113,6 +116,19 @@ it('previews pointer moves, cancels without a change, and commits drops on relea
   pointer('pointermove', 400, 490);
   pointer('pointerup', 400, 490);
   expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
+});
+
+it('cancels a floating move on Escape without losing form state', () => {
+  click('Picture in picture for Notes');
+  const grip = button('Drag Notes');
+  const panel = find('textarea').parentElement!;
+  const before = panel.style.left;
+  point(grip, 'pointerdown', 600, 280);
+  point(grip, 'pointermove', 410, 110);
+  expect(panel.style.left).not.toBe(before);
+  press(grip, 'Escape');
+  point(grip, 'pointerup', 410, 110);
+  expect(panel.style.left).toBe(before);
 });
 
 it('switches tab direction without moving the divider or replacing content', () => {
@@ -174,12 +190,31 @@ function point(target: HTMLElement, type: string, clientX: number, clientY: numb
   });
 }
 
+it('reorders tabs only on release and keeps the same mounted views', () => {
+  act(() => root.render(<Primary />));
+  const notes = find('textarea');
+  const handle = tab('Notes');
+  const order = () => Array.from(element.querySelectorAll('[role=tab]'), el => el.textContent);
+  vi.spyOn(handle.parentElement!, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 2, 220, 32));
+  vi.spyOn(tab('Controls'), 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 2, 100, 32));
+  vi.spyOn(handle, 'getBoundingClientRect').mockReturnValue(new DOMRect(600, 2, 100, 32));
+  point(handle, 'pointerdown', 650, 20);
+  point(handle, 'pointermove', 510, 20);
+  expect(order()).toEqual(['Controls', 'Notes']);
+  expect(find('[role=status]')).toBeNull();
+  point(handle, 'pointerup', 510, 20);
+  expect(order()).toEqual(['Notes', 'Controls']);
+  expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
+  expect(find('textarea')).toBe(notes);
+});
+
 it('drags just one inactive tab across the primary, then docks it below and floats it', () => {
   act(() => root.render(<Primary />));
   const map = find('canvas');
   const notes = element.querySelector('textarea')!;
   notes.value = 'Retain this';
   expect(tab('Map')).toBeNull();
+  expect(map.parentElement!.style.height).toBe('100%');
   expect(button('Arrange Map')).toBeUndefined();
   expect(position('Controls').value).toBe('right');
   const handle = tab('Notes');
@@ -192,20 +227,27 @@ it('drags just one inactive tab across the primary, then docks it below and floa
   expect(element.querySelectorAll('[role=separator]')).toHaveLength(2);
   expect(find('[role=tablist]')).toBeNull();
 
-  point(button('Notes'), 'pointerdown', 80, 20);
-  point(button('Notes'), 'pointerup', 405, 505);
+  point(button('Drag Notes'), 'pointerdown', 80, 20);
+  point(button('Drag Notes'), 'pointerup', 405, 505);
   expect(position('Notes').value).toBe('bottom');
   expect(position('Controls').value).toBe('right');
   expect(find('[role=separator]').getAttribute('aria-orientation')).toBe('horizontal');
   expect(find('[role=tablist]')).toBeNull();
-  point(button('Notes'), 'pointerdown', 50, 340);
-  point(button('Notes'), 'pointerup', 300, 180);
+  point(button('Drag Notes'), 'pointerdown', 50, 340);
+  point(button('Drag Notes'), 'pointermove', 300, 180);
+  const preview = find('[role=status]');
+  expect(parseFloat(preview.style.left) + parseFloat(preview.style.width) / 2).toBeCloseTo(300);
+  expect(parseFloat(preview.style.top)).toBeCloseTo(168);
+  point(button('Drag Notes'), 'pointerup', 300, 180);
+  const panel = notes.parentElement!;
+  expect(parseFloat(panel.style.left)).toBeCloseTo(parseFloat(preview.style.left) + 1);
+  expect(parseFloat(panel.style.top)).toBeCloseTo(parseFloat(preview.style.top) + 1);
   expect(position('Notes').value).toBe('pip');
   expect(find('[role=tab]')).toBeNull();
   expect(position('Controls').value).toBe('right');
 
-  point(button('Notes'), 'pointerdown', 500, 300);
-  point(button('Notes'), 'pointerup', 807, 200);
+  point(button('Drag Notes'), 'pointerdown', 500, 300);
+  point(button('Drag Notes'), 'pointerup', 807, 200);
   expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
   click('Use vertical tabs');
   press(tab('Notes'), 'ArrowUp');

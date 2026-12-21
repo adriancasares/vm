@@ -39,8 +39,8 @@ function PaneDemo({ primary }: { primary: boolean }) {
     <h1 style={{ ...typography.heading, margin: 0 }}>Presidential swing</h1>
     <p style={{ ...typography.control, color: colors.muted, margin: '6px 0 20px' }}>
       {primary
-        ? 'Drag a title or tab to the left, right or bottom. Drop it over the map to float it.'
-        : 'Drag the divider to resize. Use the ⋯ menu to switch tab direction or float a view.'}
+        ? 'Drag a grip or tab to a side or the bottom. Drop it over the map to float it.'
+        : 'Drag a grip or tab to an edge to split, or to the center to group. Drag the divider to resize.'}
     </p>
     <Workspace {...layout} style={{ height: 'clamp(520px, 72vh, 740px)' }}>
       <Workspace.Item id="map" title="Map">

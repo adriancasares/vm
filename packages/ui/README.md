@@ -46,6 +46,12 @@ Artifact TSX can import the JS exports without importing CSS.
 Give `Pane` a height or put it in a parent with a defined height. Each
 `Pane.Item` wraps an independent React view. Use stable, unique IDs.
 
+A single view fills its pane. Drag the small grip at the top to move it.
+Hover or focus the grip to reveal the layout controls. On touchscreens
+these controls are always visible. A tab strip appears when views share a
+side or split pane. Drag along the strip to reorder tabs, or drag away
+from it to move a view. Escape cancels a move.
+
 ### Keep one view primary
 
 Set `primary` to the ID of the view that stays visible. Other items move
@@ -62,17 +68,17 @@ with `pnpm stories`.
 </Pane>
 ```
 
-- Drag a title or an individual tab to the left, right or bottom edge.
-  Drop over the primary view to float it. A preview shows the destination.
-  Escape cancels a drag. The **⋯** menu moves the active view without dragging.
+- Drag a grip or an individual tab to the left, right or bottom edge.
+  Drop over the primary view to float it at the pointer. A preview shows
+  where it will land. The **⋯** menu moves the active view without dragging.
 - Each side has its own tabs and divider. Dropping onto a side adds a tab.
   Use the button beside the tabs to switch between horizontal and vertical tabs.
 - Bottom and picture-in-picture each show one view. Dropping into an
   occupied position swaps the two views. If several views start in one
   of these positions, a picker selects which one to show and move.
-- Drag the floating title to reposition the view or take it to an edge
+- Drag the floating grip to reposition the view or take it to an edge
   to dock it. Resize from its corner. Arrow keys adjust the focused
-  floating title, resize handle or divider.
+  floating grip, resize handle or divider.
 
 `positions` lists the permitted destinations. Omitting it enables all four,
 starting on the right. Each secondary item starts at its `defaultPosition`
@@ -131,12 +137,13 @@ Explicit layouts must respect the limits and include each ID once. For
 example, a main view with two stacked companions needs `maxPanes: 3`
 and both divider orientations.
 
-- Drag a tab to the center of another view to group them, or to an edge
-  to split. Drag a divider to resize or double-click to balance it.
+- Drag a grip or tab to the center of another view to group them, or to an edge
+  to split. If the split is unavailable, a compatible group can still accept
+  the view as a tab. Drag a divider to resize or double-click to balance it.
   The **Arrange** menu also lets you move a view, change the split direction
   or reset the layout. Arrow keys switch tabs and adjust focused dividers.
 - **Picture in picture** floats one view inside the workspace. Drag its
-  title to move it or its bottom-right corner to resize. Both accept arrow
+  grip to move it or its bottom-right corner to resize. Both accept arrow
   keys. **Dock** returns the view to its slot.
 - Hidden tabs stay mounted. Moving a view or resetting the layout preserves
   local state. Changing the limits restores the initial layout and keeps
