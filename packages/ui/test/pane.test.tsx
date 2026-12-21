@@ -212,11 +212,6 @@ it('shows all five targets before moving just the dragged tab, keeping its conte
   expect(find('[data-pane-grip]')).toBeNull();
   const handle = tab('Notes');
   point(handle, 'pointerdown', 700, 20);
-  point(handle, 'pointermove', 50, 200);
-  expect(find('[data-highlighted]')).toBeNull();
-  point(handle, 'pointerup', 50, 200);
-  expect(location('Notes')).toBe('Right');
-  point(handle, 'pointerdown', 700, 20);
   point(handle, 'pointermove', 405, 200);
   expect(Array.from(element.querySelectorAll('[data-pane-target]'), el => el.getAttribute('aria-label')))
     .toEqual(['Left', 'Middle', 'Right', 'Bottom', 'Picture-in-picture']);
@@ -231,7 +226,7 @@ it('shows all five targets before moving just the dragged tab, keeping its conte
   expect(map.parentElement!.hidden).toBe(false);
 
   for (const [place, x, y] of [
-    ['Left', 280, 215], ['Bottom', 310, 295], ['Picture-in-picture', 500, 295], ['Right', 535, 215],
+    ['Left', 100, 150], ['Bottom', 300, 440], ['Picture-in-picture', 720, 440], ['Right', 720, 190],
   ] as const) {
     const tabToMove = tab('Notes');
     point(tabToMove, 'pointerdown', 450, 20);
@@ -244,6 +239,26 @@ it('shows all five targets before moving just the dragged tab, keeping its conte
   expect(element.querySelector('textarea')).toBe(notes);
   expect(notes.value).toBe('Retain this');
   expect(find('canvas')).toBe(map);
+});
+
+it('keeps the dragged tab above the picker and disables the picker during fade-out', () => {
+  act(() => root.render(<Primary />));
+  const notes = tab('Notes');
+  point(notes, 'pointerdown', 700, 20);
+  point(notes, 'pointermove', 405, 215);
+  const picker = find('[data-pane-picker]');
+  const preview = find('[data-pane-drag]');
+  expect(preview.textContent).toBe('Notes');
+  expect(Number(preview.style.zIndex)).toBeGreaterThan(Number(picker.style.zIndex));
+  expect(preview.style.pointerEvents).toBe('none');
+  expect(find('[data-highlighted]').textContent).toContain('Join Map');
+  point(notes, 'pointerup', 405, 215);
+  expect(find('[data-pane-drag]')).toBeNull();
+  expect(picker.hasAttribute('inert')).toBe(true);
+  expect(picker.style.pointerEvents).toBe('none');
+  expect(picker.textContent).toContain('Join Map');
+  act(() => { picker.dispatchEvent(new Event('transitionend', { bubbles: true })); });
+  expect(find('[data-pane-picker]')).toBeNull();
 });
 
 it('defaults to inline tabs for every view and offers the same destinations without dragging', () => {
@@ -266,10 +281,10 @@ it('defaults to inline tabs for every view and offers the same destinations with
   expect(tab('One').parentElement).toBe(tab('Map').parentElement);
   expect(tab('Map').getAttribute('aria-selected')).toBe('true');
   point(tab('Two'), 'pointerdown', 60, 20);
-  point(tab('Two'), 'pointermove', 300, 295);
+  point(tab('Two'), 'pointermove', 300, 490);
   expect(find('[data-highlighted]').textContent).toContain('Swap with Three');
   press(tab('Two'), 'Escape');
-  point(tab('Two'), 'pointerup', 300, 295);
+  point(tab('Two'), 'pointerup', 300, 490);
   expect(location('Three')).toBe('Bottom');
   click('Move Map');
   click('Bottom');
@@ -292,6 +307,6 @@ it('respects disabled destinations and allows a floating view to be positioned s
   press(button('Resize picture in picture'), 'ArrowLeft');
   expect(parseFloat(side.style.width)).toBeCloseTo(width - 10);
   point(tab('Controls'), 'pointerdown', 500, 300);
-  point(tab('Controls'), 'pointerup', 280, 215);
+  point(tab('Controls'), 'pointerup', 30, 120);
   expect(location('Controls')).toBe('Picture-in-picture');
 });

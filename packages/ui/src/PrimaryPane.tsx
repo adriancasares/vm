@@ -5,7 +5,7 @@ import {
 } from './paneControls.tsx';
 import { fitFloat, type Box } from './paneLayout.ts';
 import {
-  dockBoxes, dropPosition, dropZones, initialDocks, placements, relocate, single, type PanePosition, type Ratios,
+  dockBoxes, dropPosition, dropZones, initialDocks, placements, relocate, single, type Docks, type PanePosition, type Ratios,
 } from './primaryLayout.ts';
 import { colors, typography } from './theme.ts';
 
@@ -13,7 +13,7 @@ const defaults: readonly PanePosition[] = ['right', 'left', 'middle', 'bottom', 
 const labels = { left: 'Left', middle: 'Middle', right: 'Right', bottom: 'Bottom', pip: 'Picture-in-picture' };
 const truncate: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const tabHeight = 40;
-type Move = { from: PanePosition; id: string; dragging: boolean; target?: PanePosition };
+type Move = { from: PanePosition; id: string; dragging: boolean; closing?: Docks; target?: PanePosition };
 
 export function PrimaryPane({ primary, items, positions = defaults }: {
   primary: string;
@@ -50,8 +50,12 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   const tabId = (id: string) => prefix + '-tab-' + encodeURIComponent(id);
   const panelId = (id: string) => prefix + '-panel-' + encodeURIComponent(id);
   const focus = useRef<string>(null);
+  // Keep the original destination labels visible while the picker fades out.
+  function closePicker() {
+    setMoving(current => current && !current.closing ? { ...current, closing: docks } : current);
+  }
   const { surface, size, start, moved, root, dragBadge } = usePaneSurface(signature, () => {
-    setMoving(undefined);
+    closePicker();
     setDragBox(undefined);
   });
   useLayoutEffect(() => {
@@ -65,7 +69,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   const { boxes, handles } = dockBoxes(docks, size, ratios);
   const pip = fitFloat(dragBox ?? floating ?? defaultFloat(size), size);
   if (docks.pip) boxes.pip = pip;
-  const overlay = dropZones(size);
+  const zones = dropZones(size);
 
   function activate(place: PanePosition, id: string, ids = docks[place]!.ids) {
     setDocks({ ...docks, [place]: { ids, active: id } });
@@ -74,14 +78,14 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
 
   function move(from: PanePosition, id: string, to?: PanePosition) {
     if (to && allowed.includes(to)) setDocks(relocate(docks, from, id, to));
-    setMoving(undefined);
+    closePicker();
     focus.current = id;
   }
 
   function drag(from: PanePosition, id: string) {
     const { ids } = docks[from]!;
     return start((_dx, _dy, x, y, done) => {
-      const target = dropPosition(x, y, overlay);
+      const target = dropPosition(x, y, zones);
       if (done) move(from, id, target);
       else setMoving({ from, id, dragging: true, target });
     }, title(id), index => activate(from, id, reorder(ids, id, index)));
@@ -110,7 +114,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
               }}
               style={{ ...button, flex: '0 1 auto', minWidth: 64, width: 'max-content', height: 32, gap: 2,
                 padding: compact ? '5px 5px 5px 0' : '5px 10px 5px 4px', borderRadius: 7, touchAction: 'none', userSelect: 'none', cursor: 'grab',
-                opacity: moving?.id === id ? 0.5 : 1,
+                opacity: moving?.id === id && !moving.closing ? 0.5 : 1,
                 ...(active === id && { background: '#e6f1eb', color: colors.accent, fontWeight: 750 }) }}>
               <span style={{ display: 'flex', opacity: 0.65 }}><Icon name="grip" /></span>
               <span style={truncate}>{title(id)}</span>
@@ -149,8 +153,10 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
       <SplitHandle key={handle.edge} divider={handle} row={handle.edge !== 'bottom'} index={index} start={start}
         onResize={ratio => setRatios({ ...ratios, [handle.edge]: handle.edge === 'left' ? ratio : 1 - ratio })} />)}
     {docks.pip && <FloatHandle pip={pip} start={start} resize={adjustFloat(pip, size, true, setFloating)} />}
-    {!moving?.target && dragBadge}
-    {moving && <div role={moving.dragging ? 'group' : 'dialog'} aria-label={'Move ' + title(moving.id)}
+    {dragBadge}
+    {moving && <div data-pane-picker="" inert={!!moving.closing}
+      role={moving.closing ? undefined : moving.dragging ? 'group' : 'dialog'} aria-label={'Move ' + title(moving.id)}
+      onTransitionEnd={() => { if (moving.closing) setMoving(undefined); }}
       onKeyDown={event => {
         if (event.key === 'Escape') move(moving.from, moving.id);
         const targets = Array.from(event.currentTarget.querySelectorAll('button')).filter(button => !button.disabled);
@@ -159,30 +165,31 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
         if (next !== undefined) targets[next].focus();
       }}
       onBlur={event => {
-        if (!moving.dragging && !event.currentTarget.contains(event.relatedTarget)) setMoving(undefined);
+        if (!moving.dragging && !event.currentTarget.contains(event.relatedTarget)) closePicker();
       }}
-      style={{ ...overlay.picker, position: 'absolute', zIndex: 6, pointerEvents: moving.dragging ? 'none' : 'auto',
-        background: 'white', borderRadius: 11, boxShadow: '0 0 0 4px white, 0 0 0 5px #d8dfd9, ' + shadow }}>
+      style={{ position: 'absolute', inset: 0, zIndex: 6, pointerEvents: moving.dragging || moving.closing ? 'none' : 'auto',
+        background: '#ffffffa8', backdropFilter: 'blur(3px)' }}>
       {placements.map(place => {
         const current = moving.from === place;
         const highlighted = moving.target === place && allowed.includes(place);
-        const target = docks[place];
-        const hint = current ? 'Current' : !allowed.includes(place) ? 'Unavailable'
+        const target = (moving.closing ?? docks)[place];
+        const hint = current ? 'Current position' : !allowed.includes(place) ? 'Unavailable'
           : target ? (single(place) ? 'Swap with ' : 'Join ') + title(target.active) : 'Move here';
-        return <div key={place} style={{ ...overlay.zones[place], position: 'absolute', padding: 3, boxSizing: 'border-box' }}>
-          <button type="button" data-pane-target={place} data-highlighted={highlighted || undefined} autoFocus={!moving.dragging && current}
-            disabled={!allowed.includes(place)} tabIndex={moving.dragging ? -1 : 0}
+        return <div key={place} style={{ ...zones[place], position: 'absolute', padding: 4, boxSizing: 'border-box' }}>
+          <button key={moving.closing ? 'closing' : 'open'} type="button" data-pane-target={moving.closing ? undefined : place}
+            data-highlighted={moving.closing ? undefined : highlighted || undefined} autoFocus={!moving.closing && !moving.dragging && current}
+            disabled={!allowed.includes(place)} tabIndex={moving.dragging || moving.closing ? -1 : 0}
             aria-label={labels[place]} aria-description={hint} aria-current={current ? 'location' : undefined}
             onClick={() => move(moving.from, moving.id, place)}
-            style={{ ...button, width: '100%', height: '100%', flexDirection: 'column', gap: 2, padding: 2,
-              borderRadius: 8, border: current ? '1px solid #aabfb5' : '1px solid transparent',
-              color: highlighted ? 'white' : colors.ink, background: highlighted ? colors.accent : '#eff5f2',
+            style={{ ...button, width: '100%', height: '100%', flexDirection: 'column', gap: 6, padding: 4,
+              borderRadius: 12, border: highlighted ? '2px solid ' + colors.accent : '1px dashed #82a395',
+              color: highlighted ? 'white' : colors.ink, background: highlighted ? '#245946ec' : '#f4faf7ca',
               opacity: allowed.includes(place) ? 1 : 0.45, outlineOffset: -4 }}>
-            {(highlighted || (!moving.dragging && current))
+            {!moving.dragging && current
               ? <span style={{ ...truncate, maxWidth: '90%', padding: '1px 6px', borderRadius: 4,
                   background: 'white', color: colors.accent }}>{title(moving.id)}</span>
               : <Icon name={place === 'pip' ? 'float' : place} />}
-            <strong style={{ ...typography.caption, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
+            <strong style={{ ...typography.control, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
             <span style={{ ...truncate, maxWidth: '100%', opacity: 0.78 }}>{hint}</span>
           </button>
         </div>;

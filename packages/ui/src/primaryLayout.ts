@@ -90,28 +90,23 @@ export function dockBoxes(docks: Docks, size: Size, ratios: Ratios) {
 
 type DockBoxes = Partial<Record<PanePosition, Box>>;
 
-// The picker and its hit areas share the same local coordinates.
-export function dropZones(size: Size) {
-  const width = Math.min(384, Math.max(0, size.width - 32));
-  const height = Math.min(152, Math.max(0, size.height - 24));
-  const picker = { left: (size.width - width) / 2, top: (size.height - height) / 2, width, height };
+// Use the same rectangles for rendering and hit testing. Every destination
+// stays in the same spot regardless of which tabs are currently open.
+export function dropZones({ width, height }: Size): Record<PanePosition, Box> {
   const third = width / 3;
-  const row = height / 2;
-  const zones: Record<PanePosition, Box> = {
-    left: { left: 0, top: 0, width: third, height: row },
-    middle: { left: third, top: 0, width: third, height: row },
-    right: { left: 2 * third, top: 0, width: third, height: row },
-    bottom: { left: 0, top: row, width: width / 2, height: row },
-    pip: { left: width / 2, top: row, width: width / 2, height: row },
+  const top = height * 0.68;
+  return {
+    left: { left: 0, top: 0, width: third, height: top },
+    middle: { left: third, top: 0, width: third, height: top },
+    right: { left: 2 * third, top: 0, width: third, height: top },
+    bottom: { left: 0, top, width: 2 * third, height: height - top },
+    pip: { left: 2 * third, top, width: third, height: height - top },
   };
-  return { picker, zones };
 }
 
-export function dropPosition(x: number, y: number, { picker, zones }: ReturnType<typeof dropZones>) {
-  const localX = x - picker.left;
-  const localY = y - picker.top;
+export function dropPosition(x: number, y: number, zones: ReturnType<typeof dropZones>) {
   return placements.find(place => {
     const box = zones[place];
-    return localX >= box.left && localX < box.left + box.width && localY >= box.top && localY < box.top + box.height;
+    return x >= box.left && x < box.left + box.width && y >= box.top && y < box.top + box.height;
   });
 }

@@ -134,10 +134,11 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
   const dragBadge = badge && <>
     {badge.line && <div aria-hidden="true" style={{ ...badge.line, pointerEvents: 'none',
       position: 'absolute', zIndex: 7, background: colors.accent }} />}
-    <div aria-hidden="true" style={{
+    <div aria-hidden="true" data-pane-drag="" style={{
       ...typography.caption, pointerEvents: 'none', position: 'absolute', zIndex: 8,
-      left: badge.x + (badge.x < size.width / 2 ? 12 : -12), top: badge.y + (badge.y < size.height / 2 ? 14 : -14),
-      transform: `translate(${badge.x < size.width / 2 ? 0 : -100}%, ${badge.y < size.height / 2 ? 0 : -100}%)`,
+      // Follow the pointer continuously across the middle of the workspace.
+      left: 0, top: clamp(badge.y - 64, 4, Math.max(4, size.height - 38)),
+      transform: `translateX(clamp(4px, calc(${badge.x}px - 50%), calc(${size.width - 4}px - 100%)))`,
       background: 'white', color: colors.ink, fontWeight: 700, padding: '5px 10px', borderRadius: 6,
       border: edge, boxShadow: shadow, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '40%',
     }}>{badge.title}</div>
@@ -243,6 +244,12 @@ export function FloatHandle({ pip, start, resize }: {
 }
 
 export const paneStyles = <style>{`
+  [data-pane-picker] { transition: opacity 130ms ease-out; }
+  @starting-style { [data-pane-picker] { opacity: 0; } }
+  [data-pane-picker][inert] { opacity: 0; transition: opacity 100ms ease-in; }
+  @media (prefers-reduced-motion: reduce) {
+    [data-pane-picker], [data-pane-picker][inert] { transition-duration: 1ms; }
+  }
   [data-pane-grip] { color: #aab9b1; background: white; }
   [data-pane-grip] > button { color: inherit !important; }
   [data-pane-grip]:is(:hover, :focus-within) { color: ${colors.accent}; }
