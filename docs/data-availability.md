@@ -2,13 +2,14 @@
 
 **2016–2026 is the first priority.** The minimum for this period is public
 county-level vote counts for every US House district, presidential election,
-US Senate race and governor's race, including odd-year elections.
+US Senate race and governor's race across all 50 states, including odd-year
+elections. Include DC for president.
 
 As of 2026-12-20, the public build covers parts of three presidential elections.
 You can compare **3,104 reporting units** across 2016, 2020 and 2024.
-The [Minnesota pilot](../pipeline/README.md#minnesota-general-elections)
-adds **59 local contests** across all four offices. House, Senate and
-governor returns are still missing from the public build.
+The [national 2026 build](../pipeline/README.md#national-2026-snapshot)
+has **481 local contests in 48 states**. House, Senate and governor returns
+are still missing from the public build.
 
 ## Priorities
 
@@ -32,7 +33,7 @@ separately when adding them so they never displace regular races.
 
 | Year | US House by district | President | US Senate | Governor |
 | --- | --- | --- | --- | --- |
-| 2026 | MN only | — | MN only | MN only |
+| 2026 | Local 416/435 | — | Local 32/35 | Local 33/36 |
 | 2025 | — | — | — | Gap |
 | 2024 | MN only | Partial | MN only | Gap |
 | 2023 | — | — | — | Gap |
@@ -50,9 +51,32 @@ separately when adding them so they never displace regular races.
 | 2002, 2006 | Gap | — | Gap | Gap |
 | 2001, 2003, 2005, 2007 | — | — | — | Gap |
 
-### Tier 1 pilot and next steps
+### 2026 across all 50 states
 
-Minnesota's six general elections cover 48 House races, five Senate races
+The [Call the Map download](https://www.callthemap.com/results/data)
+includes county detail for all 506 races in the 2026 inventory, including
+the Florida and Ohio Senate specials. Some counts come from
+[civicAPI](https://civicapi.org/). The local build compares county sums
+with race totals by party and overall. All tracked races pass in 35 states,
+some pass in 13, and none pass yet in Alaska or Rhode Island.
+
+**These counts are provisional.** Of the 481 races that reconcile, 265
+have at least one unit marked unfinished. Check final state canvasses and
+district coverage before public release. The table lists the first reason
+each of the other 25 races was held.
+
+| Reason | Races to resolve |
+| --- | --- |
+| Reporting units need a verified match | Alaska House, Senate and governor |
+| County sums differ from the contest total | CO-07, CT-02, CT-03, FL-02, IN-04, MI-02, MI-06, NC-01, NV-04, RI-01, RI-02, TN-06, TX-10, VA-07 and Rhode Island Senate |
+| Party sums differ even though totals agree | LA-01, LA-03, LA-04, Montana Senate, Arizona and Rhode Island governor |
+| Uncontested seat without a reported count | FL-10 |
+
+### Tier 1 cross-checks and next steps
+
+The [Minnesota pilot](../pipeline/README.md#minnesota-general-elections)
+independently reproduced all ten Minnesota tables in the national 2026
+build. Its six general elections cover 48 House races, five Senate races
 (including the 2018 special), three governor races and three presidential
 races. Each election has 99 county–district pairs across 87 counties.
 Every candidate sum matches the corresponding state or district file.
@@ -64,7 +88,7 @@ certification.
 | Next work | What to verify |
 | --- | --- |
 | Prepare Minnesota for public use | Check final canvasses, resolve redistribution rights and retain source versions for each correction. Verify the election-year district plan before showing district boundaries. |
-| Expand 2026 coverage | List expected races by state, district, seat and round. Fetch county returns and separate contest totals from state election offices. Flag omitted, uncontested and special races individually. |
+| Resolve 2026 holds | Start with Alaska and Rhode Island. Fetch state returns for the 25 held races, preserve statewide-only ballots and check individual candidate counts where the county file groups them. |
 | Backfill 2016–2024 | Check [MIT Election Lab precinct returns](https://electionlab.mit.edu/data) against state totals. For split counties, require district identifiers. Avoid counting both total and component vote modes. Source odd-year governor races separately. |
 | Close presidential gaps | Reaggregate Connecticut town returns into planning regions. Find compatible Alaska reporting units for 2016 and 2020 or keep those results on their original geography. |
 
@@ -107,7 +131,9 @@ these partial county tables.
 
 When a release changes, [rebuild the datasets](../pipeline/README.md#local-dataset-releases)
 and compare the manifests under `pipeline/dist/demo/` (public),
-`pipeline/dist/` (archive) and `pipeline/dist/minnesota/` (local pilot).
+`pipeline/dist/` (archive), `pipeline/dist/minnesota/` (local pilot)
+and `pipeline/dist/general-2026/` (national snapshot). Use the latter's
+`coverage.json` for per-race holds and unfinished units.
 Check the reporting IDs in the Arrow
 files against the expected units for each race. Update the date, split any
 year groups whose coverage now differs, and list remaining gaps alongside

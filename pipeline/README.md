@@ -14,6 +14,7 @@ pnpm --filter @models/pipeline test
 | `build:demo` | [Demo](sources/demo/index.ts) and [MEDSL](sources/medsl/index.ts) adapters | `pipeline/dist/demo/manifest.json` and its assets. Fictional `demo-state` and real `president-{2016,2020,2024}-county` tables. |
 | `build` | [Historical adapter](sources/snapshot/index.ts) | `pipeline/dist/manifest.json` and its assets. Presidential results by state and county for 2008, 2012, 2016, 2020 and 2024. |
 | `build:mn` | [Minnesota adapter](sources/minnesota/index.ts) | `pipeline/dist/minnesota/manifest.json` and its assets. Local county results for 59 contests across six general elections, 2016–2026. |
+| `build:2026` | [Call the Map adapter](sources/callthemap/index.ts) | `pipeline/dist/general-2026/manifest.json` and `coverage.json`. Local provisional tables and a record for every race, including holds. |
 
 **Copy only the contents of `pipeline/dist/demo/` for a public playground.**
 Keep the fictional state example labeled. The historical build is for local testing.
@@ -22,7 +23,7 @@ The demo works in shallow checkouts. The historical build reads pinned Arrow
 files from commit `6e6b7bc` via Git and requires that commit locally. Tests
 skip the archive integration case when it is unavailable.
 
-All three releases include Albers USA TopoJSON from the checked-in
+All releases include Albers USA TopoJSON from the checked-in
 [component fixtures](../apps/components/public/geo/shapes), with 2024 reporting
 units and 119th Congress districts. Geometry file paths are content addressed.
 Pass `manifest.shapes` as the `files` option to the map shape source and use the
@@ -30,6 +31,38 @@ manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains
 `id`, `dem`, `rep`, `other`, `total` and `margin` (Democratic minus Republican,
 divided by total, null for zero total).
+
+## National 2026 snapshot
+
+Run `pnpm --filter @models/pipeline build:2026` offline from the repository
+root. The [source extract](sources/callthemap/2026.jsonl) is an adaptation of
+[Call the Map](https://www.callthemap.com/results/data), with counts in part
+from [civicAPI](https://civicapi.org/), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Preserve these
+credits and identify modifications in any redistribution.
+
+To regenerate the extract, run `pnpm --filter @models/pipeline fetch:2026`.
+The [fetcher](sources/callthemap/fetch.ts) verifies both JSON files against
+pinned SHA-256 hashes, caches them under `pipeline/raw/callthemap/2026/`
+and retains the relevant counts, party labels, source links and reporting
+status. The live URLs can change. For a refresh, review the new downloads,
+update the pins, regenerate the extract and revise changed tables. Rerun
+`build:2026` and `pnpm contracts`, then update the
+[coverage tracker](../docs/data-availability.md).
+
+The local build checks the race list and county IDs, then compares party
+and overall sums with the candidate file. Each House table uses just the
+county portions in that contest. Use `ds.results("house-2026-mn-03", "county")`
+or `ds.results("senate-2026-oh-special", "county")`. At-large seats use
+`-al` in the district position. D and R votes are summed by party, including
+same-party contests where the margin cannot identify a winning candidate.
+All other parties count as other. A county file with extra D or R votes
+grouped into other fails reconciliation.
+
+Check `coverage.json` for the source status, number of units marked
+unfinished, and table ID or hold reason for each contest. Arithmetic
+agreement alone cannot establish certification or verify district geometry.
+Keep these tables out of the public build until those checks pass.
 
 ## Minnesota general elections
 

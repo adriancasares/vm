@@ -8,6 +8,8 @@
     "test": "vitest run",
     "build:demo": "node --experimental-strip-types publish/demo.ts",
     "build:mn": "node --experimental-strip-types publish/minnesota.ts",
+    "fetch:2026": "node --experimental-strip-types sources/callthemap/fetch.ts",
+    "build:2026": "node --experimental-strip-types publish/general-2026.ts",
     "build": "node --experimental-strip-types publish/historical.ts"
   },
   "devDependencies": {
