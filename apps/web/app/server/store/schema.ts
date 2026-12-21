@@ -70,6 +70,19 @@ export interface DatasetTable {
 export type ModelScope = "read" | "edit" | "create";
 
 export interface Database {
+  edit_session: {
+    id: string;
+    digest: string;
+    parent_key: string | null;
+    artifact_id: string;
+    base_hash: string | null;
+    /** Null for direct sessions. Only temporary copies have their own draft pointer. */
+    fork_hash: string | null;
+    remaining: number;
+    expires: Millis;
+  };
+  edit_revision: { session_id: string; hash: string; source: string; created_at: Millis };
+  edit_budget: { bucket: string; uses: number; expires: Millis };
   chat_reply: {
     artifact_id: string;
     owner_id: string;

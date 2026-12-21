@@ -1,3 +1,4 @@
+import { m0010_edit_sessions } from "./0010_edit_sessions";
 import { m0009_chat_exchange } from "./0009_chat_exchange";
 import { m0008_chat_replies } from "./0008_chat_replies";
 import { m0007_agent_codes } from "./0007_agent_codes";
@@ -32,6 +33,7 @@ export const migrations: Record<string, Migration> = {
   "0007_agent_codes": m0007_agent_codes,
   "0008_chat_replies": m0008_chat_replies,
   "0009_chat_exchange": m0009_chat_exchange,
+  "0010_edit_sessions": m0010_edit_sessions,
 };
 
 /**
