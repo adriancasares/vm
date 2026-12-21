@@ -82,9 +82,18 @@ export default function Controls() {
 - `className` and `style` apply to the outer element. Custom properties
   `--models-accent`, `--models-dem` and `--models-rep` override control and bar colors.
 
+## Search in Select
+
+With 12 or more options, `Select` opens an editable combobox. Set
+`<Select param={level} searchable />` to enable search on shorter lists or
+`searchable={false}` to keep prefix navigation. Search matches any part of
+the formatted label or underlying value, ignoring case. Arrow keys move
+between matches. Enter or a click commits the original option. Escape or
+leaving the control restores the selection without writing the search text.
+
 ## Show images in Select
 
-`Select` is a select-only combobox. Use `format` for text labels and
+Use `format` for text labels and
 `renderOption` for the content of each row and the selected value. The
 host still receives the original string. Include the label alongside images
 and keep links, buttons and other interactive elements outside the options.
@@ -98,7 +107,7 @@ and keep links, buttons and other interactive elements outside the options.
 ```
 
 The sandbox allows data and blob image URLs. See the [gallery example](../../apps/web/app/gallery/examples/Select.tsx)
-for inline SVG thumbnails. Type a label prefix or use the arrow keys, Home
+for inline SVG thumbnails. In select-only mode, type a label prefix or use the arrow keys, Home
 or End to highlight an option. Enter or Space selects it. Escape or leaving
 the control cancels the highlight.
 
