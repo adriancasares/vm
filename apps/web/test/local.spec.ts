@@ -1219,6 +1219,16 @@ test("component gallery scrolls House margins and reranks races after a swing", 
   await swing.press("ArrowRight");
   await expect(rows.first()).toContainText("NY-17");
   await expect(rows.first()).toContainText("Tie");
+  const limit = panel.getByRole("slider", { name: "Top N" });
+  await limit.press("Home");
+  await limit.press("ArrowRight");
+  await expect(rows).toHaveCount(2);
+  await expect(chart.getByText("R+5.0")).toBeVisible();
+  const fit = panel.getByRole("switch", { name: "Adjust to scale" });
+  await fit.click();
+  await expect(chart.getByText("R+0.5")).toBeVisible();
+  await fit.click();
+  await expect(chart.getByText("R+5.0")).toBeVisible();
 });
 
 test("component gallery updates dependent settings and resets just one example", async ({ page }) => {
