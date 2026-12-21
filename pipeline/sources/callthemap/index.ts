@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { STATES } from "../boundaries/states.ts";
 import type { Row, TableFragment } from "../contract.ts";
+import { readSupplements, supplementRace, unopposed } from "../returns2026/index.ts";
 import { voteTable, type Votes } from "../votes.ts";
 
 export interface Race {
@@ -30,7 +31,7 @@ function bucket(party: string) {
   return party === "D" ? "dem" : party === "R" ? "rep" : "other";
 }
 
-export function reconcile(race: Race, expected: Set<string>) {
+export function reconcile(race: Race, expected: Set<string>, separate: Omit<Votes, "id">[] = []) {
   const rows: Votes[] = [];
   const seen = new Set<string>();
   const sums = { dem: 0, rep: 0, other: 0 };
@@ -47,6 +48,9 @@ export function reconcile(race: Race, expected: Set<string>) {
   if (race.total === null || race.candidates.some(([, n]) => n === null)) return "No reported vote total";
   if (!rows.length || [...seen].some(id => !expected.has(id)) ||
       (race.office !== "House" && seen.size !== expected.size)) return "Reporting geography";
+  for (const extra of separate) {
+    for (const key of ["dem", "rep", "other"] as const) sums[key] += count(extra[key]);
+  }
   if (sums.dem + sums.rep + sums.other !== count(race.total)) return "County total differs";
   // County rows expose only two candidates individually. Any additional D/R
   // votes buried in the remainder must be recovered from a different source.
@@ -69,7 +73,7 @@ function expectedRaces() {
   return ids;
 }
 
-export function audit(races: Race[], geography: Row[]) {
+export function audit(races: Race[], geography: Row[], supplements = readSupplements()) {
   const pending = expectedRaces();
   const tables: TableFragment[] = [];
   const unitsByState = new Map(STATES.map(({ abbr, fips }) =>
@@ -79,18 +83,37 @@ export function audit(races: Race[], geography: Row[]) {
     const units = unitsByState.get(state);
     const prefix = office === "House" ? state + "-" : office === "Senate" ? "SEN-" + state : "GOV-" + state;
     if (!units || !id.startsWith(prefix) || !pending.delete(id)) throw Error("Unexpected or duplicate race " + id);
-    const result = reconcile(race, units);
+    const original = reconcile(race, units);
+    const data = supplements.get(id);
+    if (data && typeof original !== "string") throw Error("Review redundant supplement for " + id);
+    const corrected = data && supplementRace(race, data);
+    const separate = corrected?.separate ?? [];
+    const result = corrected ? reconcile(corrected, units, separate) : original;
     const unfinished = race.counties.filter(row => row[7] === "no").length;
-    const record = { id, state, office, status, unfinished, rows: race.counties.length };
+    const record = {
+      id, state, office, status, unfinished, unopposed: null, rows: Array.isArray(result) ? result.length : 0,
+      originalHold: typeof original === "string" ? original : null,
+      sources: [race.url, ...(data?.sources ?? [])], separate,
+    };
+    if (id === unopposed.id) {
+      if (race.total !== null || race.candidates.length !== 1 || race.candidates[0][0] !== unopposed.party ||
+          race.candidates[0][1] !== null || race.counties.some(row => row[6] !== 0)) {
+        throw Error("Review changed FL-10 returns");
+      }
+      return { ...record, table: null, held: null, unopposed };
+    }
     if (typeof result === "string") return { ...record, table: null, held: result };
     const district = office === "House" ? "-" + id.slice(3).toLowerCase() : "";
     const special = id === "SEN-OH" || id === "SEN-FL" ? "-special" : "";
     const table = `${office.toLowerCase()}-2026-${state.toLowerCase()}${district}${special}-county`;
+    const note = data ? ` Supplemented from ${data.sources.join(", ")}. ` +
+      separate.map(r => `${r.unit}: ${r.total} votes excluded from county rows.`).join(" ") : "";
     tables.push(voteTable({
       id: table, revision: "1", coverage: "partial", geography: { level: "county", vintage: "reporting-2024" },
-      source: `Call the Map (https://www.callthemap.com/results/data), in part from civicAPI (https://civicapi.org). ${id}, ${status}, ${unfinished} units marked unfinished. Aggregated by party. ${race.url}`,
-      sourceVersion: "sha256:" + createHash("sha256").update(JSON.stringify(race)).digest("hex"),
-      license: "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+      source: `Call the Map (https://www.callthemap.com/results/data), in part from civicAPI (https://civicapi.org). ${id}, ${status}, ${unfinished} units marked unfinished. Aggregated by party. ${race.url}${note}`,
+      sourceVersion: "sha256:" + createHash("sha256").update(JSON.stringify(data ? { race, data } : race)).digest("hex"),
+      license: "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/" +
+        (data ? " (national source). Supplement redistribution unverified. Local use only." : ""),
     }, result));
     return { ...record, table, held: null };
   });

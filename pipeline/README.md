@@ -41,7 +41,16 @@ from [civicAPI](https://civicapi.org/), under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Preserve these
 credits and identify modifications in any redistribution.
 
-To regenerate the extract, run `pnpm --filter @models/pipeline fetch:2026`.
+To regenerate both extracts, run `pnpm --filter @models/pipeline fetch:2026`
+with Python 3.9+ and curl installed. The [supplement extractor](sources/returns2026/extract.py)
+checks [24 source files](sources/returns2026/inputs.json) by SHA-256, caches
+them under `pipeline/raw/returns2026/` and writes [county counts](sources/returns2026/counts.jsonl).
+Rows contain a unit ID followed by Democratic, Republican and other votes.
+The inputs include state election offices, Census county subdivisions,
+[Pushbuild](https://github.com/pushbuild/us-2026-election-results) and
+[Electoral Meridian](https://electoralmeridian.org/). Their redistribution
+review is separate from the national source license.
+
 The [fetcher](sources/callthemap/fetch.ts) verifies both JSON files against
 pinned SHA-256 hashes, caches them under `pipeline/raw/callthemap/2026/`
 and retains the relevant counts, party labels, source links and reporting
@@ -59,8 +68,15 @@ same-party contests where the margin cannot identify a winning candidate.
 All other parties count as other. A county file with extra D or R votes
 grouped into other fails reconciliation.
 
-Check `coverage.json` for the source status, number of units marked
-unfinished, and table ID or hold reason for each contest. Arithmetic
+The [supplement adapter](sources/returns2026/index.ts) checks existing county
+totals before replacing party counts and adds missing county portions from
+recorded returns. It preserves five non-county reporting units in
+`coverage.json` under `separate`. Include these counts once for contest
+totals. Keep them out of county maps. Florida's unopposed 10th district
+has an `unopposed` record and a null table ID.
+
+Check `coverage.json` for the source status, number of original units marked
+unfinished, sources, original hold, current hold and table ID. Arithmetic
 agreement alone cannot establish certification or verify district geometry.
 Keep these tables out of the public build until those checks pass.
 

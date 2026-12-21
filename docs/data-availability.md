@@ -8,8 +8,9 @@ elections. Include DC for president.
 As of 2026-12-20, the public build covers parts of three presidential elections.
 You can compare **3,104 reporting units** across 2016, 2020 and 2024.
 The [national 2026 build](../pipeline/README.md#national-2026-snapshot)
-has **481 local contests in 48 states**. House, Senate and governor returns
-are still missing from the public build.
+accounts for **506 of 506 contests across all 50 states**. It has 505
+provisional county tables and one unopposed outcome without a vote count.
+House, Senate and governor returns are still missing from the public build.
 
 ## Priorities
 
@@ -33,7 +34,7 @@ separately when adding them so they never displace regular races.
 
 | Year | US House by district | President | US Senate | Governor |
 | --- | --- | --- | --- | --- |
-| 2026 | Local 416/435 | — | Local 32/35 | Local 33/36 |
+| 2026 | Local 434 tables + 1 unopposed | — | Local 35/35 | Local 36/36 |
 | 2025 | — | — | — | Gap |
 | 2024 | MN only | Partial | MN only | Gap |
 | 2023 | — | — | — | Gap |
@@ -53,24 +54,58 @@ separately when adding them so they never displace regular races.
 
 ### 2026 across all 50 states
 
-The [Call the Map download](https://www.callthemap.com/results/data)
-includes county detail for all 506 races in the 2026 inventory, including
-the Florida and Ohio Senate specials. Some counts come from
-[civicAPI](https://civicapi.org/). The local build compares county sums
-with race totals by party and overall. All tracked races pass in 35 states,
-some pass in 13, and none pass yet in Alaska or Rhode Island.
+The [Call the Map download](https://www.callthemap.com/results/data),
+with counts in part from [civicAPI](https://civicapi.org/), covers 435
+voting House seats, 35 Senate races including the Florida and Ohio specials,
+and 36 governor races. We checked 8,445 county or county-part rows against
+the pinned contest totals. All 505 tabulated contests balance exactly for
+Democratic, Republican and other votes, including separately reported
+ballots. [Florida lists FL-10 as elected unopposed](https://dos.elections.myflorida.com/candidates/CanList.asp?OfficeGroup=ALL&StatusCode=ALL&cboSortBy=Name&elecID=20261103-GEN).
+The outcome record names Maxwell Frost. No vote table exists for that seat.
 
-**These counts are provisional.** Of the 481 races that reconcile, 265
-have at least one unit marked unfinished. Check final state canvasses and
-district coverage before public release. The table lists the first reason
-each of the other 25 races was held.
+#### What blocked the original 25 races
 
-| Reason | Races to resolve |
+The first pass held 15 races for total differences, six for party differences,
+three for Alaska geography and one for missing counts. These were the first
+checks to fail. Some races had more than one issue.
+
+| Cause | How the build handles it |
 | --- | --- |
-| Reporting units need a verified match | Alaska House, Senate and governor |
-| County sums differ from the contest total | CO-07, CT-02, CT-03, FL-02, IN-04, MI-02, MI-06, NC-01, NV-04, RI-01, RI-02, TN-06, TX-10, VA-07 and Rhode Island Senate |
-| Party sums differ even though totals agree | LA-01, LA-03, LA-04, Montana Senate, Arizona and Rhode Island governor |
-| Uncontested seat without a reported count | FL-10 |
+| 12 House races missing one county portion apiece | Restore the reported counts below. No county receives a calculated remainder. |
+| Three Rhode Island federal races | Keep the state's separate Federal reporting unit outside the map. It contains 462 votes in RI-01, 317 in RI-02 and 778 for Senate. |
+| Six races with correct totals but incorrect party sums | Sum all candidate lines for AZ and RI governor, MT Senate and LA-01, LA-03 and LA-04. The national county file compares two candidates and combines the rest. In Montana that hid all 59,984 Democratic votes. |
+| Three Alaska races | Match all 40 state House districts to the state's precinct file. Sum all candidates by party. Keep HD99 overseas votes separate for US House (264) and Senate (265). |
+| FL-10 | Record the unopposed outcome. Never turn an absent count into zero votes. |
+
+| House seat | Missing portion | Votes | Source |
+| --- | --- | ---: | --- |
+| CO-07 | Weld | 2 | [Pushbuild](https://github.com/pushbuild/us-2026-election-results) |
+| CT-02 | South Central Connecticut | 9,437 | [Connecticut town returns](https://ctemspublic.tgstg.net/) |
+| CT-03 | Greater Bridgeport | 19,632 | [Connecticut town returns](https://ctemspublic.tgstg.net/) |
+| FL-02 | Lafayette | 117 | [Pushbuild](https://github.com/pushbuild/us-2026-election-results) |
+| IN-04 | Howard | 383 | [Indiana election results](https://enr.indianavoters.in.gov/site/data/OffCatC_1005_A.json) |
+| MI-02 | Ottawa | 1,066 | [Electoral Meridian](https://electoralmeridian.org/michigan/ottawa-county/) |
+| MI-06 | Monroe | 1,075 | [Monroe County](https://app.enhancedvoting.com/results/public/monroe-county-mi/elections/November2026Election) |
+| NC-01 | Onslow | 2,173 | [North Carolina precincts](https://s3.amazonaws.com/dl.ncsbe.gov/ENRS/2026_11_03/results_pct_20261103.zip) |
+| NV-04 | Churchill | 1 | [Electoral Meridian](https://electoralmeridian.org/nevada/churchill-county/) |
+| TN-06 | Rhea | 69 | [Electoral Meridian](https://electoralmeridian.org/tennessee/rhea-county/) |
+| TX-10 | Bastrop | 660 | [Pushbuild](https://github.com/pushbuild/us-2026-election-results) |
+| VA-07 | Albemarle | 28 | [Virginia results](https://enr.elections.virginia.gov/results/public/api/elections/Virginia/2026-November-General/data/ballot-item/01000000-f030-c43d-3092-08df1fee52f4) |
+
+#### What still blocks public release
+
+Of 505 tabulated contests, the source labels 367 final and 138 called.
+**273** have at least one county marked unfinished, including 179 labeled
+final at the contest level. The earlier figure of 265 covered the first
+481 tables. These fields describe different levels of reporting. The absence
+of an unfinished flag can also mean the source supplied no status.
+
+Compare the snapshot with final state canvasses, verify county portions
+against the actual 2026 district plans and review redistribution rights for
+the [additional sources](../pipeline/sources/returns2026/inputs.json).
+Some supplements use earlier unofficial reports. The bundled 119th Congress
+shapes cannot establish 2026 district membership. Treat all tables as local
+and provisional until these checks pass.
 
 ### Tier 1 cross-checks and next steps
 
@@ -88,7 +123,7 @@ certification.
 | Next work | What to verify |
 | --- | --- |
 | Prepare Minnesota for public use | Check final canvasses, resolve redistribution rights and retain source versions for each correction. Verify the election-year district plan before showing district boundaries. |
-| Resolve 2026 holds | Start with Alaska and Rhode Island. Fetch state returns for the 25 held races, preserve statewide-only ballots and check individual candidate counts where the county file groups them. |
+| Verify 2026 results | Start with the 138 called contests and the 179 final contests with conflicting unit flags. Pin any later corrections separately. |
 | Backfill 2016–2024 | Check [MIT Election Lab precinct returns](https://electionlab.mit.edu/data) against state totals. For split counties, require district identifiers. Avoid counting both total and component vote modes. Source odd-year governor races separately. |
 | Close presidential gaps | Reaggregate Connecticut town returns into planning regions. Find compatible Alaska reporting units for 2016 and 2020 or keep those results on their original geography. |
 

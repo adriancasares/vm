@@ -1,0 +1,98 @@
+{
+  "CO-07": [
+    "https://raw.githubusercontent.com/pushbuild/us-2026-election-results/6bc4020986834665b90ababf889bd2cb5ce17bcd/data/co.csv",
+    "40d04c683ab2db1650d65e28aab8bfdad3152ada01b2d9462fe963abec7e7116"
+  ],
+  "FL-02": [
+    "https://raw.githubusercontent.com/pushbuild/us-2026-election-results/6bc4020986834665b90ababf889bd2cb5ce17bcd/data/fl.csv",
+    "f2ec3a3415a3106b795a5d3d87715e67275e18c0d21b6aca9201b566097e2510"
+  ],
+  "GOV-AZ": [
+    "https://app.enhancedvoting.com/results/public/api/elections/Arizona/110326GeneralElection/data/ballot-item/248c0000-c0a3-7204-3acd-08df11bc03cf",
+    "7000193828e03060727b7060f2ca08e4da45b42386b0e9702c3a345d85374750"
+  ],
+  "GOV-RI": [
+    "https://electionresults.ri.gov/results/public/api/elections/rhodeisland/2026StatewideGeneralElection/data/ballot-item/01000000-59ac-daed-9ccb-08df1e27a310",
+    "f42bc71d55b2d47c6bc19d94c3b6399eca5ad275b61e0b32939f10501a0203fb"
+  ],
+  "IN-04": [
+    "https://enr.indianavoters.in.gov/site/data/OffCatC_1005_A.json",
+    "9ff81f2b76d0665c22e9460cfb7083ffd0ceae4716369f75744c5a45b6ae1895"
+  ],
+  "LA-01": [
+    "https://voterportal.sos.la.gov/ElectionResults/ElectionResults/Data?blob=20261103/csv/ByPrecinct_70195.csv",
+    "af03cce776f77c2f8ee66f4e2399478d668a6fdef3e54f81d4c74fa2a6379157"
+  ],
+  "LA-03": [
+    "https://voterportal.sos.la.gov/ElectionResults/ElectionResults/Data?blob=20261103/csv/ByPrecinct_70197.csv",
+    "11a9a28d661424f651d48a226790ce622d3c4b8b285874a02e2513606bbdcea4"
+  ],
+  "LA-04": [
+    "https://voterportal.sos.la.gov/ElectionResults/ElectionResults/Data?blob=20261103/csv/ByPrecinct_70198.csv",
+    "f1a16abed5485a91389fa77f76d4c99f013bc1b9778de66cd298bf6a0b6195c1"
+  ],
+  "MI-02": [
+    "https://electoralmeridian.org/michigan/ottawa-county/",
+    "2d7e36c3f8b0620a4c85c0b195f47978c7a6f1a34877ec94a15264e4ba62246a"
+  ],
+  "NC-01": [
+    "https://s3.amazonaws.com/dl.ncsbe.gov/ENRS/2026_11_03/results_pct_20261103.zip",
+    "7a81f2d016dbf323b6fb56d589d9f4124bde0c21c0ba529110c0ac73b7f93131"
+  ],
+  "NV-04": [
+    "https://electoralmeridian.org/nevada/churchill-county/",
+    "cf670a20e4cd22702d7d04a5db2f449f724f28f520357e366a6213a7912f154d"
+  ],
+  "RI-01": [
+    "https://electionresults.ri.gov/results/public/api/elections/rhodeisland/2026StatewideGeneralElection/data/ballot-item/01000000-59ac-daed-f559-08df1e27a28f",
+    "0d373a11a851babf172ff97c7f87a7a77dc98b48cc557dbd943ec2ac1d7ce157"
+  ],
+  "RI-02": [
+    "https://electionresults.ri.gov/results/public/api/elections/rhodeisland/2026StatewideGeneralElection/data/ballot-item/01000000-59ac-daed-5006-08df1e27a757",
+    "b6da9064ce9030856544f5930eddd59e460259cb95fa7fd986b5b28de4635dce"
+  ],
+  "SEN-MT": [
+    "https://esersws.mt.gov/ResultsAjax.svc/GetMapData?type=FED&category=CTY&raceID=450000000004069&osn=1000&county=0&party=0",
+    "82450449b975ec55eae9d606018e804c8b7f4d219b3de3f9ec3d82885031243c"
+  ],
+  "SEN-RI": [
+    "https://electionresults.ri.gov/results/public/api/elections/rhodeisland/2026StatewideGeneralElection/data/ballot-item/01000000-59ac-daed-9906-08df1e27a27c",
+    "493610fe5d43a3305d4205c3dba6b9efc1fd5b417134a1f7d56770c5a9f7e912"
+  ],
+  "TN-06": [
+    "https://electoralmeridian.org/tennessee/rhea-county/",
+    "fce931af0bb126f9078f1d321118d642947f537dcad9155337ac02371db67659"
+  ],
+  "TX-10": [
+    "https://raw.githubusercontent.com/pushbuild/us-2026-election-results/6bc4020986834665b90ababf889bd2cb5ce17bcd/data/tx.csv",
+    "4b5b1071ea251aeaa6ad1433021a9f797c27e9cc5bd5a30a5ecf43418ccb1101"
+  ],
+  "VA-07": [
+    "https://enr.elections.virginia.gov/results/public/api/elections/Virginia/2026-November-General/data/ballot-item/01000000-f030-c43d-3092-08df1fee52f4",
+    "62c1bb843a913cc8b48c5498c588bff88409a25a120701856a7a7c5ea4f7b9ad"
+  ],
+  "ak": [
+    "https://www.elections.alaska.gov/enr/26GENR/results/GA_ENR_Precinct_State_of_Alaska.csv",
+    "448d82a6beba47904a1460b250d41b9f560a7e6f358a35f32ffbf9b6607d871b"
+  ],
+  "ct-names": [
+    "https://ctemspublic.tgstg.net/ng-app/data/election/108/61692/Lookupdata.json",
+    "1166e746d9c2391e246d0dbf7c969924ed6d095dd54e5411e5bdcc7113f2987c"
+  ],
+  "ct-votes": [
+    "https://ctemspublic.tgstg.net/ng-app/data/election/108/61692/townVotes_Electiondata.json",
+    "525fd24dab7638fcc8c358445e9f4287aeb48d255cef698a970fa6cbbfa8948d"
+  ],
+  "gaz09": [
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_gaz_cousubs_09.txt",
+    "320361814dab67c654131a24c139d98a2508ae1e53224c2ca53346846abf82dc"
+  ],
+  "gaz44": [
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_gaz_cousubs_44.txt",
+    "9c6f2e3df94450493d244327c4c932c7041549fefc65fceec3c090d343292ff6"
+  ],
+  "monroe": [
+    "https://app.enhancedvoting.com/results/public/api/elections/monroe-county-mi/November2026Election/data",
+    "94248de41eee0b2a9346aa5121d3141ab6b25624ede5be0b96e61b5e624128f8"
+  ]
+}
