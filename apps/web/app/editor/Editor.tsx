@@ -1,8 +1,6 @@
 import { DatasetPicker } from "./DatasetPicker";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { basicSetup } from "codemirror";
-import { EditorView } from "@codemirror/view";
-import { javascript } from "@codemirror/lang-javascript";
+import { sourceView } from "./sourceView";
 import type { ParamSchema, ParamValue } from "@models/protocol";
 import { playground, type Status } from "./preview.ts";
 import { Controls } from "./Controls";
@@ -31,7 +29,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
                          renderSource, sourceStatus, previewLink, previewInfo, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const editor = useRef<EditorView>(null);
+  const editor = useRef<ReturnType<typeof sourceView>>(null);
   const player = useRef<ReturnType<typeof playground>>(null);
   const initial = useRef(initialSource);
   const automatic = useRef(true);
@@ -60,18 +58,9 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
       setValues(next);
     }, frameSrc, entry);
     player.current = session;
-    const view = new EditorView({
-      parent: code.current!, doc: initial.current,
-      extensions: [
-        basicSetup, javascript({ jsx: true, typescript: true }), EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ "aria-label": "Model source", spellcheck: "false" }),
-        EditorView.updateListener.of(event => {
-          if (!event.docChanged) return;
-          const source = event.state.doc.toString();
-          onChange(source);
-          session.edit(source, automatic.current);
-        }),
-      ],
+    const view = sourceView(code.current!, initial.current, source => {
+      onChange(source);
+      session.edit(source, automatic.current);
     });
     editor.current = view;
     if (initial.current.trim()) void session.run(initial.current);
