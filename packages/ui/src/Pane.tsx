@@ -1,12 +1,15 @@
 import {
   Children, isValidElement, useId, useLayoutEffect, useRef, useState,
-  type CSSProperties, type PointerEvent, type ReactNode,
+  type CSSProperties, type ReactNode,
 } from 'react';
 import {
   arrange, clamp, dropAt, fitFloat, folderOf, initialTree, move, replace, resolveLimits, rotate,
   type Box, type Group, type PaneLayout, type PaneLimits, type Placement, type Tree,
 } from './paneLayout.ts';
 import { colors, typography } from './theme.ts';
+import {
+  adjustFloat, arrow, bar, button, defaultFloat, edge, FloatHandle, Icon, paneStyles, shadow, SplitHandle, usePaneSurface,
+} from './paneControls.tsx';
 
 export interface PaneItemProps {
   id: string;
@@ -42,33 +45,7 @@ export function Pane({ children, defaultLayout, limits, className, style }: Pane
 }
 Pane.Item = Item;
 
-const bar = 38;
-const button: CSSProperties = {
-  ...typography.caption, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-  cursor: 'pointer', border: 0, borderRadius: 5, background: 'transparent', padding: 6,
-  color: colors.muted, fontWeight: 650, outlineOffset: -2,
-};
-const edge = '1px solid ' + colors.line;
-const shadow = '0 10px 32px #152b2530, 0 2px 6px #152b2514';
 const actions = { left: 'Split left', right: 'Split right', above: 'Split above', below: 'Split below', tab: 'Group as tabs' };
-const icons = {
-  float: 'M14 4H3v12h5 M10 10h7v6h-7z',
-  dock: 'M3 3h14v14H3z M3 7h14 M8 7v10',
-  more: 'M4 10h.5 M9.75 10h.5 M15.5 10h.5',
-  grip: 'M8 5h.2 M12 5h.2 M8 10h.2 M12 10h.2 M8 15h.2 M12 15h.2',
-  resize: 'M7 16l9-9 M12 16l4-4',
-};
-function Icon({ name }: { name: keyof typeof icons }) {
-  return <svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor"
-    strokeWidth={name === 'more' || name === 'grip' ? 2.5 : 1.6} strokeLinecap="round" strokeLinejoin="round">
-    <path d={icons[name]} />
-  </svg>;
-}
-
-type Drag = {
-  x: number; y: number; pointer: number;
-  update: (dx: number, dy: number, x: number, y: number, done: boolean) => void;
-};
 type Floating = Box & { id: string };
 
 function Workspace({ items, defaultLayout, limits }: {
@@ -93,25 +70,12 @@ function Workspace({ items, defaultLayout, limits }: {
     setPreview(undefined);
     setMenu(undefined);
   }
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const root = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag>(null);
-  const moved = useRef(false);
-  useLayoutEffect(() => { drag.current = null; }, [signature]);
+  const { surface, root, size, moved, start } = usePaneSurface(signature, () => setPreview(undefined));
   const focus = useRef<string>(null);
   const prefix = useId();
   const tabId = (id: string) => prefix + '-tab-' + encodeURIComponent(id);
   const panelId = (id: string) => prefix + '-panel-' + encodeURIComponent(id);
   const title = (id: string) => items.find(item => item.id === id)!.title;
-
-  useLayoutEffect(() => {
-    const element = root.current!;
-    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   useLayoutEffect(() => {
     if (focus.current) {
@@ -137,9 +101,7 @@ function Workspace({ items, defaultLayout, limits }: {
   }
 
   function float(id: string) {
-    const width = Math.min(380, size.width * 0.42);
-    const height = Math.min(300, size.height * 0.46);
-    setFloating({ id, width, height, left: size.width - width - 16, top: size.height - height - 16 });
+    setFloating({ id, ...defaultFloat(size) });
     commit(tree, id);
   }
 
@@ -149,43 +111,8 @@ function Workspace({ items, defaultLayout, limits }: {
     commit(replace(tree, node, { ...node, active: id }), id);
   }
 
-  // Capture the geometry from pointer-down, so deltas don't accumulate across renders.
-  function start(update: Drag['update']) {
-    return (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || drag.current) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      moved.current = false;
-      drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, update };
-    };
-  }
-
-  function cancel() {
-    drag.current = null;
-    setPreview(undefined);
-  }
-
-  function track(event: PointerEvent, done: boolean) {
-    const d = drag.current;
-    if (!d || d.pointer !== event.pointerId) return;
-    const dx = event.clientX - d.x;
-    const dy = event.clientY - d.y;
-    if (moved.current || Math.hypot(dx, dy) >= 4) {
-      moved.current = true;
-      const bounds = root.current!.getBoundingClientRect();
-      d.update(dx, dy, event.clientX - bounds.left, event.clientY - bounds.top, done);
-    }
-    if (done) cancel();
-  }
-
-  function adjustFloat(resize: boolean) {
-    return (dx: number, dy: number) => {
-      if (!pip || !floating) return;
-      const { left, top, width, height } = pip;
-      const next = resize
-        ? { left, top, width: Math.min(size.width - left, width + dx), height: Math.min(size.height - top, height + dy) }
-        : { left: left + dx, top: top + dy, width, height };
-      setFloating({ id: floating.id, ...fitFloat(next, size) });
-    };
+  function adjust(resize: boolean) {
+    return adjustFloat(pip, size, resize, box => setFloating({ id: floating!.id, ...box }));
   }
 
   function header(group: Group, floatingBar = false) {
@@ -215,7 +142,7 @@ function Workspace({ items, defaultLayout, limits }: {
               ...(tabs.length > 1 && active === id && { background: 'white', boxShadow: 'inset 0 0 0 1px ' + colors.line }) }}
             onClick={event => { if (!floatingBar && (!event.detail || !moved.current)) activate(id); }}
             onKeyDown={event => {
-              if (floatingBar) return arrow(event, adjustFloat(false));
+              if (floatingBar) return arrow(event, adjust(false));
               const next = {
                 [rail ? 'ArrowUp' : 'ArrowLeft']: index - 1, [rail ? 'ArrowDown' : 'ArrowRight']: index + 1,
                 Home: 0, End: tabs.length - 1,
@@ -224,7 +151,7 @@ function Workspace({ items, defaultLayout, limits }: {
               event.preventDefault();
               activate(tabs[(next + tabs.length) % tabs.length]);
             }}
-            onPointerDown={start(floatingBar ? adjustFloat(false) : (_, __, x, y, done) => {
+            onPointerDown={start(floatingBar ? adjust(false) : (_, __, x, y, done) => {
               const drop = dropAt(tree, groups, id, x, y, limits);
               if (!done) setPreview(drop);
               else if (drop) commit(drop.next, id);
@@ -248,25 +175,13 @@ function Workspace({ items, defaultLayout, limits }: {
     </div>;
   }
 
-  return <div ref={root} data-models-pane="" style={{
-    position: 'relative', isolation: 'isolate', width: '100%', height: '100%', overflow: 'clip', color: colors.ink,
-  }} onPointerMove={event => track(event, false)} onPointerUp={event => track(event, true)}
-    onLostPointerCapture={cancel} onPointerCancel={cancel}
-    onKeyDown={event => { if (event.key === 'Escape' && drag.current) cancel(); }}>
-    <style>{`
-      [data-models-pane] button[data-pane-action]:enabled:is(:hover,:focus-visible) { background-color: #e8eeeb !important; }
-      [data-models-pane] > [role=separator]:is(:hover,:focus-visible) > span { background: ${colors.accent} !important; }
-    `}</style>
+  return <div {...surface}>
+    {paneStyles}
     {groups.map(group => header(group))}
     {pip && floating && <>
       <div style={{ ...pip, position: 'absolute', zIndex: 2, boxShadow: shadow, borderRadius: 9 }} />
       {header({ ...pip, active: floating.id, tabs: [floating.id], node: folderOf(tree, floating.id)! }, true)}
-      <button type="button" aria-label="Resize picture in picture" title="Resize picture in picture"
-        onPointerDown={start(adjustFloat(true))} onKeyDown={event => arrow(event, adjustFloat(true))}
-        style={{ ...button, position: 'absolute', zIndex: 4, left: pip.left + pip.width - 23,
-          top: pip.top + pip.height - 23, background: 'white', padding: 2, cursor: 'nwse-resize', touchAction: 'none' }}>
-        <Icon name="resize" />
-      </button>
+      <FloatHandle pip={pip} start={start} resize={adjust(true)} />
     </>}
     {/* Keep the content under one stable parent even when the tabs move. */}
     {items.map(({ id, children }) => {
@@ -284,22 +199,9 @@ function Workspace({ items, defaultLayout, limits }: {
         {children}
       </div>;
     })}
-    {dividers.map(({ node, offset, span, min, max, left, top, width, height }, index) => {
-      const row = node.direction === 'row';
-      const resize = (dx: number, dy: number) => {
-        if (span) setTree(replace(tree, node, { ...node, ratio: clamp(offset + (row ? dx : dy), min, max) / span }));
-      };
-      const percent = (n: number) => span ? Math.round(100 * n / span) : 0;
-      return <div key={index} role="separator" tabIndex={0} aria-label={'Resize split ' + (index + 1)}
-        aria-orientation={row ? 'vertical' : 'horizontal'} aria-valuenow={percent(offset)}
-        aria-valuemin={percent(min)} aria-valuemax={percent(max)}
-        onPointerDown={start(resize)} onKeyDown={event => arrow(event, resize)}
-        onDoubleClick={() => setTree(replace(tree, node, { ...node, ratio: 0.5 }))}
-        style={{ position: 'absolute', left, top, width, height, cursor: row ? 'col-resize' : 'row-resize',
-          display: 'grid', placeItems: 'center', touchAction: 'none', userSelect: 'none' }}>
-        <span style={{ background: '#aab9b1', width: row ? 3 : 28, height: row ? 28 : 3, borderRadius: 4 }} />
-      </div>;
-    })}
+    {dividers.map((divider, index) =>
+      <SplitHandle key={index} divider={divider} index={index} start={start}
+        onResize={ratio => setTree(replace(tree, divider.node, { ...divider.node, ratio }))} />)}
     {menu && open && <Arrange trigger={menu.trigger} group={open} groups={groups} title={title} canFloat={canFloat}
       limits={limits} tree={tree} orientation={orientation}
       onTabs={() => {
@@ -317,15 +219,6 @@ function Workspace({ items, defaultLayout, limits }: {
       }} />}
     {preview && <Preview {...preview} />}
   </div>;
-}
-
-function arrow(event: React.KeyboardEvent, adjust: (dx: number, dy: number) => void) {
-  const step = event.shiftKey ? 40 : 10;
-  const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
-  const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-  if (!dx && !dy) return;
-  event.preventDefault();
-  adjust(dx, dy);
 }
 
 function Preview({ group, placement }: { group: Group; placement: Placement }) {
