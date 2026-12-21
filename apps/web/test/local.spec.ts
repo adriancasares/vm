@@ -1395,3 +1395,56 @@ test("component gallery fits the selected card above the mobile editor", async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   } finally { await page.close(); }
 });
+
+test("Election swing loads local contests on reload and only compares matching units", async ({ page }) => {
+  const csv = [
+    "contest,office,year,state,seat,unit,name,kind,dem,rep,other,total,status,difference,winner",
+    "house-2022-mn-01,house,2022,MN,01,27001,Aitkin,mapped,90,10,0,100,matches,0,",
+    "house-2022-mn-02,house,2022,MN,02,27001,Aitkin,mapped,0,300,0,300,matches,0,",
+    "house-2022-mn-03,house,2022,MN,03,27003,Anoka,unopposed,,,,,unopposed,,Jane",
+    "house-2024-mn-01,house,2024,MN,01,27001,Aitkin,mapped,50,50,0,100,matches,0,",
+    "house-2024-mn-03,house,2024,MN,03,27003,Anoka,mapped,65,35,0,100,matches,0,",
+    "governor-2025-va,governor,2025,VA,,51001,Accomack,mapped,40,60,0,100,unchecked,,",
+    "senate-2018-mn,senate,2018,MN,,27001,Aitkin,mapped,60,40,0,100,matches,0,",
+    "senate-2018-mn-special,senate,2018,MN,special,27001,Aitkin,mapped,45,55,0,100,matches,0,",
+  ].join("\n");
+  await signIn(page, "election_swing");
+  const headers = { "Access-Control-Allow-Origin": "*" };
+  await page.route("**/data/elections.csv", route => route.fulfill({ status: 404, headers }));
+  const editor = await create(page, "elections");
+  const frame = page.frameLocator("iframe:visible");
+  await expect(frame.getByText(/Presidential sample only/)).toBeVisible();
+  await page.route("**/data/elections.csv", route => route.fulfill({ body: csv, headers }));
+  await page.goto(editor.replace("/edit/", "/m/"));
+  const status = frame.getByRole("status");
+  await expect(status).toContainText("1 of 2 units comparable");
+  await page.reload();
+  await expect(frame.getByRole("heading", { name: "2022 House → 2024 House" })).toBeVisible();
+  const tab = (name: string) => frame.getByRole("tab", { name, exact: true }).click();
+  async function pick(name: string, option: string, search?: string) {
+    const box = frame.getByRole("combobox", { name, exact: true });
+    await box.click();
+    if (search) await box.fill(search);
+    await frame.getByRole("option", { name: option, exact: true }).click();
+  }
+  await tab("Counties");
+  const row = frame.locator("tbody tr").first();
+  await expect(row).toContainText("D 55.0 pp");
+  await expect(frame.locator("tbody tr").last()).toContainText("Unopposed · Jane");
+  await frame.getByRole("button", { name: /Swap/ }).click();
+  await expect(row).toContainText("R 55.0 pp");
+  await pick("To race", "MN–01", "house-2022-mn-01");
+  await expect(row).toContainText("County portion");
+  await expect(row).toContainText("No data");
+  await pick("To office", "Senate");
+  await expect(row).toContainText("D 20.0 pp");
+  await pick("To race", "MN special");
+  await expect(row).toContainText("R 10.0 pp");
+  await pick("From office", "Governor");
+  await tab("Map");
+  await expect(frame.getByRole("heading", { name: /2025 Governor/ })).toBeVisible();
+  await expect(status).toContainText("0 of 2 units comparable");
+  await expect(frame.getByText(/No comparable units/)).toBeVisible();
+  await frame.getByRole("radio", { name: "From", exact: true }).click();
+  await expect(frame.getByText(/No comparable units/)).toHaveCount(0);
+});

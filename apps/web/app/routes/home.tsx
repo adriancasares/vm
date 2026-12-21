@@ -14,6 +14,7 @@ import { sandboxFrameUrl } from "../server/sandbox";
 import { ApiError } from "../server/http";
 import { checkCsrf, getCaller, libraryAccount } from "../server/session";
 import swing from "../../../../examples/swingometer/model.tsx?raw";
+import elections from "../../../../examples/elections/model.tsx?raw";
 import counties from "../../../../examples/counties/model.tsx?raw";
 import atlas from "../../../../examples/atlas/model.tsx?raw";
 import districts from "../../../../examples/districts/model.tsx?raw";
@@ -120,6 +121,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       const starter = form.get("starter");
       const source = starter === "swing" ? swing
         : starter === "counties" ? counties
+        : starter === "elections" ? elections
         : starter === "atlas" ? atlas
         : starter === "districts" ? districts
         : starter === "table" ? tableStarter()
@@ -178,7 +180,8 @@ function NewArtifact({ editor, onClose }: { editor: boolean; onClose: () => void
             <select name="starter" defaultValue="hello">
               <option value="hello">Hello model</option>
               <option value="swing">State swing</option>
-              <option value="counties">County swing</option>
+              <option value="counties">County swing (presidential)</option>
+              <option value="elections">Election swing</option>
               <option value="atlas">Boundary atlas</option>
               <option value="districts">Congressional districts</option>
               <option value="table">Personal table</option>

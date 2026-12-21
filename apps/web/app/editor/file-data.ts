@@ -3,6 +3,8 @@
 export * from "@models/data";
 import { parseTable, type TableInput } from "../lib/table";
 
+export { parseTable };
+
 const host = document.getElementById("root")!.dataset.parentOrigin;
 async function load(id: string, ticket?: string) {
   const response = await fetch(host + "/api/v1/inputs/" + id, {

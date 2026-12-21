@@ -27,6 +27,15 @@ sources can report different rounds, so check the round before comparing
 candidate totals. Finding every contest still leaves work to verify each
 county portion and the votes in it.
 
+## Explore the local results
+
+Build the [general elections CSV](../pipeline/README.md#general-elections-csv)
+before starting the local app. Choose **New artifact → Election swing**.
+In **Compare**, choose House, Senate, Governor or President on either side.
+Governor includes 2017, 2019, 2021, 2023 and 2025. Counties without
+comparable returns have no swing. **From** and **To** show each election
+on its own. The public sample covers presidential elections only.
+
 ## Priorities
 
 | Tier | Years | Proposed order of work |

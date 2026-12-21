@@ -3,6 +3,7 @@ import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { cp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import * as React from "react";
+import { existsSync } from "node:fs";
 
 // Keep the local host allowlist and generated files out of deployable assets.
 const localFrame = process.argv.includes("--local-frame");
@@ -19,6 +20,13 @@ const outdir = usercontent ? "../../workers/usercontent/dist" : localFrame ? "pl
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
 await cp("../../pipeline/dist/demo", outdir + "/data", { recursive: true });
+
+// Only the loopback development frame can include provisional returns.
+// Read the generated pipeline output, never an account's uploaded files.
+const elections = "../../pipeline/dist/elections/general-elections-2016-2026.csv";
+if (localFrame && existsSync(elections)) {
+  await cp(elections, outdir + "/data/elections.csv");
+}
 
 // Build the SDK and frame together so every ESM entry shares one React instance.
 // Supply explicit named exports for the two CommonJS React entry points.

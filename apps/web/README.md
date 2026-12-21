@@ -440,9 +440,19 @@ Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
 Open http://localhost:2700 and sign in. Choose **New artifact** to enter
 a title, add an optional description (up to 240 characters), set visibility
 and pick a starter. Options include **State swing**, **County swing** (2016–2024 presidential results),
-**Boundary atlas**, a blank file and your own pasted code.
+[**Election swing**](../../examples/README.md#election-swing) (House, Senate,
+governor and president), **Boundary atlas**, a blank file and your own pasted code.
 **Create** opens the editor. **Edit code** reopens the latest draft from
 the dashboard or viewer. Only the owner can load the editor.
+
+For all offices, [build the CSV](../../pipeline/README.md#general-elections-csv)
+before starting `dev`. Only the local preview build copies the generated CSV
+to `/data/elections.csv` on the loopback sandbox. All local previews can
+read that asset. The model uses the app's `parseTable(name, arrayBuffer)`
+to read the file with the same string IDs as an upload. After rebuilding
+the CSV, restart `dev` to refresh it. Public playground and deployed frame
+builds omit the provisional asset. On a hosted app, choose the CSV under
+**My input** for the current session.
 
 Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 **Save draft** (Cmd/Ctrl+S) writes the current single file through the files
