@@ -55,7 +55,8 @@ export function normalizeValues(values: Values, g: Geometry, order: Geometry = g
   const out = new Float32Array(g.ids.length).fill(NaN);
   const put = (key: string, v: Value) => {
     if (v == null) return;
-    const i = indexOf(g).get(canonicalId(g.level, key));
+    // Values only ever fill geography levels, never water.
+    const i = indexOf(g).get(canonicalId(g.level as Level, key));
     if (i !== undefined) out[i] = v;
   };
   if (typeof values === 'function') {

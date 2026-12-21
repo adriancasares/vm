@@ -16,6 +16,8 @@ export interface RendererProps {
   zoom: number;
   fills: FillLayer[];
   borders: BorderLayer[];
+  /** Drawn over fills and borders; never picked. */
+  water?: FillLayer[];
   onHover: (info: PickInfo) => void;
   onClick: (info: PickInfo) => void;
   onFirstDraw?: () => void;

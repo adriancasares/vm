@@ -146,3 +146,15 @@ it.skipIf(!hasSnapshot)("builds all presidential tables and preserves old AK/CT 
     }
   }
 });
+
+it("publishes water beside the shapes when there is some, without changing geographies", async () => {
+  const { water: _, ...land } = boundaries;
+  const without = await writeRelease(dir, land, [demoTable()]);
+  expect(without.shapes.national.water).toBeUndefined();
+  const states = boundaries.state.rows.map(r => r.id);
+  const water = { national: Buffer.from("{}"), detail: Object.fromEntries(states.map(id => [id, Buffer.from(`{"s":"${id}"}`)])) };
+  const next = await writeRelease(dir, { ...land, water }, [demoTable()]);
+  expect(next.geographies).toEqual(without.geographies);
+  expect(read(next.shapes.national.water!.file).toString()).toBe("{}");
+  expect(read(next.shapes.detail.water!.file.replace("{state}", "36")).toString()).toBe('{"s":"36"}');
+});

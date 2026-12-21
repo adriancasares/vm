@@ -2,7 +2,7 @@ import { stateFips } from '../ids.ts';
 import { GeometryCache } from './cache.ts';
 import { load } from './fetch.ts';
 import type { LoadRequest, LoadResponse } from './protocol.ts';
-import type { Geometry, Level } from './types.ts';
+import type { Geometry, Level, ShapeKind } from './types.ts';
 
 export interface ShapeFile {
   /** Path relative to the source's base URL. In detail files, `{state}` is replaced by the state FIPS. */
@@ -12,9 +12,10 @@ export interface ShapeFile {
 }
 
 export interface ShapeFiles {
-  national: Record<Level, ShapeFile>;
-  /** Per-state detail files. Levels without one draw the national file everywhere. */
-  detail: Partial<Record<Level, ShapeFile>>;
+  /** Optional `water`: drawn over fills and borders in the page background color. */
+  national: Record<Level, ShapeFile> & { water?: ShapeFile };
+  /** Per-state detail files. Kinds without one draw the national file everywhere. */
+  detail: Partial<Record<ShapeKind, ShapeFile>>;
 }
 
 /** The data CDN's layout (the `shapes` entry of its manifest). */
@@ -23,10 +24,12 @@ export const DEFAULT_SHAPE_FILES: ShapeFiles = {
     state: { file: 'geo/shapes/national.topojson', object: 'states' },
     county: { file: 'geo/shapes/national.topojson', object: 'counties' },
     cd: { file: 'geo/shapes/cd.topojson', object: 'cds' },
+    water: { file: 'geo/water/national.topojson', object: 'water' },
   },
   detail: {
     county: { file: 'geo/shapes/state/{state}.topojson', object: 'counties' },
     cd: { file: 'geo/shapes/state/{state}.topojson', object: 'cds' },
+    water: { file: 'geo/water/state/{state}.topojson', object: 'water' },
   },
 };
 
@@ -45,15 +48,17 @@ export interface ShapeSourceOptions {
  * every map that uses the same shapes, so they share its cache and worker.
  */
 export interface ShapeSource {
+  /** Whether there are national shapes of this kind; geography levels always have them. */
+  has(kind: ShapeKind): boolean;
   /** Whether `level` has per-state detail files. */
-  hasDetail(level: Level): boolean;
+  hasDetail(level: ShapeKind): boolean;
   /** Already-loaded geometry, for rendering synchronously. */
-  peek(level: Level, state?: string): Geometry | undefined;
-  load(level: Level, state?: string): Promise<Geometry>;
+  peek(level: ShapeKind, state?: string): Geometry | undefined;
+  load(level: ShapeKind, state?: string): Promise<Geometry>;
   /** Start loading without waiting, e.g. on hover. Errors are dropped; `load` retries. */
-  prefetch(level: Level, state?: string): void;
+  prefetch(level: ShapeKind, state?: string): void;
   /** Keep geometry cached while a map shows it. */
-  retain(level: Level, state?: string): () => void;
+  retain(level: ShapeKind, state?: string): () => void;
 }
 
 const TIMEOUT = 30_000;
@@ -120,7 +125,7 @@ export function createShapeSource({ baseUrl, files = DEFAULT_SHAPE_FILES, budget
   const base = new URL(baseUrl, typeof location === 'undefined' ? undefined : location.href);
 
   /** Cache key and file for a request; `state` is ignored for levels without detail files. */
-  function resolve(level: Level, state?: string) {
+  function resolve(level: ShapeKind, state?: string) {
     const detail = files.detail[level];
     const fips = state === undefined ? undefined : stateFips(state);
     if (state !== undefined && !fips) throw new Error(`Unknown state "${state}".`);
@@ -128,10 +133,12 @@ export function createShapeSource({ baseUrl, files = DEFAULT_SHAPE_FILES, budget
       return { key: `${level}/${fips}`, file: detail.file.replace('{state}', fips), object: detail.object };
     }
     const national = files.national[level];
+    if (!national) throw new Error(`No "${level}" shapes.`);
     return { key: level, file: national.file, object: national.object };
   }
 
   const source: ShapeSource = {
+    has: kind => Boolean(files.national[kind]),
     hasDetail: level => Boolean(files.detail[level]),
     peek: (level, state) => cache.peek(resolve(level, state).key),
     load(level, state) {

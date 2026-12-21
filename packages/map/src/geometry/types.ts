@@ -1,5 +1,8 @@
 export type Level = 'state' | 'county' | 'cd';
 
+/** What a shape file can hold: a geography level, or water drawn over the map. */
+export type ShapeKind = Level | 'water';
+
 /** [x0, y0, x1, y1] in projected meters (Albers USA, y up). */
 export type Bounds = [number, number, number, number];
 
@@ -11,7 +14,7 @@ export type Lines = number[][][];
  * aligned to `ids` are the fast path. A feature can have several polygon parts.
  */
 export interface Geometry {
-  level: Level;
+  level: ShapeKind;
   ids: string[];
   names: string[];
   /** State FIPS per feature. */

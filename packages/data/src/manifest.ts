@@ -52,8 +52,9 @@ export interface Manifest {
     file: string;
   }>;
   shapes: {
-    national: Record<Level, ShapeFile>;
-    detail: Partial<Record<Level, ShapeFile>>;
+    /** `water` is optional: rivers, bays and lakes the map draws over everything. */
+    national: Record<Level, ShapeFile> & { water?: ShapeFile };
+    detail: Partial<Record<Level | "water", ShapeFile>>;
   };
   tables: TableInfo[];
 }
@@ -95,6 +96,12 @@ export async function readManifest(source: DataSource): Promise<Manifest> {
       check(text(detail?.object), `${level} detail object`);
       file(detail.file);
     }
+  }
+
+  for (const shape of [manifest.shapes.national.water, manifest.shapes.detail.water]) {
+    if (shape === undefined) continue;
+    check(text(shape?.object), "water shape object");
+    file(shape.file);
   }
 
   const known = new Set<string>();

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { marginBand, marginColor } from '../src/color.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
-import type { Geometry, Level } from '../src/geometry/types.ts';
+import type { Geometry, Level, ShapeKind } from '../src/geometry/types.ts';
 import { partisan, type RGBA } from '../src/palette.ts';
-import { compileBorders, compileFills, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
+import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type SceneInput } from '../src/scene/compile.ts';
 import { featureRings, subsetMesh } from '../src/scene/mesh.ts';
 import type { FillRegistration, Order, Scope } from '../src/scene/registry.ts';
 import { canonicalId, normalizeValues, sameValues } from '../src/values.ts';
@@ -12,7 +12,7 @@ import { toy } from './fixtures/toy.ts';
 // A | B in state 01, C (two parts) in state 13.
 const g = decodeGeometry({ topology: toy, object: 'units', level: 'county' });
 
-const RED: RGBA = [255, 0, 0, 255], BLUE: RGBA = [0, 0, 255, 255], GRAY: RGBA = [9, 9, 9, 255];
+const RED: RGBA = [255, 0, 0, 255], BLUE: RGBA = [0, 0, 255, 255], GRAY: RGBA = [9, 9, 9, 255], WHITE: RGBA = [255, 255, 255, 255];
 const region = (level: Level, ...ids: string[]): Scope => [{ level, ids: new Set(ids) }];
 let key = 0;
 const fill = (order: Order, color: RGBA, extra: Partial<FillRegistration> = {}): FillRegistration => ({
@@ -151,6 +151,39 @@ describe('planRequests', () => {
 
   it('uses national shapes for levels without detail', () => {
     expect(keys([fill([0], RED, { level: 'cd', scope: region('state', '23') })])).toEqual(['state', 'cd']);
+  });
+
+  it('loads water only when asked for and present, with detail for each focused state', () => {
+    const withWater = { has: (k: ShapeKind) => k === 'water', hasDetail: (k: ShapeKind) => k === 'water', peek: () => undefined };
+    const water = (extra: Partial<SceneInput> & Pick<SceneInput, 'shapes'>) => planRequests({ regs: [], base: 'state', failed: new Set(), ...extra }).map(r => r.key);
+    expect(water({ shapes: withWater })).toEqual(['state']);
+    expect(water({ shapes, water: WHITE })).toEqual(['state']);
+    expect(water({ shapes: withWater, water: WHITE, focus: new Set(['34', '36']) })).toEqual(['state', 'water', 'water/34', 'water/36']);
+  });
+});
+
+describe('compileWater', () => {
+  // The toy file stands in for water: features in states 01 and 13.
+  const shapes = {
+    has: () => true, hasDetail: () => true,
+    peek: (k: ShapeKind, s?: string) => (k !== 'water' ? g : s === '13' ? detail : s ? undefined : g),
+  };
+  const detail = { ...g } as Geometry;
+
+  it('draws national water in the background color, replaced by focused detail', () => {
+    expect(compileWater(input([], { shapes }), new SceneCache())).toEqual([]);
+    const national = compileWater(input([], { shapes, water: WHITE }), new SceneCache());
+    expect(national.map(l => l.id)).toEqual(['m-water-national']);
+    expect(colors(national[0].colors).every(c => c.join() === WHITE.join())).toBe(true);
+
+    const focused = compileWater(input([], { shapes, water: WHITE, focus: new Set(['13']) }), new SceneCache());
+    expect(focused.map(l => l.id)).toEqual(['m-water-national', 'm-water-13']);
+    // State 13's national water is left out under its detail.
+    expect(new Set(Array.from(focused[0].mesh.parts, p => g.states[g.polygonFeature[p]]))).toEqual(new Set(['01']));
+  });
+
+  it('draws nothing without water shapes', () => {
+    expect(compileWater(input([], { water: WHITE }), new SceneCache())).toEqual([]);
   });
 });
 

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { dirname, join } from "node:path";
 import { float64, tableFromArrays, tableToIPC, utf8 } from "@uwdata/flechette";
 import type { Level, Manifest, TableInfo } from "@models/data";
-import type { Boundaries } from "../sources/boundaries/index.ts";
+import type { BoundarySet } from "../sources/boundaries/index.ts";
 import type { Row, TableFragment } from "../sources/contract.ts";
 import { validatedRows } from "../validate/table.ts";
 
@@ -50,7 +50,7 @@ export function checkHistory(previous: Manifest, next: Manifest) {
 }
 
 /** Local, single-writer release. No external uploads. Only manifest.json is mutable. */
-export async function writeRelease(dir: string, boundaries: Record<Level, Boundaries>, fragments: TableFragment[]) {
+export async function writeRelease(dir: string, boundaries: BoundarySet, fragments: TableFragment[]) {
   const assets = new Map<string, Uint8Array>();
   function asset(data: Uint8Array, ext: string) {
     const file = `objects/${hash(data)}.${ext}`;
@@ -70,6 +70,16 @@ export async function writeRelease(dir: string, boundaries: Record<Level, Bounda
       for (const id of states) assets.set(file.replace("{state}", id), detail[id]);
       shapes.detail[level] = { object, file };
     }
+  }
+
+  if (boundaries.water) {
+    const { national, detail } = boundaries.water;
+    const states = boundaries.state.rows.map(r => r.id);
+    const digest = hash(states.map(id => id + hash(detail[id])).join());
+    const file = `objects/${digest}/{state}.topojson`;
+    for (const id of states) assets.set(file.replace("{state}", id), detail[id]);
+    shapes.national.water = { object: "water", file: asset(national, "topojson") };
+    shapes.detail.water = { object: "water", file };
   }
 
   const tables: TableInfo[] = [];

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Level } from "@models/data";
 import type { Row } from "../contract.ts";
@@ -40,8 +40,25 @@ function features(bytes: Uint8Array, object: string, level: Level): Feature[] {
   return items;
 }
 
+/** Rivers, bays and lakes drawn over the map; not a geography, so no ids or vintage. */
+export interface Water {
+  national: Uint8Array;
+  detail: Record<string, Uint8Array>;
+}
+
+export type BoundarySet = Record<Level, Boundaries> & { water?: Water };
+
+/** Water files beside the shapes, in `../water`, built by sources/census-water. */
+function readWater(dir: string, states: string[]): Water | undefined {
+  const root = join(dir, "..", "water");
+  if (!existsSync(join(root, "national.topojson"))) return undefined;
+  const detail: Record<string, Uint8Array> = {};
+  for (const id of states) detail[id] = readFileSync(join(root, "state", id + ".topojson"));
+  return { national: readFileSync(join(root, "national.topojson")), detail };
+}
+
 /** Preserve national shape order for geography arrays. Detail files may have a different order. */
-export function readBoundaries(dir: string): Record<Level, Boundaries> {
+export function readBoundaries(dir: string): BoundarySet {
   const national = readFileSync(join(dir, "national.topojson"));
   const districts = readFileSync(join(dir, "cd.topojson"));
   const states = features(national, "states", "state");
@@ -76,5 +93,6 @@ export function readBoundaries(dir: string): Record<Level, Boundaries> {
     state: { vintage: "us-2024", drawing, object: "states", national, rows: stateRows },
     county: { vintage: "reporting-2024", drawing, object: "counties", national, detail, rows: counties.map(unit) },
     cd: { vintage: "congress-119", drawing, object: "cds", national: districts, detail, rows: cds.map(unit) },
+    water: readWater(dir, states.map(s => s.id)),
   };
 }

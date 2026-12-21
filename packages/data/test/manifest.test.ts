@@ -29,6 +29,13 @@ it("rejects incompatible snapshots before reading data", async () => {
   manifest.geographies.cd.drawing = "census-500k";
   await expect(read()).resolves.toMatchObject({ geographies: { cd: { drawing: "census-500k" } } });
   delete manifest.geographies.cd.drawing;
+  manifest.shapes.detail.water = { file: "../water/{state}.topojson", object: "water" };
+  await expect(read()).rejects.toThrow("release-relative");
+  manifest.shapes.detail.water = { file: "objects/w/{state}.topojson", object: "" };
+  await expect(read()).rejects.toThrow("water shape object");
+  manifest.shapes.detail.water.object = "water";
+  await expect(read()).resolves.toMatchObject({ shapes: { detail: { water: { object: "water" } } } });
+  delete manifest.shapes.detail.water;
   manifest.tables.push(manifest.tables[0]);
   await expect(read()).rejects.toThrow("duplicate table");
   manifest.tables.pop();

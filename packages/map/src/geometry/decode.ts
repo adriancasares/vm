@@ -2,13 +2,13 @@ import earcut from 'earcut';
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson';
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import type { Bounds, Geometry, Level, Lines } from './types.ts';
+import type { Bounds, Geometry, Lines, ShapeKind } from './types.ts';
 
 export interface DecodeRequest {
   topology: Topology;
   /** Name of the object in `topology.objects` to decode. */
   object: string;
-  level: Level;
+  level: ShapeKind;
 }
 
 type Props = { name?: string; state?: string };

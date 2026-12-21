@@ -44,8 +44,14 @@ function pick(event: MouseEvent<SVGSVGElement>): PickInfo {
   };
 }
 
-export function SvgRenderer({ size, camera, zoom, fills, borders, onHover, onClick, onFirstDraw }: RendererProps) {
+export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover, onClick, onFirstDraw }: RendererProps) {
   const { paths, patterns } = useMemo(() => drawFills(fills), [fills]);
+  const waterPaths = useMemo(() => (water ?? []).flatMap(({ id, mesh, colors }) => {
+    const g = mesh.geometry;
+    const shapes = featurePaths(g);
+    const features = [...new Set(Array.from(mesh.parts, p => g.polygonFeature[p]))];
+    return features.map(f => <path key={`${id}-${f}`} d={shapes[f]} fill={color(colors)} pointerEvents="none" data-water={id} />);
+  }), [water]);
   const scale = 2 ** camera.zoom;
   const [x, y] = camera.target;
   const drawn = useRef(false);
@@ -76,6 +82,7 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, onHover, onCli
           <path key={id} d={borderPath(lines)} pointerEvents="none" fill="none" vectorEffect="non-scaling-stroke"
             stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round" />
         ))}
+        {waterPaths}
       </g>
     </svg>
   );

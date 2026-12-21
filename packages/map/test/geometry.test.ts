@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeometryCache } from '../src/geometry/cache.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
-import { createShapeSource } from '../src/geometry/source.ts';
+import { createShapeSource, DEFAULT_SHAPE_FILES } from '../src/geometry/source.ts';
 import { boundsOf, fitBounds } from '../src/camera.ts';
 import { stateFips } from '../src/ids.ts';
 import { toy } from './fixtures/toy.ts';
@@ -142,6 +142,17 @@ describe('createShapeSource', () => {
     expect(state.level).toBe('state');
     expect(county.level).toBe('county');
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads water from its own files, and reports when there is none', async () => {
+    const fetch = stubFetch();
+    const source = createShapeSource({ baseUrl: 'https://cdn.test/', worker: false });
+    expect(source.has('water')).toBe(true);
+    await source.load('water', 'NY').catch(() => {});
+    expect(fetch).toHaveBeenLastCalledWith('https://cdn.test/geo/water/state/36.topojson');
+    const without = createShapeSource({ baseUrl: 'https://cdn.test/', worker: false, files: { ...DEFAULT_SHAPE_FILES, national: { ...DEFAULT_SHAPE_FILES.national, water: undefined } } });
+    expect(without.has('water')).toBe(false);
+    expect(() => without.peek('water')).toThrow(/No "water" shapes/);
   });
 
   it('surfaces load errors and unknown states', async () => {

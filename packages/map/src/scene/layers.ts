@@ -30,11 +30,11 @@ const fromBuffer = (buffer: Uint8Array) => (_: unknown, { index, target }: Objec
 };
 
 /**
- * deck.gl layers for one map, bottom to top: fills, then borders. Ids come from
+ * deck.gl layers for one map, bottom to top: fills, borders, then water. Ids come from
  * the compiled layers, so they stay stable and deck.gl matches them across renders.
  * Hidden borders leave the array (freeing GPU memory) rather than going invisible.
  */
-export function deckLayers(fills: readonly FillLayer[], borders: readonly BorderLayer[], zoom: number): Layer[] {
+export function deckLayers(fills: readonly FillLayer[], borders: readonly BorderLayer[], zoom: number, water: readonly FillLayer[] = []): Layer[] {
   const out: Layer[] = [];
   for (const f of fills) {
     const props = {
@@ -74,6 +74,18 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
       widthUnits: 'pixels',
       jointRounded: true,
       pickable: false,
+    }));
+  }
+  for (const w of water) {
+    out.push(new SolidPolygonLayer({
+      ...common,
+      id: w.id,
+      data: w.mesh.data as never,
+      positionFormat: 'XY' as const,
+      _normalize: false,
+      pickable: false,
+      getFillColor: fromBuffer(w.colors) as never,
+      updateTriggers: { getFillColor: versionOf(w.colors) },
     }));
   }
   return out;

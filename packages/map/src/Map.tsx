@@ -8,8 +8,8 @@ import type { Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
 import { metroById, metroStates } from './metros.ts';
-import { partisan, type Palette } from './palette.ts';
-import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
+import { partisan, type Palette, type RGBA } from './palette.ts';
+import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
 import { compileLabels, LabelOverlay, labelFrame, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
@@ -51,6 +51,11 @@ export interface MapProps {
   northeastLabels?: 'lines' | 'boxes';
   /** Pixels kept clear around the fitted shapes. */
   padding?: number;
+  /**
+   * Draw rivers, bays and lakes over the map in the page's background color,
+   * with more detail in a focused state or metro. Default true.
+   */
+  water?: boolean;
   className?: string;
   /** Without a height, the map keeps the national aspect ratio. */
   style?: CSSProperties;
@@ -59,6 +64,15 @@ export interface MapProps {
 }
 
 const TRANSITION_MS = 600;
+
+/** The first opaque background behind an element, white if none. */
+function pageBackground(el: Element | null): RGBA {
+  for (let e = el; e && typeof getComputedStyle === 'function'; e = e.parentElement) {
+    const m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g)?.map(Number);
+    if (m && (m.length < 4 || m[3] > 0)) return [m[0], m[1], m[2], 255];
+  }
+  return [255, 255, 255, 255];
+}
 
 /** A metro id as given, otherwise state FIPS from FIPS or a postal code. */
 const resolveFocus = (value?: string | null) => (!value ? undefined : metroById(value)?.id ?? stateFips(value));
@@ -112,7 +126,7 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 
 function MapRoot({
   geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
-  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, className, style, 'aria-label': label, children,
+  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
   const rawId = useId();
@@ -144,9 +158,13 @@ function MapRoot({
   const focusStates = useMemo(() => !focus ? undefined
     : metro ? new Set(stateBounds ? metroStates(metro, stateBounds) : [])
     : new Set([focus]), [focus, metro, stateBounds]);
+  // Water takes the color behind the map, so it reads as the same water as the ocean.
+  const host = useRef<HTMLDivElement>(null);
+  const [background, setBackground] = useState<RGBA>();
+  useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
   const requests = useMemo(
-    () => planRequests({ regs, base: geography, focus: focusStates, shapes: source, failed: failedKeys }),
-    [regs, geography, focusStates, source, failedKeys],
+    () => planRequests({ regs, base: geography, focus: focusStates, shapes: source, failed: failedKeys, water: background }),
+    [regs, geography, focusStates, source, failedKeys, background],
   );
   const { loaded, failed, retry } = useShapes(source, requests);
   useEffect(() => {
@@ -156,19 +174,19 @@ function MapRoot({
 
   const cache = useRef<SceneCache>(null);
   cache.current ??= new SceneCache();
-  const { fills, borders, labels } = useMemo(() => {
-    const input = { id, regs, base: geography, focus: focusStates, dimOthers, shapes: source, failed: failedKeys };
+  const { fills, borders, water: waterLayers, labels } = useMemo(() => {
+    const input = { id, regs, base: geography, focus: focusStates, dimOthers, shapes: source, failed: failedKeys, water: background };
     const scene = {
       fills: compileFills(input, cache.current!),
       borders: compileBorders(input, cache.current!),
+      water: compileWater(input, cache.current!),
       labels: compileLabels(input, cache.current!),
     };
     cache.current!.sweep();
     return scene;
-  }, [id, regs, geography, focusStates, dimOthers, source, failedKeys, loaded]);
+  }, [id, regs, geography, focusStates, dimOthers, source, failedKeys, loaded, background]);
 
   // Size and camera.
-  const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>();
   useLayoutEffect(() => {
     const el = host.current!;
@@ -235,7 +253,7 @@ function MapRoot({
     const g = layer.mesh.geometry;
     const f = g.polygonFeature[layer.mesh.parts[info.index]];
     const value = layer.values[f];
-    return { id: g.ids[f], level: g.level, name: g.names[f], state: g.states[f], ...(Number.isNaN(value) ? {} : { value }) };
+    return { id: g.ids[f], level: layer.level, name: g.names[f], state: g.states[f], ...(Number.isNaN(value) ? {} : { value }) };
   };
   const hover = useRef<{ unit?: string; state?: string; inside: Set<string>; timer?: ReturnType<typeof setTimeout> }>({ inside: new Set() });
   useEffect(() => () => clearTimeout(hover.current.timer), []);
@@ -312,7 +330,7 @@ function MapRoot({
       style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
     >
       {Renderer && camera && size && !error && (
-        <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders}
+        <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders} water={waterLayers}
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
       {Renderer && camera && overlay && !error && (

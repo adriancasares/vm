@@ -223,6 +223,10 @@ test("congressional districts draw lines, zoom by state and label on hover", asy
   await state.selectOption("new-york");
   await expect.poll(points).toBeGreaterThan(national * 3);
   await expect.poll(jersey).toBeGreaterThan(jerseyNational * 2);
+  // Water is drawn over the map, with each state's own detail in a metro view.
+  await expect(frame.locator('path[data-water$="-water-national"]').first()).toBeAttached();
+  await expect(frame.locator('path[data-water$="-water-36"]').first()).toBeAttached();
+  await expect(frame.locator('path[data-water$="-water-34"]').first()).toBeAttached();
   // Clicking a district inside a metro view keeps the view.
   await district("3612").click({ force: true });
   await expect(state).toHaveValue("new-york");

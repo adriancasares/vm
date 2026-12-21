@@ -4,8 +4,8 @@ import { useMemo, useRef } from 'react';
 import { deckLayers } from './layers.ts';
 import type { RendererProps } from './renderer.ts';
 
-export function DeckRenderer({ id, size, camera, zoom, fills, borders, onHover, onClick, onFirstDraw, onError }: RendererProps) {
-  const layers = useMemo(() => deckLayers(fills, borders, zoom), [fills, borders, zoom]);
+export function DeckRenderer({ id, size, camera, zoom, fills, borders, water, onHover, onClick, onFirstDraw, onError }: RendererProps) {
+  const layers = useMemo(() => deckLayers(fills, borders, zoom, water), [fills, borders, zoom, water]);
   const view = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
   const drawn = useRef(false);
   return (

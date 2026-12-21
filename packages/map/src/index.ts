@@ -1,4 +1,4 @@
-export type { Bounds, Geometry, Level, Lines } from './geometry/types.ts';
+export type { Bounds, Geometry, Level, Lines, ShapeKind } from './geometry/types.ts';
 export { createShapeSource, DEFAULT_SHAPE_FILES, type ShapeFile, type ShapeFiles, type ShapeSource, type ShapeSourceOptions } from './geometry/source.ts';
 export { ShapeSourceContext, useGeometry, useShapeSource, type GeometryState } from './geometry/useGeometry.ts';
 export { boundsOf, fitBounds } from './camera.ts';

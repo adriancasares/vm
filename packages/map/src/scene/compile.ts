@@ -4,7 +4,8 @@
  * per level, never per region: every fill at one level shares one layer per
  * shape file, and the most specific scope wins each unit.
  */
-import type { Geometry, Level, Lines } from '../geometry/types.ts';
+import type { Geometry, Level, Lines, ShapeKind } from '../geometry/types.ts';
+import type { RGBA } from '../palette.ts';
 import { normalizeValues } from '../values.ts';
 import { featureRings, fullMesh, subsetMesh, type Mesh } from './mesh.ts';
 import {
@@ -13,8 +14,10 @@ import {
 } from './registry.ts';
 
 export interface SceneShapes {
-  hasDetail(level: Level): boolean;
-  peek(level: Level, state?: string): Geometry | undefined;
+  /** Whether there are national shapes of this kind. Optional: geography levels always have them. */
+  has?(kind: ShapeKind): boolean;
+  hasDetail(level: ShapeKind): boolean;
+  peek(level: ShapeKind, state?: string): Geometry | undefined;
 }
 
 export interface SceneInput {
@@ -29,21 +32,27 @@ export interface SceneInput {
   shapes: SceneShapes;
   /** Request keys that failed; detail falls back to national shapes. */
   failed: ReadonlySet<string>;
+  /** Draw water over the map in this color (the page background), when the shapes have water. */
+  water?: RGBA;
 }
 
 export interface Request {
   key: string;
-  level: Level;
+  level: ShapeKind;
   state?: string;
 }
 
-export const requestKey = (level: Level, state?: string) => (state ? `${level}/${state}` : level);
+export const requestKey = (level: ShapeKind, state?: string) => (state ? `${level}/${state}` : level);
 
 /** Shapes the registrations need. Doubles as the loading plan: a state's detail is only fetched when something draws there. */
-export function planRequests({ regs, base, focus, shapes, failed }: Omit<SceneInput, 'id' | 'dimOthers'>): Request[] {
+export function planRequests({ regs, base, focus, shapes, failed, water }: Omit<SceneInput, 'id' | 'dimOthers'>): Request[] {
   const out = new Map<string, Request>();
-  const add = (level: Level, state?: string) => out.set(requestKey(level, state), { key: requestKey(level, state), level, state });
+  const add = (level: ShapeKind, state?: string) => out.set(requestKey(level, state), { key: requestKey(level, state), level, state });
   add(base);
+  if (water && shapes.has?.('water')) {
+    add('water');
+    if (focus && shapes.hasDetail('water')) for (const s of focus) add('water', s);
+  }
   for (const reg of regs) {
     if (reg.kind === 'region' || reg.kind === 'cities') continue;
     const states = scopeStates(reg.scope);
@@ -114,7 +123,7 @@ interface Source {
   only?: ReadonlySet<string>;
 }
 
-export function layerSources(level: Level, layers: readonly Pick<Registration, 'scope'>[], national: boolean, { focus, shapes, failed }: SceneInput): Source[] {
+export function layerSources(level: ShapeKind, layers: readonly Pick<Registration, 'scope'>[], national: boolean, { focus, shapes, failed }: SceneInput): Source[] {
   const nat = shapes.peek(level);
   const detail = shapes.hasDetail(level);
   if (national) {
@@ -211,6 +220,28 @@ export function compileFills(input: SceneInput, cache: SceneCache): FillLayer[] 
         [src.geometry, src.order, src.hide && [...src.hide].join(), src.only && [...src.only].join(), national, input.focus, input.dimOthers, ...fills],
         () => compileSource(input.id, level, fills, national, src, input),
       )));
+}
+
+/**
+ * Water over everything else, in one color: national water, with each focused
+ * state's detail drawn instead of its national water. Never picked.
+ */
+export function compileWater(input: SceneInput, cache: SceneCache): FillLayer[] {
+  const color = input.water;
+  if (!color || !input.shapes.has?.('water')) return [];
+  return layerSources('water', [], true, input).flatMap(src => cache.memo(
+    `water:${src.name}`, [src.geometry, src.hide && [...src.hide].join(), ...color],
+    () => {
+      const g = src.geometry;
+      const keep: number[] = [];
+      for (let i = 0; i < g.ids.length; i++) if (!src.hide?.has(g.states[i])) keep.push(i);
+      if (!keep.length) return [];
+      const mesh = keep.length === g.ids.length ? fullMesh(g) : subsetMesh(g, keep);
+      const colors = new Uint8Array(mesh.parts.length * 4);
+      for (let p = 0; p < mesh.parts.length; p++) colors.set(color, p * 4);
+      return [{ id: `${input.id}-water-${src.name}`, level: input.base, mesh, colors, values: new Float32Array(g.ids.length).fill(NaN) }];
+    },
+  ));
 }
 
 function borderLines(reg: BordersRegistration, { focus, shapes }: SceneInput, cache: SceneCache): Lines {
