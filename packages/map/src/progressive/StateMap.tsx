@@ -1,3 +1,4 @@
+import { canDraw } from './webgl.tsx';
 import { memo, useEffect, useState, type MouseEvent } from 'react';
 import { marginColor } from '../color.ts';
 import type { ShapeFile } from '../geometry/source.ts';
@@ -70,18 +71,6 @@ const StateSvg = memo(function StateSvg({ snapshot, values, borders, focus, onFo
 });
 
 type DeckComponent = typeof import('./DeckStates.tsx').DeckStates;
-
-// Browsers can expose WebGL2RenderingContext even with hardware access
-// disabled. Avoid downloading deck.gl if a context can't actually be made.
-function canDraw() {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return !!gl;
-  } catch {
-    return false;
-  }
-}
 
 export function ProgressiveStateMap(props: StateMapProps) {
   const { enhance } = props;

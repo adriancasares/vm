@@ -31,6 +31,19 @@ test("an isolated data-backed map responds to controls and survives failed edits
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("the SVG stays live if the lazy WebGL module fails", async ({ page }) => {
+  await page.route("**/DeckRenderer-*.js", route => route.abort());
+  const failed = page.waitForEvent("requestfailed", request => request.url().includes("/DeckRenderer-"));
+  await page.goto("/");
+  await failed;
+  const preview = page.frameLocator("iframe:visible");
+  await expect(preview.locator('path[data-level="state"]')).toHaveCount(51);
+  await page.getByRole("slider").press("End");
+  await expect(preview.getByText("36 Democratic")).toBeVisible();
+  await expect(preview.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("atlas synchronizes host and in-frame controls on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

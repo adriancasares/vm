@@ -11,12 +11,12 @@ import { partisan, type Palette } from './palette.ts';
 import { compileBorders, compileFills, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { SvgRenderer } from './scene/SvgRenderer.tsx';
+import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
 
 /** The embedding host chooses the renderer for every Map in the tree. */
-export const MapRendererContext = createContext<'webgl' | 'svg'>('webgl');
+export const MapRendererContext = createContext<'webgl' | 'svg' | 'progressive'>('webgl');
 
 export interface MapProps {
   /** The level layers default to; its national shapes fit the camera. Default `'state'`. */
@@ -249,11 +249,11 @@ function MapRoot({
 
   const ctx = useMemo<MapContextValue>(() => ({ registry, geography, palette, focus, setFocus }), [registry, geography, palette, focus, setFocus]);
   const [deckError, setDeckError] = useState<Error>();
-  const error = baseError ?? deckError;
   const renderer = useContext(MapRendererContext);
+  const error = baseError ?? (renderer === 'webgl' ? deckError : undefined);
   const [Deck, setDeck] = useState<typeof import('./scene/DeckRenderer.tsx').DeckRenderer>();
   useEffect(() => {
-    if (renderer === 'svg' || Deck || deckError) return;
+    if (renderer !== 'webgl' || Deck || deckError) return;
     let active = true;
     import('./scene/DeckRenderer.tsx').then(
       module => { if (active) setDeck(() => module.DeckRenderer); },
@@ -261,7 +261,7 @@ function MapRoot({
     );
     return () => { active = false; };
   }, [renderer, Deck, deckError]);
-  const Renderer = renderer === 'svg' ? SvgRenderer : Deck;
+  const Renderer = renderer === 'webgl' ? Deck : ProgressiveRenderer;
   useEffect(() => {
     if (error) onRenderError?.(error);
   }, [error, onRenderError]);
@@ -276,7 +276,7 @@ function MapRoot({
     >
       {Renderer && camera && size && !error && (
         <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders}
-          onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
+          onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (

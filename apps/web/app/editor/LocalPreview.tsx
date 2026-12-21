@@ -25,6 +25,10 @@ export default function LocalPreview({ result, src, signedIn }: { result: Compil
   const [values, setValues] = useState<Record<string, ParamValue>>({});
 
   useEffect(() => {
+    if (status === "Live") return player.current?.shown();
+  }, [status]);
+
+  useEffect(() => {
     const session = playground(stage.current!, (state, message) => {
       setStatus(state);
       setError(message);

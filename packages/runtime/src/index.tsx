@@ -52,7 +52,7 @@ async function snapshot() {
 /** A private port is transferred once per sandbox. The parent keeps the previous
  * frame on screen until the new tree mounts and the shell is ready to show it. */
 export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = new URL(document.URL).origin,
-                     beforeReady?: () => Promise<void>) {
+                     beforeReady?: () => Promise<void>, onShown?: () => void) {
   if (window === parent) return;
   function connect(event: MessageEvent) {
     if (event.source !== parent || event.origin !== parentOrigin ||
@@ -103,7 +103,10 @@ export function boot(wrap: (children: ReactNode) => ReactNode, parentOrigin = ne
     port.onmessage = ({ data }: MessageEvent<HostToFrame>) => {
       if (data?.v !== 1) return;
       if (data.type === "preview" && !model) void preview(data);
-      else if (data.type === "capture") {
+      else if (data.type === "shown" && mountedId !== undefined && data.requestId === mountedId) {
+        onShown?.();
+        onShown = undefined;
+      } else if (data.type === "capture") {
         const { requestId, captureId } = data;
         if (mountedId === requestId && Number.isSafeInteger(captureId)) {
           void snapshot().then(image => send({ v: 1, type: "captured", requestId, captureId, image }));

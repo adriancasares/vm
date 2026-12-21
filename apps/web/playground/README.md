@@ -6,6 +6,9 @@ Choose Boundary atlas to compare states, counties and congressional districts.
 Run manually with Cmd/Ctrl + Enter or let Auto-run compile after a short pause.
 The drafts for each example stay in the tab until refresh.
 
+Maps and controls appear together with interactive SVG. Once the preview
+is visible, WebGL loads in the background. The SVG stays in place until the
+first fitted WebGL draw, and stays interactive if the upgrade fails.
 Add `?lite` to the playground URL for SVG rendering across examples and
 edits. Regular artifact maps still load the geometry their layers request,
 including counties and districts. Their sandbox skips deck.gl and WebGL.
@@ -37,7 +40,7 @@ expensive calculations instead of precomputing every combination.
    parent. Animation and unthrottled updates are available after the switch.
    Failed imports or requests leave SVG active.
 
-The editor keeps React and the existing full renderer. The standalone build
+The editor uses React and draws the initial SVG from the requested geometry. The standalone build
 does not ship the editor, compiler, Arrow reader or county geometry.
 
 ## Typography

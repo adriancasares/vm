@@ -1,14 +1,9 @@
-import { Component, useMemo, type ReactNode } from 'react';
+import { Guard } from './webgl.tsx';
+import { useMemo } from 'react';
 import { Map } from '../Map.tsx';
 import { Borders, Fill } from '../components.tsx';
 import { createShapeSource, DEFAULT_SHAPE_FILES, type ShapeFile } from '../geometry/source.ts';
 import type { StateLayerProps } from './StateMap.tsx';
-
-// A failed WebGL mount must not take down the controls or the SVG.
-class Guard extends Component<{ children: ReactNode; onFailure: () => void }> {
-  componentDidCatch() { this.props.onFailure(); }
-  render() { return this.props.children; }
-}
 
 export function DeckStates({ shape, values, borders, focus, onFocusChange, onHover, onReady, onFailure }:
   StateLayerProps & { shape: ShapeFile; onReady: () => void; onFailure: () => void }) {

@@ -25,6 +25,8 @@ or message handlers exist yet.
    repeat `ready`. On failure send `error` and keep the last good view.
    Only the latest preview request may replace an existing view. Echo its ID
    on replies so the host can discard stale results.
+   After showing the frame, the host can send `shown` once for that request
+   to start optional work like WebGL initialization. Older hosts can omit it.
 4. For the mounted request, the host sends `params` patches and `theme`
    without recompiling. In-frame changes send `paramChange`. Host updates
    notify subscribers without echoing back. Validate values against the

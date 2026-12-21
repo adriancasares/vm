@@ -214,6 +214,17 @@ export function playground(container: HTMLElement, status: (value: Status, error
 
   return {
     set, run, capture,
+    // React has committed the visible iframe and controls. Give the browser
+    // a paint before the sandbox starts any optional GPU work.
+    shown() {
+      const frame = current;
+      let tick = requestAnimationFrame(() => {
+        tick = requestAnimationFrame(() => {
+          if (frame === current) frame?.send({ v: 1, type: "shown", requestId: active });
+        });
+      });
+      return () => cancelAnimationFrame(tick);
+    },
     selectInput(id: string | undefined, source: string | CompileResult) {
       // Detaching must remove the old view even when the next compile fails.
       closeCurrent();

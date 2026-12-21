@@ -5,8 +5,10 @@ transfers a MessagePort and stages a fresh iframe for each successful compile.
 The previous frame stays visible until the new one reports ready. Param changes
 update the mounted tree in place. The optional third argument to `boot`,
 `beforeReady`, runs after mount and delays the initial ready message until
-its promise resolves. The web shell uses it for fonts and SDK map draws
-with a three-second limit. See the [preview protocol](../protocol/README.md).
+its promise resolves. The web shell uses it for fonts and the initial SVG
+draws with a three-second limit. The optional fourth argument, `onShown`,
+runs once when the host acknowledges the mounted request with `shown`.
+This starts the optional WebGL upgrade. See the [preview protocol](../protocol/README.md).
 
 On `capture`, the runtime loads html-to-image inside the sandbox and
 rasterizes the mounted DOM including canvas contents. This is best effort.

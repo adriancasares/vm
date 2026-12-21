@@ -301,6 +301,10 @@ clients that omit the field retain unconditional saves.
 The dev command builds the sandbox and synthetic data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
+Maps in the viewer and editor start as interactive SVG. After the host
+shows the model and controls, the sandbox loads WebGL in the background.
+The first fitted WebGL draw replaces the SVG using the current camera and
+layer values. If WebGL is unavailable or fails, the SVG stays interactive.
 Append `?lite` to `/m/:id` or `/edit/:id` for SVG-only SDK maps. The
 editor and viewer carry this flag across their links. The frame receives
 the renderer flag and any single-use file ticket in its URL fragment.
@@ -315,7 +319,7 @@ iframe in its initial HTML. The sandbox loads alongside the host scripts.
 After hydration the host connects to that same frame and sends the selected
 module over a private MessagePort. The viewer reserves space for common
 control layouts and only shows a loading message after a half-second wait.
-The sandbox waits for the initial fonts and the first fitted draw of each
+The sandbox waits for the initial fonts and the first SVG draw of each
 mounted SDK map before revealing the model with its controls. This wait
 ends after three seconds even if a font stalls or a map has no visible layers.
 Content the model fetches later can still appear after the initial render.

@@ -43,6 +43,10 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
   }
 
   useEffect(() => {
+    if (status === "Live") return player.current?.shown();
+  }, [status]);
+
+  useEffect(() => {
     const session = playground(stage.current!, (state, message) => {
       setStatus(state);
       setError(message);

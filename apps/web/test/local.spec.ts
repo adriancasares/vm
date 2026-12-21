@@ -168,7 +168,7 @@ test("the viewer reveals the map and controls together after a delayed draw", as
   await signIn(page, "preview_draw");
   const editor = await create(page, "swing");
   await expect(page.locator("iframe")).toBeVisible();
-  const release = await holdResources(page, "**/DeckRenderer-*.js", "script");
+  const release = await holdResources(page, "**/data/objects/*.topojson", "fetch");
   try {
     await page.goto(editor.replace("/edit/", "/m/"));
     const frame = page.frameLocator("iframe");
@@ -180,8 +180,42 @@ test("the viewer reveals the map and controls together after a delayed draw", as
     await expect(page.locator("iframe")).toBeVisible();
     await expect(page.getByRole("slider")).toBeVisible();
     await expect(frame.getByText("Loading map…")).toHaveCount(0);
+    await expect(frame.getByText("23 Democratic")).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("the visible SVG stays interactive until WebGL takes over the same view", async ({ page }) => {
+  await signIn(page, "preview_upgrade");
+  const editor = await create(page, "swing");
+  await expect(page.frameLocator("iframe").locator("canvas")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const release = await holdResources(page, "**/DeckRenderer-*.js", "script");
+  try {
+    const upgrade = page.waitForRequest("**/DeckRenderer-*.js");
+    await page.goto(editor.replace("/edit/", "/m/"));
+    await upgrade;
+    const frame = page.frameLocator("iframe");
+    await expect(page.locator("iframe")).toBeVisible();
+    await expect(frame.locator('path[data-level="state"]')).toHaveCount(51);
+    await expect(frame.locator("canvas")).toHaveCount(0);
+    await expect(page.locator(".local-preview [role=status]")).toHaveCount(0);
+    await page.getByRole("slider").press("End");
+    await expect(frame.getByText("36 Democratic")).toBeVisible();
+    await page.getByLabel("State borders").uncheck();
+    const kansas = frame.locator('path[data-id="20"]');
+    const width = (await kansas.boundingBox())!.width;
+    await kansas.click();
+    await expect.poll(async () => (await kansas.boundingBox())!.width).toBeGreaterThan(width * 2);
+    release();
     const canvas = frame.locator("canvas");
-    expect(await canvas.evaluate(node => node.clientWidth)).toBeGreaterThan(300);
+    await expect(canvas).toBeVisible();
+    await expect(kansas).toHaveCount(0);
+    await expect(page.getByLabel("State borders")).not.toBeChecked();
+    await expect(frame.getByText("36 Democratic")).toBeVisible();
+    await canvas.hover();
+    await expect(frame.getByRole("tooltip")).toHaveText("Kansas · D+3.0");
   } finally {
     release();
   }

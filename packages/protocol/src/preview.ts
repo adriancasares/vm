@@ -43,6 +43,7 @@ type Envelope = { v: 1; requestId: number };
 
 export type HostToFrame = Envelope & (
   | { type: "preview"; draft: CompiledDraft; values: Record<string, ParamValue>; mode: Theme }
+  | { type: "shown" }
   | { type: "params"; values: Record<string, ParamValue> }
   | { type: "market"; name: string; snapshot: MarketSnapshot }
   | { type: "capture"; captureId: number }
