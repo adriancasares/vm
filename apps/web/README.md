@@ -27,6 +27,7 @@ separate domain — never folded in here).
 |---|---|
 | `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
 | `/?starred=1#all` | Your starred artifacts, newest star first |
+| `/docs`, `/docs/:page` | Public docs rendered from repo-root [`docs/`](../../docs/README.md) Markdown. Pages appear once `docs/README.md` links to them. Sidebar, on-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/datasets` | Your files after sign-in, public files for visitors |
@@ -165,6 +166,7 @@ the corresponding URL with `<link rel="alternate" type="text/markdown">`.
 | --- | --- |
 | `/.md` or `/index.md` | Public models and links to their summaries |
 | `/m/:id.md` or `/m/:slug-:id.md` | Public release summary and editing instructions |
+| `/docs.md`, `/docs/:page.md` | A docs page's Markdown source, with repository-relative links made absolute |
 | `/docs/agents.md?model=:id` | HTTP and MCP editing guide, optionally scoped to a model ID |
 | `/docs/component-gallery.md` | Component list with links to individual examples |
 | `/docs/component-gallery.md?component=Slider` | A complete TSX example from the gallery |

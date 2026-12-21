@@ -19,6 +19,10 @@ export default [
   ...publicPage("datasets", "datasets"),
   ...publicPage("docs/agents", "docs-agents"),
   ...publicPage("docs/component-gallery", "component-gallery"),
+  // Markdown pages from the repo-root docs folder; see app/docs/site.ts.
+  route("docs", "routes/docs.tsx", { id: "docs-index" }),
+  route("docs.md", "routes/docs.tsx", { id: "docs-index-md" }),
+  route("docs/*", "routes/docs.tsx", { id: "docs-page" }),
   route("review/:id", "routes/review.tsx"),
   route("review/:id/status", "routes/review-status.ts"),
   route("edit/:id/draft", "routes/edit-draft.ts"),
