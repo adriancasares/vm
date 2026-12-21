@@ -40,17 +40,22 @@ it('fits two sides and a bottom row around the primary view, including after shr
   expect(small.boxes.middle!.left + small.boxes.middle!.width + 10).toBeCloseTo(small.boxes.right!.left);
 });
 
-it('keeps exactly five drop areas in fixed locations even as the layout changes', () => {
+it('centers five compact targets and ignores drops outside the picker', () => {
   for (const bounds of [size, { width: 320, height: 510 }]) {
-    const zones = dropZones(bounds);
+    const overlay = dropZones(bounds);
+    const { picker, zones } = overlay;
+    expect(picker.width).toBeLessThan(bounds.width);
+    expect(picker.height).toBeLessThan(bounds.height / 2);
+    expect(picker.left * 2 + picker.width).toBe(bounds.width);
+    expect(picker.top * 2 + picker.height).toBe(bounds.height);
     expect(Object.keys(zones)).toEqual(['left', 'middle', 'right', 'bottom', 'pip']);
     for (const place of placements) {
       const { left, top, width, height } = zones[place];
-      expect(dropPosition(left + width / 2, top + height / 2, zones)).toBe(place);
+      expect(dropPosition(picker.left + left + width / 2, picker.top + top + height / 2, overlay)).toBe(place);
     }
-    expect(dropPosition(-1, 0, zones)).toBeUndefined();
-    expect(dropPosition(0, bounds.height, zones)).toBeUndefined();
-    expect(dropPosition(bounds.width, 0, zones)).toBeUndefined();
+    expect(dropPosition(picker.left - 1, bounds.height / 2, overlay)).toBeUndefined();
+    expect(dropPosition(bounds.width / 2, picker.top + picker.height + 1, overlay)).toBeUndefined();
+    expect(dropPosition(bounds.width, 0, overlay)).toBeUndefined();
   }
 });
 

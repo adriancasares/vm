@@ -48,8 +48,9 @@ Give `Pane` a height or put it in a parent with a defined height. Each
 
 [Try the map workspace](http://localhost:61000/?story=ui--pane) with
 `pnpm stories`. Every view has an inline tab, including the map. Drag
-a tab away from its group to see all five destinations. The highlighted
-area previews the move. Release to move or press Escape to cancel.
+a tab away from its group to open a compact picker. Release on one of
+the five destinations to move, or outside the picker to cancel.
+Escape also cancels a drag.
 The arrow beside the tabs opens the same choices for the active view.
 
 ```tsx

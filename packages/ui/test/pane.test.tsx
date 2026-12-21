@@ -212,6 +212,11 @@ it('shows all five targets before moving just the dragged tab, keeping its conte
   expect(find('[data-pane-grip]')).toBeNull();
   const handle = tab('Notes');
   point(handle, 'pointerdown', 700, 20);
+  point(handle, 'pointermove', 50, 200);
+  expect(find('[data-highlighted]')).toBeNull();
+  point(handle, 'pointerup', 50, 200);
+  expect(location('Notes')).toBe('Right');
+  point(handle, 'pointerdown', 700, 20);
   point(handle, 'pointermove', 405, 200);
   expect(Array.from(element.querySelectorAll('[data-pane-target]'), el => el.getAttribute('aria-label')))
     .toEqual(['Left', 'Middle', 'Right', 'Bottom', 'Picture-in-picture']);
@@ -226,7 +231,7 @@ it('shows all five targets before moving just the dragged tab, keeping its conte
   expect(map.parentElement!.hidden).toBe(false);
 
   for (const [place, x, y] of [
-    ['Left', 100, 150], ['Bottom', 300, 440], ['Picture-in-picture', 720, 440], ['Right', 720, 190],
+    ['Left', 280, 215], ['Bottom', 310, 295], ['Picture-in-picture', 500, 295], ['Right', 535, 215],
   ] as const) {
     const tabToMove = tab('Notes');
     point(tabToMove, 'pointerdown', 450, 20);
@@ -261,10 +266,10 @@ it('defaults to inline tabs for every view and offers the same destinations with
   expect(tab('One').parentElement).toBe(tab('Map').parentElement);
   expect(tab('Map').getAttribute('aria-selected')).toBe('true');
   point(tab('Two'), 'pointerdown', 60, 20);
-  point(tab('Two'), 'pointermove', 300, 490);
+  point(tab('Two'), 'pointermove', 300, 295);
   expect(find('[data-highlighted]').textContent).toContain('Swap with Three');
   press(tab('Two'), 'Escape');
-  point(tab('Two'), 'pointerup', 300, 490);
+  point(tab('Two'), 'pointerup', 300, 295);
   expect(location('Three')).toBe('Bottom');
   click('Move Map');
   click('Bottom');
@@ -287,6 +292,6 @@ it('respects disabled destinations and allows a floating view to be positioned s
   press(button('Resize picture in picture'), 'ArrowLeft');
   expect(parseFloat(side.style.width)).toBeCloseTo(width - 10);
   point(tab('Controls'), 'pointerdown', 500, 300);
-  point(tab('Controls'), 'pointerup', 30, 120);
+  point(tab('Controls'), 'pointerup', 280, 215);
   expect(location('Controls')).toBe('Picture-in-picture');
 });

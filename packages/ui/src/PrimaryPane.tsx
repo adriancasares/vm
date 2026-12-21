@@ -65,7 +65,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   const { boxes, handles } = dockBoxes(docks, size, ratios);
   const pip = fitFloat(dragBox ?? floating ?? defaultFloat(size), size);
   if (docks.pip) boxes.pip = pip;
-  const zones = dropZones(size);
+  const overlay = dropZones(size);
 
   function activate(place: PanePosition, id: string, ids = docks[place]!.ids) {
     setDocks({ ...docks, [place]: { ids, active: id } });
@@ -81,7 +81,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
   function drag(from: PanePosition, id: string) {
     const { ids } = docks[from]!;
     return start((_dx, _dy, x, y, done) => {
-      const target = dropPosition(x, y, zones);
+      const target = dropPosition(x, y, overlay);
       if (done) move(from, id, target);
       else setMoving({ from, id, dragging: true, target });
     }, title(id), index => activate(from, id, reorder(ids, id, index)));
@@ -149,7 +149,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
       <SplitHandle key={handle.edge} divider={handle} row={handle.edge !== 'bottom'} index={index} start={start}
         onResize={ratio => setRatios({ ...ratios, [handle.edge]: handle.edge === 'left' ? ratio : 1 - ratio })} />)}
     {docks.pip && <FloatHandle pip={pip} start={start} resize={adjustFloat(pip, size, true, setFloating)} />}
-    {!moving && dragBadge}
+    {!moving?.target && dragBadge}
     {moving && <div role={moving.dragging ? 'group' : 'dialog'} aria-label={'Move ' + title(moving.id)}
       onKeyDown={event => {
         if (event.key === 'Escape') move(moving.from, moving.id);
@@ -161,28 +161,28 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
       onBlur={event => {
         if (!moving.dragging && !event.currentTarget.contains(event.relatedTarget)) setMoving(undefined);
       }}
-      style={{ position: 'absolute', inset: 0, zIndex: 6, pointerEvents: moving.dragging ? 'none' : 'auto',
-        background: '#ffffffa8', backdropFilter: 'blur(3px)' }}>
+      style={{ ...overlay.picker, position: 'absolute', zIndex: 6, pointerEvents: moving.dragging ? 'none' : 'auto',
+        background: 'white', borderRadius: 11, boxShadow: '0 0 0 4px white, 0 0 0 5px #d8dfd9, ' + shadow }}>
       {placements.map(place => {
         const current = moving.from === place;
         const highlighted = moving.target === place && allowed.includes(place);
         const target = docks[place];
-        const hint = current ? 'Current position' : !allowed.includes(place) ? 'Unavailable'
+        const hint = current ? 'Current' : !allowed.includes(place) ? 'Unavailable'
           : target ? (single(place) ? 'Swap with ' : 'Join ') + title(target.active) : 'Move here';
-        return <div key={place} style={{ ...zones[place], position: 'absolute', padding: 4, boxSizing: 'border-box' }}>
+        return <div key={place} style={{ ...overlay.zones[place], position: 'absolute', padding: 3, boxSizing: 'border-box' }}>
           <button type="button" data-pane-target={place} data-highlighted={highlighted || undefined} autoFocus={!moving.dragging && current}
             disabled={!allowed.includes(place)} tabIndex={moving.dragging ? -1 : 0}
             aria-label={labels[place]} aria-description={hint} aria-current={current ? 'location' : undefined}
             onClick={() => move(moving.from, moving.id, place)}
-            style={{ ...button, width: '100%', height: '100%', flexDirection: 'column', gap: 6, padding: 4,
-              borderRadius: 12, border: highlighted ? '2px solid ' + colors.accent : '1px dashed #82a395',
-              color: highlighted ? 'white' : colors.ink, background: highlighted ? '#245946ec' : '#f4faf7ca',
+            style={{ ...button, width: '100%', height: '100%', flexDirection: 'column', gap: 2, padding: 2,
+              borderRadius: 8, border: current ? '1px solid #aabfb5' : '1px solid transparent',
+              color: highlighted ? 'white' : colors.ink, background: highlighted ? colors.accent : '#eff5f2',
               opacity: allowed.includes(place) ? 1 : 0.45, outlineOffset: -4 }}>
             {(highlighted || (!moving.dragging && current))
               ? <span style={{ ...truncate, maxWidth: '90%', padding: '1px 6px', borderRadius: 4,
                   background: 'white', color: colors.accent }}>{title(moving.id)}</span>
               : <Icon name={place === 'pip' ? 'float' : place} />}
-            <strong style={{ ...typography.control, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
+            <strong style={{ ...typography.caption, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
             <span style={{ ...truncate, maxWidth: '100%', opacity: 0.78 }}>{hint}</span>
           </button>
         </div>;
