@@ -7,12 +7,13 @@ import { type Database, toMs } from "./schema";
 type Device = Pick<Selectable<Database["personal_worker"]>, "id" | "owner_id">;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const leaseMs = 60_000;
-const runFields = ["id", "notebook_id", "revision", "worker_id", "status", "created_at", "error", "outputs"] as const;
+const runFields = ["id", "notebook_id", "revision", "worker_id", "status", "created_at", "error", "outputs", "input_versions"] as const;
 const release = { plan: null, lease: null, expires: null };
 
 function run(row: Pick<Selectable<Database["notebook_run"]>, typeof runFields[number]>): Run {
   return {
     id: row.id, notebookId: row.notebook_id, revision: row.revision, workerId: row.worker_id,
+    ...(row.input_versions && { inputs: JSON.parse(row.input_versions) }),
     createdAt: toMs(row.created_at), status: row.status,
     ...(row.error && { error: row.error }), outputs: row.outputs ? JSON.parse(row.outputs) : [],
   };
@@ -65,11 +66,12 @@ export function executionStore(db: Kysely<Database>) {
     async enqueue(owner: string, workerId: string, plan: RunPlan) {
       // Derive ownership and target from the same statement that creates the run.
       const row = await db.insertInto("notebook_run")
-        .columns(["id", "owner_id", "worker_id", "notebook_id", "revision", "created_at", "status", "plan"])
+        .columns(["id", "owner_id", "worker_id", "notebook_id", "revision", "created_at", "status", "plan", "input_versions"])
         .expression(workers(owner).where("id", "=", workerId).select(eb => [
           eb.val(newId()).as("id"), "owner_id", "id as worker_id", eb.val(plan.notebookId).as("notebook_id"),
           eb.val(plan.revision).as("revision"), eb.val(Date.now()).as("created_at"),
           eb.val("queued").as("status"), eb.val(JSON.stringify(plan)).as("plan"),
+          eb.val(JSON.stringify(plan.inputs)).as("input_versions"),
         ])).returning(runFields).executeTakeFirst();
       return row && run(row);
     },

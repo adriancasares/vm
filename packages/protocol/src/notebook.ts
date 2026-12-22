@@ -57,5 +57,6 @@ export interface Run {
   status: RunStatus;
   createdAt: number;
   error?: string;
+  inputs?: RunPlan["inputs"]; // resolved at enqueue, absent on legacy runs
   outputs: string[]; // block or block.output, Arrow IPC files
 }

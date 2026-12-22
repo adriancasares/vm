@@ -1,3 +1,4 @@
+import { m0015_run_inputs } from "./0015_run_inputs";
 import { m0014_notebook_access } from "./0014_notebook_access";
 import { m0013_execution } from "./0013_execution";
 import { m0012_notebooks } from "./0012_notebooks";
@@ -42,6 +43,7 @@ export const migrations: Record<string, Migration> = {
   "0012_notebooks": m0012_notebooks,
   "0013_execution": m0013_execution,
   "0014_notebook_access": m0014_notebook_access,
+  "0015_run_inputs": m0015_run_inputs,
 };
 
 /**

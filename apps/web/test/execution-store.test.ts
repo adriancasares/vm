@@ -5,7 +5,7 @@ import { migrateToLatest } from "../app/server/store/migrations";
 import { dialects } from "./dialects";
 
 const plan: RunPlan = {
-  notebookId: "cluster", revision: "v1", inputs: {},
+  notebookId: "cluster", revision: "v1", inputs: { votes: "models/president-2024-county@medsl-v20" },
   steps: [{ id: "features", language: "sql", code: "select 1", inputs: {}, outputs: [] }],
 };
 
@@ -26,6 +26,7 @@ describe.each(Object.entries(dialects))("personal execution on %s", (_, createDb
     expect(await store.enqueue("bob", worker.id, plan)).toBeUndefined();
     const run = (await store.enqueue("alice", worker.id, plan))!;
     expect(run.status).toBe("queued");
+    expect(run.inputs).toEqual(plan.inputs);
     expect(await store.get("bob", run.id)).toBeUndefined();
     expect(await store.cancel("bob", run.id)).toBe(false);
     expect(await store.revoke("bob", worker.id)).toBe(false);

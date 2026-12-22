@@ -152,6 +152,7 @@ export interface Database {
     created_at: Millis;
     status: RunStatus;
     plan: string | null;
+    input_versions: string | null;
     lease: string | null;
     expires: Millis | null;
     error: string | null;
