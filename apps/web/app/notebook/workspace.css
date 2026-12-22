@@ -196,8 +196,6 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb .nb-head { padding-inline: .4rem; gap: .15rem; }
   .nb-files-toggle span { display: none; }
   .nb .nb-head .nb-github { max-width: 4rem; overflow: hidden; }
-  .nb .nb-head .nb-pill { max-width: 7rem; }
-  .nb-head .nb-pill .nb-time { display: none; }
 }
 @container (max-width: 650px) {
   .nb-page > .nd { padding-inline: 2.35rem; }
@@ -206,9 +204,6 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-edit:has(.quick:empty) { display: none; }
 .nb-options .nb-tools { justify-content: space-between; }
 .nb-options > .muted { font-size: .78rem; }
-.nb-work .nb-pill { flex: 0 1 auto; min-width: 0; max-width: min(24rem, 38vw); }
-.nb-work .nb-pill-label { overflow: hidden; text-overflow: ellipsis; }
-.nb-work .nb-pill-cancel { flex: none; }
 .nb-options {
   margin: 0; inset: 3rem .8rem auto auto;
   box-sizing: border-box; width: min(27rem, 100vw - 2rem); max-height: calc(100dvh - 4rem);
@@ -271,29 +266,9 @@ main.nb-editor { max-width: none; padding: 0; }
 @keyframes nb-pulse { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { .nb-status[data-state=Running]::before { animation:none; } }
 
-/* Run status in the header. The title gives up the room, so nothing else moves. */
-.nb-pill { --tone: var(--accent); display:inline-flex; align-items:center; gap:.45rem; height:1.75rem; box-sizing:border-box;
-  padding:0 .3rem 0 .75rem; border:1px solid color-mix(in srgb, var(--tone) 35%, var(--line)); border-radius:999px;
-  background: color-mix(in srgb, var(--tone) 7%, var(--bg)); color: var(--fg);
-  font: 600 .825rem/1 var(--models-font-sans); font-variant-numeric: tabular-nums; white-space:nowrap;
-  animation: nb-in .18s ease-out; }
-.nb-pill[data-state=queued] { --tone: #c98d12; }
-.nb-pill:is([data-state=completed], [data-state=failed]) { padding-inline: .5rem .75rem; }
-.nb-pill[data-state=completed] { --tone: #258952; }
-.nb-pill[data-state=failed] { --tone: #cd4646; }
-.nb-mark { flex:none; display:grid; place-items:center; width:1rem; height:1rem; border-radius:50%; font-size:.65rem;
-  background: var(--tone); color:white; }
-.nb-time { flex:none; color: var(--muted); font-weight:500; min-width: 3.2em; }
-.nb .nb-work .nb-pill-cancel { display:grid; place-items:center; width:1.5rem; height:1.5rem; padding:0; border:0;
-  border-radius:50%; background:none; color: var(--muted); font-size:1rem; line-height:1; }
-.nb .nb-work .nb-pill-cancel:is(:hover,:focus-visible):enabled {
-  background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--fg); }
-
 .nb-spin { flex:none; width:.8rem; height:.8rem; box-sizing:border-box; border-radius:50%;
   border:2px solid color-mix(in srgb, var(--tone, var(--accent)) 22%, transparent); border-top-color: var(--tone, var(--accent));
   animation: nb-rotate .75s linear infinite; }
-.nb-pill[data-state=queued] .nb-spin { animation-duration: 1.8s; border-style: dotted solid solid; }
 
 @keyframes nb-rotate { to { transform: rotate(1turn); } }
-@keyframes nb-in { from { opacity:0; transform: scale(.96); } }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

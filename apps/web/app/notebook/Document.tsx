@@ -6,6 +6,8 @@ import { FileEditor } from "./Files";
 import { Connections } from "./Inputs";
 import { isArtifact, resultNames } from "./plan";
 import { Output, type PreviewResult, type Results } from "./Output";
+import type { RunActivity } from "./RunStatus";
+import { ResultFooter } from "./ResultFooter";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
 import { FileCode, NotebookText, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
@@ -24,6 +26,7 @@ interface DocumentProps {
   onChange: (next: NotebookFiles) => void;
   /** The block the worker is executing now. */
   runningBlock?: string;
+  activity?: RunActivity;
   results: Results;
   resultsVersion: number;
   viewer: Viewer;
@@ -48,7 +51,7 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ header, heading, source, onChange, runningBlock, results, quick, resultsVersion, viewer,
+export function Document({ header, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
@@ -76,6 +79,21 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   }, [activeCode]);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
+  // The worker only names a cell during a step. Keep queue and setup progress
+  // on the requested cell, or the first executable cell for Run all.
+  function activityCell() {
+    if (!activity || !showingNotebook) return;
+    const { run } = activity;
+    const request = viewer.pendingResult.current;
+    const target = request?.id === run.id && request.target ? find(request.target) : undefined;
+    const step = runningBlock && find(runningBlock);
+    if (step || target) return step || target;
+    const cells = blocks.filter(block => !isArtifact(block));
+    if (run.status === "completed") return cells.reverse().find(block => resultNames(block).some(name => run.outputs.includes(name)));
+    if (run.progress?.phase === "uploading") return cells.at(-1) ?? blocks.at(-1);
+    return cells[0] ?? blocks[0];
+  }
+  const reporting = activityCell();
   const [previews, setPreviews] = useState(new Map<string, { version: number; result?: PreviewResult }>());
   const requested = (block: ExecutableBlock) => previews.get(block.id)?.version === resultsVersion;
   function recordPreview(id: string, result?: PreviewResult) {
@@ -237,6 +255,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                       file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
                       renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
                         display="inline" menu={menu} playSlot={play} inspect={open} preview={preview}
+                        activity={reporting?.id === block.id ? activity : undefined}
                         shown={!!preview || left.tabs.some(mounted) || right.tabs.some(mounted)} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
@@ -250,6 +269,9 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
           </Suspense>}
         </div>
       </div>
+      {activity?.onCancel && !reporting && <div className="nd-result">
+        <ResultFooter name="Notebook" status={{ state: "Running" }} activity={activity} />
+      </div>}
     </section>
   } preview={right.active && <section className="nb-preview" aria-label="Content viewer">
     {strip("right")}

@@ -115,6 +115,17 @@
 .nd-result p { padding: .6rem .9rem; font-size: .82rem; }
 .nd-result-label, .nd-result-status { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; }
 .nd-result-status { flex: none; white-space: nowrap; }
+.nd-active-footer { display: flex; align-items: center; }
+.nd-active-footer .nd-table-footer { min-width: 0; }
+.nd-result .nd-progress { flex: 0 1 auto; font-variant-numeric: tabular-nums; }
+.nd-progress[data-state=queued] .nb-spin { animation-duration: 1.8s; border-style: dotted solid solid; }
+.nd-phase { overflow: hidden; text-overflow: ellipsis; }
+.nd-completed { white-space: nowrap; }
+.nd-result .nd-cancel {
+  flex: none; margin-right: .35rem; padding: .2rem .4rem; font: .76rem/1.4 var(--models-font-sans);
+  color: var(--muted); border: 0; border-radius: .35rem; background: transparent; cursor: pointer;
+}
+.nd-result .nd-cancel:enabled:is(:hover, :focus-visible) { color: var(--fg); background: var(--tint); }
 .nd-result-status[data-state=Current] svg { color: light-dark(#258052, #71ca99); stroke-width: 2.2; }
 .nd-result-status[data-state=Stale] { color: light-dark(#96660a, #eabb63); }
 .nd-result-status:is([data-state=Blocked], [data-state=Failed]) { color: light-dark(#a43f36, #ff9d8e); }
@@ -144,6 +155,13 @@
   .nd-stats { grid-column: 1 / -1; }
 }
 @container (max-width: 650px) {
+  .nd-active-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .nd-active-footer .nd-table-footer { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .nd-active-footer .nd-table-footer > :is(.nd-result-label, .nd-progress) { grid-column: 1 / -1; padding-right: 3.5rem; }
+  .nd-active-footer .nd-table-name { display: none; }
+  .nd-active-footer .nd-open { grid-area: 2 / 2; }
+  .nd-active-footer .nd-stats { grid-column: 1; }
+  .nd-active-footer .nd-cancel { grid-area: 1 / 2; z-index: 1; margin-top: .25rem; }
   .nd-source { padding-inline: .65rem; }
   .nd-code .cm-editor { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }

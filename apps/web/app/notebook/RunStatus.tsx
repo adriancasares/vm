@@ -63,36 +63,29 @@ export function Spinner() {
   return <span className="nb-spin" aria-hidden="true" />;
 }
 
-/**
- * What the current run is doing and for how long, then how it ended. It sits
- * in the header's spare space, so it never moves the document or the buttons.
- */
-export function RunPill({ run, worker, online, ahead, onCancel, disabled }: {
-  run: Run; worker?: WorkerInfo; online: boolean | undefined; ahead: number; onCancel: () => void; disabled?: boolean;
-}) {
-  const active = run.status === "queued" || run.status === "running";
-  const now = useClock(active);
+export interface RunActivity {
+  run: Run;
+  worker?: WorkerInfo;
+  online?: boolean;
+  ahead: number;
+  onCancel?: () => void;
+  disabled: boolean;
+}
+
+/** Keep the elapsed time ticking locally, without rerendering the notebook. */
+export function RunProgress({ run, worker, online, ahead }: RunActivity) {
+  const now = useClock(true);
   const name = worker?.name ?? "the worker";
-  if (!active) {
-    const done = run.status === "completed";
-    return <span className="nb-pill" data-state={run.status} role="status">
-      <span className="nb-mark" aria-hidden="true">{done ? "✓" : "!"}</span>
-      <span className="nb-pill-label">{done
-        ? "Completed in " + duration((run.finishedAt ?? now) - run.createdAt)
-        : (failedStep(run) ?? "Run") + " failed"}</span>
-    </span>;
-  }
   const text = detail(run, name, online, ahead);
-  const label = run.status === "running" ? phase(run) : online === false ? "Waiting for " + name : "Queued";
+  const label = run.status === "queued" ? (online === false ? "Waiting for " + name : "Queued")
+    : run.progress?.phase === "step" ? "Running" : phase(run);
   const since = run.status === "queued" ? run.createdAt
     : (run.progress?.phase === "step" ? run.progress.at : undefined) ?? run.startedAt ?? run.createdAt;
-  return <span className="nb-pill" data-state={run.status} title={text}>
+  return <span className="nd-result-status nd-progress" data-state={run.status} title={text}>
     <Spinner />
-    <span className="nb-pill-label" aria-hidden="true">{label}</span>
-    <span className="nb-time" aria-hidden="true">{duration(now - since)}</span>
+    <span className="nd-phase" aria-hidden="true">{label}</span>
+    <span aria-hidden="true">{duration(now - since)}</span>
     <span className="nd-announce" role="status">{text}</span>
-    <button type="button" className="nb-pill-cancel" disabled={disabled} onClick={onCancel}
-      aria-label="Cancel run" title="Cancel run">×</button>
   </span>;
 }
 
@@ -106,13 +99,12 @@ export function useFinished(runs: Run[], active: Run | undefined, ms = 4500): Ru
     const run = runs.find(r => r.id === watched);
     if (!run || run.status === "queued" || run.status === "running") return;
     setWatched(undefined);
-    if (run.status !== "cancelled") setShown(run);
+    if (run.status === "completed") setShown(run);
   }, [runs, active?.id, watched]);
   useEffect(() => {
     if (!shown) return;
     const timer = window.setTimeout(() => setShown(undefined), ms);
     return () => clearTimeout(timer);
   }, [shown, ms]);
-  // A new run replaces the toast.
   return !active && shown && runs.some(run => run.id === shown.id) ? shown : undefined;
 }

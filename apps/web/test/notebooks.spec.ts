@@ -231,23 +231,38 @@ test("a run reports its status without moving the page", async ({ page }) => {
     })();
   });
   const positions = () => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
-  const pill = page.locator(".nb-pill");
   const first = page.getByRole("region", { name: "first", exact: true });
+  const progress = first.locator(".nd-table-footer .nd-progress");
+  const cancel = first.getByRole("button", { name: "Cancel run" });
+  const completed = page.locator(".nd-table-footer .nd-completed");
   const [before] = runs;
   const next = { finishedAt: undefined, outputs: [] };
   show([run("r2", { ...next, status: "queued" }), before]);
-  await expect(pill).toContainText("Queued");
+  await expect(progress).toContainText("Queued");
+  await expect(cancel).toBeEnabled();
+  await expect(page.locator(".nb-head")).not.toContainText("Queued");
+  await expect(page.locator(".nb-head [role=status]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Run all" })).toBeDisabled();
   const reset = page.getByRole("button", { name: "Reset notebook results" });
   await expect(reset).toBeDisabled();
   show([run("r2", { ...next, status: "running", progress: { phase: "container" } }), before]);
-  await expect(pill).toContainText("Starting container");
+  await expect(progress).toContainText("Starting container");
   show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
-  await expect(first.locator(".nd-table-footer .nd-result-status")).toContainText("Running");
+  await expect(progress).toContainText(/Running[\d.]+ (ms|s)/);
+  await expect(progress).toHaveAttribute("title", "Running first on Laptop.");
+  await expect(page.locator(".nb-head")).not.toContainText("Running");
   const details = first.locator(".nd-table-footer .nd-stats");
   await expect(details).toHaveText("1–5 of 8 rows2 cols42 ms");
+  show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "second", at: Date.now() } }), before]);
+  const second = page.getByRole("region", { name: "second", exact: true });
+  await expect(second.locator(".nd-table-footer .nd-progress")).toContainText("Running");
+  await expect(cancel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(1);
+  show([run("r2", { ...next, status: "running", progress: { phase: "uploading" } }), before]);
+  await expect(second.locator(".nd-table-footer .nd-progress")).toContainText("Uploading results");
   show([run("r2", { progress: { steps: { first: 65_000 } } }), before]);
-  await expect(pill).toContainText("Completed in");
+  await expect(completed).toContainText("Completed in");
+  await expect(cancel).toHaveCount(0);
   // The old table and its details, until the new one loads.
   await expect(first.locator("tbody td").first()).toHaveText("0");
   await expect(details).toContainText("42 ms");
@@ -255,7 +270,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(first.locator("tbody td").first()).toHaveText("100");
   await expect(details).toHaveText("1–5 of 8 rows2 cols1 min 05 s");
   await expect(details).toBeInViewport({ ratio: 1 });
-  await expect(pill).toHaveCount(0);
+  await expect(completed).toHaveCount(0);
   expect(await positions()).toHaveLength(1);
 
   // A failure appears in its own cell, and stays put when the next run starts.
@@ -266,12 +281,21 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(alert).toContainText("no such column");
   await expect(page.locator(".nd-result-status[data-state=Failed]")).toHaveText("Failed");
   await expect(page.locator(".nb-source").getByRole("alert")).toHaveCount(1);
-  await expect(pill).toHaveText(/second failed/);
+  await expect(page.locator(".nb-head")).not.toContainText("failed");
   await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.clear());
   show([run("r4", { ...next, status: "queued" }), failed, run("r2", {}), before]);
-  await expect(pill).toContainText("Queued");
+  await expect(progress).toContainText("Queued");
   await expect(alert).toBeVisible();
   expect(await positions()).toHaveLength(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cancelled = page.waitForRequest(request => request.method() === "DELETE" && request.url().endsWith("runs?id=r4"));
+  await cancel.click();
+  await cancelled;
+  await expect(page.locator(".nb-preview")).toHaveCount(0);
+  show([run("r4", { status: "cancelled", outputs: [] }), before]);
+  await expect(page.locator(".nd-progress, .nd-cancel")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   // With no step to blame, the error goes above the notebook.
   show([run("r5", { status: "failed", outputs: [], progress: { phase: "container" }, error: "Docker is not running" }), before]);
@@ -280,7 +304,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nb-preview table")).toBeVisible();
   await expect(page.locator(".nb-preview").getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "left");
   await reset.click();
-  await expect(page.locator(".nb-preview, .nb-pill, .nb-table, [role=alert]")).toHaveCount(0);
+  await expect(page.locator(".nb-preview, .nd-progress, .nb-table, [role=alert]")).toHaveCount(0);
   await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(2);
   await expect(page.getByLabel("first code")).toHaveText("SELECT 1");
   await expect(page.getByText("Between", { exact: true })).toBeVisible();
@@ -290,7 +314,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nb-history a[download]")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(2);
-  await expect(page.locator(".nb-pill, [role=alert]")).toHaveCount(0);
+  await expect(page.locator(".nd-progress, [role=alert]")).toHaveCount(0);
   show([run("r6", { createdAt: Date.now(), outputs: ["first"] }), ...runs]);
   await expect(first.locator("table")).toBeVisible();
   await expect(page.locator(".nb-preview")).toHaveCount(0);
@@ -402,7 +426,7 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   const request = page.waitForRequest("**/api/v1/notebooks/*/run");
   await page.getByRole("button", { name: "Show plot" }).click();
   expect((await request).postDataJSON()).toMatchObject({ target: "plot" });
-  await expect(page.locator(".nb-pill")).toContainText("Queued");
+  await expect(page.getByRole("region", { name: "plot", exact: true }).locator(".nd-table-footer .nd-progress")).toContainText("Queued");
   await expect(viewer).toHaveCount(0);
   async function refresh() {
     const response = page.waitForResponse("**/api/v1/runs?notebookId=*");
@@ -422,7 +446,7 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   await expect(page.locator(".nd-result a[download], .nd-settings a[download]").first()).toHaveAttribute("href", /id=two/);
   await expect(viewer).toHaveCount(0);
   await page.getByRole("button", { name: "Run all" }).click();
-  await expect(page.locator(".nb-pill")).toContainText("Queued");
+  await expect(page.getByRole("region", { name: "rows", exact: true }).locator(".nd-table-footer .nd-progress")).toContainText("Queued");
   runs = [{ ...runs[0], status: "completed", createdAt: 5, finishedAt: 6, outputs: ["rows"] }, ...runs.slice(1)];
   await refresh();
   await expect(plot).toBeVisible();

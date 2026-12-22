@@ -79,8 +79,11 @@ language and inputs. Open a linked file, copy the complete source, hide
 or show code, or use the bottom row to duplicate, move or delete the block.
 Duplicating a file-backed block keeps the same file reference.
 
-While a run is active, the header shows its phase and elapsed time and offers
-**Cancel**. A hollow circle in the footer marks a cell that hasn't been
+The cell footer shows the run phase, elapsed time and **Cancel**. For
+**Run all**, progress starts at the first compute cell and follows the active
+step. A completed run briefly shows the total time in the footer.
+
+A hollow circle marks a cell that hasn't been
 run or shown yet. A check marks current results once the table loads or
 the sandbox reports a live artifact. A clock and **Stale**
 indicate that code or inputs have changed. The footer also shows when a cell

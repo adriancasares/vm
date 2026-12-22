@@ -16,7 +16,7 @@ import { EditNotebookAvatar } from "./NotebookAvatar";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { useRunSocket } from "./events";
-import { failedStep, RunPill, RunTimes, useFinished } from "./RunStatus";
+import { failedStep, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
@@ -118,7 +118,7 @@ export function Workspace(props: Props) {
   // Hold a failure until another run settles, so starting one doesn't move the page.
   const settled = runs.find(r => r.status === "completed" || r.status === "failed");
   const failure = settled?.status === "failed" ? settled : undefined;
-  const shown = active ?? failure ?? finished;
+  const shown = active ?? finished;
   const runningBlock = active?.status === "running" && active.progress?.phase === "step" ? active.progress.step : undefined;
 
   useEffect(() => {
@@ -190,8 +190,6 @@ export function Workspace(props: Props) {
         viewer.open("notebook", "Notebook");
         requestAnimationFrame(() => titleField.current?.focus());
       }}><span>{title.trim() || saved.title}</span></button>
-      {shown && <RunPill run={shown} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel}
-        ahead={pending.filter(r => r.workerId === shown.workerId && r !== shown).length} />}
       <GithubStatus source={source} />
       {dirty && draft.error && !conflict
         ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
@@ -288,6 +286,8 @@ export function Workspace(props: Props) {
         </h1>
       </header>}
       source={source} onChange={setSource} runningBlock={runningBlock}
+      activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
+        onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
       results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
   </article>;
 }

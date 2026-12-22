@@ -1,6 +1,6 @@
 import { Check, Circle, CircleAlert, Clock } from "lucide";
 import { Icon } from "./Icon";
-import { Spinner } from "./RunStatus";
+import { duration, RunProgress, Spinner, type RunActivity } from "./RunStatus";
 
 export type ResultState = "Current" | "Stale" | "Running" | "Failed" | "Blocked" | "Not run" | "Not shown" | "Loading";
 
@@ -15,13 +15,19 @@ export function ResultStatus({ state, detail }: ResultStatusProps) {
   </span>;
 }
 
-export function ResultFooter({ name, status, rows, columns, time, input, open }: {
-  name: string; status: ResultStatusProps; rows?: string; columns?: number; time?: string; input?: string; open?: () => void;
+export function ResultFooter({ name, status, activity, rows, columns, time, input, open }: {
+  name: string; status: ResultStatusProps; activity?: RunActivity;
+  rows?: string; columns?: number; time?: string; input?: string; open?: () => void;
 }) {
-  const indicator = <ResultStatus {...status} />;
-  if (!open) return <div className="nb-footer nd-table-footer">{indicator}</div>;
-  return <button type="button" className="nb-footer nd-table-footer"
-    aria-label={"Open results for " + name + " in side panel"} aria-description={status.state} onClick={open}>
+  const cancel = activity?.onCancel;
+  const done = activity?.run.status === "completed" ? activity.run : undefined;
+  const indicator = cancel ? <RunProgress {...activity} /> : <>
+    <ResultStatus {...status} />
+    {done?.finishedAt != null && <span className="nd-completed" role="status">Completed in {duration(done.finishedAt - done.createdAt)}</span>}
+  </>;
+  const label = cancel ? (activity.run.status === "queued" ? "Queued" : "Running") : status.state;
+  const footer = !open ? <div className="nb-footer nd-table-footer">{indicator}</div> : <button type="button" className="nb-footer nd-table-footer"
+    aria-label={"Open results for " + name + " in side panel"} aria-description={label} onClick={open}>
     <span className="nd-result-label">{indicator}<span className="nd-table-name">{name}</span></span>
     <span className="nd-stats" aria-live="polite">
       {rows === undefined ? <>
@@ -35,4 +41,10 @@ export function ResultFooter({ name, status, rows, columns, time, input, open }:
     </span>
     <span className="nd-open">Open results</span>
   </button>;
+  if (!cancel) return footer;
+  return <div className="nd-active-footer">
+    {footer}
+    <button type="button" className="nd-cancel" aria-label="Cancel run" disabled={activity.disabled}
+      onClick={cancel}>Cancel</button>
+  </div>;
 }

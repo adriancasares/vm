@@ -9,7 +9,7 @@ import { blockCode, freshness, isArtifact, resultNames, resultRun } from "./plan
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
-import { duration, failedStep, useClock } from "./RunStatus";
+import { duration, failedStep, useClock, type RunActivity } from "./RunStatus";
 
 export interface PreviewResult { source: string; state: "Current" | "Failed" }
 interface PreviewProps {
@@ -65,10 +65,10 @@ function LivePreview({ frame, code, published, id, name, onPreview }: PreviewPro
 
 type Toolbar = { target: HTMLElement; hidden: boolean };
 
-function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details, status, preview, onPreview }: PreviewProps & {
+function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details, status, activity, preview, onPreview }: PreviewProps & {
   frame: string | null; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
   display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
-  toolbar?: Toolbar; details?: ReactNode; status: ResultStatusProps;
+  toolbar?: Toolbar; details?: ReactNode; status: ResultStatusProps; activity?: RunActivity;
 }) {
   const [showData, setShowData] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
@@ -83,7 +83,7 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
     else if (preview.source !== (published || code)) indicator = { state: "Stale", detail: "Artifact code changed" };
     else if (preview.state === "Failed") indicator = { state: "Failed" };
     return <>
-      <ResultFooter name={block.id} status={indicator} input={name} open={() => inspect?.(block.id)} />
+      <ResultFooter name={block.id} status={indicator} activity={activity} input={name} open={() => inspect?.(block.id)} />
       {menu && save && createPortal(save, menu)}
     </>;
   }
@@ -140,11 +140,12 @@ export interface Results {
   running: boolean;
 }
 
-export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, inspect, selection, toolbar, shown, preview, onPreview }: Results & PreviewProps & {
+export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, activity, inspect, selection, toolbar, shown, preview, onPreview }: Results & PreviewProps & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
   playSlot?: HTMLElement;
+  activity?: RunActivity;
   inspect?: (key: string) => void;
   selection?: string;
   shown?: boolean;
@@ -191,13 +192,14 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     {inline && status.error && <p role="alert">{status.error}</p>}
     {failure && <RunError text={failure} step={block.id} />}
     {(needsRun || firstShow) && (inline
-      ? <ResultFooter name={block.id} status={indicator} />
+      ? <ResultFooter name={block.id} status={indicator} activity={activity} />
       : <div className="nb-footer">{play}<ResultStatus {...indicator} /></div>)}
     {visual && !needsRun && !firstShow && <Artifact frame={frame} source={source} block={block} display={display}
-      toolbar={toolbar} details={inToolbar && details} status={indicator} preview={preview} onPreview={onPreview}
+      toolbar={toolbar} details={inToolbar && details} status={indicator} activity={activity} preview={preview} onPreview={onPreview}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {!visual && run && tables.map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu} status={indicator}
+        activity={name === tables[0] ? activity : undefined}
         took={name === tables[0] ? took : undefined} multiple={tables.length > 1} inspect={inspect} />)}
   </>;
 }

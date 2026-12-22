@@ -5,7 +5,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } 
 import { Icon } from "./Icon";
 import { ResultFooter, type ResultStatusProps } from "./ResultFooter";
 import { PromoteTable } from "./Promote";
-import { duration } from "./RunStatus";
+import { duration, type RunActivity } from "./RunStatus";
 
 type Reader = ReturnType<typeof openArrowTable>;
 const count = new Intl.NumberFormat("en-US");
@@ -39,8 +39,8 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
   </div>;
 });
 
-export function ResultTable({ id, name, menu, took, multiple, inspect, status }: {
-  multiple: boolean; status?: ResultStatusProps;
+export function ResultTable({ id, name, menu, took, multiple, inspect, status, activity }: {
+  multiple: boolean; status?: ResultStatusProps; activity?: RunActivity;
   id: string; name: string; menu?: HTMLElement; took?: number; inspect?: (key: string) => void;
 }) {
   const full = !menu;
@@ -67,8 +67,9 @@ export function ResultTable({ id, name, menu, took, multiple, inspect, status }:
     try { return reader?.read(start, size); }
     catch (e) { return (e as Error).message; }
   }, [reader, start, size]);
-  if (error || typeof data === "string") return <p role="alert">{error || String(data)}</p>;
-  if (!shown || !data) return <p className="muted nb-loading">Loading table…</p>;
+  const pending = menu && activity?.onCancel && <ResultFooter name={name} status={{ state: "Running" }} activity={activity} />;
+  if (error || typeof data === "string") return <><p role="alert">{error || String(data)}</p>{pending}</>;
+  if (!shown || !data) return <><p className="muted nb-loading">Loading table…</p>{pending}</>;
   const last = Math.max(0, Math.ceil(data.total / size) - 1) * size;
   const range = data.total > size
     ? count.format(start + 1) + "–" + count.format(start + data.rows.length) + " of " : "";
@@ -84,7 +85,8 @@ export function ResultTable({ id, name, menu, took, multiple, inspect, status }:
   return <div className="nb-grid">
     {menu ? <>
       {rows}
-      <ResultFooter name={name} status={shown.id === id && status ? status : { state: "Loading" }} rows={label} columns={data.columns.length}
+      <ResultFooter name={name} status={shown.id === id && status ? status : { state: "Loading" }} activity={activity}
+        rows={label} columns={data.columns.length}
         time={shown.took != null ? duration(shown.took) : undefined} open={() => inspect?.(name)} />
       {createPortal(<div>{tools}</div>, menu)}
     </> : <>
