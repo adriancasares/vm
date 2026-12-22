@@ -14,11 +14,35 @@ export function blocks(editor: Editor) {
 
 export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
   const gutter = document.querySelector<HTMLElement>("#gutter")!;
+  const canvas = document.querySelector<HTMLElement>("#canvas")!;
   const announce = document.querySelector("#announce")!;
   const marker = element("div", "marker");
   const ghost = element("div", "ghost");
   const handles: HTMLElement[] = [];
   let cancel: (() => void) | undefined;
+  let visible: HTMLElement | undefined;
+
+  function reveal(row?: HTMLElement) {
+    if (row === visible) return;
+    visible?.classList.remove("visible");
+    visible = row;
+    visible?.classList.add("visible");
+  }
+  // The gutter spans the gap between the block and its grip. Keep the same
+  // controls visible while crossing that gap or moving up a tall result.
+  canvas.addEventListener("pointerover", e => {
+    if (cancel || !(e.target instanceof Element)) return;
+    const row = e.target.closest<HTMLElement>(".handle");
+    const block = e.target.closest(".tiptap > *");
+    if (row) reveal(row);
+    else if (block) reveal(handles[Array.from(editor.view.dom.children).indexOf(block)]);
+  });
+  canvas.addEventListener("pointerleave", e => {
+    if (!cancel && e.pointerType !== "touch") reveal();
+  });
+  document.addEventListener("pointerdown", e => {
+    if (!canvas.contains(e.target as Node)) reveal();
+  });
 
   function change(index: number, action: "move" | "copy" | "delete", destination = index + 1) {
     const { state, view } = editor;
@@ -119,7 +143,10 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       const dragged = ghost.isConnected;
       cancel?.();
       if (!dragged) openMenu(handle.getBoundingClientRect(), actions(index));
-      else if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot);
+      else {
+        reveal();
+        if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot);
+      }
     };
   }
 
@@ -140,7 +167,6 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       }
       const rect = el.getBoundingClientRect();
       handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
-      handles[i].classList.toggle("active", editor.state.selection.$head.index(0) === i);
     });
   }
   new ResizeObserver(layout).observe(editor.view.dom);

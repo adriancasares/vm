@@ -17,6 +17,23 @@ async function drag(page: Page, from: number, to: number, after: boolean) {
   await expect(page.locator(".marker")).toBeVisible();
 }
 
+test("show the hovered block's controls across the gutter and on keyboard focus", async ({ page }) => {
+  const rows = page.locator(".handle");
+  await expect(rows.first()).toHaveCSS("opacity", "0");
+  await page.locator(".cell pre").first().hover();
+  await expect(rows.nth(1)).toHaveCSS("opacity", "1");
+  const grip = rows.nth(1).getByRole("button").last();
+  const rect = (await grip.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width + 5, rect.y + 12);
+  await expect(rows.nth(1)).toHaveCSS("opacity", "1");
+  await grip.hover();
+  await expect(rows.nth(1)).toHaveCSS("opacity", "1");
+  await page.locator("header").hover();
+  await expect(rows.nth(1)).toHaveCSS("opacity", "0");
+  await grip.focus();
+  await expect(rows.nth(1)).toHaveCSS("opacity", "1");
+});
+
 test("drag, cancel, drop and undo keep a query together with its output", async ({ page }) => {
   const first = page.locator(".tiptap > *").first();
   await drag(page, 2, 1, false);

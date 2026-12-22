@@ -7,7 +7,8 @@ one draft in browser storage. Use the top-right menu to start blank or
 restore the example.
 
 - Edit text in place. Select text to format it or type `/` on an empty line
-  to search for a block. The gutter **+** inserts below a block.
+  to search for a block. Hover over a block, tap it on a touch screen or
+  tab to the gutter to reveal its controls. The **+** inserts below a block.
 - Drag a six-dot grip to the green line. Press Escape to cancel or use
   Undo after dropping. Click the grip for actions. With the cursor inside
   a block, press Alt/Option + Shift + ↑ or ↓ to move it.

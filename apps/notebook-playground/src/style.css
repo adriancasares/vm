@@ -111,11 +111,11 @@ th { position: sticky; top: 0; background: #f5f8f7; font-weight: 580; }
 .point { position: absolute; z-index: 2; pointer-events: none; width: 11px; height: 11px; background: #098763; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); }
 .point::after { content: attr(data-tip); position: absolute; bottom: 11px; left: 0; white-space: nowrap; background: #173a30; color: white; padding: 3px 9px; border-radius: 5px; }
 .point.right::after { left: auto; right: 0; }
-#gutter { position: absolute; top: 0; left: -60px; }
-.handle { display: flex; position: absolute; }
-.handle button { color: #acb6b3; padding: 0; width: 24px; height: 26px; }
+#gutter { position: absolute; inset: 0 100% 0 -60px; }
+.handle { display: flex; position: absolute; opacity: 0; }
+.handle.visible, .handle:focus-within { opacity: 1; }
+.handle button { color: #687975; padding: 0; width: 24px; height: 26px; }
 .handle button:last-child { cursor: grab; touch-action: none; }
-.handle:hover button, .handle.active button, .handle button:focus-visible { color: #687975; }
 .handle button:hover { color: var(--green); background: var(--tint); }
 .dragging, .dragging * { cursor: grabbing !important; user-select: none; }
 .marker, .ghost { position: fixed; pointer-events: none; z-index: 10; }
