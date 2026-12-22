@@ -54,7 +54,7 @@ export default function CellCode({ code, file, published, change, name, language
     <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
       <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
-        {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
+        {run && <button type="button" className="nd-rerun" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
           title="Run (⌘/Ctrl + Enter)" onClick={run}>
           {busy ? <span className="nb-spin" aria-hidden="true" /> : <Icon shape={Play} />}
         </button>}

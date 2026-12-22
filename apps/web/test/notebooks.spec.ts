@@ -76,7 +76,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  await page.getByRole("button", { name: "Run features" }).click();
+  const empty = page.locator(".nd-result").getByRole("button", { name: "Run features" });
+  await expect(empty).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run map" })).toHaveText("Run inputs");
+  await empty.click();
   await page.getByRole("button", { name: "Register worker" }).click();
   const token = await page.getByLabel("Access token").inputValue();
   const id = page.url().split("/").at(-1)!;
@@ -87,6 +90,8 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nb-table")).toHaveCount(2);
+  await expect(empty).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run map" })).toHaveCount(0);
   const sample = page.getByRole("table", { name: "features results" });
   await expect(sample.locator("tbody tr")).toHaveCount(5);
   const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);

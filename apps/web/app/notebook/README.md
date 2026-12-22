@@ -40,9 +40,10 @@ words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
 Inline SQL, Python and TSX are editable in full. File-backed blocks show
-up to four lines. Hover over a block or focus it to reveal **Run** for SQL
-and Python and the **…** button. Cmd/Ctrl + Enter runs the current query
-or script with a connected worker.
+up to four lines. Click **Run** in an empty result area or **Run inputs**
+for an artifact waiting on a table. After a run, hover over the code or
+focus it to run again. Cmd/Ctrl + Enter runs the current query or script
+with a connected worker.
 
 Click **…** or the drag grip to open the block popover. It shows the
 language and inputs. Open a linked file, copy the complete source, hide

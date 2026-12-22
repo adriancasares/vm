@@ -105,6 +105,17 @@
 .nd-snippet .cm-scroller { scrollbar-width: thin; }
 .nd-cap:has(.nd-source) { --fade-bg: var(--chrome); }
 .nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
+.nd-cell:has(.nd-empty) .nd-rerun { display: none; }
+.nd-empty { display: grid; place-items: center; min-height: 5rem; }
+.nb-output .nd-empty { flex: 1; }
+.nd-empty .nd-run {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  padding: .7rem 1.4rem; min-width: 7rem; min-height: 2.75rem; border-radius: .65rem;
+  background: var(--tint); color: var(--accent); border: 1px solid transparent;
+  font: 600 .94rem/1.3 var(--models-font-sans); cursor: pointer;
+}
+.nd-empty .nd-run svg { width: 1rem; height: 1rem; fill: currentColor; }
+.nd-empty .nd-run:enabled:is(:hover, :focus-visible) { border-color: var(--accent); }
 .nd-result .nb-frame { height: min(17rem, 34vh); }
 .nd-result :is(.nb-status, p) { padding: .6rem .9rem; font-size: .82rem; }
 .nb-error { padding: .6rem .9rem; font: .8rem/1.5 var(--models-font-mono); }

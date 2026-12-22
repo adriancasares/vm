@@ -20,8 +20,6 @@ interface DocumentProps {
   quick: RefObject<HTMLDivElement | null>;
   source: NotebookFiles;
   onChange: (next: NotebookFiles) => void;
-  onRun: (id: string) => void;
-  running: boolean;
   /** The block the worker is executing now. */
   runningBlock?: string;
   results: Results;
@@ -46,8 +44,9 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ source, onChange, onRun, running, runningBlock, results, quick,
+export function Document({ source, onChange, runningBlock, results, quick,
   parsed: { doc, error } }: DocumentProps) {
+  const { onRun, running } = results;
   const [issue, setIssue] = useState("");
   const left = useTabs("");
   const right = useTabs();

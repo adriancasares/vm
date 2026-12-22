@@ -236,7 +236,7 @@ export function Workspace(props: Props) {
     {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
       <p role="alert">Run failed · {failure.error}</p>}
     <Document parsed={parsed} key={documentVersion} quick={quick}
-      source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
-      results={{ missing, frame: props.frame, runs, active }} />
+      source={source} onChange={setSource} runningBlock={runningBlock}
+      results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
   </article>;
 }
