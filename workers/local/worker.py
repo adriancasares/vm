@@ -1,0 +1,137 @@
+"""Personal notebook worker. Only the parent process handles credentials."""
+import argparse
+import base64
+import getpass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+from urllib.parse import urlsplit
+
+MAX_REPLY = 15 * 1024**2
+
+
+def public_inputs(plan, directory):
+    if not plan["inputs"]:
+        return {}
+    manifest = json.loads((directory / "manifest.json").read_bytes())
+    tables = {f'models/{row["id"]}@{row["revision"]}': row for row in manifest["tables"]}
+    values = {}
+    for alias, ref in plan["inputs"].items():
+        if not re.fullmatch(r"models/president-(2016|2020|2024)-county@medsl-v20", ref) or ref not in tables:
+            raise ValueError(f"Unknown public input {ref}")
+        path = tables[ref]["file"]
+        if not re.fullmatch(r"objects/[0-9a-f]{64}\.arrow", path):
+            raise ValueError("Invalid release file")
+        content = (directory / path).read_bytes()
+        if hashlib.sha256(content).hexdigest() != Path(path).stem:
+            raise ValueError(f"Damaged public input {ref}")
+        values[alias] = base64.b64encode(content).decode("ascii")
+    return values
+
+
+def compute(plan, directory, heartbeat):
+    payload = {"steps": plan["steps"], "data": public_inputs(plan, directory)}
+    name = "models-" + uuid.uuid4().hex
+    command = [
+        "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
+        "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--pids-limit=64", "--memory=1g", "--cpus=2", "--log-driver=none",
+        "--tmpfs", "/tmp:rw,size=128m", "models-notebook:local",
+    ]
+    with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        stdin.write(json.dumps(payload).encode())
+        stdin.seek(0)
+        start = time.monotonic()
+        next_check = start + 15
+        child = subprocess.Popen(command, stdin=stdin, stdout=stdout, stderr=stderr)
+        try:
+            while child.poll() is None:
+                now = time.monotonic()
+                if now > start + 300:
+                    raise TimeoutError("Run exceeded five minutes")
+                if now > next_check:
+                    heartbeat()
+                    next_check = now + 15
+                if os.fstat(stdout.fileno()).st_size > MAX_REPLY or os.fstat(stderr.fileno()).st_size > 1024**2:
+                    raise ValueError("Run exceeded output limit")
+                time.sleep(0.2)
+        finally:
+            if child.poll() is None:
+                subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
+                child.kill()
+                child.wait()
+        if child.returncode:
+            stderr.seek(max(0, os.fstat(stderr.fileno()).st_size - 1600))
+            raise ValueError(stderr.read(1600).decode(errors="replace"))
+        stdout.seek(0)
+        result = json.loads(stdout.read(MAX_REPLY))
+        if not isinstance(result, dict) or not all(isinstance(x, str) for x in result.values()):
+            raise ValueError("Expected named Arrow tables")
+        return result
+
+
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def serve(args, token):
+    client = urllib.request.build_opener(NoRedirects())
+
+    def post(action, **body):
+        req = urllib.request.Request(args.host.rstrip("/") + "/api/v1/workers",
+            json.dumps(dict(action=action, **body)).encode(),
+            {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        with client.open(req, timeout=20) as response:
+            if response.status != 204:
+                return json.load(response)
+
+    while True:
+        job = post("claim")
+        if job:
+            key = dict(id=job["id"], lease=job["lease"])
+            plan = job["plan"]
+            print(f'Run {job["id"]}, revision {plan["revision"]}', flush=True)
+            try:
+                if plan["notebookId"] != args.notebook:
+                    raise ValueError("This worker is paired to a different notebook")
+                result = compute(plan, args.data, lambda: post("heartbeat", **key))
+                post("complete", **key, outputs=result)
+            except Exception as error:
+                print(f"Run failed: {error!r}", file=sys.stderr)
+                try:
+                    post("fail", **key, error=str(error)[:1600] or "Execution failed")
+                except urllib.error.HTTPError as report:
+                    if report.code != 409:
+                        raise
+        if args.once:
+            return
+        if not job:
+            time.sleep(2)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="http://localhost:2700")
+    parser.add_argument("--notebook", required=True, help="Only execute this notebook ID")
+    parser.add_argument("--data", type=Path, default=Path("pipeline/dist/demo"))
+    parser.add_argument("--once", action="store_true", help="Poll once and exit")
+    args = parser.parse_args()
+    url = urlsplit(args.host)
+    local = url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1")
+    if not (url.scheme == "https" or local) or url.path.strip("/") or url.query or url.fragment or url.username:
+        parser.error("Use an HTTPS origin or a local development host")
+    token = os.environ.pop("MODELS_WORKER_TOKEN", "") or getpass.getpass("Worker token: ")
+    serve(args, token)
+
+
+if __name__ == "__main__":
+    main()
