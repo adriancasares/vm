@@ -208,6 +208,20 @@ test("Backspace at a heading boundary keeps its words out of the preceding SQL c
   await expect(page.locator(".tiptap h2")).toHaveText("Weekdays vs. weekends");
 });
 
+test("redo leaves focus in a field selected immediately afterwards", async ({ page }) => {
+  await page.locator(".tiptap > p").first().click();
+  await page.keyboard.type("Edit");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Redo" }).evaluate(async button => {
+    button.focus();
+    (button as HTMLButtonElement).click();
+    document.querySelector<HTMLInputElement>("#title")!.focus();
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(page.locator("#title")).toBeFocused();
+  await expect(page.locator(".tiptap > p").first()).toContainText("Edit");
+});
+
 test("deleting a selected heading or using its menu leaves an editable paragraph", async ({ page }) => {
   const heading = page.locator(".tiptap h2");
   const paragraph = page.locator(".tiptap > p").nth(1);

@@ -111,8 +111,14 @@ export function controls(editor: Editor, options: Options) {
   });
 
   const bar = root.querySelector<HTMLElement>("#toolbar")!;
-  const undo = button(Undo2, "Undo", () => editor.chain().focus().undo().run());
-  const redo = button(Redo2, "Redo", () => editor.chain().focus().redo().run());
+  // Tiptap's focus command schedules a frame. It can steal the first edit
+  // from a code editor that just remounted after undo or redo.
+  function restore(command: "undo" | "redo") {
+    editor.view.focus();
+    editor.commands[command]();
+  }
+  const undo = button(Undo2, "Undo", () => restore("undo"));
+  const redo = button(Redo2, "Redo", () => restore("redo"));
   const separator = () => element("span", "separator");
   const style = button(Type, "Text style", () => {
     const items: Item[] = kinds.slice(0, 4).map(([name, shape, json]) => [name, shape, () => {
