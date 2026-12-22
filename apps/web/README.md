@@ -32,8 +32,18 @@ worker. The host builds the plan and checks input visibility. Run history
 retains the resolved versions after the worker completes.
 
 A session can manage devices at `/api/v1/workers` and runs at `/api/v1/runs`.
-Each worker polls with its own credential. A device must hold a current lease
-to complete a run. Private Arrow outputs live in R2. A preview redeems a
+Each worker claims runs with its own credential. A device must hold a current
+lease to complete a run. While running it reports a phase (`inputs`,
+`container`, `step` with the step ID, `uploading`) and on completion the
+milliseconds per step. Runs record when they were claimed and finished.
+
+`/api/v1/events` is a WebSocket held by one `RunEvents` Durable Object per
+owner, using the hibernation API. Workers connect with their bearer credential
+and get `wake` when a run is queued for them. Notebook tabs connect with the
+session cookie from the site's own origin, get `runs` when that notebook's runs
+change and `presence` listing the workers holding a socket. Messages are only
+hints to re-read over HTTP. Without the binding (tests, Node) nothing is sent,
+and workers and tabs fall back to polling. Private Arrow outputs live in R2. A preview redeems a
 short-lived single-use ticket for the selected table. Notebook MCP tokens
 are issued and revoked under `/api/v1/notebooks/:id/access`. They expire
 after an hour and are independent of the worker credential.

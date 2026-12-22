@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Job, Run, RunPlan, WorkerInfo } from "@models/protocol";
+import type { Job, Run, RunPhase, RunPlan, RunProgress, WorkerInfo } from "@models/protocol";
 import type { Kysely, Selectable } from "kysely";
 import { newId } from "./id";
 import { type Database, toMs } from "./schema";
@@ -7,7 +7,8 @@ import { type Database, toMs } from "./schema";
 type Device = Pick<Selectable<Database["personal_worker"]>, "id" | "owner_id">;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const leaseMs = 60_000;
-const runFields = ["id", "notebook_id", "revision", "worker_id", "status", "created_at", "error", "outputs", "input_versions"] as const;
+const runFields = ["id", "notebook_id", "revision", "worker_id", "status", "created_at", "error", "outputs",
+  "input_versions", "started_at", "finished_at", "progress"] as const;
 const release = { plan: null, lease: null, expires: null };
 
 function run(row: Pick<Selectable<Database["notebook_run"]>, typeof runFields[number]>): Run {
@@ -16,6 +17,9 @@ function run(row: Pick<Selectable<Database["notebook_run"]>, typeof runFields[nu
     ...(row.input_versions && { inputs: JSON.parse(row.input_versions) }),
     createdAt: toMs(row.created_at), status: row.status,
     ...(row.error && { error: row.error }), outputs: row.outputs ? JSON.parse(row.outputs) : [],
+    ...(row.started_at != null && { startedAt: toMs(row.started_at) }),
+    ...(row.finished_at != null && { finishedAt: toMs(row.finished_at) }),
+    ...(row.progress && { progress: JSON.parse(row.progress) as RunProgress }),
   };
 }
 
@@ -23,7 +27,8 @@ export function executionStore(db: Kysely<Database>) {
   const workers = (owner: string) => db.selectFrom("personal_worker").where("owner_id", "=", owner);
   const runs = (owner: string) => db.selectFrom("notebook_run").where("owner_id", "=", owner);
   const cancel = (owner: string) => db.updateTable("notebook_run").where("owner_id", "=", owner)
-    .where("status", "in", ["queued", "running"]).set({ ...release, status: "cancelled" });
+    .where("status", "in", ["queued", "running"])
+    .set({ ...release, status: "cancelled", finished_at: Date.now() });
   const active = (device: Device, id: string, lease: string) =>
     db.updateTable("notebook_run").where("id", "=", id).where("owner_id", "=", device.owner_id)
       .where("worker_id", "=", device.id).where("status", "=", "running")
@@ -86,7 +91,7 @@ export function executionStore(db: Kysely<Database>) {
       const row = await db.updateTable("notebook_run").where("id", "=", next)
         .where("worker_id", "in", workers(device.owner_id).select("id").where("id", "=", device.id))
         .where(eb => eb.or([eb("status", "=", "queued"), eb("expires", "<=", now)]))
-        .set({ lease, status: "running", expires: now + leaseMs })
+        .set({ lease, status: "running", expires: now + leaseMs, started_at: now, progress: null })
         .returning(["id", "plan"]).executeTakeFirst();
       return row && row.plan ? { id: row.id, lease, plan: JSON.parse(row.plan) } : null;
     },
@@ -97,12 +102,23 @@ export function executionStore(db: Kysely<Database>) {
       if (row?.plan) return JSON.parse(row.plan);
     },
 
+    /** Renews the lease and records the worker's current phase; the plan's notebook ID if still active. */
+    async progress(device: Device, id: string, lease: string, phase: RunPhase, step?: string) {
+      const now = Date.now();
+      const row = await active(device, id, lease)
+        .set({ expires: now + leaseMs, progress: JSON.stringify({ phase, ...(step && { step }), at: now }) })
+        .returning("notebook_id").executeTakeFirst();
+      return row?.notebook_id;
+    },
+
     async finish(device: Device, id: string, lease: string,
-                 result: { error: string } | { outputs: string[]; prefix: string }) {
-      const update = active(device, id, lease).set(release);
+                 result: { error: string } | { outputs: string[]; prefix: string; steps?: Record<string, number> }) {
+      const update = active(device, id, lease).set({ ...release, finished_at: Date.now() });
       const final = "error" in result ? update.set({ status: "failed", error: result.error })
-        : update.set({ status: "completed", outputs: JSON.stringify(result.outputs), output_prefix: result.prefix });
-      return !!(await final.returning("id").executeTakeFirst());
+        : update.set({ status: "completed", outputs: JSON.stringify(result.outputs), output_prefix: result.prefix,
+          progress: result.steps ? JSON.stringify({ steps: result.steps }) : null });
+      const row = await final.returning("notebook_id").executeTakeFirst();
+      return row?.notebook_id;
     },
 
     async list(owner: string, notebookId: string) {
@@ -123,7 +139,7 @@ export function executionStore(db: Kysely<Database>) {
     },
 
     async cancel(owner: string, id: string) {
-      return !!(await cancel(owner).where("id", "=", id).returning("id").executeTakeFirst());
+      return cancel(owner).where("id", "=", id).returning(["notebook_id", "worker_id"]).executeTakeFirst();
     },
   };
 }

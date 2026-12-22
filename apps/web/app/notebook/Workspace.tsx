@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
@@ -8,6 +8,8 @@ import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { Output } from "./Output";
+import { useRunSocket } from "./events";
+import { ActiveRun, RunTimes } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
@@ -36,7 +38,9 @@ export function Workspace(props: Props) {
     if (confirm("Discard unsaved notebook changes and leave?")) blocker.proceed();
     else blocker.reset();
   }, [blocker]);
-  const active = runs.find(r => r.status === "queued" || r.status === "running");
+  // Oldest first: the worker claims in that order.
+  const pending = runs.filter(r => r.status === "queued" || r.status === "running").reverse();
+  const active = pending.at(-1);
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
   const [missing, setMissing] = useState<string[]>([]);
@@ -66,6 +70,17 @@ export function Workspace(props: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const refreshRuns = useCallback(() => {
+    api<Run[]>("runs?notebookId=" + saved.id).then(setRuns, (e: Error) => setError(e.message));
+  }, [saved.id]);
+  const socket = useRunSocket(saved.id, refreshRuns);
+  // A polling-only worker never holds a socket, so a recent poll also counts as online.
+  const isOnline = (w: WorkerInfo) => !!socket.online?.includes(w.id)
+    || (!!now && !!w.lastSeen && now - w.lastSeen < 45000);
+  const known = !!socket.online || !!now;
+  const online = worker && known ? isOnline(worker) : undefined;
+  const runner = active && workers.find(w => w.id === active.workerId);
+
   useEffect(() => {
     let stopped = false;
     let timer: number;
@@ -81,11 +96,12 @@ export function Workspace(props: Props) {
           setNow(Date.now());
         }
       } catch (e) { if (!stopped) setError((e as Error).message); }
-      if (!stopped) timer = window.setTimeout(refresh, active ? 1400 : 10000);
+      // With a live socket, changes arrive as events; this only catches stragglers.
+      if (!stopped) timer = window.setTimeout(refresh, socket.live ? 15000 : active ? 1400 : 10000);
     }
     if (!busy) void refresh();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [active?.id, busy, saved.id, path]);
+  }, [active?.id, busy, saved.id, path, socket.live]);
 
   async function action(task: () => Promise<void>) {
     setBusy(true); setError("");
@@ -128,7 +144,7 @@ export function Workspace(props: Props) {
         <option value="">Select a worker</option>
         {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
       </select>
-      {worker && <span className="muted">{now && worker.lastSeen && now - worker.lastSeen < 45000 ? "Connected" : "Offline"}</span>}
+      {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
       <button aria-expanded={history} onClick={() => setHistory(!history)}>Runs ({runs.length})</button>
       {active ? <button disabled={busy} onClick={() => void action(async () => {
         await api("runs?id=" + active.id, "DELETE");
@@ -155,18 +171,24 @@ export function Workspace(props: Props) {
       }}>Load revision {remoteRevision}</button>
     </p>}
     {error && <p role="alert">{error}</p>}
-    {active && <p role="status">{active.status === "queued" ? "Waiting for worker…" : "Running on worker…"}</p>}
+    {active && <ActiveRun run={active} worker={runner} online={runner && known ? isOnline(runner) : undefined}
+      ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
+    {!active && runs[0]?.status === "completed" && <p className="nb-run" data-state="completed">
+      <b>Completed</b> in <RunTimes run={runs[0]} />
+    </p>}
     {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
     {history && <section className="nb-history">
       {!runs.length && <p>No runs yet.</p>}
       {runs.map(run => <div className="row" key={run.id}>
         <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
+        {run.finishedAt && <> · <RunTimes run={run} /></>}
         {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
         {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
           download={name + ".arrow"}>{name} ↓</a>)}
       </div>)}
     </section>}
     <Document source={source} onChange={setSource} onRun={run} running={busy || !!active}
-      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block} frame={props.frame} runs={runs} />} />
+      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
+        frame={props.frame} runs={runs} active={active} />} />
   </article>;
 }

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import type { Run, RunPlan } from "@models/protocol";
+import type { Run, RunPhase, RunPlan } from "@models/protocol";
 import { MiB } from "../../lib/datasets";
 import { bearerToken } from "../auth";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes, unauthorized } from "../http";
@@ -27,6 +27,17 @@ async function body(request: Request, limit: number) {
   return value;
 }
 
+const phases = new Set<RunPhase>(["inputs", "container", "step", "uploading"]);
+
+/** Worker-measured milliseconds per plan step. Cosmetic, so invalid input is dropped rather than failing the run. */
+function stepTimes(plan: RunPlan, value: unknown): Record<string, number> | undefined {
+  if (!object(value)) return;
+  const ids = new Set(plan.steps.map(step => step.id));
+  const entries = Object.entries(value).filter(([id, ms]) =>
+    ids.has(id) && typeof ms === "number" && Number.isFinite(ms) && ms >= 0 && ms < 86_400_000);
+  return entries.length ? Object.fromEntries(entries.map(([id, ms]) => [id, Math.round(ms as number)])) : undefined;
+}
+
 function names(plan: RunPlan) {
   return plan.steps.flatMap(step => step.outputs.length ? step.outputs.map(o => step.id + "." + o) : [step.id]);
 }
@@ -39,6 +50,7 @@ export async function enqueue(s: Services, owner: string, workerId: string, plan
   if (Buffer.byteLength(JSON.stringify(plan)) > MiB) throw badRequest("The execution plan exceeds 1 MiB.");
   const run = await executionStore(s.db).enqueue(owner, workerId, plan);
   if (!run) throw notFound("Worker unavailable.");
+  s.events?.publish(owner, { wake: workerId, notebook: plan.notebookId });
   return run;
 }
 
@@ -66,12 +78,29 @@ async function dispatch(request: Request, s: Services, token: string) {
   const store = executionStore(s.db);
   const device = await store.authenticate(token);
   if (!device) throw unauthorized("Invalid worker credential.");
-  const { action, id, lease, outputs, error } = await body(request, 14 * MiB);
-  if (action === "claim") return json(await store.claim(device));
+  const { action, id, lease, outputs, error, phase, step, steps } = await body(request, 14 * MiB);
+  const changed = (notebook: string) => s.events?.publish(device.owner_id, { notebook });
+  if (action === "claim") {
+    const job = await store.claim(device);
+    if (job) changed(job.plan.notebookId);
+    return json(job);
+  }
   if (typeof id !== "string" || typeof lease !== "string") throw badRequest("Expected a run ID and lease.");
   if (action === "fail") {
     if (typeof error !== "string" || !error) throw badRequest("Expected a failure message.");
-    if (!await store.finish(device, id, lease, { error: error.slice(0, 8192) })) throw stale();
+    const notebook = await store.finish(device, id, lease, { error: error.slice(0, 8192) });
+    if (!notebook) throw stale();
+    changed(notebook);
+    return ok();
+  }
+  if (action === "progress") {
+    if (typeof phase !== "string" || !phases.has(phase as RunPhase)) throw badRequest("Unknown run phase.");
+    if (phase === "step" ? typeof step !== "string" || !/^[\w.-]{1,256}$/.test(step) : step !== undefined) {
+      throw badRequest("Expected a step ID with the step phase only.");
+    }
+    const notebook = await store.progress(device, id, lease, phase as RunPhase, step as string | undefined);
+    if (!notebook) throw stale();
+    changed(notebook);
     return ok();
   }
   if (action !== "complete" && action !== "heartbeat") throw badRequest("Unknown worker action.");
@@ -95,10 +124,13 @@ async function dispatch(request: Request, s: Services, token: string) {
     await discard();
     throw error;
   }
-  if (!await store.finish(device, id, lease, { prefix, outputs: files.map(f => f.name) })) {
+  const notebook = await store.finish(device, id, lease,
+    { prefix, outputs: files.map(f => f.name), steps: stepTimes(plan, steps) });
+  if (!notebook) {
     await discard();
     throw stale();
   }
+  changed(notebook);
   return ok();
 }
 
@@ -117,6 +149,7 @@ export function workersApi(request: Request, s: Services) {
     if (request.method === "DELETE") {
       const id = new URL(request.url).searchParams.get("id");
       if (!id || !await store.revoke(user.id, id)) throw notFound();
+      s.events?.publish(user.id, { revoke: id });
       return ok();
     }
     return methodNotAllowed("GET, POST, DELETE");
@@ -137,7 +170,9 @@ export function runsApi(request: Request, s: Services) {
     const params = new URL(request.url).searchParams;
     const id = params.get("id");
     if (request.method === "DELETE") {
-      if (!id || !await store.cancel(user.id, id)) throw notFound("No active run.");
+      const cancelled = id && await store.cancel(user.id, id);
+      if (!cancelled) throw notFound("No active run.");
+      s.events?.publish(user.id, { notebook: cancelled.notebook_id });
       return ok();
     }
     if (request.method === "POST") {

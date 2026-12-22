@@ -59,4 +59,16 @@ export interface Run {
   error?: string;
   inputs?: RunPlan["inputs"]; // resolved at enqueue, absent on legacy runs
   outputs: string[]; // block or block.output, Arrow IPC files
+  startedAt?: number; // claimed by the worker; absent while queued and on legacy runs
+  finishedAt?: number; // completed, failed or cancelled
+  progress?: RunProgress;
+}
+
+/** What the worker last reported. Steps are plan step IDs. */
+export type RunPhase = "inputs" | "container" | "step" | "uploading";
+export interface RunProgress {
+  phase?: RunPhase;
+  step?: string; // the step running now, with phase "step"
+  at?: number; // when the phase began
+  steps?: Record<string, number>; // milliseconds per finished step, sent on completion
 }

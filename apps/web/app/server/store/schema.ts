@@ -158,6 +158,9 @@ export interface Database {
     error: string | null;
     outputs: string | null;
     output_prefix: string | null;
+    started_at: Millis | null;
+    finished_at: Millis | null;
+    progress: string | null;
   };
 }
 

@@ -6,6 +6,7 @@ import { blockCode, computation, fileIds } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact, PromoteTable } from "./Promote";
+import { duration, useClock } from "./RunStatus";
 
 function Table({ id, name }: { id: string; name: string }) {
   const [data, setData] = useState<ArrowTable>();
@@ -106,19 +107,26 @@ function useFreshness(source: NotebookFiles, run: Run | undefined, target: strin
   }, [source, run, target, base, missing]);
 }
 
-export function Output({ source, block, frame, runs, missing, statusOnly }: {
+export function Output({ source, block, frame, runs, active, missing, statusOnly }: {
   missing: string[]; statusOnly?: boolean;
-  source: NotebookFiles; block: ExecutableBlock; frame: string | null; runs: Run[];
+  source: NotebookFiles; block: ExecutableBlock; frame: string | null; runs: Run[]; active?: Run;
 }) {
   const visual = block.language === "tsx" || block.language === "artifact";
   const names = visual ? Object.values(block.inputs)
     : block.outputs.length ? block.outputs.map(o => block.id + "." + o) : [block.id];
   const run = names.length ? runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n))) : undefined;
   const status = useFreshness(source, run, block.id, missing);
+  const progress = active?.status === "running" && active.progress?.phase === "step"
+    && active.progress.step === block.id ? active.progress : undefined;
+  const now = useClock(!!progress);
+  const took = run?.progress?.steps?.[block.id];
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
   return <>
-    {names.length > 0 && <div className="nb-status" data-state={status.label}>
-      {status.label}{run && " · Revision " + run.revision}{status.error && " · " + status.error}
+    {progress ? <div className="nb-status" data-state="Running">
+      Running · {duration(now - (progress.at ?? now))}
+    </div> : names.length > 0 && <div className="nb-status" data-state={status.label}>
+      {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
+      {status.error && " · " + status.error}
     </div>}
     {statusOnly ? null : visual ? frame && (!names.length || run)
       ? <Preview frame={frame} source={source} block={block} id={run?.id} name={names[0]} />

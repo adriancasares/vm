@@ -47,3 +47,13 @@
   .nb-library { grid-template-columns:minmax(0,1fr); gap:1.5rem; }
   .nb-tools, .nb-options { gap: .45rem .75rem; }
 }
+.nb-status[data-state=Running]::before, .nb-run[data-state=running]::before { background:#2f6fd6; animation: nb-pulse 1.2s ease-in-out infinite; }
+.nb-run { display:flex; gap:.4rem; align-items:baseline; flex-wrap:wrap; font-size:.85rem; font-variant-numeric: tabular-nums; margin-block:.5rem; }
+.nb-run::before { content:""; width:.55rem; height:.55rem; border-radius:50%; background: var(--muted); align-self:center; }
+.nb-run[data-state=queued]::before { background:#e0a522; }
+.nb-run[data-state=completed]::before { background:#258952; }
+.nb-times, .nb-status { font-variant-numeric: tabular-nums; }
+.nb-tools [data-online=true]::before, .nb-tools [data-online=false]::before { content:""; display:inline-block; width:.45rem; height:.45rem; border-radius:50%; margin-right:.3rem; background:#258952; }
+.nb-tools [data-online=false]::before { background: var(--muted); }
+@keyframes nb-pulse { 50% { opacity:.35; } }
+@media (prefers-reduced-motion: reduce) { .nb-status[data-state=Running]::before, .nb-run[data-state=running]::before { animation:none; } }

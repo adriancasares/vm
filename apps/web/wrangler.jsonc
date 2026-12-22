@@ -23,6 +23,11 @@
       "bucket_name": "models-artifacts"
     }
   ],
+  // Hibernatable WebSockets that push run changes to workers and notebook tabs.
+  "durable_objects": {
+    "bindings": [{ "name": "RUN_EVENTS", "class_name": "RunEvents" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RunEvents"] }],
   "vars": {
     "USERCONTENT_ORIGIN": "http://127.0.0.1:8788",
     "BETTER_AUTH_URL": "http://localhost:2700"
@@ -45,6 +50,9 @@
           "bucket_name": "models-artifacts"
         }
       ],
+      "durable_objects": {
+        "bindings": [{ "name": "RUN_EVENTS", "class_name": "RunEvents" }]
+      },
       "vars": {
         // Deploy workers/usercontent with BETTER_AUTH_URL as its trusted parent.
         // Hosted access also requires a matching verified POLYMARKET_OWNER_EMAIL.

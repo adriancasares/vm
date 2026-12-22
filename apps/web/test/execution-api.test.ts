@@ -1,4 +1,4 @@
-import type { Job, RunPlan, WorkerInfo } from "@models/protocol";
+import type { Job, Run, RunPlan, WorkerInfo } from "@models/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readInput } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
@@ -99,11 +99,62 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     const res = await runsApi(request(output, { cookie }), s);
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(Buffer.from(await res.arrayBuffer())).toEqual(framed(winner));
-    expect(await (await runsApi(request(query, { cookie }), s)).json())
-      .toEqual({ ...run, status: "completed", outputs: ["clusters.groups"] });
+    expect(await (await runsApi(request(query, { cookie }), s)).json()).toEqual({
+      ...run, status: "completed", outputs: ["clusters.groups"],
+      startedAt: expect.any(Number), finishedAt: expect.any(Number),
+    });
     expect((await workersApi(request("?id=" + worker.id, { cookie }, undefined, "DELETE"), s)).status).toBe(204);
     expect((await submit({ action: "claim" })).status).toBe(401);
     expect((await runsApi(request(output, { cookie }), s)).status).toBe(200);
+  });
+
+  it("records progress and timing, and notifies the owner's sockets", async () => {
+    const events: { owner: string; event: object }[] = [];
+    s.events = { publish: (owner, event) => events.push({ owner, event }) };
+    try {
+      const { worker, submit } = await register();
+      const before = Date.now();
+      const run = await enqueue(s, owner.id, worker.id, plan);
+      expect(events.splice(0)).toEqual([{ owner: owner.id, event: { wake: worker.id, notebook: "test" } }]);
+      const claimed = await (await submit({ action: "claim" })).json() as Job;
+      const job = { id: claimed.id, lease: claimed.lease };
+      expect(events.splice(0)).toEqual([{ owner: owner.id, event: { notebook: "test" } }]);
+      const read = async () => (await runsApi(request("?id=" + run.id, { cookie: owner.cookie }), s)).json() as Promise<Run>;
+      const started = await read();
+      expect(started).toMatchObject({ status: "running" });
+      expect(started.startedAt).toBeGreaterThanOrEqual(before);
+      expect(started.progress).toBeUndefined();
+
+      for (const invalid of [{ phase: "sleeping" }, { phase: "step" }, { phase: "inputs", step: "clusters" },
+        { phase: "step", step: "../x" }]) {
+        expect((await submit({ ...job, action: "progress", ...invalid })).status).toBe(400);
+      }
+      expect((await submit({ ...job, action: "progress", phase: "step", step: "clusters" })).status).toBe(204);
+      expect((await read()).progress).toEqual({ phase: "step", step: "clusters", at: expect.any(Number) });
+      expect(events.splice(0)).toEqual([{ owner: owner.id, event: { notebook: "test" } }]);
+      expect((await submit({ ...job, lease: "stale", action: "progress", phase: "uploading" })).status).toBe(409);
+
+      // Unknown steps and impossible times are dropped without failing the run.
+      const steps = { clusters: 812.4, unknown: 5, negative: -1 };
+      expect((await submit({ ...job, action: "complete", outputs: outputs(), steps })).status).toBe(204);
+      const done = await read();
+      expect(done).toMatchObject({ status: "completed", progress: { steps: { clusters: 812 } } });
+      expect(done.finishedAt).toBeGreaterThanOrEqual(done.startedAt!);
+      expect(events.splice(0)).toEqual([{ owner: owner.id, event: { notebook: "test" } }]);
+
+      const queued = await enqueue(s, owner.id, worker.id, plan);
+      events.length = 0;
+      expect((await runsApi(request("?id=" + queued.id, { cookie: owner.cookie }, undefined, "DELETE"), s)).status).toBe(204);
+      expect(await (async () => (await runsApi(request("?id=" + queued.id, { cookie: owner.cookie }), s)).json())())
+        .toMatchObject({ status: "cancelled", finishedAt: expect.any(Number) });
+      expect((await workersApi(request("?id=" + worker.id, { cookie: owner.cookie }, undefined, "DELETE"), s)).status).toBe(204);
+      expect(events).toEqual([
+        { owner: owner.id, event: { notebook: "test" } },
+        { owner: owner.id, event: { revoke: worker.id } },
+      ]);
+    } finally {
+      s.events = undefined;
+    }
   });
 
   it("handles worker errors and cancellation", async () => {

@@ -28,7 +28,7 @@ describe.each(Object.entries(dialects))("personal execution on %s", (_, createDb
     expect(run.status).toBe("queued");
     expect(run.inputs).toEqual(plan.inputs);
     expect(await store.get("bob", run.id)).toBeUndefined();
-    expect(await store.cancel("bob", run.id)).toBe(false);
+    expect(await store.cancel("bob", run.id)).toBeUndefined();
     expect(await store.revoke("bob", worker.id)).toBe(false);
     const home = (await store.authenticate(second.token))!;
     const bob = (await store.authenticate(other.token))!;
@@ -40,18 +40,19 @@ describe.each(Object.entries(dialects))("personal execution on %s", (_, createDb
     expect(id).toBe(run.id);
     expect(await store.renew(device, id, lease)).toEqual(plan);
     expect(await store.renew(home, id, lease)).toBeUndefined();
-    expect(await store.finish(bob, id, lease, { error: "no" })).toBe(false);
+    expect(await store.finish(bob, id, lease, { error: "no" })).toBeUndefined();
     await db.updateTable("notebook_run").where("id", "=", id).set({ expires: Date.now() }).execute();
     expect(await store.renew(device, id, lease)).toBeUndefined();
-    expect(await store.finish(device, id, lease, { error: "late" })).toBe(false);
+    expect(await store.finish(device, id, lease, { error: "late" })).toBeUndefined();
     const retry = (await store.claim(device))!;
     expect(retry.lease).not.toBe(lease);
     expect(retry.plan).toEqual(plan);
-    expect(await store.finish(device, id, lease, { error: "stale" })).toBe(false);
+    expect(await store.finish(device, id, lease, { error: "stale" })).toBeUndefined();
     const result = { outputs: ["features"], prefix: "path/" };
-    expect(await store.finish(device, id, retry.lease, result)).toBe(true);
-    expect(await store.finish(device, id, retry.lease, { error: "duplicate" })).toBe(false);
-    expect(await store.get("alice", id)).toEqual({ ...run, status: "completed", outputs: ["features"] });
+    expect(await store.finish(device, id, retry.lease, result)).toBe("cluster");
+    expect(await store.finish(device, id, retry.lease, { error: "duplicate" })).toBeUndefined();
+    expect(await store.get("alice", id)).toEqual({ ...run, status: "completed", outputs: ["features"],
+      startedAt: expect.any(Number), finishedAt: expect.any(Number) });
     expect(await store.outputKey("bob", id, "features")).toBeUndefined();
     expect(await store.outputKey("alice", id, "other")).toBeUndefined();
     expect(await store.outputKey("alice", id, "features")).toBe("path/features");
@@ -63,17 +64,17 @@ describe.each(Object.entries(dialects))("personal execution on %s", (_, createDb
     const queue = () => store.enqueue("charlie", worker.id, plan);
     const done = (await queue())!;
     const job = (await store.claim(device))!;
-    expect(await store.finish(device, done.id, job.lease, { error: "failed" })).toBe(true);
+    expect(await store.finish(device, done.id, job.lease, { error: "failed" })).toBe("cluster");
     const stopped = (await queue())!;
     const first = (await store.claim(device))!;
-    expect(await store.cancel("charlie", stopped.id)).toBe(true);
+    expect(await store.cancel("charlie", stopped.id)).toMatchObject({ notebook_id: "cluster" });
     expect(await store.renew(device, first.id, first.lease)).toBeUndefined();
     await queue();
     const last = (await store.claim(device))!;
     await queue();
     expect(await store.revoke("charlie", worker.id)).toBe(true);
     expect(await store.authenticate(token)).toBeUndefined();
-    expect(await store.finish(device, last.id, last.lease, { error: "late" })).toBe(false);
+    expect(await store.finish(device, last.id, last.lease, { error: "late" })).toBeUndefined();
     expect(await store.claim(device)).toBeNull();
     expect((await store.list("charlie", plan.notebookId)).map(x => x.status).sort())
       .toEqual(["cancelled", "cancelled", "cancelled", "failed"]);
