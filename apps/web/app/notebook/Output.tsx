@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { ResultFooter } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
-import { blockCode, computation, fileIds, isArtifact, resultNames } from "./plan";
+import { blockCode, freshness, isArtifact, resultNames, resultRun } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
@@ -82,8 +82,6 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   </>;
 }
 
-// Compare only this block's transitive computation with its last successful snapshot.
-// Changing prose, presentation order or an unrelated file doesn't invalidate a table.
 function useFreshness(source: NotebookFiles, run: Run | undefined, target: string, missing: string[]) {
   const [base, setBase] = useState<NotebookFiles>();
   const notebook = run?.notebookId, version = run?.revision;
@@ -96,21 +94,7 @@ function useFreshness(source: NotebookFiles, run: Run | undefined, target: strin
     }
     return () => { current = false; };
   }, [notebook, version]);
-  return useMemo(() => {
-    let now;
-    try { now = computation(source, target); }
-    catch (e) { return { label: "Blocked", error: (e as Error).message }; }
-    const unavailable = fileIds(now.inputs).filter(id => missing.includes(id));
-    if (unavailable.length) return { label: "Blocked", error: "Unavailable public file " + unavailable.join(", ") };
-    if (!run) return { label: "Uncomputed" };
-    try {
-      const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => run.inputs?.[alias] === ref);
-      if (base && sameVersions && JSON.stringify(computation(base, target)) === JSON.stringify(now)) {
-        return { label: "Current" };
-      }
-    } catch { /* A new block can reuse the name of an older output. */ }
-    return { label: "Stale" };
-  }, [source, run, target, base, missing]);
+  return useMemo(() => freshness(source, run, base, target, missing), [source, run, target, base, missing]);
 }
 
 /** The exception itself, with the worker's traceback one click away. */
@@ -145,7 +129,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
 }) {
   const visual = isArtifact(block);
   const names = resultNames(block);
-  const run = names.length ? runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n))) : undefined;
+  const run = resultRun(runs, block);
   const settled = runs.find(r => r === run || failedStep(r) === block.id);
   const failure = settled !== run ? settled?.error : undefined;
   const status = useFreshness(source, run, block.id, missing);

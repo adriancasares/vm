@@ -1,5 +1,5 @@
 import { executionOrder, parseNotebook, resolveFile } from "@models/notebook";
-import type { ExecutableBlock, NotebookFiles, RunPlan } from "@models/protocol";
+import type { ExecutableBlock, NotebookFiles, Run, RunPlan } from "@models/protocol";
 
 export function isArtifact(block: ExecutableBlock) {
   return block.language === "tsx" || block.language === "artifact";
@@ -71,4 +71,33 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   }
   if (fileIds(inputs).length > 64) throw Error("Use at most 64 public files per run.");
   return { steps, inputs };
+}
+
+/** The newest run holding every table a block shows. Expects runs newest first. */
+export function resultRun(runs: Run[], block: ExecutableBlock) {
+  const names = resultNames(block);
+  if (names.length) return runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n)));
+}
+
+export interface Freshness { label: "Blocked" | "Uncomputed" | "Current" | "Stale"; error?: string }
+
+/**
+ * Compare only this block's transitive computation with its last successful snapshot, `base`.
+ * Changing prose, presentation order or an unrelated file doesn't invalidate a table.
+ */
+export function freshness(source: NotebookFiles, run: Run | undefined, base: NotebookFiles | undefined,
+  target: string, missing: string[]): Freshness {
+  let now;
+  try { now = computation(source, target); }
+  catch (e) { return { label: "Blocked", error: (e as Error).message }; }
+  const unavailable = fileIds(now.inputs).filter(id => missing.includes(id));
+  if (unavailable.length) return { label: "Blocked", error: "Unavailable public file " + unavailable.join(", ") };
+  if (!run) return { label: "Uncomputed" };
+  try {
+    const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => run.inputs?.[alias] === ref);
+    if (base && sameVersions && JSON.stringify(computation(base, target)) === JSON.stringify(now)) {
+      return { label: "Current" };
+    }
+  } catch { /* A new block can reuse the name of an older output. */ }
+  return { label: "Stale" };
 }
