@@ -49,9 +49,10 @@ test("a browser grants one private draft to an MCP client and revokes it", async
 test("a token for all notebooks explains local Claude setup and works over MCP", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "agent_all_" + Date.now() } });
   await page.goto("/agents");
+  // The form is enabled once the page is interactive.
+  await page.getByLabel("Token name").fill("Claude desktop");
   await page.getByRole("combobox", { name: "Client" }).selectOption("Claude desktop (local)");
   await expect(page.locator(".agent-grid pre")).toContainText("claude:local");
-  await page.getByLabel("Token name").fill("Claude desktop");
   await page.getByRole("combobox", { name: "Access" }).selectOption("workspace");
   await expect(page.getByText("run notebook code on your computer")).toBeVisible();
   await page.getByRole("button", { name: "Create token" }).click();
