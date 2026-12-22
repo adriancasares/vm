@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
+import { useDraft } from "./draft";
+import { GithubStatus } from "./GithubStatus";
 import { editBlocks, readDocument } from "./document-edit";
 import { fileIds } from "./plan";
 import { ArrowLeft, Ellipsis, Play } from "lucide";
@@ -22,10 +24,9 @@ interface Props {
 }
 
 export function Workspace(props: Props) {
-  const [saved, setSaved] = useState(props.source);
   const [source, setSource] = useState<NotebookFiles>(props.source);
   const [documentVersion, resetDocument] = useState(0);
-  const [title, setTitle] = useState(saved.title);
+  const [title, setTitle] = useState(props.source.title);
   const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
   const [selected, setSelected] = useState(() =>
@@ -36,15 +37,25 @@ export function Workspace(props: Props) {
   const [busy, setBusy] = useState(false);
   const quick = useRef<HTMLDivElement>(null);
   const options = useRef<HTMLDivElement>(null);
-  const dirty = saved.files !== source.files || saved.title !== title || saved.entry !== source.entry;
+  const [remoteRevision, setRemoteRevision] = useState(props.source.revision);
+  const draft = useDraft(props.source, source, title, remoteRevision);
+  const { saved, dirty, conflict, save } = draft;
   const path = "notebooks/" + saved.id;
-  const [remoteRevision, setRemoteRevision] = useState(saved.revision);
   const blocker = useBlocker(dirty);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    if (confirm("Discard unsaved notebook changes and leave?")) blocker.proceed();
-    else blocker.reset();
+    const leave = blocker;
+    function ask() {
+      if (confirm("Discard unsaved notebook changes and leave?")) leave.proceed();
+      else leave.reset();
+    }
+    if (conflict) ask();
+    else save(true).then(() => leave.proceed(), ask);
   }, [blocker]);
+  useEffect(() => {
+    // A rejected save may mean another session saved first.
+    if (draft.error) api<string>(path + "?head").then(setRemoteRevision, () => {});
+  }, [draft.error, path]);
   // Oldest first: the worker claims in that order.
   const pending = runs.filter(r => r.status === "queued" || r.status === "running").reverse();
   const active = pending.at(-1);
@@ -67,13 +78,6 @@ export function Workspace(props: Props) {
     const timer = window.setInterval(check, 30000);
     return () => { current = false; clearInterval(timer); };
   }, [checks]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   const refreshRuns = useCallback(() => {
     api<Run[]>("runs?notebookId=" + saved.id).then(setRuns, (e: Error) => setError(e.message));
@@ -120,18 +124,6 @@ export function Workspace(props: Props) {
     finally { setBusy(false); }
   }
 
-  async function save() {
-    if (!dirty) return saved;
-    const next = await api<NotebookRevision>(path, "PUT", {
-      entry: source.entry, files: source.files, title, revision: saved.revision,
-    });
-    // Preserve changes made while saving.
-    setSaved({ ...next, files: source.files });
-    setRemoteRevision(next.revision);
-    if (!title.trim()) setTitle(current => current === title ? next.title : current);
-    return next;
-  }
-
   function cancel() {
     if (active) void action(async () => { await api("runs?id=" + active.id, "DELETE"); });
   }
@@ -151,14 +143,10 @@ export function Workspace(props: Props) {
     });
   }
 
-  function saveDraft() {
-    if (dirty && !busy) void action(async () => { await save(); });
-  }
-
   return <article className="nb-work" onKeyDown={event => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      saveDraft();
+      save().catch(() => {});
     }
   }}>
     <header className="nb-head nb-tools">
@@ -167,9 +155,14 @@ export function Workspace(props: Props) {
       </Link>
       <input className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
         placeholder="Untitled notebook" onChange={e => setTitle(e.target.value)}
+        onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
         onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
-      {dirty ? <button className="nb-save" type="button" disabled={busy} title="Save (⌘/Ctrl + S)" onClick={saveDraft}>Save</button>
-        : <span className="muted nb-saved">Saved</span>}
+      <GithubStatus source={source} />
+      {dirty && draft.error && !conflict
+        ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
+          onClick={() => { save().catch(() => {}); }}>Save</button>
+        : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
+          {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
       {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
         : <button type="button" className="primary" disabled={busy} onClick={() => run()}>
           <Icon shape={Play} /> Run all
@@ -208,23 +201,24 @@ export function Workspace(props: Props) {
         setSelected(device?.id ?? "");
       }} />
       <RepositoryImport source={source} onImport={(next, label) => {
-        if (confirm("Replace the working files with this import? Save to create a new revision.")) {
+        if (confirm("Replace the working files with this import? Your current files stay in the previous revision.")) void action(async () => {
+          await save();
           options.current?.hidePopover();
           setSource(next); setTitle(label); resetDocument(v => v + 1);
-        }
+        });
       }} />
       <span className="muted">Private · Revision {saved.revision}</span>
     </div>
-    {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
-      A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
+    {conflict && <p className="nb-history">
+      A newer revision is available. {dirty && "Autosave is paused. Loading it will discard your unsaved edits."}{" "}
       <button disabled={busy} onClick={() => {
         if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
           const latest = await api<NotebookRevision>(path);
-          setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+          draft.load(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
         });
       }}>Load revision {remoteRevision}</button>
     </p>}
-    {error && <p role="alert">{error}</p>}
+    {(error || (draft.error && !conflict)) && <p role="alert">{error || draft.error}</p>}
     {finished && <div className="nb-toast" role="status" data-state={finished.status}>
       {finished.status === "completed"
         ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>

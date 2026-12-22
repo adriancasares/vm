@@ -7,6 +7,11 @@ async function openOptions(page: Page) {
   await page.getByRole("button", { name: "Notebook options" }).click();
 }
 
+// Narrow layouts hide the status, so check that it exists.
+async function autosaved(page: Page) {
+  await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
+}
+
 async function blockOptions(page: Page, name: string) {
   await page.getByRole("button", { name: "Details for " + name, exact: true }).click();
   const menu = page.getByRole("dialog", { name: name + " options" });
@@ -46,8 +51,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.getByRole("button", { name: "Download source" }).click();
   const archived = unzipSync(readFileSync(await (await download).path()));
   expect(strFromU8(archived["cluster.py"])).toContain("n_clusters=7");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
+  await autosaved(page);
   await page.reload();
   await expect(page.getByLabel("clusters code")).toContainText(/n_clusters=7/);
   const id = page.url().split("/").at(-1);
@@ -55,7 +59,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   const current = await (await page.request.get(path)).json();
   expect((await page.request.put(path, { data: { ...current, title: "Edited by another session" } })).ok()).toBeTruthy();
   await page.getByLabel("Notebook title").fill("My draft");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Not saved", { exact: true })).toBeVisible({ timeout: 5000 });
   await expect(page.getByRole("button", { name: "Load revision 3" })).toBeVisible();
   await expect(page.getByLabel("Notebook title")).toHaveValue("My draft");
   page.once("dialog", d => d.accept());
@@ -217,8 +221,7 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await menu.getByRole("button", { name: "Duplicate" }).click();
   await expect.poll(() => page.locator(".nd-cell").evaluateAll(cells =>
     cells.map(cell => cell.getAttribute("aria-label")))).toEqual(["features", "features2", "clusters", "map"]);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
+  await autosaved(page);
   await page.reload();
   await expect(heading.locator("em")).toHaveText("Which");
   await expect(sql.locator(".cm-line").first()).toContainText("SELECT");
@@ -351,8 +354,7 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await expect(snippet).toBeHidden();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Show code for clusters" }).click();
   await expect(snippet).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
+  await autosaved(page);
   await page.reload();
   await openFile(page, "cluster.py");
   await expect(python.locator(".cm-line")).toHaveText(["def example():", "    " + line]);
@@ -425,6 +427,93 @@ test("a drag scrolls the notebook panel and Escape cancels without changing the 
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(page.locator(".marker")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
   await expect(page.locator(".tiptap > :first-child")).toHaveText("Which counties moved together?");
+});
+
+test("autosave groups revisions, retries a failed save and finishes before leaving", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_autosave" } });
+  const entry = "auto.notebook.md";
+  const { id } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: { [entry]: "# Notes\n" } } })).json();
+  const path = "/api/v1/notebooks/" + id;
+  const revision = (n: number) => page.getByText("Private · Revision " + n, { exact: true });
+  await page.goto("/notebooks/" + id);
+  await expect(page.locator(".tiptap")).toBeVisible();
+  const title = page.getByLabel("Notebook title");
+  await title.fill("One");
+  await expect(revision(2)).toHaveCount(1);
+  await title.fill("Two");
+  await expect(revision(3)).toHaveCount(1);
+  expect((await page.request.get(path + "?revision=2")).status()).toBe(404);
+  expect((await page.request.get(path + "?revision=1")).status()).toBe(200);
+
+  // Cmd/Ctrl + S keeps the current revision.
+  await title.press("ControlOrMeta+s");
+  await title.fill("Three");
+  await expect(revision(4)).toHaveCount(1);
+  expect((await page.request.get(path + "?revision=3")).status()).toBe(200);
+
+  await page.route("**" + path, route => route.request().method() === "PUT" ? route.abort() : route.fallback());
+  await title.fill("Four");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  await page.unroute("**" + path);
+  await autosaved(page);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Leaving right after an edit saves it without asking.
+  await title.fill("Five");
+  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  await expect(page.locator('a[href="/notebooks/' + id + '"]')).toContainText("Five");
+});
+
+test("an imported notebook lists files that differ from GitHub", async ({ page }, info) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_github" } });
+  const entry = "demo.notebook.md";
+  const files: Record<string, string> = {
+    [entry]: '# Demo\n\n```sql id="close" src="./close.sql"\n```\n', "close.sql": "SELECT 1\n",
+  };
+  const sha = "a".repeat(40), tree = "b".repeat(40);
+  const blobs = Object.fromEntries(Object.keys(files).map((path, i) => [String(i + 1).repeat(40), path]));
+  let requests = 0;
+  await page.route("https://api.github.com/**", route => {
+    requests++;
+    const url = route.request().url();
+    if (url.includes("/commits/")) return route.fulfill({ json: { sha, commit: { tree: { sha: tree } } } });
+    if (url.includes("/git/trees/")) return route.fulfill({ json: { truncated: false,
+      tree: Object.entries(blobs).map(([sha, path]) => ({ path, sha, size: files[path].length, mode: "100644", type: "blob" })) } });
+    return route.fulfill({ body: files[blobs[url.split("/").at(-1)!]] });
+  });
+  await page.goto("/notebooks");
+  await page.getByText("Import from GitHub or a folder").click();
+  await page.getByLabel("Public GitHub repository").fill("team/research");
+  await page.getByRole("button", { name: "Find notebooks" }).click();
+  await page.getByLabel("Notebook path").selectOption(entry);
+  await page.getByRole("button", { name: "Review files" }).click();
+  await page.getByRole("button", { name: "Import notebook" }).click();
+  await expect(page.getByLabel("close code")).toContainText("SELECT 1");
+  await autosaved(page);
+  const status = page.getByRole("button", { name: /Differs from GitHub/ });
+  await expect(status).toHaveCount(0);
+  const imported = requests;
+
+  await openFile(page, "close.sql");
+  const file = page.getByRole("textbox", { name: "close.sql", exact: true });
+  await file.fill("SELECT 2\n");
+  await expect(status).toHaveText("GitHub · 1 changed");
+  await autosaved(page);
+  await page.reload();
+  await status.click();
+  const list = page.locator("#nb-github");
+  await expect(list.getByRole("listitem")).toHaveText(["close.sqlEdited"]);
+  await expect(list.getByRole("link", { name: "close.sql" }))
+    .toHaveAttribute("href", "https://github.com/team/research/blob/" + sha + "/close.sql");
+  await page.screenshot({ path: info.outputPath("github.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("github-phone.png") });
+  await page.keyboard.press("Escape");
+  await openFile(page, "close.sql");
+  await file.fill("SELECT 1\n");
+  await expect(status).toHaveCount(0);
+  expect(requests).toBe(imported);
 });

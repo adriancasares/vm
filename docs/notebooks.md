@@ -34,7 +34,7 @@ Start in the **Notebook** tab. Select text to format it, type `/` to insert
 a block or drag its grip to reorder it. Inline code is editable in place.
 For a file preview, open **…** and choose the filename to edit the full
 source in another tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
-keeps your draft. **Save** or Cmd/Ctrl + S saves all files together.
+keeps your draft. Edits save automatically. Cmd/Ctrl + S keeps the current revision.
 
 Hover over or focus a block to reveal **Run** and **…**. Use Cmd/Ctrl +
 Enter to run the SQL or Python block you’re editing. Click **…** or the
@@ -123,8 +123,8 @@ required. Import a local checkout or enter a public GitHub
 repository and a branch or commit. Pick one notebook path in the monorepo,
 review the files and import. Relative paths can reach shared files inside
 the repository. **Check for GitHub updates** lets you review a fresh copy
-before replacing working files. Save edits before replacing them. This
-workflow doesn't push changes to GitHub. Use a local checkout for private repos.
+before replacing working files. The header shows how many files differ from
+the imported commit. This workflow doesn't push changes to GitHub. Use a local checkout for private repos.
 
 Choose **Download source** in **Files** to take your edits back to Git.
 The ZIP preserves repository paths and includes unsaved text. It omits

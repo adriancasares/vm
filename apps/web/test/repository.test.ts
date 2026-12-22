@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { sourceArchive, githubOrigin, githubRepository, localRepository, readNotebook } from "../app/notebook/repository";
+import { sourceArchive, githubChanges, githubOrigin, githubRepository, localRepository, readNotebook } from "../app/notebook/repository";
 
 const entry = "analysis/forecast.notebook.md";
 const notebook = [
@@ -32,7 +32,15 @@ it("resolves a public ref once, then fetches selected files by SHA and retains p
   const { title, source } = await readNotebook(repository, entry);
   expect(title).toBe("Forecast");
   expect(source.files["shared/baseline.py"]).toBe("pass");
-  expect(githubOrigin(source)).toEqual({ repo: "team/research", ref: "work/test", sha });
+  expect(githubOrigin(source)).toMatchObject({ repo: "team/research", ref: "work/test", sha });
+  expect(await githubChanges(source)).toEqual([]);
+  const { "shared/baseline.py": _, ...rest } = source.files;
+  expect(await githubChanges({ entry, files: { ...rest, [entry]: notebook.replaceAll("\n", "\r\n"), "new.sql": "" } }))
+    .toEqual([{ path: "new.sql", status: "Added" }, { path: "shared/baseline.py", status: "Removed" }]);
+  expect(await githubChanges({ entry, files: { ...source.files, "shared/baseline.py": "print(1)" } }))
+    .toEqual([{ path: "shared/baseline.py", status: "Edited" }]);
+  const legacy = { ".models-origin.json": JSON.stringify({ repo: "team/research", ref: "work/test", sha, path: entry }) };
+  expect(await githubChanges({ entry, files: { ...rest, ...legacy } })).toEqual([]);
   expect(request.mock.calls.map(([url]) => url)).toEqual([
     "commits/work%2Ftest", "git/trees/" + tree + "?recursive=1", "git/blobs/" + blob, "git/blobs/" + shared,
   ].map(path => "https://api.github.com/repos/team/research/" + path));

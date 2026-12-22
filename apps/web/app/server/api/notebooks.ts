@@ -33,7 +33,8 @@ export function notebookApi(request: Request, s: Services, id?: string) {
     const title = optionalString(body.title, "title", LIMITS.maxTitleLength)?.trim() || entry;
     if (id && typeof body.revision !== "string") throw badRequest("Supply the revision you edited.");
     // Keep invalid Markdown drafts editable. Only a validated plan may enter the queue.
-    const snapshot = await store.save({ title, entry, files }, id ? { id, revision: body.revision } : undefined);
+    const snapshot = await store.save({ title, entry, files }, id
+      ? { id, revision: body.revision, replace: body.replace === true } : undefined);
     return Response.json(snapshot, { headers, status: id ? 200 : 201 });
   });
 }

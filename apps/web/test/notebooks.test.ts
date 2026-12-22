@@ -39,5 +39,18 @@ it.each(Object.keys(dialects) as DialectName[])("private notebook revisions on %
     expect(await (await api("GET", first.id)).json()).toEqual(saved);
     expect(await (await api("GET", first.id, undefined, owner, "?revision=1")).json()).toEqual(first);
     expect(await (await api("GET")).json()).toEqual([{ entry, title: saved.title, id: first.id, version: 2 }]);
+
+    // Autosaves replace the previous revision, unless it was run or the save conflicts.
+    const exists = async (n: number) => (await api("GET", first.id, undefined, owner, "?revision=" + n)).status === 200;
+    const autosave = (revision: string) => api("PUT", first.id, { ...saved, revision, replace: true });
+    expect((await autosave("2")).status).toBe(200);
+    expect([await exists(1), await exists(2), await exists(3)]).toEqual([true, false, true]);
+    expect((await autosave("2")).status).toBe(409);
+    expect(await exists(3)).toBe(true);
+    const author = await db.selectFrom("notebook_revision").select("owner_id").where("id", "=", first.id).executeTakeFirstOrThrow();
+    await db.insertInto("notebook_run").values({ id: "run", owner_id: author.owner_id, worker_id: "worker",
+      notebook_id: first.id, revision: "3", created_at: 1, status: "completed" }).execute();
+    expect((await autosave("3")).status).toBe(200);
+    expect([await exists(3), await exists(4)]).toEqual([true, true]);
   } finally { await db.destroy(); }
 });

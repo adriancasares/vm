@@ -2,6 +2,7 @@ import { discoverNotebooks, parseNotebook, resolveFile } from "@models/notebook"
 import type { NotebookFiles } from "@models/protocol";
 
 type GitRevision = { repo: string; ref: string; sha: string };
+type Origin = GitRevision & { files?: Record<string, string> }; // path -> fingerprint at import
 export type Repository = {
   git?: GitRevision;
   entries: string[];
@@ -22,13 +23,38 @@ function repositoryName(input: string) {
   return repo;
 }
 
-export function githubOrigin(source?: NotebookFiles): GitRevision | undefined {
+export function githubOrigin(source?: NotebookFiles): Origin | undefined {
   if (!source?.files[originFile]) return;
   try {
-    const { repo, ref, sha, path } = JSON.parse(source.files[originFile]);
+    const { repo, ref, sha, path, files } = JSON.parse(source.files[originFile]);
     if (repo === repositoryName(repo) && typeof ref === "string" && typeof sha === "string" &&
-      shaPattern.test(sha) && path === source.entry) return { repo, ref, sha };
+      shaPattern.test(sha) && path === source.entry) {
+      const known = files && typeof files === "object" && Object.values(files).every(v => typeof v === "string");
+      return { repo, ref, sha, ...(known && { files }) };
+    }
   } catch { /* Untrusted or edited metadata does not configure a repository. */ }
+}
+
+// The editor normalizes line endings, so they don't count as a difference.
+async function fingerprint(text: string) {
+  const bytes = new TextEncoder().encode(text.replace(/\r\n?/g, "\n"));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Files that differ from the imported commit. Imports without fingerprints report none. */
+export async function githubChanges(source: NotebookFiles) {
+  const original = githubOrigin(source)?.files;
+  if (!original) return [];
+  const paths = new Set([...Object.keys(original), ...Object.keys(source.files)]);
+  paths.delete(originFile);
+  const changes: { path: string; status: "Edited" | "Added" | "Removed" }[] = [];
+  for (const path of [...paths].sort()) {
+    if (!Object.hasOwn(source.files, path)) changes.push({ path, status: "Removed" });
+    else if (!Object.hasOwn(original, path)) changes.push({ path, status: "Added" });
+    else if (await fingerprint(source.files[path]) !== original[path]) changes.push({ path, status: "Edited" });
+  }
+  return changes;
 }
 
 type SourceFile = { size: number; bytes(): Promise<ArrayBuffer> };
@@ -97,7 +123,6 @@ export async function readNotebook(repo: Repository, entry: string) {
   const text = await repo.read(entry);
   const doc = parseNotebook(text);
   const files = new Map([[entry, text]]);
-  if (repo.git) files.set(originFile, JSON.stringify({ ...repo.git, path: entry }, null, 2));
   for (const block of doc.blocks) {
     if (block.language === "markdown" || block.source.type !== "file") continue;
     const path = resolveFile(entry, block.source.path);
@@ -105,6 +130,11 @@ export async function readNotebook(repo: Repository, entry: string) {
     if (files.has(path)) continue;
     if (files.size >= 50) throw Error("A notebook can contain up to 50 files.");
     files.set(path, await repo.read(path));
+  }
+  if (repo.git) {
+    const originals: [string, string][] = [];
+    for (const [path, source] of files) originals.push([path, await fingerprint(source)]);
+    files.set(originFile, JSON.stringify({ ...repo.git, path: entry, files: Object.fromEntries(originals) }, null, 2));
   }
   const bytes = [...files.values()].reduce((n, s) => n + new TextEncoder().encode(s).length, 0);
   if (bytes > 1024 * 1024) throw Error("Notebook files exceed 1 MiB.");

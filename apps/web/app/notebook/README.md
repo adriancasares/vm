@@ -3,7 +3,19 @@
 The pinned **Notebook** tab edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
 Choose **Files** to open the entry or any supporting source in another
 tab, even if the draft has syntax errors. Closing a tab keeps edits in the
-draft. **Save** or Cmd/Ctrl + S creates a revision.
+draft.
+
+[Edits save automatically](draft.ts) about a second after you stop typing.
+Autosaves within ten minutes share one revision. Cmd/Ctrl + S, a run or an
+import keeps the current one. If a save fails, the header offers **Save** and
+the editor retries. If another session saved first, autosave pauses until you
+load its revision.
+
+A notebook imported from GitHub shows how many files differ from the imported
+commit. Choose the count to list them. The comparison uses fingerprints
+recorded at import. Import a notebook again if its `.models-origin.json` has no
+`files` list.
+It doesn't check for newer commits or push.
 
 The [editor panels](../editor/Panels.tsx) start with just the source.
 Open **Execution graph**, a result, an artifact or a web link to add a

@@ -32,9 +32,9 @@ export function notebooks(db: Kysely<Database>, owner: string) {
         .select(["notebook_revision.id", "title", "entry", "version"])
         .orderBy("created_at", "desc").execute();
     },
-    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string }) {
+    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean }) {
       const current = base && await read(base.id);
-      if (base && current?.revision !== base.revision) throw new DraftConflict();
+      if (base && current?.revision !== base.revision) throw new DraftConflict("A newer revision of this notebook was saved.");
       const id = current?.id ?? newId();
       const version = Number(current?.revision ?? 0) + 1;
       // One immutable insert. Concurrent writes to the same parent compete for the same key.
@@ -42,7 +42,15 @@ export function notebooks(db: Kysely<Database>, owner: string) {
         id, owner_id: owner, version, entry: source.entry, title: source.title,
         files: JSON.stringify(source.files), created_at: Date.now(),
       }).onConflict(c => c.columns(["id", "version"]).doNothing()).returning("version").executeTakeFirst();
-      if (!saved) throw new DraftConflict();
+      if (!saved) throw new DraftConflict("A newer revision of this notebook was saved.");
+      // Autosaves replace their predecessor, except a revision that was run. Numbers
+      // still advance, so anyone holding the old revision gets a conflict.
+      if (base?.replace) {
+        await db.deleteFrom("notebook_revision").where("id", "=", id).where("owner_id", "=", owner)
+          .where("version", "=", version - 1)
+          .where(eb => eb.not(eb.exists(eb.selectFrom("notebook_run").select("notebook_run.id")
+            .where("notebook_id", "=", id).where("revision", "=", base.revision)))).execute();
+      }
       return { ...source, id, revision: String(version) };
     },
   };
