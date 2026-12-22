@@ -739,3 +739,12 @@ timestamp records when Models checked, not when the last trade happened.
 The page shows missing sides and provider errors separately. The endpoint
 requires a browser session and only calls the hardcoded quote APIs. The
 UI polling interval is not a server-side rate limit.
+
+## Private notebooks
+
+The session-only endpoint `/api/v1/notebooks` lists the owner's latest drafts
+on GET. POST accepts `{title, entry, files}` with a repository-relative
+`.notebook.md` entry and source strings keyed by path. A GET by ID returns
+that snapshot and its revision. PUT by ID requires the revision being edited.
+A competing save returns 409. Add `?revision=1` to read an older version.
+Drafts may contain syntax errors. Saving alone never executes notebook code.

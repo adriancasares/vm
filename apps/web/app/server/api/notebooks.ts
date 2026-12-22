@@ -1,0 +1,32 @@
+import { ApiError, badRequest, handle, methodNotAllowed, readBytes } from "../http";
+import { requireUser } from "../session";
+import type { Services } from "../services";
+import { notebooks } from "../store/notebooks";
+import { LIMITS, optionalString, validateFiles, validatePath } from "./validate";
+
+export function notebookApi(request: Request, s: Services, id?: string) {
+  return handle(async () => {
+    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const store = notebooks(s.db, user.id);
+    const headers = { "Cache-Control": "private, no-store" };
+    if (request.method === "GET") {
+      const revision = new URL(request.url).searchParams.get("revision") ?? undefined;
+      return Response.json(id ? await store.read(id, revision) : await store.list(), { headers });
+    }
+    if (request.method !== (id ? "PUT" : "POST")) return methodNotAllowed(id ? "GET, PUT" : "GET, POST");
+    const bytes = await readBytes(request, LIMITS.maxTotalBytes + 16384,
+      () => new ApiError(413, "too_large", "Notebook source exceeds the size limit."));
+    let body;
+    try { body = JSON.parse(new TextDecoder().decode(bytes)); }
+    catch { throw badRequest("Invalid notebook JSON."); }
+    const entry = validatePath(body?.entry, "entry");
+    if (!entry.endsWith(".notebook.md")) throw badRequest("Select a .notebook.md entry.");
+    const files = validateFiles(body.files, entry);
+    if (Object.hasOwn(body.files, "__proto__")) throw badRequest("Invalid filename.");
+    const title = optionalString(body.title, "title", LIMITS.maxTitleLength)?.trim() || entry;
+    if (id && typeof body.revision !== "string") throw badRequest("Supply the revision you edited.");
+    // Keep invalid Markdown drafts editable. Only a validated plan may enter the queue.
+    const snapshot = await store.save({ title, entry, files }, id ? { id, revision: body.revision } : undefined);
+    return Response.json(snapshot, { headers, status: id ? 200 : 201 });
+  });
+}

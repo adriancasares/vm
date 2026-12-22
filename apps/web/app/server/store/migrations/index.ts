@@ -1,4 +1,5 @@
 import { m0013_execution } from "./0013_execution";
+import { m0012_notebooks } from "./0012_notebooks";
 import { m0011_mcp_connections } from "./0011_mcp_connections";
 import { m0010_edit_sessions } from "./0010_edit_sessions";
 import { m0009_chat_exchange } from "./0009_chat_exchange";
@@ -37,6 +38,7 @@ export const migrations: Record<string, Migration> = {
   "0009_chat_exchange": m0009_chat_exchange,
   "0010_edit_sessions": m0010_edit_sessions,
   "0011_mcp_connections": m0011_mcp_connections,
+  "0012_notebooks": m0012_notebooks,
   "0013_execution": m0013_execution,
 };
 

@@ -112,6 +112,15 @@ export interface Database {
     scope: ModelScope | "account";
     expires: Millis;
   };
+  notebook_revision: {
+    id: string;
+    owner_id: string;
+    version: number;
+    entry: string;
+    title: string;
+    files: string;
+    created_at: Millis;
+  };
   dataset: DatasetTable;
   dataset_input: { ticket: string; owner_id: string; dataset_id: string; expires: Millis };
   artifact: ArtifactTable;
