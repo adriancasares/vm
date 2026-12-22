@@ -22,13 +22,80 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     s.store.datasets.list(mine ? caller.user.id : null, options.offset, options.limit),
     caller ? s.store.datasets.usage(caller.user.id) : 0,
   ]);
-  return { account: libraryAccount(s.env, caller), editor: !!caller && !!sandboxFrameUrl(s), items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
+  const frame = sandboxFrameUrl(s);
+  return { account: libraryAccount(s.env, caller), editor: !!caller && !!frame,
+    base: frame && new URL("/data/", frame).href, items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
 }
 
 function size(bytes: number) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < MiB) return +(bytes / 1024).toFixed(1) + " KiB";
   return +(bytes / MiB).toFixed(2) + " MiB";
+}
+
+function PreviewRows({ sample }: { sample: TableInput }) {
+  return <div className="table-scroll" tabIndex={0}>
+    <table>
+      <thead><tr>{sample.columns.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{sample.rows.map((row, i) => <tr key={i}>
+        {sample.columns.map(c => <td key={c}>{String(row[c] ?? "—")}</td>)}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function OfficialTable({ base, year }: { base: string; year: number }) {
+  const id = `president-${year}-county`;
+  const [sample, setSample] = useState<{ table: TableInput; url: string }>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  async function load() {
+    setLoading(true);
+    setError(false);
+    try {
+      // The sandbox ships the public Arrow release. Ignore unrelated manifest entries.
+      const { httpSource, readArrowTable, readManifest } = await import("@models/data");
+      const source = httpSource(base, url => fetch(url, { credentials: "omit" }));
+      const manifest = await readManifest(source);
+      const info = manifest.tables.find(t => t.id === id && t.revision === "medsl-v20");
+      if (!info) throw Error();
+      const table = readArrowTable(await source.read(info.file), 5);
+      setSample({ table, url: base + info.file });
+    } catch { setError(true); }
+    finally { setLoading(false); }
+  }
+  return <details onToggle={e => { if (e.currentTarget.open && !sample && !loading) void load(); }}>
+    <summary>{year} · Preview county returns</summary>
+    {sample ? <>
+      <p className="muted">First five of {sample.table.total.toLocaleString("en-US")} reporting units · <code>{id}</code></p>
+      <PreviewRows sample={sample.table} />
+      <a href={sample.url}>Download {year} Arrow table</a>
+    </> : error ? <p role="alert">Couldn’t load this table. <button onClick={load}>Retry</button></p>
+      : <p role="status">Loading table…</p>}
+  </details>;
+}
+
+function PresidentialResults({ base, editor }: { base: string | null; editor: boolean }) {
+  return <article className="county-returns">
+    <div className="row">
+      <h2>US presidential results by county</h2>
+      <span className="badge">Models</span>
+    </div>
+    <p className="muted">Compare the 2016, 2020 and 2024 elections across 3,104 reporting units.
+      Coverage is partial. Use another source for national totals.</p>
+    {base && [2024, 2020, 2016].map(year => <OfficialTable key={year} base={base} year={year} />)}
+    <p className="muted">Margin is Democratic votes minus Republican votes, divided by all votes.</p>
+    <div className="row">
+      <a href="https://doi.org/10.7910/DVN/VOQCHQ">MIT Election Lab · V20 · CC0</a>
+      <Link to="/docs/data-availability">Coverage notes</Link>
+      {editor && <Form method="post" action="/?index">
+        <input type="hidden" name="intent" value="create" />
+        <input type="hidden" name="starter" value="counties" />
+        <input type="hidden" name="title" value="County swing" />
+        <button type="submit">Create county swing map</button>
+      </Form>}
+    </div>
+  </article>;
 }
 
 function FilePreview({ file }: { file: DatasetFile }) {
@@ -43,14 +110,7 @@ function FilePreview({ file }: { file: DatasetFile }) {
   }
   return <details onToggle={e => { if (e.currentTarget.open && !sample) void load(); }}>
     <summary>Preview rows</summary>
-    {sample ? <div className="table-scroll" tabIndex={0}>
-      <table>
-        <thead><tr>{sample.columns.map(c => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>{sample.rows.map((row, i) => <tr key={i}>
-          {sample.columns.map(c => <td key={c}>{String(row[c] ?? "—")}</td>)}
-        </tr>)}</tbody>
-      </table>
-    </div> : error ? <p role="alert">Couldn’t load this file. Check access and retry.</p> : "Loading…"}
+    {sample ? <PreviewRows sample={sample} /> : error ? <p role="alert">Couldn’t load this file. Check access and retry.</p> : "Loading…"}
   </details>;
 }
 
@@ -110,11 +170,12 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
         </Link>}
       </div>
       <p className="muted">{mine ? "Files start private. You decide which ones to share."
-        : "Explore tables published by the community. Anyone can download these files."}</p>
+        : "Explore data from Models and tables published by the community."}</p>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className={signedIn ? "library-workspace" : undefined}>
       <section aria-label="Dataset files">
+        {!mine && page === 1 && <PresidentialResults base={loaderData.base} editor={loaderData.editor} />}
         {items.map(file => <article key={file.id}>
           <div className="row">
             <h2>{file.name}</h2>
@@ -144,8 +205,8 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
             </>}
           </div>
         </article>)}
-        {!items.length && <div className="empty-list">
-          <h2>{page > 1 ? "No more files" : mine ? "No datasets yet" : "No public datasets yet"}</h2>
+        {!items.length && (mine || page > 1) && <div className="empty-list">
+          <h2>{page > 1 ? "No more files" : "No datasets yet"}</h2>
           {mine && page === 1 && <p className="muted">Upload a table to preview its first five rows.</p>}
         </div>}
         {(page > 1 || more) && <nav className="pagination" aria-label="Dataset pages">

@@ -21,3 +21,7 @@
 .table-scroll th { background: var(--chrome); }
 .table-scroll :is(th,td) { padding: .35rem .75rem; border-bottom: 1px solid var(--line); max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width:850px) { .datasets aside { grid-row: 1; } }
+.datasets .county-returns details { margin: .65rem 0; }
+.datasets .county-returns details[open] { padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.datasets .county-returns details[open] summary { margin-bottom: .5rem; }
+.datasets .county-returns .table-scroll { margin-bottom: .75rem; }

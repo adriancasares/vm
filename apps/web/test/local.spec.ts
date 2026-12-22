@@ -1511,3 +1511,29 @@ test("Election swing renders state and district totals and skips redrawn seats",
   await expect(texas).toContainText("D 40.0 pp");
   await expect(alaska).not.toContainText("Estimated");
 });
+
+test("public presidential tables preview, download and seed a private county map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/datasets");
+  const card = page.locator(".county-returns");
+  await expect(card.getByText("US presidential results by county")).toBeVisible();
+  for (const [year, rows] of [[2024, "3,144"], [2020, "3,104"], [2016, "3,104"]] as const) {
+    await card.getByText(`${year} · Preview county returns`).click();
+    const panel = card.locator("details").filter({ hasText: String(year) });
+    await expect(panel.getByText(`First five of ${rows}`, { exact: false })).toBeVisible();
+    await expect(panel.locator("tbody tr")).toHaveCount(5);
+    const href = await panel.getByRole("link", { name: `Download ${year} Arrow table` }).getAttribute("href");
+    const bytes = await (await page.request.get(href!)).body();
+    expect(bytes.subarray(0, 6).toString()).toBe("ARROW1");
+  }
+  expect(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBe(true);
+  const listing = await (await page.request.get("/datasets.md")).text();
+  expect(listing).toContain("models/president-2024-county@medsl-v20");
+  expect(listing).not.toContain("elections.csv");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, "returns_" + Date.now());
+  await page.goto("/datasets?view=public");
+  await card.getByRole("button", { name: "Create county swing map" }).click();
+  await page.waitForURL("**/edit/*");
+  await expect(page.frameLocator("iframe").getByText("President by county")).toBeVisible();
+});
