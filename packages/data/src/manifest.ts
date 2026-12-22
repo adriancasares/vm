@@ -76,11 +76,13 @@ function file(path: unknown) {
 }
 
 /** Validate references at open time, before a caller requests any Arrow or shape files. */
-export async function readManifest(source: DataSource): Promise<Manifest> {
-  const bytes = await source.read("manifest.json");
+export async function readManifest(source: DataSource, release?: string): Promise<Manifest> {
+  if (release !== undefined) check(/^[0-9a-f]{64}$/.test(release), "release pin");
+  const bytes = await source.read(release === undefined ? "manifest.json" : `manifest-${release}.json`);
   const manifest: Manifest = JSON.parse(new TextDecoder().decode(bytes));
   check(manifest?.version === 2, "expected version 2");
   check(text(manifest.release), "release");
+  if (release !== undefined) check(manifest.release === release, "release pin mismatch");
   check(Array.isArray(manifest.tables), "tables");
   check(manifest.shapes?.detail && typeof manifest.shapes.detail === "object", "shapes.detail");
   for (const level of levels) {
