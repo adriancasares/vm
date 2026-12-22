@@ -1,5 +1,5 @@
 import type { ColumnType } from "kysely";
-import type { Visibility } from "@models/protocol";
+import type { RunStatus, Visibility } from "@models/protocol";
 
 /**
  * Epoch-ms timestamp column. Stored as `bigint` (INTEGER affinity on SQLite).
@@ -128,6 +128,28 @@ export interface Database {
   revision: RevisionTable;
   revision_file: RevisionFileTable;
   user: AuthUserTable;
+  personal_worker: {
+    id: string;
+    owner_id: string;
+    name: string;
+    digest: string;
+    last_seen: Millis | null;
+  };
+  notebook_run: {
+    id: string;
+    owner_id: string;
+    worker_id: string;
+    notebook_id: string;
+    revision: string;
+    created_at: Millis;
+    status: RunStatus;
+    plan: string | null;
+    lease: string | null;
+    expires: Millis | null;
+    error: string | null;
+    outputs: string | null;
+    output_prefix: string | null;
+  };
 }
 
 export function toMs(value: number | string | bigint): number {
