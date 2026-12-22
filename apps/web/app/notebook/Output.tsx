@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
-import { PanelRightOpen } from "lucide";
-import { Icon } from "./Icon";
+import { createPortal } from "react-dom";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
 import { blockCode, computation, fileIds } from "./plan";
@@ -10,8 +9,8 @@ import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
 import { duration, useClock } from "./RunStatus";
 
-function Preview({ frame, source, block, id, name, inspect }: {
-  inspect?: (key: string) => void;
+function Preview({ frame, source, block, id, name, menu }: {
+  menu?: HTMLElement;
   frame: string; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
 }) {
   const [error, setError] = useState("");
@@ -37,17 +36,14 @@ function Preview({ frame, source, block, id, name, inspect }: {
     const timer = setTimeout(() => load().catch(e => { if (active) setError(e.message); }), 250);
     return () => { active = false; clearTimeout(timer); };
   }, [code, published]);
+  const save = code && !error && <PromoteArtifact source={code} title={block.id}
+    input={id && name ? { runId: id, name } : undefined} />;
   return <>
     {error && <p role="alert">{error}</p>}
     {compiled && <div className="nb-frame">
       <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
     </div>}
-    {(inspect || (code && !error)) && <div className="nb-footer">
-      {inspect && <button type="button" className="nb-range" onClick={() => inspect(block.id)}>
-        <Icon shape={PanelRightOpen} /> Open preview
-      </button>}
-      {code && !error && <PromoteArtifact source={code} title={block.id} input={id && name ? { runId: id, name } : undefined} />}
-    </div>}
+    {save && (menu ? createPortal(save, menu) : <div className="nb-footer">{save}</div>)}
   </>;
 }
 
@@ -89,9 +85,10 @@ export interface Results {
   missing: string[];
 }
 
-export function Output({ source, block, frame, runs, active, missing, display, inspect, selection }: Results & {
+export function Output({ source, block, frame, runs, active, missing, display, menu, inspect, selection }: Results & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
+  menu?: HTMLElement;
   inspect?: (key: string) => void;
   selection?: string;
 }) {
@@ -116,11 +113,11 @@ export function Output({ source, block, frame, runs, active, missing, display, i
       {status.error && " · " + status.error}
     </div>}
     {display !== "graph" && visual && (frame
-      ? (!names.length || run) && <Preview frame={frame} source={source} block={block} inspect={inspect}
+      ? (!names.length || run) && <Preview frame={frame} source={source} block={block} menu={menu}
           id={run?.id} name={names[0]} />
       : <p className="muted">Configure the sandbox to preview.</p>)}
     {display !== "graph" && !visual && run && tables.map(name =>
-      <ResultTable key={run.id + name} id={run.id} name={name} inspect={inspect} />)}
+      <ResultTable key={run.id + name} id={run.id} name={name} menu={menu} inspect={tables.length > 1 ? inspect : undefined} />)}
     {display === "panel" && !run && names.length > 0 && !status.error &&
       <p className="muted">{active ? "Waiting for results…" : visual
         ? "Run the notebook to load the input table." : "Run this block to see its output."}</p>}

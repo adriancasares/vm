@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ArrowTable, openArrowTable } from "@models/data";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
@@ -31,10 +32,10 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
   </div>;
 });
 
-export function ResultTable({ id, name, inspect }: {
-  id: string; name: string; inspect?: (key: string) => void;
+export function ResultTable({ id, name, menu, inspect }: {
+  id: string; name: string; menu?: HTMLElement; inspect?: (key: string) => void;
 }) {
-  const full = !inspect;
+  const full = !menu;
   const [reader, setReader] = useState<Reader>();
   const [error, setError] = useState("");
   const [start, setStart] = useState(0);
@@ -62,21 +63,25 @@ export function ResultTable({ id, name, inspect }: {
   const range = data.total > size
     ? count.format(start + 1) + "–" + count.format(start + data.rows.length) + " of " : "";
   const label = range + count.format(data.total) + (data.total === 1 ? " row" : " rows");
+  const tools = <>
+    {inspect && <button type="button" onClick={() => inspect(name)}>
+      <Icon shape={PanelRightOpen} />Open {name}
+    </button>}
+    <a href={path} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
+    <PromoteTable runId={id} name={name} />
+  </>;
   return <div className="nb-grid">
     <Rows key={start} data={data} full={full} name={name} />
     <div className="nb-footer">
       <strong>{name}</strong>
-      {inspect ? <button type="button" onClick={() => inspect(name)} className="nb-range" title="Open table in side panel"
-        aria-label={"Open " + name + " output"}>{label}<Icon shape={PanelRightOpen} /></button>
-        : <span aria-live="polite">{label}</span>}
+      <span aria-live="polite">{label}</span>
       {full && last > 0 && <div className="nb-pages">
         <button title="First page" disabled={!start} onClick={() => setStart(0)}><Icon shape={ChevronFirst} /></button>
         <button title="Previous page" disabled={!start} onClick={() => setStart(start - size)}><Icon shape={ChevronLeft} /></button>
         <button title="Next page" disabled={start >= last} onClick={() => setStart(start + size)}><Icon shape={ChevronRight} /></button>
         <button title="Last page" disabled={start >= last} onClick={() => setStart(last)}><Icon shape={ChevronLast} /></button>
       </div>}
-      <a href={path} download={name + ".arrow"}>Arrow ↓</a>
-      <PromoteTable runId={id} name={name} />
+      {menu ? createPortal(<div>{tools}</div>, menu) : tools}
     </div>
   </div>;
 }

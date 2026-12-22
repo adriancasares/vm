@@ -100,26 +100,24 @@ export function Document({ source, onChange, onRun, running, runningBlock, resul
             ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
             <RichDocument doc={doc} source={source} write={write} report={setIssue}
               files={openEntry} follow={follow} quick={quick}
-              renderCell={(block, replace) => {
+              renderCell={(block, replace, actions) => {
                 const file = blockFile(source, block);
                 const busy = block.id === runningBlock;
                 const compute = block.language === "sql" || block.language === "python";
-                const open = () => right.open(block.id);
                 return <section className="nd-cell" aria-label={block.id}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
                       run={compute ? () => onRun(block.id) : undefined}
-                      file={file} openFile={left.open} openOutput={open} inputs={Object.values(block.inputs)}
+                      file={file} openFile={left.open} inspect={right.open} actions={actions}
+                      renderOutput={(menu, open) => <Output {...results} source={source} block={block}
+                        display="inline" menu={menu} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                       change={code => replace({ ...block, source: { type: "inline", code } })}>
                       <Connections block={block} doc={doc} onChange={replace} />
                     </CellCode>
                   </Suspense>
-                  <div className="nd-result">
-                    <Output {...results} source={source} block={block} display="inline" inspect={right.open} />
-                  </div>
                 </section>;
               }} />
           </Suspense>}

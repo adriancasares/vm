@@ -5,7 +5,7 @@ import { Markdown } from "@tiptap/markdown";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Plugin } from "@tiptap/pm/state";
 import type { Node as DocNode } from "@tiptap/pm/model";
-import { controls, createMenu, HeadingDeletion } from "@models/notebook-editor";
+import { controls, createMenu, HeadingDeletion, type BlockAction } from "@models/notebook-editor";
 import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { editBlocks, newBlock, uniqueName } from "./document-edit";
 import { Prose } from "./Prose";
@@ -20,7 +20,7 @@ interface Props {
   files: () => void;
   follow: (href: string) => void;
   quick: RefObject<HTMLDivElement | null>;
-  renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void) => ReactNode;
+  renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void, actions: BlockAction[]) => ReactNode;
 }
 
 const entry = (block: Block): JSONContent => ({ type: "entry", attrs: { block } });
@@ -84,7 +84,7 @@ function toBlocks(editor: Editor, doc: DocNode) {
   return blocks;
 }
 
-interface Slot { dom: HTMLElement; pos: number; block: Block }
+interface Slot { dom: HTMLElement; pos: number; actions: BlockAction[]; block: Block }
 
 export default function RichDocument(props: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -107,14 +107,13 @@ export default function RichDocument(props: Props) {
     editor.chain().setMeta("addToHistory", false).setContent(initialContent(editor, latest.current.doc)).run();
     function portals() {
       const next: Slot[] = [];
-      editor.state.doc.forEach((node, pos) => {
+      editor.state.doc.forEach((node, pos, index) => {
         if (node.type.name === "entry") next.push({
-          dom: editor.view.nodeDOM(pos) as HTMLElement, pos, block: node.attrs.block,
+          dom: editor.view.nodeDOM(pos) as HTMLElement, pos, actions: actions(index), block: node.attrs.block,
         });
       });
       setSlots(next);
     }
-    portals();
 
     // Reject invalid connections, dangling inputs and ambiguous fences before
     // they can separate the visible document from the draft that Save will use.
@@ -138,7 +137,7 @@ export default function RichDocument(props: Props) {
     });
     const listeners = new AbortController();
     const quick = latest.current.quick.current!;
-    controls(editor, {
+    const { actions } = controls(editor, {
       root: shell,
       header: shell.closest(".nb-source")?.querySelector<HTMLElement>(".nb-strip") ?? undefined,
       toolbar(_bar, history, add, setMode) {
@@ -154,6 +153,7 @@ export default function RichDocument(props: Props) {
         return node.type.create({ block: { ...block, id: uniqueName(latest.current.doc, block.id) } });
       },
     });
+    portals();
     return () => {
       listeners.abort();
       editor.destroy();
@@ -172,12 +172,12 @@ export default function RichDocument(props: Props) {
     <footer />
     <div id="menu" role="menu" hidden />
     <div id="announce" role="status" className="nd-announce" />
-    {slots.map(({ dom, pos, block }) => createPortal(block.language === "markdown"
+    {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
       ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
           <button type="button" onClick={props.files}>Edit in Files</button></div>
       : props.renderCell(block, next => {
           const editor = editorRef.current!;
           editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { block: next }));
-        }), dom, block.language === "markdown" ? "original-" + pos : block.id))}
+        }, actions), dom, block.language === "markdown" ? "original-" + pos : block.id))}
   </div>;
 }

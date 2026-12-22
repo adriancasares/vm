@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronRight, Copy, Ellipsis, PanelRightOpen, Play } from "lucide";
+import { useId, useRef, useState, type ReactNode } from "react";
+import type { BlockAction } from "@models/notebook-editor";
+import { Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
 import { Icon } from "./Icon";
 import CodeSurface from "./CodeSurface";
 
@@ -9,25 +10,30 @@ interface Props {
   code?: string;
   file?: string;
   published?: string;
-  inputs: string[];
   run?: () => void;
   running: boolean;
   busy: boolean;
   change: (code: string) => void;
   openFile: (path: string) => void;
-  openOutput: () => void;
+  inspect: (key: string) => void;
+  actions: BlockAction[];
+  renderOutput: (menu: HTMLElement, open: (key: string) => void) => ReactNode;
   children: ReactNode;
 }
 
-export default function CellCode({ code, file, published, change, name, inputs, language, run, running, busy,
-  openFile, openOutput, children }: Props) {
-  const [open, setOpen] = useState(false);
-  const details = useRef<HTMLButtonElement>(null);
+export default function CellCode({ code, file, published, change, name, language, run, running, busy,
+  openFile, inspect, actions, renderOutput, children }: Props) {
+  const id = useId();
+  const popover = useRef<HTMLDivElement>(null);
+  const [outputMenu, setOutputMenu] = useState<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : "Artifact";
   const preview = file && code ? code.split("\n", 4).join("\n").trimEnd() : code;
-  const truncated = file && code && preview !== code.trimEnd();
+  const visibility = collapsed ? "Show code" : "Hide code";
+
+  function close() { popover.current?.hidePopover(); }
+  function open(key: string) { close(); inspect(key); }
 
   async function copy() {
     if (code === undefined) return;
@@ -38,52 +44,47 @@ export default function CellCode({ code, file, published, change, name, inputs, 
     } catch { window.prompt("Copy code", code); }
   }
 
-  return <div className="nd-source" data-drag-label={lang + " · " + (file || name)}
-    onKeyDown={e => {
-      if (e.key === "Escape" && open) { setOpen(false); details.current?.focus(); }
-    }}>
-    <div className="nd-meta">
-      {file ? <button type="button" className="nd-filename" onClick={() => openFile(file)}
-        title={truncated ? "Preview · Open full file" : "Edit " + file} aria-label={"Open " + file}><span>{file}</span><Icon shape={ArrowUpRight} />{truncated && <small>Preview</small>}</button>
-        : <span className="nd-name">{name}</span>}
+  return <>
+    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
       <div className="nd-rail">
-        <span className="nd-deps" title={inputs.join(", ")}>{inputs.join(", ")}</span>
-        <span>{lang}</span>
         {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
           title="Run (⌘/Ctrl + Enter)" onClick={run}>
           {busy ? <span className="nb-spin" aria-hidden="true" /> : <Icon shape={Play} />}
         </button>}
-        <button type="button" aria-label={"Open " + name + " in side panel"} title="Open in side panel"
-          onClick={openOutput}><Icon shape={PanelRightOpen} /></button>
-        <button type="button" ref={details} aria-label={"Details for " + name}
-          title="Block details and inputs" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon shape={Ellipsis} />
-        </button>
+        <button type="button" data-block-menu="" popoverTarget={id} aria-haspopup="dialog" aria-label={"Details for " + name}
+          title="Block options"><Icon shape={Ellipsis} /></button>
       </div>
-    </div>
-    {open && <div className="nd-settings">
-      <div className="nd-bar">
-        <strong>{lang} · {name}</strong>
+      <div className="nd-settings" id={id} ref={popover} popover="auto" role="dialog" aria-label={name + " options"}>
+        <div className="nd-summary"><strong>{name}</strong><span>{lang}</span></div>
+        {file && <button type="button" onClick={() => { close(); openFile(file); }}>
+          <Icon shape={FileCode} />Open {file}
+        </button>}
+        {published && <code>{published}</code>}
+        <button type="button" onClick={() => open(name)}>
+          <Icon shape={PanelRightOpen} />{run ? "Open results" : "Open preview"}
+        </button>
         {code !== undefined && <>
-          <button type="button" aria-label={(collapsed ? "Show" : "Hide") + " code for " + name}
-            onClick={() => { setCollapsed(!collapsed); setOpen(false); details.current?.focus(); }}>
-            {collapsed ? "Show code" : "Hide code"}
+          <button type="button" aria-label={"Copy code for " + name} onClick={copy}>
+            <Icon shape={copied ? Check : Copy} />{copied ? "Copied" : "Copy code"}
           </button>
-          <button type="button" aria-label={"Copy code for " + name} title="Copy code" onClick={copy}>
-            <Icon shape={copied ? Check : Copy} />
+          <button type="button" aria-label={visibility + " for " + name}
+            onClick={() => { close(); setCollapsed(!collapsed); }}>
+            <Icon shape={collapsed ? Eye : EyeOff} />{visibility}
           </button>
         </>}
+        <div className="nd-output-menu" ref={setOutputMenu} />
+        {children}
+        <div className="nd-block-actions">
+          {actions.map(([label, icon, action]) => <button key={label} type="button" title={label} aria-label={label}
+            onClick={() => { close(); action(); }}><Icon shape={icon} /></button>)}
+        </div>
       </div>
-      {children}
-    </div>}
-    {published && <button type="button" className="nd-reference" onClick={openOutput}>
-      Published artifact · {published.split("@")[0]} <Icon shape={PanelRightOpen} />
-    </button>}
-    {collapsed && <button className="nd-fold" type="button" aria-label={"Show code for " + name}
-      onClick={() => setCollapsed(false)}><Icon shape={ChevronRight} />Show code</button>}
-    {preview !== undefined && <div hidden={collapsed} className={file ? "nd-snippet" : undefined}>
-      <CodeSurface label={name + " code"} code={preview} language={language} change={file ? undefined : change}
-        run={run} running={running} />
-    </div>}
-  </div>;
+      {(collapsed || published) && <span className="nd-placeholder">{file || name} · {published ? "Published artifact" : "Code hidden"}</span>}
+      {preview !== undefined && <div hidden={collapsed} className={file ? "nd-snippet" : undefined}>
+        <CodeSurface label={name + " code"} code={preview} language={language} change={file ? undefined : change}
+          run={run} running={running} />
+      </div>}
+    </div>
+    <div className="nd-result">{outputMenu && renderOutput(outputMenu, open)}</div>
+  </>;
 }

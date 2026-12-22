@@ -23,6 +23,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
   const handles: HTMLElement[] = [];
   let cancel: (() => void) | undefined;
   let visible: HTMLElement | undefined;
+  let pendingClick: HTMLElement | undefined;
   const shifts = new Set<Animation>();
 
   function reveal(row?: HTMLElement) {
@@ -101,10 +102,20 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     return items;
   }
 
+  function showActions(handle: HTMLElement, index: number, keyboard = false) {
+    // A host can include the shared actions in its own cell popover.
+    const trigger = blocks(editor)[index].el.querySelector<HTMLButtonElement>("[data-block-menu]");
+    if (trigger) {
+      trigger.focus({ preventScroll: true });
+      trigger.click();
+    } else openMenu(handle.getBoundingClientRect(), actions(index), keyboard);
+  }
+
   function start(event: PointerEvent, index: number, handle: HTMLElement) {
     if (!event.isPrimary || event.button !== 0) return;
     event.preventDefault();
     cancel?.();
+    pendingClick = undefined;
     handle.setPointerCapture(event.pointerId);
     const items = blocks(editor);
     const origin = items[index].el;
@@ -166,7 +177,8 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
       const dragged = ghost.isConnected;
       if (dragged) draw();
       cancel?.();
-      if (!dragged) openMenu(handle.getBoundingClientRect(), actions(index));
+      // Let the browser finish light dismissal before opening a native popover.
+      if (!dragged) pendingClick = handle;
       else {
         reveal();
         if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot);
@@ -184,7 +196,10 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         const add = button(Plus, "Insert after block " + (i + 1), () => openMenu(add.getBoundingClientRect(), insert(i)));
         const grip = button(GripVertical, "Drag or open block " + (i + 1) + " menu", () => {});
         grip.onpointerdown = event => start(event, i, grip);
-        grip.onclick = e => { if (!e.detail) openMenu(grip.getBoundingClientRect(), actions(i), true); };
+        grip.onclick = e => {
+          if (!e.detail || pendingClick === grip) showActions(grip, i, !e.detail);
+          pendingClick = undefined;
+        };
         row.replaceChildren(add, grip);
         handles.push(row);
         gutter.appendChild(row);
@@ -218,4 +233,5 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     if (to >= 0 && to < handles.length) change(from, "move", to);
   }, { signal });
   layout();
+  return actions;
 }

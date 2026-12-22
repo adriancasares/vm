@@ -31,15 +31,16 @@ and private Arrow results. A shared artifact can work when the worker is off.
 
 Start in the **Notebook** tab. Select text to format it, type `/` to insert
 a block or drag its grip to reorder it. Inline code is editable in place.
-For a file preview, click its filename to edit the full source in another
-tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
+For a file preview, open **…** and choose the filename to edit the full
+source in another tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
 keeps your draft. **Save** or Cmd/Ctrl + S saves all files together.
 
-Hover over or focus a block to see its language, inputs and actions.
-Open **…** to change inputs or hide code. Use Cmd/Ctrl + Enter to run
-the SQL or Python block you’re editing. Click a table’s row count or
-**Open preview** on an artifact to inspect it beside the notebook.
-**Full screen** expands the result and Escape restores the panels.
+Hover over or focus a block to reveal **Run** and **…**. Use Cmd/Ctrl +
+Enter to run the SQL or Python block you’re editing. Click **…** or the
+drag grip to see the language, change inputs, copy or hide code, and manage
+the block. Choose **Open results** or **Open preview** in the same popover
+to inspect a table or artifact beside the notebook. **Full screen** expands
+the result and Escape restores the panels.
 Web links and the execution graph also open in preview tabs.
 
 Markdown determines reading

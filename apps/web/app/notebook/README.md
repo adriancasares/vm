@@ -26,17 +26,21 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
-Inline SQL, Python and TSX are editable in full. A file-backed block
-shows up to four lines. Click its filename to edit the entire file.
-Duplicating a file-backed block keeps the same file reference. Hover or
-focus to see the language, dependencies and actions. Choose **…** for
-inputs, copy and code visibility. Use **Run** or Cmd/Ctrl + Enter to run
-SQL or Python with a connected worker.
+Inline SQL, Python and TSX are editable in full. File-backed blocks show
+up to four lines. Hover over a block or focus it to reveal **Run** for SQL
+and Python and the **…** button. Cmd/Ctrl + Enter runs the current query
+or script with a connected worker.
 
-The notebook shows the first five rows or a height-limited sandbox preview.
-Click the row count or **Open preview** for the full result. Tables in the
-preview panel show up to 100 rows per page. You can also download Arrow
-or save a separate dataset or artifact.
+Click **…** or the drag grip to open the block popover. It shows the
+language and inputs. Open a linked file, copy the complete source, hide
+or show code, or use the bottom row to duplicate, move or delete the block.
+Duplicating a file-backed block keeps the same file reference.
+
+Inline results show the first five rows or a height-limited sandbox preview.
+Choose **Open results** or **Open preview** in the popover to inspect the
+full result. Tables in the preview panel show 100 rows per page. The
+popover and the preview panel both offer Arrow downloads and private
+copies of datasets or artifacts.
 
 Raw HTML and image URLs stay inert. A Markdown file link opens the local
 source. A web link loads in a restricted frame only after a click. Use

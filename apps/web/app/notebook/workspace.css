@@ -220,6 +220,5 @@ main.nb-editor { max-width: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .nb-toast { animation: none; }
 }
-.nb-frame + .nb-footer .nb-range { margin-right: auto; }
 .nb-work:has(.nb-file:not([hidden])) .nb-edit { display: none; }
 .nb-toast { pointer-events: none; }

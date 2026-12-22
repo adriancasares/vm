@@ -51,7 +51,7 @@ export function controls(editor: Editor, options: Options) {
     }]);
   }
   const current = () => Math.min(editor.state.doc.childCount - 1, editor.state.selection.$head.index(0));
-  setupBlocks(editor, i => insert(i), root, menu, listeners.signal, options.copy, header);
+  const actions = setupBlocks(editor, i => insert(i), root, menu, listeners.signal, options.copy, header);
   let slash = false;
   editor.on("transaction", ({ transaction }) => {
     if (!transaction.docChanged && !transaction.selectionSet) return;
@@ -130,4 +130,5 @@ export function controls(editor: Editor, options: Options) {
   update();
   const end = button(Plus, "Add block at end", () => openMenu(end.getBoundingClientRect(), insert(editor.state.doc.childCount - 1)), "Add block");
   root.querySelector("footer")!.replaceChildren(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
+  return { actions };
 }
