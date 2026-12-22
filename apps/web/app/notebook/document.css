@@ -32,11 +32,7 @@
 .nd-prose > :last-child { margin-bottom: 0; }
 .nd-prose p + p { margin-top: .75rem; }
 .nd-prose pre { overflow-x: auto; }
-.nd .nd-cell { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .75rem; margin-block: 1rem; }
-.nd small { font: 600 .71rem var(--models-font-sans); color: var(--muted); letter-spacing: .06em; }
-.nd .nd-inputs { margin-block: .65rem; }
 .nd-inputs label { display: flex; align-items: center; gap: .2rem; cursor: pointer; }
-.nd-inputs .nd-bar { margin-top: .4rem; }
 .nd textarea, .nd-bar :is(select, input:not([type=checkbox])) {
   box-sizing: border-box;
   padding: .55rem;
@@ -73,7 +69,6 @@
 @media (max-width: 600px) {
   .nd .nd-nav { gap: .95rem; }
   .nd-nav span { display: none; }
-  .nd .nd-cell { padding: .75rem; }
   .nd-graph li { gap: .25rem; font-size: .75rem; }
   .nd .nd-bar form { width: 100%; }
 }

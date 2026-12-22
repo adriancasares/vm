@@ -5,11 +5,12 @@ import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/lang
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
 import { sql } from "@codemirror/lang-sql";
+import { Icon } from "./Icon";
 import { tags as t } from "@lezer/highlight";
-import { Check, ChevronDown, ChevronRight, Copy, type IconNode } from "lucide";
+import { Check, ChevronRight, CodeXml, Copy, Database } from "lucide";
 
 const colors = syntaxHighlighting(HighlightStyle.define([
-  { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "light-dark(#753c97, #d8adff)" },
+  { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "light-dark(#8243b6, #d8adff)", fontWeight: "550" },
   { tag: [t.string, t.special(t.string)], color: "light-dark(#107051, #92ddbc)" },
   { tag: [t.number, t.bool, t.null], color: "light-dark(#a54924, #f6b37c)" },
   { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--muted)", fontStyle: "italic" },
@@ -17,25 +18,18 @@ const colors = syntaxHighlighting(HighlightStyle.define([
     color: "light-dark(#1e639a, #9acbff)" },
 ]));
 
-function Icon({ shape }: { shape: IconNode }) {
-  return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor"
-    strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" fill="none">
-    {shape.map(([Tag, attrs], i) => <Tag {...attrs} key={i} />)}
-  </svg>;
-}
-
 interface Props {
   code: string;
   change: (code: string) => void;
   name: string;
   language: string;
-  file?: string;
   children: ReactNode;
 }
 
-export default function CellCode({ code, change, name, language, file, children }: Props) {
+export default function CellCode({ code, change, name, language, children }: Props) {
   const [copied, setCopied] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const visual = language === "tsx" || language === "artifact";
+  const [collapsed, setCollapsed] = useState(visual);
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef({ code, change });
@@ -73,12 +67,12 @@ export default function CellCode({ code, change, name, language, file, children 
   return <>
     <div className="nd-bar">
       <button type="button" className="nd-toggle" aria-expanded={!collapsed}
+        title={collapsed ? "Show code" : "Hide code"}
         aria-label={(collapsed ? "Show" : "Hide") + " code for " + name} onClick={() => setCollapsed(!collapsed)}>
-        <Icon shape={collapsed ? ChevronRight : ChevronDown} />
-        <small>{language.toUpperCase()}</small>
-        <strong>{name}</strong>
+        <Icon shape={collapsed ? ChevronRight : language === "sql" ? Database : CodeXml} />
+        <strong>{visual ? "Artifact" : language === "sql" ? "SQL" : "Python"}</strong>
+        <span className="nd-name">{name}</span>
       </button>
-      {file && <span className="nd-path" title={file}>{file}</span>}
       <button type="button" className="nd-copy" aria-label={"Copy code for " + name} title="Copy code"
         onClick={async () => {
           try {

@@ -34,38 +34,49 @@
   border-top: 1px solid var(--line); padding-top: .8rem; font: .78rem var(--models-font-sans); }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
-.nd .tiptap .nd-cell { margin: 0; }
-.nd .nd-cell .nd-bar small { color: var(--accent); }
-.nd .nd-cell .nd-inputs { margin: 0 .35rem; font-size: .8rem; }
-.nd .nd-cell .nd-inputs[open] { order: 1; width: 100%; margin: .25rem 0; }
-.nd .nd-cell :is(.nd-toggle, .nd-copy) {
-  display: inline-flex; align-items: center; gap: .5rem; padding: .25rem 0; border: none; color: var(--fg);
+.nd .tiptap .nd-cell {
+  --paper: light-dark(#f7f9f9, #1e2726);
+  background: var(--paper); border: 1px solid var(--line); border-radius: .75rem; overflow: hidden;
 }
-.nd .nd-cell .nd-copy { margin-left: auto; padding-inline: .3rem; color: var(--muted); }
-.nd .nd-cell :is(.nd-toggle, .nd-copy):hover { color: var(--accent); background: var(--chrome); }
-.nd-path { font: .75rem var(--models-font-mono); color: var(--muted); max-width: 40%; text-overflow: ellipsis;
-  overflow: hidden; white-space: nowrap; }
-.nd .nd-cell .nd-code { margin: .65rem 0 0; }
-.nd .nd-cell .nb-status { margin-top: .6rem; }
+.nd .nd-cell:focus-within { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+.nd .nd-cell > .nd-bar { padding: .55rem .85rem; gap: .4rem; min-height: 1.75rem; }
+.nd .nd-cell .nd-inputs {
+  order: 1; width: 100%; padding: .6rem .3rem; border-top: 1px solid var(--line); font-size: .8rem;
+}
+.nd .nd-inputs b { flex-basis: 100%; color: var(--muted); }
+.nd .nd-cell :is(.nd-toggle, .nd-copy, .nd-more) {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .25rem; border: none;
+  color: var(--muted); border-radius: .35rem; text-decoration: none;
+}
+.nd .nd-cell .nd-toggle { margin-right: auto; max-width: 60%; color: var(--accent); }
+.nd .nd-toggle strong { color: var(--fg); }
+.nd-name { font-weight: 500; color: var(--muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.nd .nd-cell :is(.nd-toggle, .nd-copy, .nd-more):hover,
+.nd .nd-cell .nd-more[aria-expanded=true] { color: var(--accent); background: var(--tint); }
+.nd .nd-cell .nd-run { background: var(--bg); font-size: .76rem; }
+@media (hover: hover) {
+  .nd-cell:not(:hover, :focus-within, :has(.nd-inputs)) :is(.nd-copy, .nd-toggle[aria-expanded=true] .nd-name) { opacity: 0; }
+}
+.nd-result:not(:empty) { padding: .65rem 1rem; background: var(--bg); border-top: 1px solid var(--line); }
+.nd-result .nb-table { margin-top: 0; }
 .nd-code .cm-editor {
-  background: var(--chrome); color: var(--fg); border-radius: .5rem; overflow: hidden;
-  font: .83rem/1.65 var(--models-font-mono);
+  background: var(--paper); color: light-dark(#223349, var(--fg)); font: .875rem/1.65 var(--models-font-mono);
 }
-.nd-code .cm-editor.cm-focused { outline: 1px solid color-mix(in srgb, var(--accent) 48%, transparent); }
+.nd-code .cm-editor.cm-focused { outline: none; }
 .nd-code .cm-editor .cm-scroller { font: inherit; max-height: min(16rem, 45vh); overflow: auto; }
 /* Override the surrounding ProseMirror editor's nested contenteditable style. */
-.nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .7rem 0; caret-color: var(--accent); }
+.nd .nd-code .cm-editor .cm-content { white-space: pre; padding: 0 0 .85rem; caret-color: var(--accent); }
 .nd-code .cm-editor .cm-line { padding: 0 1rem 0 .5rem; overflow-wrap: normal; }
-.nd-code .cm-editor .cm-gutters { background: var(--chrome); color: var(--muted); border: none; }
-.nd-code .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 .45rem 0 .85rem; opacity: .65; min-width: 0; }
+.nd-code .cm-editor .cm-gutters { background: var(--paper); color: var(--muted); border: none; }
+.nd-code .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 .65rem 0 1rem; opacity: .55; min-width: 2.65rem; }
 @media (max-width: 1000px) {
   .nd #canvas { margin-left: 2.6rem; }
 }
 @media (max-width: 640px) {
   .nd #canvas { margin-left: 1.4rem; }
-  .nd-path { display: none; }
   .nd .nd-cell .nd-bar { gap: .32rem; }
-  .nd .nd-cell .nd-inputs { margin-inline: 0; }
+  .nd .nd-cell > .nd-bar { padding-inline: .5rem; }
+  .nd .nd-cell .nd-toggle { max-width: 48%; }
   .nd-code .cm-editor { font-size: .76rem; }
   .nd .notebook-editor #gutter { left: -34px; }
   .nd .notebook-editor .handle button:first-child, .nd .notebook-editor footer span { display: none; }

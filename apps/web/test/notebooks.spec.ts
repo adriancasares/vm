@@ -71,7 +71,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(groups.first()).toHaveAttribute("aria-pressed", "true");
   await visitor.close();
   await page.getByLabel("clusters code").fill("raise ValueError('test failure')");
-  await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
+  await expect(page.locator(".nb-status")).toHaveText([/Stale/, /Stale/]);
   await page.getByRole("button", { name: "Graph", exact: true }).click();
   await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
   await page.getByRole("button", { name: "Document", exact: true }).click();
@@ -107,7 +107,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
   } } });
   const { id, revision } = await response.json();
   await page.goto("/notebooks/" + id);
-  await expect(page.locator(".nb-status")).toHaveText([/Blocked/, /Blocked/, /Uncomputed/]);
+  await expect(page.locator(".nb-status")).toHaveText([/Blocked/, /Blocked/]);
   const run = await page.request.post("/api/v1/notebooks/" + id + "/run", { data: { revision, workerId: "test" } });
   expect(run.status()).toBe(400);
   expect(await run.text()).toContain("Unavailable public file");
@@ -123,6 +123,14 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect(heading.locator("em")).toHaveText("Which");
   const grip = page.getByRole("button", { name: "Drag or open block 3 menu" });
   const sql = page.getByRole("region", { name: "features", exact: true });
+  await expect(page.locator(".nd-cell .nb-status")).toHaveCount(0);
+  await expect(page.getByLabel("map code", { exact: true })).toBeHidden();
+  await expect(sql.getByText("features.sql")).toHaveCount(0);
+  const details = sql.getByRole("button", { name: "Details for features" });
+  await details.click();
+  await expect(sql.getByText("features.sql")).toBeVisible();
+  await expect(sql.getByLabel("votes16")).toBeChecked();
+  await details.click();
   await sql.hover();
   await grip.click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -132,7 +140,7 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Drag or open block 1 menu" }).click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
-  await expect(page.locator(".nd-cell strong")).toHaveText(["features", "features2", "clusters", "map"]);
+  await expect(page.locator(".nd-cell .nd-name")).toHaveText(["features", "features2", "clusters", "map"]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Private · Revision 2")).toBeVisible();
   await page.reload();

@@ -120,17 +120,18 @@ export function Output({ source, block, frame, runs, active, missing, statusOnly
     && active.progress.step === block.id ? active.progress : undefined;
   const now = useClock(!!progress);
   const took = run?.progress?.steps?.[block.id];
+  const showStatus = statusOnly || status.label === "Blocked" || status.label === "Stale";
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
   return <>
     {progress ? <div className="nb-status" data-state="Running">
       Running · {duration(now - (progress.at ?? now))}
-    </div> : names.length > 0 && <div className="nb-status" data-state={status.label}>
+    </div> : showStatus && names.length > 0 && <div className="nb-status" data-state={status.label}>
       {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
       {status.error && " · " + status.error}
     </div>}
     {statusOnly ? null : visual ? frame && (!names.length || run)
       ? <Preview frame={frame} source={source} block={block} id={run?.id} name={names[0]} />
-      : <p className="muted">{frame ? "Choose Run all to load this table for the preview." : "Configure the sandbox to preview."}</p>
+      : !frame && <p className="muted">Configure the sandbox to preview.</p>
       : run && names.map(name => <Table key={run.id + name} id={run.id} name={name} />)}
   </>;
 }

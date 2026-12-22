@@ -14,8 +14,9 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
-SQL, Python and TSX use inline CodeMirror editors. Click the language and
-block name to collapse or reopen the code. Long lines scroll within the cell.
+SQL, Python and TSX use inline CodeMirror editors. Click the language to
+collapse or reopen code. Artifact source starts collapsed. Use the cell’s
+**…** button for the source filename and inputs. Long lines scroll within the cell.
 Use **Run** with a connected worker for SQL or Python. The host renders
 artifacts inside its sandbox and keeps run outputs separate from the source.
 
@@ -33,7 +34,7 @@ before accepting a change that would disconnect a required input.
    choice next to the alias any time.
 3. Choose **Attach** to record the reference in front matter. This action
    neither runs the notebook nor downloads data.
-4. Expand **Inputs** on a SQL or Python block and check the alias to make
+4. Open **…** on a SQL or Python block and check the alias under **Inputs** to make
    it a dependency. Use that name as a table in SQL or as a key in Python's
    `inputs`. Disconnect a dataset from all blocks before removing it.
 
