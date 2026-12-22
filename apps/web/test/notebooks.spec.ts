@@ -187,9 +187,9 @@ test("a run reports its status without moving the page", async ({ page }) => {
 
   const table = page.getByRole("table", { name: "first results" });
   const cell = table.getByRole("cell").first();
-  await expect(cell).toHaveCSS("text-align", "right");
-  await expect(table.getByRole("columnheader", { name: "label" })).toHaveCSS("text-align", "right");
-  await expect(table.getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "right");
+  await expect(cell).toHaveCSS("text-align", "left");
+  await expect(table.getByRole("columnheader", { name: "label" })).toHaveCSS("text-align", "left");
+  await expect(table.getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "left");
   const footer = page.locator(".nd-table-footer").first();
   const action = footer.getByText("Open results");
   await expect(action.locator("svg")).toHaveCount(0);
@@ -275,7 +275,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.getByText("Run failed · Docker is not running")).toBeVisible();
   await first.locator(".nd-table-footer").click();
   await expect(page.locator(".nb-preview table")).toBeVisible();
-  await expect(page.locator(".nb-preview").getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "right");
+  await expect(page.locator(".nb-preview").getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "left");
   await reset.click();
   await expect(page.locator(".nb-preview, .nb-pill, .nb-table, [role=alert]")).toHaveCount(0);
   await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
