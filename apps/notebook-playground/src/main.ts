@@ -1,4 +1,4 @@
-import "@fontsource-variable/inter";
+import "@models/ui/fonts.css";
 import "./style.css";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
@@ -7,11 +7,11 @@ import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { Block } from "@models/protocol";
 import { Check, ChevronDown, CodeXml, Database, Download, Ellipsis, FilePlus, Keyboard, Play, RotateCcw } from "lucide";
 import { Cell } from "./cell";
-import { HeadingDeletion } from "./headings";
-import { controls } from "./controls";
+import { HeadingDeletion, controls } from "@models/notebook-editor";
+import { toolbarModes } from "./toolbar";
 import { columns, example, rows } from "./example";
 import { table } from "./output";
-import { button, dialog, element, icon, openMenu } from "./ui";
+import { button, dialog, element, icon, menu, openMenu } from "./ui";
 
 const key = "models.notebook-playground.v1";
 const title = document.querySelector<HTMLInputElement>("#title")!;
@@ -55,7 +55,7 @@ title.onkeydown = e => {
   editor.view.focus();
 };
 save();
-controls(editor);
+controls(editor, { root: document.body, menu, toolbar: toolbarModes, header: document.querySelector("header")! });
 
 function notebookSource() {
   const blocks: Block[] = [];

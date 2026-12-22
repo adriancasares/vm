@@ -3,7 +3,7 @@ import { button, dialog, element, icon } from "./ui";
 
 // Only the playground's own UI and example files are bundled as references.
 // The viewer is loaded on demand, and source is always rendered as plain text.
-const files = import.meta.glob<string>(["./*.ts", "./style.css"], {
+const files = import.meta.glob<string>(["./*.ts", "./style.css", "../../../packages/notebook-editor/src/*.{ts,css}"], {
   query: "?raw", import: "default", eager: true,
 });
 
@@ -14,7 +14,7 @@ export function showSource(notebook: string) {
   select.add(new Option("Notebook · .notebook.md", ""));
   const group = element("optgroup");
   group.label = "Playground code";
-  for (const path of Object.keys(files)) group.append(new Option(path.slice(2), path));
+  for (const path of Object.keys(files)) group.append(new Option(path.replace("../../../packages/notebook-editor/src/", "editor/").replace(/^\.\//, ""), path));
   select.append(group);
   const code = element("pre", "source-code", notebook);
   code.tabIndex = 0;

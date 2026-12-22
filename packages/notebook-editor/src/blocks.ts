@@ -1,8 +1,9 @@
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide";
-import { button, element, openMenu, type Item } from "./ui";
+import { button, element, type Item, type Menu } from "./ui";
 
 export function blocks(editor: Editor) {
   const items: { from: number; to: number; el: HTMLElement }[] = [];
@@ -12,10 +13,11 @@ export function blocks(editor: Editor) {
   return items;
 }
 
-export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
-  const gutter = document.querySelector<HTMLElement>("#gutter")!;
-  const canvas = document.querySelector<HTMLElement>("#canvas")!;
-  const announce = document.querySelector("#announce")!;
+export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
+  root: HTMLElement, { openMenu }: Menu, signal: AbortSignal, copy?: (node: ProseMirrorNode) => ProseMirrorNode, header?: HTMLElement) {
+  const gutter = root.querySelector<HTMLElement>("#gutter")!;
+  const canvas = root.querySelector<HTMLElement>("#canvas")!;
+  const announce = root.querySelector("#announce")!;
   const marker = element("div", "marker");
   const ghost = element("div", "ghost");
   const handles: HTMLElement[] = [];
@@ -36,13 +38,13 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     const block = e.target.closest(".tiptap > *");
     if (row) reveal(row);
     else if (block) reveal(handles[Array.from(editor.view.dom.children).indexOf(block)]);
-  });
+  }, { signal });
   canvas.addEventListener("pointerleave", e => {
     if (!cancel && e.pointerType !== "touch") reveal();
-  });
+  }, { signal });
   document.addEventListener("pointerdown", e => {
     if (!canvas.contains(e.target as Node)) reveal();
-  });
+  }, { signal });
 
   function change(index: number, action: "move" | "copy" | "delete", destination = index + 1) {
     const { state, view } = editor;
@@ -56,7 +58,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     if (action !== "delete") {
       pos = tr.doc.content.size;
       tr.doc.forEach((_, offset, i) => { if (i === destination) pos = offset; });
-      tr.insert(pos, action === "copy" ? state.schema.nodeFromJSON(node.toJSON()) : node);
+      tr.insert(pos, action === "copy" ? copy?.(node) ?? state.schema.nodeFromJSON(node.toJSON()) : node);
     }
     const selection = state.selection;
     if (action === "move" && selection instanceof TextSelection && selection.from > from && selection.to < to) {
@@ -65,6 +67,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))));
     }
     view.dispatch(tr);
+    if (view.state.doc === state.doc) return;
     view.focus();
     const target = blocks(editor)[action === "delete" ? index : destination]?.el;
     if (target) {
@@ -109,7 +112,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     }
     function scroll() {
       const edge = 65;
-      const top = document.querySelector("header")!.getBoundingClientRect().bottom;
+      const top = header?.getBoundingClientRect().bottom ?? 0;
       const delta = y < top + edge ? y - top - edge : Math.max(0, y - innerHeight + edge);
       if (delta) {
         window.scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));
@@ -122,11 +125,11 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       y = e.clientY;
       if (!ghost.isConnected) {
         if (Math.hypot(x - event.clientX, y - event.clientY) < 5) return;
-        document.body.classList.add("dragging");
+        root.classList.add("dragging");
         // Avoid an attribute mutation that would make ProseMirror redraw the block mid-drag.
         fade = origin.animate({ opacity: [.35, .35] }, { duration: 1, fill: "forwards" });
         ghost.textContent = origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
-        document.body.append(marker, ghost);
+        root.append(marker, ghost);
         frame = requestAnimationFrame(scroll);
       }
       draw();
@@ -135,7 +138,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       cancelAnimationFrame(frame);
       handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null;
       handle.releasePointerCapture(event.pointerId);
-      document.body.classList.remove("dragging");
+      root.classList.remove("dragging");
       fade?.cancel();
       marker.remove();
       ghost.remove();
@@ -172,12 +175,14 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
     });
   }
-  new ResizeObserver(layout).observe(editor.view.dom);
+  const observer = new ResizeObserver(layout);
+  observer.observe(editor.view.dom);
+  signal.addEventListener("abort", () => { cancel?.(); observer.disconnect(); });
   editor.on("transaction", ({ transaction }) => {
     if (transaction.docChanged) cancel?.();
     if (transaction.docChanged || transaction.selectionSet) layout();
   });
-  window.addEventListener("blur", () => cancel?.());
+  window.addEventListener("blur", () => cancel?.(), { signal });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") cancel?.();
     if (!e.altKey || !e.shiftKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
@@ -187,6 +192,6 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     const from = index >= 0 ? index : editor.state.selection.$head.index(0);
     const to = from + (e.key === "ArrowUp" ? -1 : 1);
     if (to >= 0 && to < handles.length) change(from, "move", to);
-  });
+  }, { signal });
   layout();
 }

@@ -1,11 +1,13 @@
+import type {} from "@tiptap/starter-kit";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Selection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Bold, ChevronDown, Code, CodeXml, Database, FileCode, Heading1, Heading2, Heading3,
   Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
 import { blocks, setupBlocks } from "./blocks";
-import { toolbarModes } from "./toolbar";
-import { button, closeMenu, element, icon, openMenu, type Item } from "./ui";
+import { bubble } from "./bubble";
+import { button, element, icon, type Menu, type Item } from "./ui";
 
 const p = { type: "paragraph" };
 const kinds: [string, Item[1], JSONContent][] = [
@@ -22,11 +24,25 @@ const kinds: [string, Item[1], JSONContent][] = [
   ["Artifact (TSX)", CodeXml, { type: "codeBlock", attrs: { language: "tsx" } }],
 ];
 
-export function controls(editor: Editor) {
+interface Options {
+  root: HTMLElement;
+  menu: Menu;
+  header?: HTMLElement;
+  createCell?: (language: "sql" | "python" | "tsx") => JSONContent;
+  copy?: (node: ProseMirrorNode) => ProseMirrorNode;
+  toolbar?: (bar: HTMLElement, history: HTMLElement, add: HTMLElement, setMode: (mode: string) => void) => void;
+}
+
+export function controls(editor: Editor, options: Options) {
+  const { root, menu, header } = options;
+  const { openMenu, closeMenu } = menu;
+  const listeners = new AbortController();
+  editor.on("destroy", () => listeners.abort());
   function insert(index: number, replace = false): Item[] {
     return kinds.map(([name, shape, json]) => [name, shape, () => {
       const { from, to } = blocks(editor)[index];
-      const node = editor.schema.nodeFromJSON(json);
+      const node = editor.schema.nodeFromJSON(json.type === "codeBlock" && options.createCell
+        ? options.createCell(json.attrs!.language) : json);
       const start = replace ? from : to;
       const tr = closeHistory(editor.state.tr).replaceWith(start, to, node);
       tr.setSelection(Selection.near(tr.doc.resolve(start + 1)));
@@ -35,7 +51,7 @@ export function controls(editor: Editor) {
     }]);
   }
   const current = () => Math.min(editor.state.doc.childCount - 1, editor.state.selection.$head.index(0));
-  setupBlocks(editor, i => insert(i));
+  setupBlocks(editor, i => insert(i), root, menu, listeners.signal, options.copy, header);
   let slash = false;
   editor.on("transaction", ({ transaction }) => {
     if (!transaction.docChanged && !transaction.selectionSet) return;
@@ -53,7 +69,7 @@ export function controls(editor: Editor) {
     }
   });
 
-  const bar = document.querySelector<HTMLElement>("#toolbar")!;
+  const bar = root.querySelector<HTMLElement>("#toolbar")!;
   const undo = button(Undo2, "Undo", () => editor.chain().focus().undo().run());
   const redo = button(Redo2, "Redo", () => editor.chain().focus().redo().run());
   const separator = () => element("span", "separator");
@@ -93,7 +109,12 @@ export function controls(editor: Editor) {
   const add = button(Plus, "Insert block", () => openMenu(add.getBoundingClientRect(), insert(current())), "Insert");
   add.append(icon(ChevronDown, 14));
   add.className = "insert";
-  toolbarModes(editor, bar, history, add);
+  const setMode = bubble(editor, bar, listeners.signal, header);
+  if (options.toolbar) options.toolbar(bar, history, add, setMode);
+  else {
+    root.querySelector(".quick")!.append(history, add);
+    setMode("bubble");
+  }
   function update() {
     undo.disabled = !editor.can().undo();
     redo.disabled = !editor.can().redo();
@@ -108,5 +129,5 @@ export function controls(editor: Editor) {
   editor.on("transaction", update);
   update();
   const end = button(Plus, "Add block at end", () => openMenu(end.getBoundingClientRect(), insert(editor.state.doc.childCount - 1)), "Add block");
-  document.querySelector("footer")!.append(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
+  root.querySelector("footer")!.append(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
 }
