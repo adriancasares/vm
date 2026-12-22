@@ -1,6 +1,7 @@
+import { api } from "../notebook/client";
 import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
-import { data, Link, useBlocker } from "react-router";
+import { data, Link, useBlocker, useNavigate } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
 import { getServices } from "../server/context";
@@ -83,6 +84,10 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
   const [panel, setPanel] = useState<{ capture: () => Promise<Blob> }>();
   const [text, setText] = useState(source);
   const [saved, setSaved] = useState(source);
+  const navigate = useNavigate();
+  const [copying, setCopying] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dirty = text !== saved;
@@ -160,6 +165,18 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
             setSaved(source);
             setArtifact(prev => ({ ...prev, draftHash }));
           }} />
+        <button className="to-notebook" disabled={!ready || copying || dirty || saving} title="Copy the saved TSX into a new private notebook"
+          onClick={async () => {
+            setCopying(true);
+            try {
+              const notebook = await api<{ id: string }>("notebooks", "POST", {
+                entry: "index.notebook.md", title,
+                files: { "index.notebook.md": '```tsx id="main" src="./model.tsx"\n```\n', "model.tsx": text },
+              });
+              await navigate("/notebooks/" + notebook.id);
+            } catch (e) { setError((e as Error).message); }
+            finally { setCopying(false); }
+          }}>Copy to notebook</button>
         <ChatPrompt id={id} dirty={dirty} />
         <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
           {saving ? "Saving…" : "Save draft"}

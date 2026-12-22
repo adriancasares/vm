@@ -70,3 +70,16 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(page.getByRole("alert")).toContainText("test failure");
   await expect(page.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
 });
+
+test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_copy" } });
+  const response = await page.request.post("/api/v1/artifacts", { data: {
+    title: "Original", files: { "model.tsx": "export default function Model(){return <p>A standalone view</p>}" },
+  } });
+  const { id } = await response.json();
+  await page.goto("/edit/" + id);
+  await page.getByRole("button", { name: "Copy to notebook" }).click();
+  await page.waitForURL("**/notebooks/*");
+  await expect(page.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await expect(page.locator(".nd-cell")).toHaveCount(1);
+});

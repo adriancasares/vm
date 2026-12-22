@@ -62,7 +62,7 @@ body { margin: 0; }
 
   @media(max-width:800px){
     header{padding:0 6px 0 10px;gap:8px}
-    .saved,.actions > a{display:none}
+    .saved,.actions > a,.actions .to-notebook{display:none}
     .actions{gap:2px}
     button,select{padding:3px 7px}
     .workspace{display:flex;flex-direction:column-reverse}
