@@ -1,0 +1,125 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { parseNotebook } from "@models/notebook";
+
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", e => { throw e; });
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: "trips by date" })).toBeVisible();
+});
+
+async function drag(page: Page, from: number, to: number, after: boolean) {
+  const grip = page.getByRole("button", { name: "Drag or open block " + from + " menu" });
+  const target = await page.locator(".tiptap > *").nth(to - 1).boundingBox();
+  await grip.hover();
+  await page.mouse.down();
+  await page.mouse.move(target!.x + 70, target!.y + (after ? target!.height - 2 : 2), { steps: 8 });
+  await expect(page.locator(".marker")).toBeVisible();
+}
+
+test("drag, cancel, drop and undo keep a query together with its output", async ({ page }) => {
+  const first = page.locator(".tiptap > *").first();
+  await drag(page, 2, 1, false);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(first).toContainText("How does");
+  await drag(page, 2, 1, false);
+  await page.mouse.up();
+  await expect(first.locator(".plot")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(first).toContainText("How does");
+  await drag(page, 1, 3, true);
+  await page.mouse.up();
+  await expect(page.locator(".tiptap > *").nth(2)).toContainText("How does");
+  await page.reload();
+  await expect(first.locator(".plot")).toBeVisible();
+});
+
+test("click the grip for actions or reorder with the keyboard", async ({ page }) => {
+  const intro = page.locator(".tiptap > p").first();
+  await page.getByRole("button", { name: "Drag or open block 1 menu" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page.getByText(/How does ridership/)).toHaveCount(2);
+  await page.getByRole("button", { name: "Drag or open block 1 menu" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.getByText(/How does ridership/)).toHaveCount(1);
+  await intro.click();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await expect(page.locator(".tiptap > *").first().locator(".plot")).toBeVisible();
+  await page.keyboard.press("Alt+Shift+ArrowUp");
+  await expect(page.locator(".tiptap > *").first()).toContainText("How does");
+});
+
+test("the selected output view travels with a block", async ({ page }) => {
+  await page.getByRole("button", { name: "Table", exact: true }).first().click();
+  await page.getByRole("button", { name: "Drag or open block 2 menu" }).click();
+  await page.getByRole("menuitem", { name: "Move down" }).click();
+  await expect(page.locator(".tiptap > *").nth(2).locator("tbody tr")).toHaveCount(30);
+});
+
+test("insert with slash and plus, format in place and export the draft", async ({ page }) => {
+  await page.getByLabel("Notebook title").fill("Changes");
+  await page.locator(".tiptap > p").first().click({ position: { x: 770, y: 12 } });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/head");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("New section");
+  await expect(page.locator("h2").first()).toHaveText("New section");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await page.keyboard.type("Take note");
+  await expect(page.locator("p strong").last()).toHaveText("Take note");
+  await page.getByRole("button", { name: "Insert after block 3" }).click();
+  await page.getByRole("menuitem", { name: "Python" }).click();
+  await page.keyboard.type("print(42)");
+  await expect(page.locator("pre code").first()).toHaveText("print(42)");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export notebook" }).click();
+  const file = await download;
+  const notebook = parseNotebook(readFileSync(await file.path(), "utf8"));
+  expect(notebook.title).toBe("Changes");
+  expect(notebook.blocks.slice(1, 4)).toMatchObject([
+    { content: "## New section" }, { content: "**Take note**" },
+    { language: "python", source: { code: "print(42)" } },
+  ]);
+});
+
+test("editing SQL clears old output, reports errors and runs a corrected query", async ({ page }) => {
+  const cell = page.locator(".cell").first();
+  await cell.getByRole("button", { name: "Table" }).click();
+  await expect(cell.locator("tbody tr")).toHaveCount(30);
+  await cell.locator("pre code").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("X");
+  await expect(cell.locator("table")).toHaveCount(0);
+  await cell.locator(".run").click();
+  await expect(cell.locator(".error")).toBeVisible();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(" ");
+  await page.keyboard.press("Control+Enter");
+  await expect(cell.locator(".plot")).toBeVisible();
+});
+
+test("start blank and run a new query from the keyboard", async ({ page }) => {
+  page.once("dialog", d => d.accept());
+  await page.getByRole("button", { name: "Notebook options" }).click();
+  await page.getByRole("menuitem", { name: "New blank notebook" }).click();
+  await page.keyboard.type("Scratch");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/sql");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("SELECT 123 AS answer");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("cell", { name: "123" })).toBeVisible();
+  await expect(page.getByLabel("Notebook title")).toHaveValue("Scratch");
+});
+
+test("narrow layout keeps drag grips and notebook within reach", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Drag or open block 1 menu" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await drag(page, 2, 1, false);
+  await page.mouse.up();
+  await expect(page.locator(".tiptap > *").first().locator(".plot")).toBeVisible();
+});

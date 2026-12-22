@@ -18,6 +18,11 @@ and choose **Try county clustering** to run DuckDB and Python on your
 computer, map the result and save a standalone artifact. See the
 [notebook guide](docs/notebooks.md) for setup and examples.
 
+Try the separate [notebook editor playground](apps/notebook-playground/README.md)
+with `pnpm --filter @models/notebook-playground dev`. Open
+[localhost:2720](http://localhost:2720/) to edit rich text, drag blocks and
+run SQL against sample data without signing in.
+
 **Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
 See the [proposed release scope and roadmap](docs/roadmap.md) for what to build first across the tracks.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notebook playground · Models</title>
+    <link rel="icon" href="/models.svg" />
+  </head>
+  <body>
+    <header>
+      <img src="/models.svg" alt="" width="27" height="27" />
+      <strong>Models</strong><span class="slash">/</span><span class="page-name">Notebook playground</span>
+      <span id="save" role="status"></span>
+      <nav aria-label="Notebook"></nav>
+    </header>
+    <main>
+      <section class="cover">
+        <input id="title" aria-label="Notebook title" placeholder="Untitled notebook" autocomplete="off" />
+        <div id="dataset"></div>
+      </section>
+      <div id="toolbar" role="toolbar" aria-label="Formatting"></div>
+      <div id="canvas">
+        <div id="editor"></div>
+        <div id="gutter"></div>
+      </div>
+      <footer></footer>
+    </main>
+    <div id="menu" role="menu" hidden></div>
+    <div id="announce" role="status" class="sr-only"></div>
+    <dialog><div id="dialog-body"></div><form method="dialog"><button>Close</button></form></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

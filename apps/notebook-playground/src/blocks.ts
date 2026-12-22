@@ -1,0 +1,163 @@
+import type { Editor } from "@tiptap/core";
+import { Selection, TextSelection } from "@tiptap/pm/state";
+import { closeHistory } from "@tiptap/pm/history";
+import { ArrowDown, ArrowUp, Copy, GripVertical, Plus, Trash2 } from "lucide";
+import { button, element, openMenu, type Item } from "./ui";
+
+export function blocks(editor: Editor) {
+  const items: { from: number; to: number; el: HTMLElement }[] = [];
+  editor.state.doc.forEach((node, from) => {
+    items.push({ from, to: from + node.nodeSize, el: editor.view.nodeDOM(from) as HTMLElement });
+  });
+  return items;
+}
+
+export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
+  const gutter = document.querySelector<HTMLElement>("#gutter")!;
+  const announce = document.querySelector("#announce")!;
+  const marker = element("div", "marker");
+  const ghost = element("div", "ghost");
+  const handles: HTMLElement[] = [];
+  let cancel: (() => void) | undefined;
+
+  function change(index: number, action: "move" | "copy" | "delete", destination = index + 1) {
+    const { state, view } = editor;
+    const { from, to } = blocks(editor)[index];
+    const node = state.doc.child(index);
+    const tr = closeHistory(state.tr);
+    if (action !== "copy") tr.delete(from, to);
+    let pos = from;
+    if (action !== "delete") {
+      pos = tr.doc.content.size;
+      tr.doc.forEach((_, offset, i) => { if (i === destination) pos = offset; });
+      tr.insert(pos, action === "copy" ? state.schema.nodeFromJSON(node.toJSON()) : node);
+    }
+    const selection = state.selection;
+    if (action === "move" && selection instanceof TextSelection && selection.from > from && selection.to < to) {
+      tr.setSelection(TextSelection.create(tr.doc, pos + selection.anchor - from, pos + selection.head - from));
+    } else {
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))));
+    }
+    view.dispatch(tr);
+    view.focus();
+    const target = blocks(editor)[action === "delete" ? index : destination]?.el;
+    if (target) {
+      target.scrollIntoView({ block: "nearest" });
+      target.animate([{ backgroundColor: "#d9f5e8" }, { backgroundColor: "transparent" }], 450);
+    }
+    announce.textContent = action === "delete" ? "Deleted block" :
+      (action === "move" ? "Moved" : "Copied") + " block to position " + (destination + 1);
+  }
+
+  function actions(index: number) {
+    const items: Item[] = [["Duplicate", Copy, () => change(index, "copy")]];
+    if (index) items.push(["Move up", ArrowUp, () => change(index, "move", index - 1)]);
+    if (index < editor.state.doc.childCount - 1) items.push(["Move down", ArrowDown, () => change(index, "move", index + 1)]);
+    items.push(["Delete", Trash2, () => change(index, "delete")]);
+    return items;
+  }
+
+  function start(event: PointerEvent, index: number, handle: HTMLElement) {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    cancel?.();
+    handle.setPointerCapture(event.pointerId);
+    const items = blocks(editor);
+    const origin = items[index].el;
+    let x = event.clientX, y = event.clientY;
+    let slot = index;
+    let frame: number;
+    let fade: Animation | undefined;
+
+    function draw() {
+      const rects = items.map(item => item.el.getBoundingClientRect());
+      slot = rects.findIndex(r => y < r.top + r.height / 2);
+      if (slot === -1) slot = rects.length;
+      const above = rects[slot - 1], below = rects[slot];
+      const top = !above ? below.top - 7 : !below ? above.bottom + 7 : (above.bottom + below.top) / 2;
+      marker.style.top = top + "px";
+      marker.style.width = rects[0].width + "px";
+      marker.style.left = rects[0].left + "px";
+      ghost.style.transform = `translate(${Math.min(x + 14, innerWidth - ghost.offsetWidth - 6)}px, ${y + 12}px)`;
+    }
+    function scroll() {
+      const edge = 65;
+      const top = document.querySelector("#toolbar")!.getBoundingClientRect().bottom;
+      const delta = y < top + edge ? y - top - edge : Math.max(0, y - innerHeight + edge);
+      if (delta) {
+        window.scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));
+        draw();
+      }
+      frame = requestAnimationFrame(scroll);
+    }
+    handle.onpointermove = e => {
+      x = e.clientX;
+      y = e.clientY;
+      if (!ghost.isConnected) {
+        if (Math.hypot(x - event.clientX, y - event.clientY) < 5) return;
+        document.body.classList.add("dragging");
+        // Avoid an attribute mutation that would make ProseMirror redraw the block mid-drag.
+        fade = origin.animate({ opacity: [.35, .35] }, { duration: 1, fill: "forwards" });
+        ghost.textContent = origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
+        document.body.append(marker, ghost);
+        frame = requestAnimationFrame(scroll);
+      }
+      draw();
+    };
+    cancel = () => {
+      cancelAnimationFrame(frame);
+      handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null;
+      handle.releasePointerCapture(event.pointerId);
+      document.body.classList.remove("dragging");
+      fade?.cancel();
+      marker.remove();
+      ghost.remove();
+      cancel = undefined;
+    };
+    handle.onlostpointercapture = cancel;
+    handle.onpointerup = () => {
+      const dragged = ghost.isConnected;
+      cancel?.();
+      if (!dragged) openMenu(handle.getBoundingClientRect(), actions(index));
+      else if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot);
+    };
+  }
+
+  function layout() {
+    const items = blocks(editor);
+    const top = gutter.getBoundingClientRect().top;
+    while (handles.length > items.length) handles.pop()!.remove();
+    items.forEach(({ el }, i) => {
+      if (!handles[i]) {
+        const row = element("div", "handle");
+        const add = button(Plus, "Insert after block " + (i + 1), () => openMenu(add.getBoundingClientRect(), insert(i)));
+        const grip = button(GripVertical, "Drag or open block " + (i + 1) + " menu", () => {});
+        grip.onpointerdown = event => start(event, i, grip);
+        grip.onclick = e => { if (!e.detail) openMenu(grip.getBoundingClientRect(), actions(i), true); };
+        row.append(add, grip);
+        handles.push(row);
+        gutter.append(row);
+      }
+      const rect = el.getBoundingClientRect();
+      handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
+      handles[i].classList.toggle("active", editor.state.selection.$head.index(0) === i);
+    });
+  }
+  new ResizeObserver(layout).observe(editor.view.dom);
+  editor.on("transaction", ({ transaction }) => {
+    if (transaction.docChanged) cancel?.();
+    if (transaction.docChanged || transaction.selectionSet) layout();
+  });
+  window.addEventListener("blur", () => cancel?.());
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") cancel?.();
+    if (!e.altKey || !e.shiftKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+    if (!editor.isFocused && !gutter.contains(e.target as Node)) return;
+    e.preventDefault();
+    const index = handles.findIndex(h => h.contains(e.target as Node));
+    const from = index >= 0 ? index : editor.state.selection.$head.index(0);
+    const to = from + (e.key === "ArrowUp" ? -1 : 1);
+    if (to >= 0 && to < handles.length) change(from, "move", to);
+  });
+  layout();
+}
