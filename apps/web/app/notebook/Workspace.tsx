@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
+import { api } from "./client";
+import { Document } from "./Document";
+import { RepositoryImport } from "./RepositoryImport";
+import { Access } from "./Access";
+import { Output } from "./Output";
+
+interface Props {
+  source: NotebookRevision;
+  host: string;
+  workers: WorkerInfo[];
+  runs: Run[];
+  frame: string | null;
+}
+
+export function Workspace(props: Props) {
+  const [saved, setSaved] = useState(props.source);
+  const [source, setSource] = useState<NotebookFiles>(props.source);
+  const [title, setTitle] = useState(saved.title);
+  const [workers, setWorkers] = useState(props.workers);
+  const [selected, setSelected] = useState(workers[0]?.id ?? "");
+  const [runs, setRuns] = useState(props.runs);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState(false);
+  const dirty = saved.files !== source.files || saved.title !== title || saved.entry !== source.entry;
+  const path = "notebooks/" + saved.id;
+  const active = runs.find(r => r.status === "queued" || r.status === "running");
+  const worker = workers.find(w => w.id === selected);
+  const [now, setNow] = useState<number>();
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  useEffect(() => {
+    let stopped = false;
+    let timer: number;
+    async function refresh() {
+      try {
+        const [list, devices] = await Promise.all([api<Run[]>("runs?notebookId=" + saved.id), api<WorkerInfo[]>("workers")]);
+        if (!stopped) {
+          setWorkers(devices);
+          setRuns(list);
+          setNow(Date.now());
+        }
+      } catch (e) { if (!stopped) setError((e as Error).message); }
+      if (!stopped) timer = window.setTimeout(refresh, active ? 1400 : 10000);
+    }
+    if (!busy) void refresh();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [active?.id, busy, saved.id]);
+
+  async function action(task: () => Promise<void>) {
+    setBusy(true); setError("");
+    try { await task(); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function save() {
+    if (!dirty) return saved;
+    const next = await api<NotebookRevision>(path, "PUT", {
+      entry: source.entry, files: source.files, title, revision: saved.revision,
+    });
+    // Preserve changes made while saving.
+    setSaved({ ...next, files: source.files });
+    if (!title.trim()) setTitle(current => current === title ? next.title : current);
+    return next;
+  }
+
+  function run(target?: string) {
+    void action(async () => {
+      if (!worker) throw Error("Choose a worker or register one under Worker setup.");
+      const snapshot = await save();
+      const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
+      setRuns(current => [next, ...current]);
+    });
+  }
+
+  return <article className="nb-work">
+    <div className="nb-tools">
+      <Link to="/notebooks">← Notebooks</Link>
+      <span className="muted">{dirty ? "Unsaved changes" : "Private · Revision " + saved.revision}</span>
+      <button disabled={!dirty || busy} onClick={() => void action(async () => { await save(); })}>Save</button>
+    </div>
+    <input className="nb-title" value={title} onChange={e => setTitle(e.target.value)}
+      aria-label="Notebook title" maxLength={200} placeholder="Untitled notebook" />
+    <div className="nb-tools">
+      <select value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
+        <option value="">Select a worker</option>
+        {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
+      </select>
+      {worker && <span className="muted">{now && worker.lastSeen && now - worker.lastSeen < 45000 ? "Connected" : "Offline"}</span>}
+      <button aria-expanded={history} onClick={() => setHistory(!history)}>Runs ({runs.length})</button>
+      {active ? <button disabled={busy} onClick={() => void action(async () => {
+        await api("runs?id=" + active.id, "DELETE");
+      })}>Cancel run</button> : <button className="primary" disabled={busy} onClick={() => run()}>Run all</button>}
+    </div>
+    <div className="nb-options">
+      <Access id={saved.id} host={props.host} workerId={selected} onWorker={device => {
+        setWorkers(list => device ? [...list, device] : list.filter(w => w.id !== selected));
+        setSelected(device?.id ?? "");
+      }} />
+      <RepositoryImport source={source} onImport={(next, label) => {
+        if (confirm("Replace the working files with this import? Save to create a new revision.")) {
+          setSource(next); setTitle(label);
+        }
+      }} />
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {active && <p role="status">{active.status === "queued" ? "Waiting for worker…" : "Running on worker…"}</p>}
+    {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
+    {history && <section className="nb-history">
+      {!runs.length && <p>No runs yet.</p>}
+      {runs.map(run => <div className="row" key={run.id}>
+        <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
+        {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
+          download={name + ".arrow"}>{name} ↓</a>)}
+      </div>)}
+    </section>}
+    <Document source={source} onChange={setSource} onRun={run} running={busy || !!active}
+      renderOutput={block => <Output source={source} block={block} frame={props.frame} runs={runs} />} />
+  </article>;
+}

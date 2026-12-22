@@ -35,6 +35,7 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
       </Link>
       <nav aria-label="Main">
         <NavLink prefetch="intent" to="/" end>Artifacts</NavLink>
+        <NavLink prefetch="intent" to="/notebooks">Notebooks</NavLink>
         <NavLink prefetch="intent" to="/datasets">Datasets</NavLink>
         <NavLink prefetch="intent" to="/docs/component-gallery">Components</NavLink>
         <Link prefetch="intent" to="/docs" className={inDocs ? "active" : undefined} aria-current={inDocs ? "page" : undefined}>Docs</Link>

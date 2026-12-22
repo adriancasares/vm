@@ -147,7 +147,7 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 .masthead a { text-decoration: none; }
-.masthead nav { margin-right: auto; gap: 1.5rem; align-self: stretch; }
+.masthead nav { overflow-x: auto; margin-right: auto; gap: 1.5rem; align-self: stretch; }
 .masthead nav a {
   display: flex;
   align-items: center;
