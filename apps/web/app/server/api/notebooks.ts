@@ -2,6 +2,7 @@ import { ApiError, badRequest, handle, methodNotAllowed, readBytes } from "../ht
 import { requireUser } from "../session";
 import type { Services } from "../services";
 import { notebooks } from "../store/notebooks";
+import { stateIcon } from "./presentation";
 import { LIMITS, optionalString, validateFiles, validatePath } from "./validate";
 
 export function notebookApi(request: Request, s: Services, id?: string) {
@@ -20,12 +21,17 @@ export function notebookApi(request: Request, s: Services, id?: string) {
       const revision = query.get("revision") ?? undefined;
       return Response.json(id ? await store.read(id, revision) : await store.list(), { headers });
     }
-    if (request.method !== (id ? "PUT" : "POST")) return methodNotAllowed(id ? "GET, PUT" : "GET, POST");
+    const avatar = id && request.method === "PATCH";
+    if (!avatar && request.method !== (id ? "PUT" : "POST")) return methodNotAllowed(id ? "GET, PUT, PATCH" : "GET, POST");
     const bytes = await readBytes(request, LIMITS.maxTotalBytes + 16384,
       () => new ApiError(413, "too_large", "Notebook source exceeds the size limit."));
     let body;
     try { body = JSON.parse(new TextDecoder().decode(bytes)); }
     catch { throw badRequest("Invalid notebook JSON."); }
+    if (avatar) {
+      await store.setIcon(id, stateIcon(body?.icon));
+      return new Response(null, { status: 204, headers });
+    }
     const entry = validatePath(body?.entry, "entry");
     if (!entry.endsWith(".notebook.md")) throw badRequest("Select a .notebook.md entry.");
     const files = validateFiles(body.files, entry);

@@ -48,6 +48,10 @@ short-lived single-use ticket for the selected table. Notebook MCP tokens
 are issued and revoked under `/api/v1/notebooks/:id/access`. They expire
 after an hour and are independent of the worker credential.
 
+Migration `0017_notebook_avatar` stores the owner's avatar choice separately
+from notebook revisions. A session can update it with `PATCH /api/v1/notebooks/:id`
+and an `icon` using the same state, color, face and hat as an artifact.
+
 Run `pnpm --filter web local:test notebooks.spec.ts` from the repository root.
 Set `NOTEBOOK_DOCKER=1` with the Docker image built to include SQL, Python,
 the map, publication on the local test host and recovery from a failed run.

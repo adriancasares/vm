@@ -1,11 +1,12 @@
 import type { Kysely } from "kysely";
-import type { NotebookRevision } from "@models/protocol";
+import type { NotebookRevision, StateIcon } from "@models/protocol";
 import { DraftConflict, NotFoundError } from "./store";
 import type { Database } from "./schema";
 import { newId } from "./id";
 
 export function notebooks(db: Kysely<Database>, owner: string) {
   const owned = () => db.selectFrom("notebook_revision").where("owner_id", "=", owner);
+  const avatars = () => db.selectFrom("notebook_avatar").select(["notebook_id", "icon"]).where("owner_id", "=", owner);
   async function read(id: string, revision?: string): Promise<NotebookRevision> {
     let query = owned().where("id", "=", id);
     if (revision !== undefined) {
@@ -19,6 +20,16 @@ export function notebooks(db: Kysely<Database>, owner: string) {
 
   return {
     read,
+    async icon(id: string): Promise<StateIcon | undefined> {
+      const row = await avatars().where("notebook_id", "=", id).executeTakeFirst();
+      if (row) return JSON.parse(row.icon);
+    },
+    async setIcon(id: string, icon: StateIcon) {
+      if (!await owned().select("id").where("id", "=", id).executeTakeFirst()) throw new NotFoundError();
+      const value = JSON.stringify(icon);
+      await db.insertInto("notebook_avatar").values({ owner_id: owner, notebook_id: id, icon: value })
+        .onConflict(c => c.columns(["owner_id", "notebook_id"]).doUpdateSet({ icon: value })).execute();
+    },
     async head(id: string) {
       const row = await owned().select("version").where("id", "=", id)
         .orderBy("version", "desc").limit(1).executeTakeFirst();
@@ -27,10 +38,12 @@ export function notebooks(db: Kysely<Database>, owner: string) {
     },
     async list() {
       const heads = owned().select(["id", db.fn.max("version").as("latest")]).groupBy("id").as("heads");
-      return owned().innerJoin(heads, join => join.onRef("heads.id", "=", "notebook_revision.id")
+      const rows = await owned().innerJoin(heads, join => join.onRef("heads.id", "=", "notebook_revision.id")
         .onRef("heads.latest", "=", "version"))
-        .select(["notebook_revision.id", "title", "entry", "version"])
+        .leftJoin(avatars().as("avatars"), "avatars.notebook_id", "notebook_revision.id")
+        .select(["notebook_revision.id", "title", "entry", "version", "avatars.icon"])
         .orderBy("created_at", "desc").execute();
+      return rows.map(({ icon, ...item }) => ({ ...item, icon: icon ? JSON.parse(icon) as StateIcon : undefined }));
     },
     async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean }) {
       const current = base && await read(base.id);

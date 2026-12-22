@@ -112,6 +112,7 @@ export interface Database {
     scope: ModelScope | "account";
     expires: Millis;
   };
+  notebook_avatar: { owner_id: string; notebook_id: string; icon: string };
   notebook_revision: {
     id: string;
     owner_id: string;

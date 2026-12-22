@@ -52,5 +52,16 @@ it.each(Object.keys(dialects) as DialectName[])("private notebook revisions on %
       notebook_id: first.id, revision: "3", created_at: 1, status: "completed" }).execute();
     expect((await autosave("3")).status).toBe(200);
     expect([await exists(3), await exists(4)]).toEqual([true, true]);
+
+    const icon = { state: "TX", color: "mint", face: "Happy", hat: "Cap" };
+    expect((await api("PATCH", first.id, { icon }, other)).status).toBe(404);
+    expect((await api("PATCH", first.id, { icon: { ...icon, state: "ZZ" } })).status).toBe(400);
+    expect((await api("PATCH", first.id, { icon })).status).toBe(204);
+    const updated = { ...icon, face: "Wink" };
+    expect((await api("PATCH", first.id, { icon: updated })).status).toBe(204);
+    expect(await (await api("GET", first.id)).json()).toMatchObject({ ...source, revision: "4" });
+    expect((await autosave("4")).status).toBe(200);
+    expect(await (await api("GET")).json()).toMatchObject([{ icon: updated, version: 5 }]);
+    expect(await (await api("GET", undefined, undefined, other)).json()).toEqual([]);
   } finally { await db.destroy(); }
 });
