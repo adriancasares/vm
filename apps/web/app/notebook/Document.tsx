@@ -120,13 +120,6 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const reveal = useCallback((cell: HTMLElement | null) => {
     if (cell && showingNotebook && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
   }, [showingNotebook]);
-  function focusCell(block: ExecutableBlock) {
-    if (!right.active || current?.id === block.id) return;
-    // Focusing a cell must never hide the notebook behind a pinned left tab.
-    if ((!isArtifact(block) || shown(block)) && !left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
-      viewer.inspect(block.id);
-    }
-  }
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   function openEntry() { setIssue(""); viewer.openFile(source.entry); }
   function follow(href: string) {
@@ -224,11 +217,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                 return <section className="nd-cell" aria-label={block.id}
                   aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
                   onFocus={event => {
-                    // Moving the split on pointer-down would move a menu or result button before click.
-                    if (event.target.closest(".nd-code")) {
-                      activate(block.id, event.currentTarget);
-                      focusCell(block);
-                    }
+                    if (event.target.closest(".nd-code")) activate(block.id, event.currentTarget);
                   }}
                   onClick={event => {
                     const result = (event.target as Element).closest<HTMLElement>(".nd-result");

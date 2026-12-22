@@ -343,6 +343,10 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await viewer.getByRole("button", { name: "Results", exact: true }).click();
   await expect(chart).toBeVisible();
   await page.getByLabel("rows code", { exact: true }).click();
+  await expect(chart).toBeVisible();
+  await expect(page.locator(".nd-cell[aria-current=true]")).toHaveAccessibleName("chart");
+  await table.click();
+  await expect(page.locator(".nd-cell[aria-current=true]")).toHaveAccessibleName("rows");
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Artifact view" })).toHaveCount(0);
   expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .33, 1);
@@ -864,7 +868,7 @@ test("code follows the active cell and its results while chevrons keep compariso
   await expect(toggle("one")).toHaveAttribute("aria-expanded", "true");
 });
 
-test("the open viewer follows notebook focus until Escape", async ({ page }) => {
+test("the viewer keeps the selected file while focus moves between code cells", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_focus" } });
   const entry = "focus.notebook.md";
   const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
@@ -888,11 +892,11 @@ test("the open viewer follows notebook focus until Escape", async ({ page }) => 
   await expect(query).not.toBeInViewport();
   await query.click();
   await expect(query).toBeFocused();
-  await expect(right.getByRole("button", { name: "Run query from preview" })).toBeVisible();
+  await expect(selected).toHaveAccessibleName("copy");
   const original = page.getByLabel("original code", { exact: true });
   await original.focus();
-  await expect(selected).toHaveAccessibleName("original");
-  await expect(right.getByRole("button", { name: "Run original from preview" })).toBeVisible();
+  await expect(selected).toHaveAccessibleName("copy");
+  await expect(right.getByRole("button", { name: "Run copy from file" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(right).toHaveCount(0);

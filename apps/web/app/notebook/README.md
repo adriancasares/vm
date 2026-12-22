@@ -37,9 +37,9 @@ notebook. Double-click the edge to reset it. On phones, the viewer appears
 below the notebook. Switch between **Results** and **Data** when a preview has
 a table input. Escape closes the viewer at any width.
 
-The viewer shows one item at a time. While it is open, focusing a different
-block shows its results once available. A file or result highlights the corresponding
-block. Open a file, graph or link over a result and use **Back to results**
+The viewer keeps its current item while you focus or edit other cells.
+Use **Run**, **Show** or the result footer to select a different result.
+A file or result highlights the corresponding block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
 
 Drag the view name onto the notebook to put it beside a pinned **Notebook**
@@ -69,7 +69,7 @@ cells, expand one with its header chevron. It stays open until you click
 the chevron again. Edits to a linked cell update the original file and every
 cell that shares it. Use the block menu to open that file separately.
 
-Hover over the code or focus it to reveal the play button. **Run** executes
+Hover over the code or Tab to the play button to reveal it. **Run** executes
 SQL or Python. **Show** opens an artifact in the viewer and runs its inputs
 first if needed. Cmd/Ctrl + Enter does the same from the code editor.
 On touchscreens the play button stays visible.
