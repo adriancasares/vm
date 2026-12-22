@@ -41,6 +41,8 @@ function Setup({ origin, oauth }: { origin: string; oauth: boolean }) {
     Claude: [oauth
       ? "Add a custom connector in Claude with this server URL. Choose OAuth and Claude’s OAuth client (CIMD), then connect and approve your Models account."
       : hosted, url],
+    "Claude desktop (local)": ["Create a token for all models and notebooks. Quit Claude, run this in the Models repository and paste the token when asked, then reopen Claude.",
+      `pnpm --filter web claude:local --host ${origin}`],
     Codex: ["Set MODELS_TOKEN in the environment that launches Codex. Add this to ~/.codex/config.toml.",
       `[mcp_servers.models]
 url = "${url}"
@@ -111,7 +113,7 @@ export default function Agents({ loaderData: { account, models, keys, origin, oa
             <code className="secret">{secret.key}</code>
             <div className="row"><Copy value={secret.key} /><button onClick={() => setSecret(undefined)}>Done</button></div>
           </> : <form onSubmit={submit}>
-            <h2>Single-model token</h2>
+            <h2>Access token</h2>
             <GrantFormFields>
               <label>Token name<input name="name" placeholder="e.g. Codex on my laptop" maxLength={32} required /></label>
               <GrantFields models={models} />

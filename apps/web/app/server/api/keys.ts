@@ -5,6 +5,7 @@ import type { Services } from "../services";
 import { requireUser } from "../session";
 import type { ModelScope } from "../store/schema";
 import { newId } from "../store/id";
+import { issueAccountToken } from "./connections";
 
 const scope = z.enum(["read", "edit", "create"]);
 const accountPermissions = z.strictObject({
@@ -21,6 +22,7 @@ const options = z.strictObject({
   artifactId: z.string().min(1).optional(),
   name: z.string().trim().min(1).max(32).default("Agent"),
 });
+const workspaceOptions = z.strictObject({ scope: z.literal("workspace"), name: options.shape.name });
 export type Grant = { ownerId: string; scope: ModelScope; artifactId: string };
 export const lifetime = 7 * 86400;
 
@@ -78,7 +80,15 @@ export async function listKeys(request: Request, s: Services) {
 export function createApiKey(request: Request, s: Services): Promise<Response> {
   return handle(async () => {
     const { user } = await requireUser(request, s, { sessionOnly: true });
-    const grant = await grantFor(s, user.id, await readJson(request));
+    const body = await readJson(request);
+    if (body.scope === "workspace") {
+      const input = workspaceOptions.safeParse(body);
+      if (!input.success) throw badRequest("Choose a name of up to 32 characters.");
+      return Response.json(await issueAccountToken(s, user.id, input.data.name), {
+        status: 201, headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+    const grant = await grantFor(s, user.id, body);
     return Response.json(await issueKey(s, grant, grant.name), {
       status: 201, headers: { "Cache-Control": "private, no-store" },
     });

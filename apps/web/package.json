@@ -11,6 +11,7 @@
     "typecheck": "react-router typegen && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run --passWithNoTests",
     "cf-typegen": "wrangler types",
+    "claude:local": "node scripts/claude-desktop.mjs",
     "db:generate": "vitest run test/d1-sql.test.ts -u",
     "db:migrate:local": "wrangler d1 migrations apply models --local",
     "local:test": "playwright test --config test/local.config.ts",

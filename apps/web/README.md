@@ -302,7 +302,7 @@ and wait up to 20 seconds. The approval is stored in the parent key's
 permissions. Connections made without it keep their access to models only.
 Reconnect to add notebooks.
 
-#### Single-model tokens
+#### Access tokens
 
 Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
 or **Read and edit draft** for one of your models, or **Create one private
@@ -372,6 +372,23 @@ Only digests of chat credentials are stored. Both credentials share the
 original deadline (`expires` in Unix milliseconds). DELETE or opening a new request for
 the same model invalidates both immediately. Expired rows are inaccessible
 and cleaned up when another request opens.
+
+### Claude desktop on localhost
+
+Hosted connectors can't reach a local server, and OAuth requires HTTPS.
+To use the Claude desktop app with your local notebooks:
+
+1. In local [Agent access](http://localhost:2700/agents), create a token with
+   access to **All models and notebooks**. It lasts 90 days.
+2. Quit Claude and run `pnpm --filter web claude:local`. Paste the token at
+   the hidden prompt. Reopen Claude.
+3. Keep the dev server and your local [worker](../../workers/local/README.md) running.
+
+The [setup script](scripts/claude-desktop.mjs) checks the token, then adds a
+`models-local` server to Claude's configuration and keeps a backup beside it.
+The token is stored in that file. Claude starts a small
+[bridge](scripts/mcp-stdio.mjs) from this checkout, so run setup again if the
+repository moves. Revoke the token in Agent access.
 
 ### ChatGPT and Claude via OAuth
 

@@ -47,6 +47,16 @@ export async function connectAccount(s: Services, ownerId: string, client: strin
   return pair.response;
 }
 
+// For clients that can't use OAuth, such as an app on this computer talking to
+// localhost. There is no refresh token, so the access token lasts as long as its parent.
+export async function issueAccountToken(s: Services, ownerId: string, name: string) {
+  const resource = mcpEndpoint(new URL(s.env.BETTER_AUTH_URL).origin);
+  const { access_token } = await connectAccount(s, ownerId, "token", name, resource, true);
+  const row = await s.db.updateTable("mcp_connection").set(eb => ({ access_expires: eb.ref("expires").$castTo<number>() }))
+    .where("access_digest", "=", digest(access_token)).returning(["parent_key", "expires"]).executeTakeFirstOrThrow();
+  return { id: row.parent_key, name, scope: "workspace" as const, key: access_token, expiresAt: toMs(row.expires) };
+}
+
 // Only report account authorizations. A short-lived access token can be
 // refreshed, and a manually named model key says nothing about its client.
 export async function connectedProviders(request: Request, s: Services) {

@@ -46,6 +46,24 @@ test("a browser grants one private draft to an MCP client and revokes it", async
   }
 });
 
+test("a token for all notebooks explains local Claude setup and works over MCP", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "agent_all_" + Date.now() } });
+  await page.goto("/agents");
+  await page.getByRole("combobox", { name: "Client" }).selectOption("Claude desktop (local)");
+  await expect(page.locator(".agent-grid pre")).toContainText("claude:local");
+  await page.getByLabel("Token name").fill("Claude desktop");
+  await page.getByRole("combobox", { name: "Access" }).selectOption("workspace");
+  await expect(page.getByText("run notebook code on your computer")).toBeVisible();
+  await page.getByRole("button", { name: "Create token" }).click();
+  const token = await page.locator("code.secret").textContent();
+  const response = await page.request.post("/mcp", {
+    headers: { Authorization: "Bearer " + token, Accept: "application/json, text/event-stream" },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  });
+  expect(await response.text()).toContain("edit_notebook_file");
+  await expect(page.getByText("MCP · All model drafts and notebooks")).toBeVisible();
+});
+
 test("an open editor keeps unsaved text when an agent advances the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "agent_edit_" + Date.now() } });
   const files = (label: string) => ({ "model.tsx": `export default () => <h1>${label}</h1>` });
