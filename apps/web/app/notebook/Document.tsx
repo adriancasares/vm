@@ -7,7 +7,7 @@ import { Connections } from "./Inputs";
 import { Output, type Results } from "./Output";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
-import { FileCode, Maximize2, Minimize2, Network, NotebookPen, PanelsTopLeft, Table2, Link2 } from "lucide";
+import { FileCode, Maximize2, Minimize2, Network, NotebookPen, ChartNoAxesCombined, Table2, Link2 } from "lucide";
 import { Icon } from "./Icon";
 import { Tabs, useTabs } from "./Tabs";
 import "./document.css";
@@ -137,7 +137,7 @@ export function Document({ source, onChange, onRun, running, runningBlock, resul
       if (key === "#graph") return ["Graph", Network];
       if (key.includes("://")) return [new URL(key).host, Link2];
       const lang = find(key)?.language;
-      return [key, lang === "tsx" || lang === "artifact" ? PanelsTopLeft : Table2];
+      return [key, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
     }}>
       <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"} title={expanded ? "Restore panels (Esc)" : "Full screen"}
         onClick={() => setExpanded(!expanded)}><Icon shape={expanded ? Minimize2 : Maximize2} /></button>

@@ -72,7 +72,7 @@ export function ResultTable({ id, name, menu, inspect }: {
     <a href={url(shown.id)} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
     <PromoteTable key={shown.id} runId={shown.id} name={name} />
   </>;
-  return <div className="nb-grid">
+  return <div className="nb-grid" data-truncated={!full && data.total > size || undefined}>
     <Rows key={start} data={data} full={full} name={name} />
     <div className="nb-footer">
       <strong>{name}</strong>

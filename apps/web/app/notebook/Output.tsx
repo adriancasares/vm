@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
-import { PanelRightOpen, PanelsTopLeft, PanelBottomClose, PanelBottomOpen } from "lucide";
+import { ArrowRight, ChartNoAxesCombined, PanelBottomClose, PanelBottomOpen } from "lucide";
 import { Icon } from "./Icon";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
@@ -38,7 +38,7 @@ function LivePreview({ frame, code, published, id, name }: {
   }, [code, published]);
   return <>
     {error && <p role="alert">{error}</p>}
-    {compiled && <div className="nb-frame">
+    {compiled && <div className="nb-frame" data-truncated="">
       <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
     </div>}
   </>;
@@ -57,11 +57,11 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
 
   return <>
     {display === "inline" && !showInline
-      ? <button type="button" className="nd-artifact" aria-label={"Open " + block.id + " in side panel"}
+      ? <button type="button" className="nd-artifact" aria-label={"Open preview of " + block.id + " in side panel"}
           onClick={() => inspect?.(block.id)}>
-          <span><Icon shape={PanelsTopLeft} /></span>
+          <span><Icon shape={ChartNoAxesCombined} /></span>
           <strong>{block.id}</strong>
-          <Icon shape={PanelRightOpen} />
+          <span className="nd-open">Open preview <Icon shape={ArrowRight} /></span>
         </button>
       : !frame ? <p className="muted">Configure the sandbox to preview.</p>
       : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />

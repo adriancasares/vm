@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { BlockAction } from "@models/notebook-editor";
-import { Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
+import { ChartNoAxesCombined, Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
 import { Icon } from "./Icon";
+import { CappedPreview } from "./CappedPreview";
 import CodeSurface from "./CodeSurface";
 
 interface Props {
@@ -30,7 +31,11 @@ export default function CellCode({ code, file, published, change, name, language
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : "Artifact";
-  const preview = file && code ? code.split("\n", 4).join("\n").trimEnd() : code;
+  const lines = file && code ? code.trimEnd().split("\n", 5) : undefined;
+  const preview = lines ? lines.slice(0, 4).join("\n") : code;
+  const truncated = !collapsed && lines && lines.length > 4;
+  const outputLabel = run ? "Open results" : "Open preview";
+  const outputIcon = run ? PanelRightOpen : ChartNoAxesCombined;
   const visibility = collapsed ? "Show code" : "Hide code";
 
   function close() { popover.current?.hidePopover(); }
@@ -45,8 +50,8 @@ export default function CellCode({ code, file, published, change, name, language
     } catch { window.prompt("Copy code", code); }
   }
 
-  return <>
-    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
+  const source = (
+    <div className="nd-source" data-truncated={truncated || undefined} data-drag-label={lang + " · " + (file || name)}>
       <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
         {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
@@ -63,7 +68,7 @@ export default function CellCode({ code, file, published, change, name, language
         </button>}
         {published && <code>{published}</code>}
         <button type="button" onClick={() => open(name)}>
-          <Icon shape={PanelRightOpen} />{run ? "Open results" : "Open preview"}
+          <Icon shape={outputIcon} />{outputLabel}
         </button>
         {code !== undefined && <>
           <button type="button" aria-label={"Copy code for " + name} onClick={copy}>
@@ -87,6 +92,15 @@ export default function CellCode({ code, file, published, change, name, language
           run={run} running={running} />
       </div>}
     </div>
-    <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
+  );
+
+  return <>
+    {file ? <CappedPreview label={"Open " + file} icon={FileCode} open={() => openFile(file)}>
+      {source}
+    </CappedPreview> : source}
+    <CappedPreview label={outputLabel} icon={outputIcon}
+      maxHeight="min(21rem, 42vh)" open={() => open(name)}>
+      <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
+    </CappedPreview>
   </>;
 }
