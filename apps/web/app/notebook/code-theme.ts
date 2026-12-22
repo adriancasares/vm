@@ -14,6 +14,7 @@ const selection = color("#add6ff", "#264f78");
 const theme = EditorView.theme({
   "&.cm-editor.cm-editor": { color: color("#3b3b3b", "#cccccc") },
   "&.cm-editor .cm-scroller .cm-content.cm-content": { caretColor: color("#000000", "#aeafad") },
+  ".cm-content[aria-readonly=true]": { cursor: "default" },
   ".cm-cursor, .cm-dropCursor": { borderLeft: "2px solid " + color("#000000", "#aeafad") },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: selection },
   "& > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: color("#e5ebf1", "#3a3d41") },
