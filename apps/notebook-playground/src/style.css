@@ -183,12 +183,16 @@ dialog::backdrop { background: #112e2740; }
 [data-toolbar=inline] #toolbar { position: static; }
 [data-toolbar=fixed] main { padding-top: 56px; }
 [data-toolbar=fixed] #toolbar { position: fixed; width: min(820px, 100% - 160px); }
-#toolbar[hidden], .dragging #toolbar.contextual, body:has(#menu:not([hidden])) #toolbar.contextual { display: none; }
+#toolbar[hidden], .dragging #toolbar.contextual { display: none; }
+body:has(#menu:not([hidden])) #toolbar.contextual { visibility: hidden; }
 #toolbar.contextual {
   position: fixed; margin: 0; padding: 5px; gap: 0; overflow-x: auto; scrollbar-width: none;
   width: max-content; max-width: calc(100vw - 16px); box-shadow: 0 4px 15px #15262020, 0 1px 4px #15262010;
 }
-#toolbar.contextual .style { width: auto; }
+#toolbar.contextual .style { flex: none; width: 64px; }
+@media (max-width: 350px) {
+  #toolbar.contextual button { padding: 0 6px; }
+}
 .contextual .separator { margin: 0 4px; }
 [data-toolbar=bubble] #toolbar { background: #20312e; color: white; border-color: #20312e; }
 [data-toolbar=bubble] #toolbar .separator { background: #50605e; }

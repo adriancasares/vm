@@ -66,3 +66,85 @@ test("small screens keep the bubble inside the viewport", async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
 });
+
+test("bubble waits for pointer release, keeps the selection and dismisses on outside actions", async ({ page }) => {
+  await page.goto("/");
+  const intro = page.locator(".tiptap > p").first();
+  const bar = page.getByRole("toolbar");
+  const rect = (await intro.boundingBox())!;
+  await page.mouse.move(rect.x + 420, rect.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 88, rect.y + 12, { steps: 12 });
+  await expect(bar).toBeHidden();
+  await page.mouse.up();
+  await expect(bar).toBeVisible();
+  const selected = () => page.evaluate(() => window.getSelection()!.toString());
+  const words = await selected();
+  expect(words.length).toBeGreaterThan(10);
+  await bar.getByRole("button", { name: "Bold" }).click();
+  await bar.getByRole("button", { name: "Italic" }).click();
+  expect(await selected()).toBe(words);
+  await bar.getByRole("button", { name: "Text style" }).click();
+  const menu = (await page.getByRole("menu").boundingBox())!;
+  const range = await page.evaluate(() => window.getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON());
+  expect(menu.y >= range.bottom || menu.y + menu.height <= range.top).toBeTruthy();
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "Table", exact: true }).first().click();
+  await expect(bar).toBeHidden();
+  await intro.dblclick({ position: { x: 110, y: 12 } });
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeHidden();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(bar).toBeVisible();
+});
+
+test("bubble flips below text near the header and hides beyond the viewport", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.getByRole("toolbar");
+  const intro = page.locator(".tiptap > p").first();
+  await intro.dblclick({ position: { x: 110, y: 12 } });
+  await expect(bar).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 170));
+  const bottom = await intro.evaluate(el => el.getBoundingClientRect().bottom);
+  await expect.poll(async () => (await bar.boundingBox())?.y).toBeGreaterThan(bottom);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(bar).toBeVisible();
+});
+
+test("mixed selections spanning SQL and selections inside code skip the bubble", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.getByRole("toolbar");
+  await page.locator("pre code").first().dblclick();
+  await expect(bar).toBeHidden();
+  await page.locator(".tiptap p").first().click();
+  await page.evaluate(() => {
+    const first = document.querySelector(".tiptap p")!.firstChild!;
+    const last = document.querySelector(".tiptap h2")!.firstChild!;
+    window.getSelection()!.setBaseAndExtent(first, 2, last, 3);
+  });
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain("bike_share");
+  await expect(bar).toBeHidden();
+});
+
+test("a wrapped selection can change to a heading and keep the entire bubble usable", async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 320, height: 720 } });
+  await page.goto("/");
+  await page.locator(".tiptap p").first().tap();
+  await page.evaluate(() => {
+    const intro = document.querySelector(".tiptap p")!;
+    window.getSelection()!.selectAllChildren(intro);
+  });
+  const bar = page.getByRole("toolbar");
+  await bar.getByRole("button", { name: "Text style" }).tap();
+  await page.getByRole("menuitem", { name: "Heading 2" }).tap();
+  await expect(page.locator(".tiptap h2").first()).toContainText("How does");
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  const box = (await bar.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan((await page.locator(".tiptap h2").first().boundingBox())!.y);
+  await page.close();
+});

@@ -63,7 +63,11 @@ export function controls(editor: Editor) {
       if (json.attrs) chain.setHeading({ level: json.attrs.level }).run();
       else chain.setParagraph().run();
     }]);
-    openMenu(style.getBoundingClientRect(), items);
+    const buttonRect = style.getBoundingClientRect();
+    const selection = window.getSelection();
+    const anchor = bar.classList.contains("contextual") && selection?.rangeCount
+      ? selection.getRangeAt(0).getBoundingClientRect() : buttonRect;
+    openMenu({ left: buttonRect.left, top: anchor.top, bottom: anchor.bottom }, items);
   });
   style.className = "style";
   const styleText = element("span");
@@ -95,7 +99,7 @@ export function controls(editor: Editor) {
     redo.disabled = !editor.can().redo();
     style.disabled = editor.isActive("codeBlock");
     styleText.textContent = style.disabled ? "Code" : editor.isActive("heading")
-      ? "Heading " + editor.getAttributes("heading").level : "Text";
+      ? "H" + editor.getAttributes("heading").level : "Text";
     for (const { item, name } of controls) {
       item.disabled = style.disabled;
       item.setAttribute("aria-pressed", String(editor.isActive(name)));
