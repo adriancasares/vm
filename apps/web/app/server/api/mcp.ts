@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { bearerToken } from "../auth";
+import { notebookGrant, notebookTokenPrefix } from "./notebook-access";
+import { registerNotebookTools } from "./notebook-tools";
 import { newId } from "../store/id";
 import { editSessions } from "../store/edits";
 import { startEdit } from "./edit";
@@ -19,10 +22,29 @@ async function tool(run: () => Promise<unknown>) {
   }
 }
 
+async function serve(server: McpServer, request: Request) {
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(request);
+  } finally {
+    await server.close();
+  }
+}
+
 export async function mcp(request: Request, s: Services) {
   const response = await handle(async () => {
     const origin = request.headers.get("origin");
     if (origin !== null && origin !== new URL(s.env.BETTER_AUTH_URL).origin) throw forbidden("Unexpected origin.");
+    // Notebook grants and model grants each expose a disjoint set of tools.
+    const token = bearerToken(request.headers);
+    if (token?.startsWith(notebookTokenPrefix)) {
+      const grant = await notebookGrant(s, token);
+      if (request.method !== "POST") return methodNotAllowed("POST");
+      const server = new McpServer({ name: "models", version: "1.0.0" });
+      registerNotebookTools(server, s, grant, tool);
+      return serve(server, request);
+    }
     const grant = await requireMcpGrant(request, s);
     if (request.method !== "POST") return methodNotAllowed("POST");
 
@@ -99,13 +121,7 @@ export async function mcp(request: Request, s: Services) {
       }, input => tool(() => modelActions(s, grant).create(input)));
     }
 
-    const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
-    await server.connect(transport);
-    try {
-      return await transport.handleRequest(request);
-    } finally {
-      await server.close();
-    }
+    return serve(server, request);
   });
   response.headers.set("Cache-Control", "private, no-store");
   if (response.status === 401) {

@@ -1,3 +1,4 @@
+import { m0014_notebook_access } from "./0014_notebook_access";
 import { m0013_execution } from "./0013_execution";
 import { m0012_notebooks } from "./0012_notebooks";
 import { m0011_mcp_connections } from "./0011_mcp_connections";
@@ -40,6 +41,7 @@ export const migrations: Record<string, Migration> = {
   "0011_mcp_connections": m0011_mcp_connections,
   "0012_notebooks": m0012_notebooks,
   "0013_execution": m0013_execution,
+  "0014_notebook_access": m0014_notebook_access,
 };
 
 /**

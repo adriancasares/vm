@@ -128,6 +128,14 @@ export interface Database {
   revision: RevisionTable;
   revision_file: RevisionFileTable;
   user: AuthUserTable;
+  notebook_access: {
+    digest: string;
+    owner_id: string;
+    notebook_id: string;
+    worker_id: string | null;
+    scopes: string;
+    expires: Millis;
+  };
   personal_worker: {
     id: string;
     owner_id: string;
