@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
@@ -62,6 +62,21 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const showingNotebook = left.active?.kind === "notebook";
   // Rebuild rich content only when the raw Markdown changes in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
+  const [activeCode, setActiveCode] = useState<string>();
+  const anchor = useRef<{ element: HTMLElement; top: number }>(undefined);
+  function activate(id: string, element: HTMLElement) {
+    if (id === activeCode) return;
+    anchor.current = { element, top: element.getBoundingClientRect().top };
+    setActiveCode(id);
+  }
+  // Folding a long cell above the next one must not move the click target out from under the pointer.
+  useLayoutEffect(() => {
+    const before = anchor.current;
+    anchor.current = undefined;
+    if (!before) return;
+    const pane = before.element.closest<HTMLElement>(".nb-page");
+    if (pane && !pane.hidden) pane.scrollTop += before.element.getBoundingClientRect().top - before.top;
+  }, [activeCode]);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
   const [previews, setPreviews] = useState(new Map<string, number>());
@@ -222,11 +237,19 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                   aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
                   onFocus={event => {
                     // Moving the split on pointer-down would move a menu or result button before click.
-                    if (event.target.closest(".nd-code")) focusCell(block);
+                    if (event.target.closest(".nd-code")) {
+                      activate(block.id, event.currentTarget);
+                      focusCell(block);
+                    }
+                  }}
+                  onClick={event => {
+                    const result = (event.target as Element).closest<HTMLElement>(".nd-result");
+                    if (result) activate(block.id, result);
                   }}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
+                      active={activeCode === block.id} deactivate={() => setActiveCode(undefined)}
                       run={compute ? () => onRun(block.id) : undefined}
                       file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
                       renderOutput={(menu, status, open) => <Output key={resultsVersion} {...results} source={source} block={block}

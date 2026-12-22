@@ -64,9 +64,11 @@ words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
 Code cells show the language and block ID. Long cells start with four lines.
-Click in the code to expand and edit it in place, or toggle the header to
-expand or collapse it. Edits to a linked cell update the original file and
-every cell that shares it. Use the block menu to open that file separately.
+Click in the code to edit it in place. The cell stays expanded while you
+inspect its results and folds when you switch to another cell. To compare
+cells, expand one with its header chevron. It stays open until you click
+the chevron again. Edits to a linked cell update the original file and every
+cell that shares it. Use the block menu to open that file separately.
 
 Click **Run** beneath SQL or Python. After a run, hover over the code or
 focus it to run again. Click **Show** beneath an artifact to open it in

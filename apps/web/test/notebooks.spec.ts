@@ -794,6 +794,57 @@ test("the viewer replaces files and links and returns to the current preview", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("code follows the active cell and its results while chevrons keep comparisons open", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_compare" } });
+  const entry = "compare.notebook.md";
+  const sql = Array.from({ length: 24 }, (_, i) => "SELECT " + i + ";").join("\n");
+  const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="one" src="./shared.sql"\n```\n\n' +
+      '```sql id="two"\n' + sql + '\n```\n\n```sql id="short"\nSELECT 1\n```\n',
+    "shared.sql": sql,
+  } } })).json();
+  await page.route("**/api/v1/runs?*", route => {
+    if (new URL(route.request().url()).searchParams.has("output")) {
+      return route.fulfill({ body: Buffer.from(arrow({ value: [42] })) });
+    }
+    return route.fulfill({ json: [{ id: "run", notebookId: id, revision, workerId: "w", status: "completed",
+      createdAt: 1, finishedAt: 2, inputs: {}, outputs: ["one", "two"] }] });
+  });
+  await page.goto("/notebooks/" + id);
+  const cell = (name: string) => page.getByRole("region", { name, exact: true });
+  const toggle = (name: string) => cell(name).locator("button.nd-eyebrow");
+  const edit = (name: string) => cell(name).locator(".cm-line").first().click();
+  await edit("one");
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "true");
+  const secondLine = cell("two").locator(".cm-line").first();
+  await secondLine.evaluate(line => line.scrollIntoView({ block: "center" }));
+  const before = (await secondLine.boundingBox())!.y;
+  await edit("two");
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "true");
+  expect((await secondLine.boundingBox())!.y).toBeCloseTo(before, 0);
+  await cell("two").getByRole("button", { name: /Open results for two/ }).click();
+  const viewer = page.getByRole("region", { name: "Content viewer" });
+  await viewer.getByRole("cell", { name: "42" }).click();
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "true");
+  await cell("one").getByRole("button", { name: /Open results for one/ }).click();
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Escape");
+  await toggle("two").click();
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "true");
+  await edit("short");
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "true");
+  await edit("two");
+  await edit("one");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "true");
+  await toggle("two").press("Enter");
+  await expect(toggle("two")).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle("one")).toHaveAttribute("aria-expanded", "true");
+});
+
 test("the open viewer follows notebook focus until Escape", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_focus" } });
   const entry = "focus.notebook.md";

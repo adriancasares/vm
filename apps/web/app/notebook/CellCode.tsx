@@ -13,6 +13,8 @@ interface Props {
   run?: () => void;
   running: boolean;
   busy: boolean;
+  active: boolean;
+  deactivate: () => void;
   change: (code: string) => void;
   openFile: (path: string) => void;
   inspect: (key: string) => void;
@@ -22,7 +24,7 @@ interface Props {
 }
 
 export default function CellCode({ code, file, published, change, name, language, run, running, busy,
-  openFile, inspect, actions, renderOutput, children }: Props) {
+  active, deactivate, openFile, inspect, actions, renderOutput, children }: Props) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const [outputMenu, setOutputMenu] = useState<HTMLDivElement | null>(null);
@@ -30,7 +32,8 @@ export default function CellCode({ code, file, published, change, name, language
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : language === "tsx" ? "TSX" : "Artifact";
-  const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const expanded = active || pinned;
   const long = !collapsed && code !== undefined && code.trimEnd().split("\n", 5).length > 4;
   const outputLabel = run ? "Open results" : "Show artifact";
   const outputIcon = run ? PanelRightOpen : ChartNoAxesCombined;
@@ -56,7 +59,12 @@ export default function CellCode({ code, file, published, change, name, language
   return <>
     <div className="nd-source" data-drag-label={lang + " · " + name}>
       {long ? <button type="button" className="nd-eyebrow" aria-expanded={expanded}
-        aria-label={(expanded ? "Collapse" : "Expand") + " code for " + name} onClick={() => setExpanded(!expanded)}>
+        aria-label={(expanded ? "Collapse" : "Expand") + " code for " + name}
+        title={expanded ? "Collapse code" : "Expand and keep open"}
+        onClick={() => {
+          if (active) deactivate();
+          setPinned(!expanded);
+        }}>
         {label}
       </button> : <div className="nd-eyebrow">{label}</div>}
       <span className="nd-state" ref={setStatus} />
@@ -94,8 +102,7 @@ export default function CellCode({ code, file, published, change, name, language
         </div>
       </div>
       {(collapsed || published) && <span className="nd-placeholder">{published ? "Published artifact" : "Code hidden"}</span>}
-      {code !== undefined && <div hidden={collapsed} className={long && !expanded ? "nd-fade" : undefined}
-        onFocus={() => setExpanded(true)}>
+      {code !== undefined && <div hidden={collapsed} className={long && !expanded ? "nd-fade" : undefined}>
         <CodeSurface label={name + " code"} code={code} language={language} change={change}
           run={run ?? (() => open(name))} running={running} />
       </div>}
