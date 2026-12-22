@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
 import { FileEditor } from "./Files";
 import { Connections } from "./Inputs";
+import { isArtifact, resultNames } from "./plan";
 import { Output, type Results } from "./Output";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
@@ -62,6 +63,35 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const [entryVersion, setEntryVersion] = useState(0);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
+  const [previews, setPreviews] = useState(new Map<string, number>());
+  const shown = (block: ExecutableBlock) => previews.get(block.id) === resultsVersion;
+  const presented = useRef<string>(undefined);
+  const latest = results.runs.find(run => run.status === "completed" && run.outputs.length);
+  useEffect(() => {
+    // Polling re-creates run objects. Only a new completion can reopen a dismissed viewer.
+    if (!doc || !latest || latest.id === presented.current) return;
+    presented.current = latest.id;
+    const block = executionOrder(doc).reverse().find(block => {
+      if (isArtifact(block) && !shown(block)) return false;
+      const names = resultNames(block);
+      return names.length && names.every(name => latest.outputs.includes(name));
+    });
+    if (!block || left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
+    viewer.inspect(block.id);
+  }, [doc, latest, left.tabs, viewer]);
+
+  function inspect(key: string) {
+    const block = find(key);
+    if (block && isArtifact(block)) {
+      if (!shown(block)) setPreviews(prev => new Map(prev).set(block.id, resultsVersion));
+      const [input] = resultNames(block);
+      if (input && !results.runs.some(run => run.status === "completed" && run.outputs.includes(input))) {
+        if (!running) onRun(block.id);
+        return;
+      }
+    }
+    viewer.inspect(key);
+  }
   function blockFor(tab?: Tab) {
     if (tab?.kind === "result") return find(tab.value);
     if (tab?.kind !== "file") return;
@@ -70,16 +100,16 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     return blocks.find(b => blockFile(source, b) === tab.value);
   }
   const current = blockFor(right.active);
-  // Reveal the corresponding cell without taking the caret out of the viewer.
+  // Opening a file can reveal its cell. Receiving results must keep the reading position.
   const reveal = useCallback((cell: HTMLElement | null) => {
     if (cell && showingNotebook && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
   }, [expanded, showingNotebook]);
-  function focusCell(block: ExecutableBlock, file: string | undefined, output: boolean) {
+  function focusCell(block: ExecutableBlock, file: string | undefined) {
     if (!right.active || current?.id === block.id) return;
     // Focusing a cell must never hide the notebook behind a pinned left tab.
-    if (file && !output && !left.tabs.some(t => t.kind === "file" && t.value === file)) {
+    if (file && !left.tabs.some(t => t.kind === "file" && t.value === file)) {
       viewer.openFile(file, block.id);
-    } else if (!left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
+    } else if ((!isArtifact(block) || shown(block)) && !left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
       viewer.inspect(block.id);
     }
   }
@@ -114,7 +144,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     const { kind, value } = tab;
     if (kind === "file") {
       return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
-        inspect={viewer.inspect} change={code => {
+        inspect={inspect} change={code => {
           if (value === source.entry) setEntryVersion(v => v + 1);
           write(changeFile(source, value, code));
         }} />;
@@ -159,7 +189,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     </div>;
   }
 
-  const artifact = current?.language === "tsx" || current?.language === "artifact";
+  const artifact = current && isArtifact(current);
   const sourceWidth = right.active?.kind === "result" ? (artifact ? 45 : 80) : 50;
   return <Panels initial={sourceWidth} max={80} expanded={expanded && !!right.active} source={
     <section className="nb-source" aria-label="Notebook">
@@ -183,17 +213,20 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                 const file = blockFile(source, block);
                 const busy = block.id === runningBlock;
                 const selected = current?.id === block.id;
-                const compute = block.language === "sql" || block.language === "python";
+                const compute = !isArtifact(block);
                 return <section className="nd-cell" aria-label={block.id}
-                  aria-current={selected || undefined} ref={selected ? reveal : undefined}
-                  onFocus={event => focusCell(block, file, !!event.target.closest(".nd-result"))}
+                  aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
+                  onFocus={event => {
+                    // Moving the split on pointer-down would move a menu or result button before click.
+                    if (event.target.closest(".nd-code, .nd-eyebrow")) focusCell(block, file);
+                  }}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
                       run={compute ? () => onRun(block.id) : undefined}
-                      file={file} openFile={path => viewer.openFile(path, block.id)} inspect={viewer.inspect} actions={actions}
+                      file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
                       renderOutput={(menu, status, open) => <Output key={resultsVersion} {...results} source={source} block={block}
-                        display="inline" menu={menu} slot={status} inspect={open} />}
+                        display="inline" shown={shown(block)} menu={menu} slot={status} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                       change={code => replace({ ...block, source: { type: "inline", code } })}>

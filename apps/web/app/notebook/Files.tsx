@@ -104,7 +104,7 @@ export function FileEditor({ file, source, block, change, onRun, running, inspec
         <Icon shape={Play} />Run
       </button>}
       <button onClick={() => inspect(block.id)}>
-        {run ? "View results" : "View preview"} <Icon shape={ArrowRight} />
+        {run ? "View results" : "Show artifact"} <Icon shape={ArrowRight} />
       </button>
     </div>}
   </>;

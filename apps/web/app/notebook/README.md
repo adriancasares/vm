@@ -25,7 +25,9 @@ recorded at import. Import a notebook again if its `.models-origin.json` has no
 `files` list.
 It doesn't check for newer commits or push.
 
-The [editor panels](../editor/Panels.tsx) start with just the notebook.
+The [editor panels](../editor/Panels.tsx) show the last result in execution
+order from the latest completed run. Without results, only the notebook opens.
+Escape closes the viewer until you open it or a new result arrives.
 Files, the **Execution graph**, results, artifacts and web links share the
 full-height viewer on the right. Tables start at 20% of the window width
 and artifacts at 55%. On phones, the viewer appears below the notebook.
@@ -65,10 +67,10 @@ Inline SQL, Python and TSX are editable in full. File-backed blocks show
 up to four lines, with a fade for longer files. Click anywhere on that
 code or focus its header and press Enter to open the file in the viewer.
 
-Click **Run** in an empty result area or **Run inputs**
-for an artifact waiting on a table. After a run, hover over the code or
-focus it to run again. Cmd/Ctrl + Enter runs the current query or script
-with a connected worker.
+Click **Run** beneath SQL or Python. After a run, hover over the code or
+focus it to run again. Click **Show** beneath an artifact to open it in
+the viewer. If its input is missing, this runs the required steps first.
+Cmd/Ctrl + Enter runs an inline query or script or shows an inline TSX block.
 
 Click **…** or the drag grip to open the block popover. It shows the
 language and inputs. Open a linked file, copy the complete source, hide
@@ -86,10 +88,10 @@ previews and run errors. The browser remembers the reset for this notebook.
 Source files, prose, undo history and downloads in **Run history** stay intact.
 New runs show their results as usual.
 
-Click the artifact icon beneath the code to open the preview in the viewer.
-The notebook only loads the sandbox when you open a preview. To see a
-height-limited preview inside one block, choose **… → Show inline preview**.
-Choose **Hide inline preview** or reload to return to the icon.
+The first preview needs an explicit **Show** each time you open the notebook
+or reset results. After that, a new run can refresh the artifact in the
+viewer. The notebook shows only its result footer. The live preview stays
+in the viewer.
 
 Click anywhere in a result footer to open the table or artifact in the
 side panel. Each table footer shows the row range, column count and run

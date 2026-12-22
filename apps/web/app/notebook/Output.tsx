@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
-import { PanelBottomClose, PanelBottomOpen, Play } from "lucide";
+import { Play } from "lucide";
 import { Icon } from "./Icon";
 import { ResultFooter } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
-import { blockCode, computation, fileIds } from "./plan";
+import { blockCode, computation, fileIds, isArtifact, resultNames } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
 import { duration, failedStep, Spinner, useClock } from "./RunStatus";
 
-// Mount only after the reader opens the side panel or opts into this cell.
+// Live artifacts only mount inside the viewer.
 function LivePreview({ frame, code, published, id, name }: {
   frame: string; code: string; published: string; id?: string; name?: string;
 }) {
@@ -53,34 +53,25 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
   toolbar?: Toolbar; details?: ReactNode;
 }) {
-  const [showInline, setShowInline] = useState(false);
   const [showData, setShowData] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
   const code = published ? "" : blockCode(source, block);
-  const ready = !name || !!id;
-  const save = ready && code && <PromoteArtifact source={code} title={block.id}
+  const save = code && <PromoteArtifact source={code} title={block.id}
     input={id && name ? { runId: id, name } : undefined} />;
 
-  const inline = display === "inline";
-  const data = !inline && !!name && !!id;
+  if (display === "inline") return <>
+    <ResultFooter name={block.id} input={name} open={() => inspect?.(block.id)} />
+    {menu && save && createPortal(save, menu)}
+  </>;
+
+  const data = !!name && !!id;
   return <>
     {data && showData && <ResultTable id={id} name={name} multiple={false} />}
     <div className="nb-artifact-view" hidden={data && showData}>
-      {(!inline || showInline) && (!frame ? <p className="muted">Configure the sandbox to preview.</p>
-        : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
-        : null)}
+      {frame ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
+        : <p className="muted">Configure the sandbox to preview.</p>}
     </div>
-    {inline && <ResultFooter name={block.id} open={() => inspect?.(block.id)} />}
-    {menu ? createPortal(<>
-      {frame && <button type="button" onClick={() => {
-        menu.closest<HTMLElement>("[popover]")?.hidePopover();
-        setShowInline(!showInline);
-      }}>
-        <Icon shape={showInline ? PanelBottomClose : PanelBottomOpen} />
-        {showInline ? "Hide inline preview" : "Show inline preview"}
-      </button>}
-      {save}
-    </>, menu) : toolbar && (save || details || data) && createPortal(
+    {toolbar && (save || details || data) && createPortal(
       <div className="nb-footer" hidden={toolbar.hidden}>
         {data && <div className="nb-switch" role="group" aria-label="Artifact view">
           <button type="button" aria-pressed={!showData} onClick={() => setShowData(false)}>Results</button>
@@ -141,7 +132,7 @@ export interface Results {
   running: boolean;
 }
 
-export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, slot, inspect, selection, toolbar }: Results & {
+export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, slot, inspect, selection, toolbar, shown }: Results & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
@@ -149,11 +140,11 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   slot?: HTMLElement;
   inspect?: (key: string) => void;
   selection?: string;
+  shown?: boolean;
   toolbar?: Toolbar;
 }) {
-  const visual = block.language === "tsx" || block.language === "artifact";
-  const names = visual ? Object.values(block.inputs)
-    : block.outputs.length ? block.outputs.map(o => block.id + "." + o) : [block.id];
+  const visual = isArtifact(block);
+  const names = resultNames(block);
   const run = names.length ? runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n))) : undefined;
   const settled = runs.find(r => r === run || failedStep(r) === block.id);
   const failure = settled !== run ? settled?.error : undefined;
@@ -173,6 +164,8 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
     {status.error && " · " + status.error}
   </div>;
+  const needsRun = !run && names.length > 0;
+  const firstShow = visual && inline && !shown;
   const inToolbar = visual && display === "panel" && run && !status.error;
   return <>
     {inline && slot && brief && createPortal(<span className="nb-status" data-state={brief}
@@ -181,17 +174,17 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     </span>, slot)}
     {!inToolbar && details}
     {display !== "graph" && failure && <RunError text={failure} step={block.id} />}
-    {display !== "graph" && !run && names.length > 0 &&
+    {display !== "graph" && (needsRun || firstShow) &&
       <div className="nd-empty">
-        <button type="button" className="nd-run" disabled={running || !!status.error}
-          title={status.error || (visual ? "Run inputs for " + block.id : undefined)}
-          aria-label={"Run " + block.id + (inline ? "" : " from preview")}
-          onClick={() => onRun(block.id)}>
+        <button type="button" className="nd-run" disabled={needsRun && (running || !!status.error)}
+          title={status.error || (visual && needsRun ? "Run inputs for " + block.id : undefined)}
+          aria-label={(visual ? "Show " : "Run ") + block.id + (inline ? "" : " from preview")}
+          onClick={() => visual && inline ? inspect?.(block.id) : onRun(block.id)}>
           {progress ? <Spinner /> : <Icon shape={Play} />}
-          {progress ? "Running…" : visual ? "Run inputs" : "Run"}
+          {progress ? "Running…" : visual ? "Show" : "Run"}
         </button>
       </div>}
-    {display !== "graph" && visual && <Artifact frame={frame} source={source} block={block} display={display}
+    {display !== "graph" && visual && !needsRun && !firstShow && <Artifact frame={frame} source={source} block={block} display={display}
       toolbar={toolbar} details={inToolbar && details}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {display !== "graph" && !visual && run && tables.map(name =>

@@ -78,7 +78,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const empty = page.locator(".nd-result").getByRole("button", { name: "Run features" });
   await expect(empty).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run map" })).toHaveText("Run inputs");
+  await expect(page.getByRole("button", { name: "Show map" })).toHaveText("Show");
   await empty.click();
   await page.getByRole("button", { name: "Register worker" }).click();
   const token = await page.getByLabel("Access token").inputValue();
@@ -89,9 +89,9 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
-  await expect(page.locator(".nb-table")).toHaveCount(2);
+  await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
   await expect(empty).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Run map" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show map" })).toBeVisible();
   const sample = page.getByRole("table", { name: "features results" });
   await expect(sample.locator("tbody tr")).toHaveCount(5);
   const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);
@@ -118,7 +118,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(page.getByLabel("Notebook content")).toBeVisible();
   await results.getByRole("button", { name: "Close features" }).click();
   await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open preview for map in side panel" }).click();
+  await page.getByRole("button", { name: "Show map" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Save private dataset" }).click();
@@ -148,7 +148,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.getByRole("alert")).toContainText("test failure");
   await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open preview for map in side panel" }).click();
+  await page.getByRole("button", { name: "Open results for map in side panel" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
 });
@@ -183,9 +183,10 @@ test("a run reports its status without moving the page", async ({ page }) => {
     for (const ws of sockets) ws.send(JSON.stringify({ type: "runs" }));
   };
   await page.goto("/notebooks/" + id);
-  await expect(page.locator(".nb-table")).toHaveCount(2);
+  await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
 
-  const table = page.getByRole("table", { name: "first results" });
+  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("second results");
+  const table = page.locator(".nd-result").getByRole("table", { name: "first results" });
   const cell = table.getByRole("cell").first();
   await expect(cell).toHaveCSS("text-align", "left");
   await expect(table.getByRole("columnheader", { name: "label" })).toHaveCSS("text-align", "left");
@@ -262,7 +263,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   show([failed, run("r2", {}), before]);
   const alert = page.getByRole("region", { name: "second", exact: true }).getByRole("alert");
   await expect(alert).toContainText("no such column");
-  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(page.locator(".nb-source").getByRole("alert")).toHaveCount(1);
   await expect(pill).toHaveText(/second failed/);
   await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.clear());
   show([run("r4", { ...next, status: "queued" }), failed, run("r2", {}), before]);
@@ -290,6 +291,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nb-pill, [role=alert]")).toHaveCount(0);
   show([run("r6", { createdAt: Date.now(), outputs: ["first"] }), ...runs]);
   await expect(first.locator("table")).toBeVisible();
+  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("first results");
   await expect(page.locator(".nd-empty .nd-run")).toHaveCount(1);
 });
 
@@ -308,7 +310,16 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   });
   await page.goto("/notebooks/" + id);
   const viewer = page.getByRole("region", { name: "Content viewer" });
-  await page.getByRole("button", { name: "Open preview for chart in side panel" }).click();
+  await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
+  await page.getByLabel("chart code", { exact: true }).focus();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  const show = page.getByRole("button", { name: "Show chart", exact: true });
+  await expect(show).toHaveText("Show");
+  await show.click();
+  await expect(page.locator(".nd-result iframe")).toHaveCount(0);
+  const footer = page.getByRole("button", { name: "Open results for chart in side panel" });
+  await expect(footer.locator(".nd-stats")).toHaveText("ArtifactFrom rows");
+  await expect(footer.locator("svg")).toHaveCount(0);
   const chart = viewer.frameLocator("iframe").getByText("My chart");
   await expect(chart).toBeVisible();
   await viewer.getByRole("button", { name: "Data", exact: true }).click();
@@ -323,6 +334,65 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "80");
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
+  await footer.click();
+  await expect(chart).toBeVisible();
+  await page.getByRole("button", { name: "Reset notebook results" }).click();
+  await expect(show).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("Show runs missing inputs and Escape keeps the viewer closed until another result arrives", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_show" } });
+  const entry = "show.notebook.md";
+  const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="rows"\nSELECT 42 AS value\n```\n\n' +
+      '```tsx id="plot" inputs=["rows"]\nexport default function Plot(){return <p>Plot</p>}\n```\n',
+  } } })).json();
+  let events: WebSocketRoute;
+  await page.routeWebSocket(/\/api\/v1\/events/, ws => {
+    events = ws;
+    ws.send(JSON.stringify({ type: "presence", workers: ["w"] }));
+  });
+  const task = { id: "one", notebookId: id, revision, workerId: "w", status: "queued" as const,
+    createdAt: 1, inputs: {}, outputs: [] };
+  let runs: Run[] = [];
+  await page.route("**/api/v1/workers", route => route.fulfill({ json: [{ id: "w", name: "Laptop" }] }));
+  await page.route("**/api/v1/notebooks/*/run", route => {
+    runs = [task];
+    return route.fulfill({ json: task });
+  });
+  await page.route("**/api/v1/runs?*", route => {
+    if (new URL(route.request().url()).searchParams.has("output")) {
+      return route.fulfill({ body: Buffer.from(arrow({ value: [42] })) });
+    }
+    return route.fulfill({ json: runs });
+  });
+  await page.goto("/notebooks/" + id);
+  await openOptions(page);
+  await page.getByLabel("Active worker").selectOption("w");
+  await page.keyboard.press("Escape");
+  const viewer = page.getByRole("region", { name: "Content viewer" });
+  const request = page.waitForRequest("**/api/v1/notebooks/*/run");
+  await page.getByRole("button", { name: "Show plot" }).click();
+  expect((await request).postDataJSON()).toMatchObject({ target: "plot" });
+  await expect(page.locator(".nb-pill")).toContainText("Queued");
+  await expect(viewer).toHaveCount(0);
+  async function refresh() {
+    const response = page.waitForResponse("**/api/v1/runs?notebookId=*");
+    events.send(JSON.stringify({ type: "runs" }));
+    await response;
+  }
+  runs = [{ ...task, status: "completed", outputs: ["rows"], finishedAt: 2 }];
+  await refresh();
+  const plot = viewer.frameLocator("iframe").getByText("Plot");
+  await expect(plot).toBeVisible();
+  await page.keyboard.press("Escape");
+  await refresh();
+  await expect(viewer).toHaveCount(0);
+  runs = [{ ...runs[0], id: "two", createdAt: 3, finishedAt: 4 }, ...runs];
+  await refresh();
+  await expect(plot).toBeVisible();
+  await expect(page.locator(".nd-result iframe")).toHaveCount(0);
 });
 
 test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
@@ -335,13 +405,13 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await page.getByRole("button", { name: "Copy to notebook" }).click();
   await page.waitForURL("**/notebooks/*");
   const cell = page.locator(".nd-cell");
-  const open = cell.getByRole("button", { name: "Open preview for main in side panel" });
+  const show = cell.getByRole("button", { name: "Show main" });
+  const open = cell.getByRole("button", { name: "Open results for main in side panel" });
   const right = page.getByRole("region", { name: "Content viewer" });
-  await expect(open).toBeVisible();
+  await expect(show).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
-  await page.mouse.move(0, 0);
-  await expect(open.locator(".nd-open")).toHaveCSS("opacity", "1");
-  await open.press("Enter");
+  await show.press("Enter");
+  await expect(open).toBeVisible();
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);
   const box = right.locator(".nb-viewer-frame");
@@ -378,25 +448,18 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await page.keyboard.press("Escape");
   await expect(edge).toBeVisible();
   await right.getByRole("button", { name: "Close main" }).click();
-  const toggle = async (label: string) => (await blockOptions(page, "main")).getByRole("button", { name: label }).click();
-  await toggle("Show inline preview");
-  await expect(cell.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
-  await expect(right).toHaveCount(0);
-  await expect(cell.locator(".nd-result .nd-fade")).toHaveCount(0);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect((await blockOptions(page, "main")).getByText(/inline preview/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await open.click({ position: { x: 4, y: 4 } });
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
-  await right.getByRole("button", { name: "Close main" }).click();
-  await toggle("Hide inline preview");
-  await expect(open).toBeVisible();
-  await expect(cell.locator("iframe")).toHaveCount(0);
-  await toggle("Show inline preview");
-  await expect(cell.locator("iframe")).toHaveCount(1);
   await page.getByRole("button", { name: "Reset notebook results" }).click();
-  await expect(cell.locator("iframe")).toHaveCount(0);
-  await toggle("Show inline preview");
-  await expect(cell.locator("iframe")).toHaveCount(1);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(right.locator("iframe")).toHaveCount(1);
   await page.reload();
-  await expect(open).toBeVisible();
+  await expect(show).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);
 });
 
@@ -667,7 +730,7 @@ test("the viewer replaces files and links and returns to the current preview", a
   await files.click();
   await expect(remove).toBeVisible();
   await page.keyboard.press("Escape");
-  await right.getByRole("button", { name: "View preview" }).click();
+  await right.getByRole("button", { name: "Show artifact" }).click();
   const chart = right.getByRole("group", { name: "chart" });
   await expect(chart.frameLocator("iframe").getByText("Second version")).toBeVisible();
   await files.click();

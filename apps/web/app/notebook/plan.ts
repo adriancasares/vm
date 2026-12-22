@@ -1,6 +1,16 @@
 import { executionOrder, parseNotebook, resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles, RunPlan } from "@models/protocol";
 
+export function isArtifact(block: ExecutableBlock) {
+  return block.language === "tsx" || block.language === "artifact";
+}
+
+// A preview consumes a worker table. It never creates a worker output of its own.
+export function resultNames(block: ExecutableBlock) {
+  if (isArtifact(block)) return Object.values(block.inputs);
+  return block.outputs.length ? block.outputs.map(o => block.id + "." + o) : [block.id];
+}
+
 export function blockCode({ entry, files }: NotebookFiles, { source }: ExecutableBlock) {
   if (source.type === "published") throw Error("Load the published artifact first.");
   if (source.type === "inline") return source.code;
@@ -33,7 +43,7 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   for (const block of order) {
     const { id, language, outputs } = block;
     if (target && !required.has(id)) continue;
-    const visual = language === "tsx" || language === "artifact";
+    const visual = isArtifact(block);
     if (visual && Object.keys(block.inputs).length > 1) throw Error(id + " needs a single table.");
     if (language === "sql" && outputs.length > 1) throw Error(id + " needs one SQL output.");
     for (const ref of Object.values(block.inputs)) {

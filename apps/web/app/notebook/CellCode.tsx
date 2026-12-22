@@ -33,7 +33,7 @@ export default function CellCode({ code, file, published, change, name, language
   const lines = file && code ? code.trimEnd().split("\n", 5) : undefined;
   const preview = lines ? lines.slice(0, 4).join("\n") : code;
   const truncated = !collapsed && (lines?.length ?? 0) > 4;
-  const outputLabel = run ? "Open results" : "Open preview";
+  const outputLabel = run ? "Open results" : "Show artifact";
   const outputIcon = run ? PanelRightOpen : ChartNoAxesCombined;
   const visibility = collapsed ? "Show code" : "Hide code";
 
@@ -99,7 +99,7 @@ export default function CellCode({ code, file, published, change, name, language
       {(collapsed || published) && <span className="nd-placeholder">{published ? "Published artifact" : "Code hidden"}</span>}
       {preview !== undefined && <div hidden={collapsed} className={truncated ? "nd-fade" : undefined}>
         <CodeSurface label={name + " code"} code={preview} language={language} change={file ? undefined : change}
-          run={run} running={running} />
+          run={run ?? (() => open(name))} running={running} />
       </div>}
     </div>
     <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
