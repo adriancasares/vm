@@ -170,6 +170,12 @@ test("the editor has its split layout before CodeMirror starts", async ({ page }
     await expect(page.locator(".cm-editor")).toBeVisible();
     await expect(stage).toHaveCSS("opacity", "1");
     expect(await stage.boundingBox()).toEqual(before);
+    const divider = page.getByRole("separator", { name: "Resize panels" });
+    await divider.press("ArrowRight");
+    await expect(divider).toHaveAttribute("aria-valuenow", "50");
+    expect((await stage.boundingBox())!.width).toBeLessThan(before!.width);
+    await divider.dblclick();
+    expect(await stage.boundingBox()).toEqual(before);
   } finally {
     release();
   }

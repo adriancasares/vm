@@ -1,0 +1,24 @@
+.editor-panels {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  &[data-split] { grid-template-columns: var(--source-width) minmax(0, 1fr); }
+  &[data-expanded] > :first-child { display: none; }
+  > section { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+  .editor-divider {
+    position: absolute; inset: 0 auto 0 var(--source-width); width: 9px; margin-left: -5px;
+    z-index: 3; cursor: col-resize; touch-action: none; user-select: none;
+  }
+  .editor-divider::before {
+    content: ""; display: block; height: 100%; width: 1px; margin: auto; background: var(--line);
+  }
+  .editor-divider:is(:hover, :active, :focus-visible)::before { width: 3px; background: var(--accent); }
+  &:has(.editor-divider:active) iframe { pointer-events: none; }
+  @media (max-width: 800px) {
+    &[data-split] { display: flex; flex-direction: column; }
+    &[data-split] > section { flex: 1; }
+    .editor-divider { display: none; }
+  }
+}

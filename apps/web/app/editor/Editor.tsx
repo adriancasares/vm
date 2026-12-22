@@ -1,3 +1,4 @@
+import { Panels } from "./Panels";
 import { DatasetPicker } from "./DatasetPicker";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { sourceView } from "./sourceView";
@@ -116,7 +117,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
         {actions?.(pane)}
       </div>
     </header>
-    <div className="workspace">
+    <Panels initial={45} source={
       <section className="source" aria-label="Source editor">
         <div className="tabs">
           <span className="tab" title={entry}>
@@ -133,11 +134,12 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
         }} />}
         <div className="code" ref={code} />
       </section>
+    } preview={
       <section className="result" aria-label="Preview">
         {error && <div className="error" role="alert">{error}</div>}
         <div className="stage" ref={stage} style={{ opacity: params ? 1 : 0 }} />
         <Controls params={params ?? []} values={values} onChange={(name, value) => player.current?.set(name, value)} />
       </section>
-    </div>
+    } />
   </div>;
 }
