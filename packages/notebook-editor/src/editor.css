@@ -23,14 +23,14 @@
   .handle button:last-child { cursor: grab; touch-action: none; }
   .handle button:hover { color: var(--green); background: var(--tint); }
   &.dragging, &.dragging * { cursor: grabbing !important; user-select: none; }
-  .marker, .ghost { position: fixed; pointer-events: none; z-index: 10; }
-  .marker { top: 0; height: 3px; border-radius: 4px; background: var(--green); }
+  &.dragging .tiptap { pointer-events: none; }
+  .marker, .ghost { pointer-events: none; z-index: 10; }
+  .marker { position: absolute; inset: 0 0 auto; height: 2px; border-radius: 4px; background: var(--green); }
   @media (prefers-reduced-motion: no-preference) {
     .handle { transition: opacity 90ms; }
-    .marker { transition: transform 85ms ease-out; }
   }
   .marker::before { content: ""; position: absolute; left: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: inherit; }
-  .ghost { left: 0; top: 0; max-width: min(320px,80vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; background: var(--bg, white); border-radius: 9px; padding: 11px 14px; color: var(--green); border: 1px solid #9cd6bf; box-shadow: 0 6px 20px #16443624; }
+  .ghost { position: fixed; box-sizing: border-box; left: 0; top: 0; max-width: min(320px,80vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; background: var(--bg, white); border-radius: 9px; padding: 11px 14px; color: var(--green); border: 1px solid #9cd6bf; box-shadow: 0 6px 20px #16443624; }
   #menu { width: 215px; max-height: min(400px, 60vh); overflow: auto; position: fixed; z-index: 20; }
   #menu button { width: 100%; justify-content: flex-start; gap: 12px; height: 34px; }
   #menu button.selected { background: var(--tint); color: var(--green); }

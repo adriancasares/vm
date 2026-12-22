@@ -24,7 +24,6 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
   let cancel: (() => void) | undefined;
   let visible: HTMLElement | undefined;
   let pendingClick: HTMLElement | undefined;
-  const shifts = new Set<Animation>();
 
   function reveal(row?: HTMLElement) {
     if (row === visible) return;
@@ -48,13 +47,10 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     if (!canvas.contains(e.target as Node)) reveal();
   }, { signal });
 
-  function change(index: number, action: "move" | "copy" | "delete", destination = index + 1) {
+  function change(index: number, action: "move" | "copy" | "delete", destination = index + 1, dropped = false) {
     const { state, view } = editor;
     const { from, to } = blocks(editor)[index];
     const node = state.doc.child(index);
-    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const before = animate && action === "move"
-      ? blocks(editor).map(({ el }) => el.getBoundingClientRect().top) : [];
     const tr = closeHistory(state.tr);
     const clearHeading = action === "delete" && node.type === state.schema.nodes.heading;
     if (clearHeading) tr.replaceWith(from, to, state.schema.nodes.paragraph.create());
@@ -74,21 +70,12 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     view.dispatch(tr);
     if (view.state.doc === state.doc) return;
     view.focus();
-    const after = blocks(editor);
-    const target = after[action === "delete" ? index : destination]?.el;
-    target?.scrollIntoView({ block: "nearest" });
-    if (before.length) {
-      before.splice(destination, 0, ...before.splice(index, 1));
-      const offsets = after.map(({ el }, i) => before[i] - el.getBoundingClientRect().top);
-      after.forEach(({ el }, i) => {
-        if (i === destination || !offsets[i]) return;
-        const shift = el.animate([{ translate: "0 " + offsets[i] + "px" }, { translate: "0 0" }],
-          { duration: 165, easing: "ease-out" });
-        shifts.add(shift);
-        shift.onfinish = () => shifts.delete(shift);
-      });
+    // A pointer drop is already at the chosen viewport position. Scrolling
+    // again here can jump a full cell height before its output remounts.
+    if (!dropped) {
+      const target = blocks(editor)[action === "delete" ? index : destination];
+      target?.el.scrollIntoView({ block: "nearest" });
     }
-    if (animate) target?.animate({ opacity: [.55, 1] }, 200);
     announce.textContent = clearHeading ? "Cleared heading" : action === "delete" ? "Deleted block" :
       (action === "move" ? "Moved" : "Copied") + " block to position " + (destination + 1);
   }
@@ -120,34 +107,41 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     const items = blocks(editor);
     const origin = items[index].el;
     const pane = root.closest<HTMLElement>("[data-notebook-scroll]");
-    let x = event.clientX, y = event.clientY;
+    const scroller = pane ?? window;
+    let y = event.clientY;
     let slot = index;
     let frame: number;
+    let lastFrame = 0;
+    let ghostWidth = 0, ghostHeight = 0;
     let fade: Animation | undefined;
 
-    function draw() {
+    function placeMarker() {
       const rects = items.map(item => item.el.getBoundingClientRect());
       slot = rects.findIndex(r => y < r.top + r.height / 2);
       if (slot === -1) slot = rects.length;
       const above = rects[slot - 1], below = rects[slot];
       const top = !above ? below.top - 7 : !below ? above.bottom + 7 : (above.bottom + below.top) / 2;
-      marker.style.transform = `translateY(${top}px)`;
-      marker.style.width = rects[0].width + "px";
-      marker.style.left = rects[0].left + "px";
-      ghost.style.transform = `translate(${Math.min(x + 14, innerWidth - ghost.offsetWidth - 6)}px, ${y + 12}px)`;
+      marker.hidden = slot === index || slot === index + 1;
+      marker.style.transform = `translateY(${Math.round(top - canvas.getBoundingClientRect().top)}px)`;
     }
-    function scroll() {
-      const edge = 65;
+
+    function scroll(now: number) {
+      const elapsed = Math.max(0, Math.min(32, now - lastFrame));
+      lastFrame = now;
       const bounds = pane?.getBoundingClientRect();
       const top = bounds?.top ?? header?.getBoundingClientRect().bottom ?? 0;
       const bottom = bounds?.bottom ?? innerHeight;
+      const edge = Math.min(56, (bottom - top) / 4);
       const delta = y < top + edge ? y - top - edge : Math.max(0, y - bottom + edge);
-      if (delta) (pane ?? window).scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));
-      draw();
+      if (delta) {
+        // Scale by elapsed time so high refresh rate displays don't scroll faster.
+        const speed = Math.max(-1, Math.min(1, delta / edge));
+        scroller.scrollBy(0, speed * elapsed * .8);
+      }
       frame = requestAnimationFrame(scroll);
     }
     handle.onpointermove = e => {
-      x = e.clientX;
+      const x = e.clientX;
       y = e.clientY;
       if (!ghost.isConnected) {
         if (Math.hypot(x - event.clientX, y - event.clientY) < 5) return;
@@ -157,13 +151,24 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         const preview = origin.querySelector("[data-drag-label]")?.getAttribute("data-drag-label")
           || origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
         ghost.textContent = preview.slice(0, 120);
-        root.appendChild(marker);
+        canvas.appendChild(marker);
         root.appendChild(ghost);
+        ghostWidth = ghost.offsetWidth;
+        ghostHeight = ghost.offsetHeight;
+        // Track wheel and trackpad scrolling even when the pointer stays still.
+        scroller.addEventListener("scroll", placeMarker);
+        lastFrame = performance.now();
         frame = requestAnimationFrame(scroll);
       }
+      // Position both elements before their first paint, including on a quick drop.
+      const left = Math.max(6, Math.min(x + 14, innerWidth - ghostWidth - 6));
+      const top = Math.max(6, Math.min(y + 12, innerHeight - ghostHeight - 6));
+      ghost.style.transform = `translate(${left}px, ${top}px)`;
+      placeMarker();
     };
     cancel = () => {
       cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", placeMarker);
       handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null;
       handle.releasePointerCapture(event.pointerId);
       root.classList.remove("dragging");
@@ -173,15 +178,18 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
       cancel = undefined;
     };
     handle.onlostpointercapture = cancel;
-    handle.onpointerup = () => {
+    handle.onpointerup = e => {
       const dragged = ghost.isConnected;
-      if (dragged) draw();
+      if (dragged) {
+        y = e.clientY;
+        placeMarker();
+      }
       cancel?.();
       // Let the browser finish light dismissal before opening a native popover.
       if (!dragged) pendingClick = handle;
       else {
         reveal();
-        if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot);
+        if (slot !== index && slot !== index + 1) change(index, "move", slot > index ? slot - 1 : slot, true);
       }
     };
   }
@@ -205,20 +213,14 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         gutter.appendChild(row);
       }
       const rect = el.getBoundingClientRect();
-      const shift = shifts.size ? parseFloat(getComputedStyle(el).translate.split(" ")[1]) || 0 : 0;
-      handles[i].style.top = rect.top - shift - top + Math.min(9, (rect.height - 26) / 2) + "px";
+      handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
     });
   }
   const observer = new ResizeObserver(layout);
   observer.observe(editor.view.dom);
   signal.addEventListener("abort", () => { cancel?.(); observer.disconnect(); });
   editor.on("transaction", ({ transaction }) => {
-    if (transaction.docChanged) {
-      cancel?.();
-      // Undo can reuse a moving DOM node. Measure its settled position.
-      for (const shift of shifts) shift.cancel();
-      shifts.clear();
-    }
+    if (transaction.docChanged) cancel?.();
     if (transaction.docChanged || transaction.selectionSet) layout();
   });
   window.addEventListener("blur", () => cancel?.(), { signal });

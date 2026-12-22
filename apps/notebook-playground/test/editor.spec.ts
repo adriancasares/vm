@@ -68,6 +68,27 @@ test("drag, cancel, drop and undo keep a query together with its output", async 
   await expect(first.locator(".plot")).toBeVisible();
 });
 
+test("drag feedback tracks the pointer and a drop settles without moving the viewport", async ({ page }) => {
+  const blocks = page.locator(".tiptap > *");
+  const grip = page.getByRole("button", { name: "Drag or open block 2 menu" });
+  await grip.hover();
+  const origin = (await grip.boundingBox())!;
+  const first = (await blocks.first().boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(origin.x + 50, origin.y + 12);
+  await expect(page.locator(".ghost")).toBeVisible();
+  await expect(page.locator(".marker")).toBeHidden();
+  await page.mouse.move(first.x + 30, first.y + 3);
+  const line = (await page.locator(".marker").boundingBox())!;
+  expect(Math.abs(line.y - (first.y - 7))).toBeLessThan(1);
+  const top = await page.evaluate(() => window.scrollY);
+  await page.mouse.up();
+  await expect(blocks.first().locator(".plot")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+  expect(await blocks.evaluateAll(els => els.flatMap(el => el.getAnimations()).length)).toBe(0);
+  await expect(page.locator(".ghost, .marker")).toHaveCount(0);
+});
+
 test("click the grip for actions or reorder with the keyboard", async ({ page }) => {
   const intro = page.locator(".tiptap > p").first();
   await page.getByRole("button", { name: "Drag or open block 1 menu" }).click();
