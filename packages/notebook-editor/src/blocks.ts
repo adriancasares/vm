@@ -129,7 +129,8 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         // Avoid an attribute mutation that would make ProseMirror redraw the block mid-drag.
         fade = origin.animate({ opacity: [.35, .35] }, { duration: 1, fill: "forwards" });
         ghost.textContent = origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
-        root.append(marker, ghost);
+        root.appendChild(marker);
+        root.appendChild(ghost);
         frame = requestAnimationFrame(scroll);
       }
       draw();
@@ -167,9 +168,9 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         const grip = button(GripVertical, "Drag or open block " + (i + 1) + " menu", () => {});
         grip.onpointerdown = event => start(event, i, grip);
         grip.onclick = e => { if (!e.detail) openMenu(grip.getBoundingClientRect(), actions(i), true); };
-        row.append(add, grip);
+        row.replaceChildren(add, grip);
         handles.push(row);
-        gutter.append(row);
+        gutter.appendChild(row);
       }
       const rect = el.getBoundingClientRect();
       handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";

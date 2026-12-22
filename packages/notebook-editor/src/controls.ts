@@ -89,8 +89,8 @@ export function controls(editor: Editor, options: Options) {
   const styleText = element("span");
   style.replaceChildren(styleText, icon(ChevronDown, 14));
   const history = element("div", "history");
-  history.append(undo, redo, separator());
-  bar.append(style, separator());
+  history.replaceChildren(undo, redo, separator());
+  bar.replaceChildren(style, separator());
   const formats: [string, Item[1], string, () => void][] = [
     ["Bold", Bold, "bold", () => editor.chain().focus().toggleBold().run()],
     ["Italic", Italic, "italic", () => editor.chain().focus().toggleItalic().run()],
@@ -101,18 +101,18 @@ export function controls(editor: Editor, options: Options) {
     ["Quote", Quote, "blockquote", () => editor.chain().focus().toggleBlockquote().run()],
   ];
   const controls = formats.map(([label, shape, name, run], i) => {
-    if (i === 4) bar.append(separator());
+    if (i === 4) bar.appendChild(separator());
     const item = button(shape, label, run);
-    bar.append(item);
+    bar.appendChild(item);
     return { item, name };
   });
   const add = button(Plus, "Insert block", () => openMenu(add.getBoundingClientRect(), insert(current())), "Insert");
-  add.append(icon(ChevronDown, 14));
+  add.appendChild(icon(ChevronDown, 14));
   add.className = "insert";
   const setMode = bubble(editor, bar, listeners.signal, header);
   if (options.toolbar) options.toolbar(bar, history, add, setMode);
   else {
-    root.querySelector(".quick")!.append(history, add);
+    root.querySelector(".quick")!.replaceChildren(history, add);
     setMode("bubble");
   }
   function update() {
@@ -129,5 +129,5 @@ export function controls(editor: Editor, options: Options) {
   editor.on("transaction", update);
   update();
   const end = button(Plus, "Add block at end", () => openMenu(end.getBoundingClientRect(), insert(editor.state.doc.childCount - 1)), "Add block");
-  root.querySelector("footer")!.append(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
+  root.querySelector("footer")!.replaceChildren(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
 }
