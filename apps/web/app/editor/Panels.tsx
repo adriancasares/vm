@@ -1,14 +1,12 @@
 import { useState, type ReactNode, type CSSProperties } from "react";
 
 /** Both editors keep their source mounted while the preview opens or resizes. */
-export function Panels({ source, preview, initial = 50, max = 70, size }: {
+export function Panels({ source, preview, initial = 50, max = 70 }: {
   source: ReactNode; preview?: ReactNode; initial?: number; max?: number;
-  size?: { width: number; resize: (width: number) => void };
 }) {
-  const [localWidth, setWidth] = useState(initial);
-  const width = size?.width ?? localWidth;
+  const [width, setWidth] = useState(initial);
   const split = !!preview;
-  const resize = (value: number) => (size?.resize ?? setWidth)(Math.max(30, Math.min(max, Math.round(value))));
+  const resize = (value: number) => setWidth(Math.max(30, Math.min(max, Math.round(value))));
   return <div className="workspace editor-panels" data-split={split || undefined}
     style={{ "--source-width": width + "%" } as CSSProperties}>
     {source}

@@ -12,9 +12,6 @@ import { FileCode, NotebookText, Network, ChartNoAxesCombined, Table2, Link2 } f
 import { DropZone, Tabs, type Side, type Tab, type Viewer } from "./Tabs";
 import "./document.css";
 
-const tableWidth = 33;
-const artifactWidth = 60;
-
 const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
@@ -143,24 +140,17 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     } catch { /* Only repository files and web links can be opened. */ }
     setIssue("Could not find this file in the notebook.");
   }
-  // Opening another item may widen the viewer. Only a resize or Escape should shrink it.
-  const initial = right.active?.kind !== "result" ? 50 : current && isArtifact(current) ? artifactWidth : tableWidth;
-  const [width, resize] = useState(tableWidth);
-  useLayoutEffect(() => {
-    resize(previous => right.active ? Math.max(previous, initial) : tableWidth);
-  }, [right.active, initial]);
 
   useEffect(() => {
     if (!right.active || dragging) return;
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
         document.querySelector(":popover-open, dialog[open], .notebook-editor.dragging")) return;
-      if (width === artifactWidth && window.matchMedia("(width > 800px)").matches) resize(tableWidth);
-      else dismiss();
+      dismiss();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [right.active, dragging, dismiss, width]);
+  }, [right.active, dragging, dismiss]);
 
   function content(tab: Tab, side: Side) {
     const tools = side === "left" ? leftTools : rightTools;
@@ -208,9 +198,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     </div>;
   }
 
-  // Panels measures the source column.
-  const size = { width: 100 - width, resize: (value: number) => resize(100 - value) };
-  return <Panels initial={100 - initial} size={size} max={80} source={
+  return <Panels initial={67} max={80} source={
     <section className="nb-source" aria-label="Notebook">
       {header}
       {tabbed && strip("left")}

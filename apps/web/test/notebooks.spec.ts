@@ -334,9 +334,7 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await page.getByLabel("rows code", { exact: true }).click();
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Artifact view" })).toHaveCount(0);
-  expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .60, 1);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "67");
+  expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .33, 1);
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   await table.click();
@@ -400,9 +398,6 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   const plot = viewer.frameLocator("iframe").getByText("Plot");
   await expect(plot).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "67");
-  await expect(plot).toBeVisible();
-  await page.keyboard.press("Escape");
   await refresh();
   await expect(viewer).toHaveCount(0);
   // A newer completion from another client updates the table but leaves this tab alone.
@@ -445,7 +440,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   const bounds = (await box.boundingBox())!;
   const { width, height } = page.viewportSize()!;
   expect(await right.boundingBox()).toMatchObject({ y: 0, height });
-  expect((await right.boundingBox())!.width).toBeCloseTo(width * .60, 1);
+  expect((await right.boundingBox())!.width).toBeCloseTo(width * .33, 1);
   expect(await right.locator("iframe").boundingBox()).toEqual(bounds);
   expect(bounds.x + bounds.width).toBe(width);
   expect(bounds.y + bounds.height).toBe(height);
@@ -471,10 +466,11 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   expect(await box.boundingBox()).toEqual(bounds);
   await expect(right.getByRole("button", { name: "Full screen" })).toHaveCount(0);
   await expect(cell).toBeVisible();
-  await expect(edge).toHaveAttribute("aria-valuenow", "40");
-  await page.keyboard.press("Escape");
   await expect(edge).toHaveAttribute("aria-valuenow", "67");
-  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await edge.press("Home");
+  await edge.press("ArrowRight");
+  await edge.press("ArrowRight");
+  await expect(edge).toHaveAttribute("aria-valuenow", "40");
   await page.keyboard.press("Escape");
   await expect(page.locator("iframe")).toHaveCount(0);
   await open.click();

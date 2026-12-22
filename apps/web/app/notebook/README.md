@@ -30,14 +30,12 @@ A run started in this tab opens its result when it finishes. **Run all** shows
 the last available result in execution order. Runs from other tabs and earlier
 visits can update inline tables without opening the viewer.
 Files, the **Execution graph**, results, artifacts and web links share the
-full-height viewer on the right. Tables start at 33% of the window width
-and artifacts at 60%. On phones, the viewer appears below the notebook.
+full-height viewer on the right. It starts at 33% of the window width.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
-Opening another item can widen the viewer but never shrinks it. Double-click
-the edge to reset the split for the current item. Switch between **Results**
-and **Data** when a preview has a table input. At exactly 60% viewer width,
-Escape steps down to 33%. At 33% or a custom width it closes the viewer.
-On phones, Escape closes the stacked viewer directly.
+The width stays the same as you switch items or reopen the viewer in this
+notebook. Double-click the edge to reset it. On phones, the viewer appears
+below the notebook. Switch between **Results** and **Data** when a preview has
+a table input. Escape closes the viewer at any width.
 
 The viewer shows one item at a time. While it is open, focusing a different
 block shows its results once available. A file or result highlights the corresponding
