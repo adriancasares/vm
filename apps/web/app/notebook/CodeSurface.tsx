@@ -1,20 +1,29 @@
 import { useLayoutEffect, useRef } from "react";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
-import { javascript } from "@codemirror/lang-javascript";
-import { python } from "@codemirror/lang-python";
-import { sql } from "@codemirror/lang-sql";
-import { tags as t } from "@lezer/highlight";
+import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
+import { history } from "@codemirror/commands";
+import { bracketMatching, foldGutter, indentOnInput, indentUnit } from "@codemirror/language";
+import { highlightSelectionMatches, search } from "@codemirror/search";
+import { EditorState } from "@codemirror/state";
+import {
+  crosshairCursor, drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap,
+  lineNumbers, rectangularSelection, tooltips,
+} from "@codemirror/view";
+import { vscodeKeymap } from "@replit/codemirror-vscode-keymap";
+import { languageSupport } from "./code-language";
+import { codeTheme, fileTheme } from "./code-theme";
 
-const colors = syntaxHighlighting(HighlightStyle.define([
-  { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "light-dark(#8243b6, #d8adff)", fontWeight: "550" },
-  { tag: [t.string, t.special(t.string)], color: "light-dark(#107051, #92ddbc)" },
-  { tag: [t.number, t.bool, t.null], color: "light-dark(#a54924, #f6b37c)" },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--muted)", fontStyle: "italic" },
-  { tag: [t.function(t.propertyName), t.function(t.variableName), t.className, t.tagName],
-    color: "light-dark(#1e639a, #9acbff)" },
-]));
+// No linter runs here, so leave its shortcuts to the browser.
+const fileKeymap = vscodeKeymap.filter(({ key }) => key !== "F8" && key !== "Mod-Shift-m");
+// In a cell, the browser's find covers the whole notebook.
+const cellKeymap = fileKeymap.filter(({ key }) => key !== "Mod-f");
+
+const editing = [
+  history(), drawSelection(), dropCursor(), EditorState.allowMultipleSelections.of(true),
+  rectangularSelection(), crosshairCursor(), indentOnInput(), bracketMatching(), closeBrackets(),
+  autocompletion({ icons: false }), highlightSelectionMatches(),
+  // Cells and panels scroll and clip, so suggestions float above them.
+  tooltips({ parent: document.body }),
+];
 
 export default function CodeSurface({ code, change, label, language, run, running, file }: {
   code: string; change?: (code: string) => void; label: string; language: string;
@@ -33,16 +42,16 @@ export default function CodeSurface({ code, change, label, language, run, runnin
       doc: latest.current.code,
       extensions: [
         EditorView.editable.of(editable),
-        file ? lineNumbers() : [],
-        language === "sql" ? sql() : language === "python" ? python() : language === "text" ? [] : javascript({ jsx: true, typescript: true }),
+        file ? [lineNumbers(), foldGutter(), highlightActiveLine(), highlightActiveLineGutter(), search({ top: true }), fileTheme] : [],
+        languageSupport(language),
         indentUnit.of(language === "python" ? "    " : "  "),
-        colors, editable ? [history(), keymap.of([
+        codeTheme, editable ? [editing, keymap.of([
           { key: "Mod-Enter", run: () => {
             if (!latest.current.run) return false;
             if (!latest.current.running) latest.current.run();
             return true;
           } },
-          indentWithTab, ...defaultKeymap, ...historyKeymap,
+          ...(file ? fileKeymap : cellKeymap),
         ])] : [],
         EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", ...(editable ? {} : { "aria-readonly": "true" }) }),
         EditorView.updateListener.of(update => {

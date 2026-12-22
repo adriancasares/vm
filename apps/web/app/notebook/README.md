@@ -49,6 +49,14 @@ Choose **Edit in Files** for Markdown the editor cannot round-trip.
 The editor checks the graph before accepting a change that would disconnect
 a required input.
 
+## Code
+
+Cells and source tabs use CodeMirror with [VS Code's colors](code-theme.ts),
+shortcuts and basic suggestions. The theme follows the system's light or dark
+setting. Source tabs add line numbers, folding and find. In a cell,
+Cmd/Ctrl + F searches the page. SQL highlighting uses a short
+[DuckDB word list](code-language.ts), so common column names stay plain.
+
 ## Datasets
 
 1. In **Notebook options**, expand **Datasets** or **Attach a dataset**. Choose a
