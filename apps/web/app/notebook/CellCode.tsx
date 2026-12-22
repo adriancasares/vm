@@ -2,7 +2,6 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import type { BlockAction } from "@models/notebook-editor";
 import { ChartNoAxesCombined, Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
 import { Icon } from "./Icon";
-import { CappedPreview } from "./CappedPreview";
 import CodeSurface from "./CodeSurface";
 
 interface Props {
@@ -30,7 +29,7 @@ export default function CellCode({ code, file, published, change, name, language
   const [status, setStatus] = useState<HTMLSpanElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : "Artifact";
+  const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : language === "tsx" ? "TSX" : "Artifact";
   const lines = file && code ? code.trimEnd().split("\n", 5) : undefined;
   const preview = lines ? lines.slice(0, 4).join("\n") : code;
   const truncated = !collapsed && (lines?.length ?? 0) > 4;
@@ -50,8 +49,18 @@ export default function CellCode({ code, file, published, change, name, language
     } catch { window.prompt("Copy code", code); }
   }
 
-  const source = (
-    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
+  const label = <>
+    <span className="nd-language">{lang}</span>
+    <span className="nd-identity">{file && <span className="nd-open-prefix">Open </span>}{file || name}</span>
+  </>;
+  return <>
+    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}
+      onClick={file ? event => {
+        if (!(event.target as Element).closest(".nd-rail, .nd-settings")) openFile(file);
+      } : undefined}>
+      {file ? <button type="button" className="nd-eyebrow" aria-label={"Open " + file} title={file}>
+        {label}
+      </button> : <div className="nd-eyebrow">{label}</div>}
       <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
         {run && <button type="button" className="nd-rerun" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
@@ -86,19 +95,12 @@ export default function CellCode({ code, file, published, change, name, language
             onClick={() => { close(); action(); }}><Icon shape={icon} /></button>)}
         </div>
       </div>
-      {(collapsed || published) && <span className="nd-placeholder">{file || name} · {published ? "Published artifact" : "Code hidden"}</span>}
-      {preview !== undefined && <div hidden={collapsed} className={file ? "nd-snippet" : undefined}>
+      {(collapsed || published) && <span className="nd-placeholder">{published ? "Published artifact" : "Code hidden"}</span>}
+      {preview !== undefined && <div hidden={collapsed} className={truncated ? "nd-fade" : undefined}>
         <CodeSurface label={name + " code"} code={preview} language={language} change={file ? undefined : change}
           run={run} running={running} />
       </div>}
     </div>
-  );
-
-  return <>
-    {file ? <CappedPreview truncated={truncated}
-      action={{ label: "Open " + file, icon: FileCode, open: () => openFile(file) }}>
-      {source}
-    </CappedPreview> : source}
     <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
   </>;
 }

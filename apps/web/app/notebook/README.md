@@ -39,8 +39,12 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
+Each code block shows the language and its file path or block ID.
 Inline SQL, Python and TSX are editable in full. File-backed blocks show
-up to four lines. Click **Run** in an empty result area or **Run inputs**
+up to four lines, with a fade for longer files. Click anywhere on that
+code or focus its header and press Enter to open the source tab.
+
+Click **Run** in an empty result area or **Run inputs**
 for an artifact waiting on a table. After a run, hover over the code or
 focus it to run again. Cmd/Ctrl + Enter runs the current query or script
 with a connected worker.
@@ -61,8 +65,6 @@ The notebook only loads the sandbox when you open a preview. To see a
 height-limited preview inside one block, choose **… → Show inline preview**.
 Choose **Hide inline preview** or reload to return to the icon.
 
-A fade marks clipped code. Hover over external code or tab to its
-centered button to open the full file. On touchscreens it stays visible.
 Click anywhere in a result footer to open the table or artifact in the
 side panel. Each table footer shows the row range, column count and run
 time when available. Inline tables show five rows, with 100 per page in the panel.

@@ -30,10 +30,25 @@
 }
 .nd .nd-cell:is(:focus-within, [data-running]) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
 .nd-source {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .35rem;
-  background: var(--chrome); padding: .6rem .6rem .6rem .9rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .35rem;
+  background: var(--chrome); padding: .35rem .6rem .6rem .9rem;
 }
-.nd-source > :not(.nd-state, .nd-rail, .nd-settings) { grid-column: 1; grid-row: 1; }
+.nd-source > :not(.nd-eyebrow, .nd-state, .nd-rail, .nd-settings) { grid-column: 1 / -1; }
+.nd-source .nd-eyebrow {
+  display: flex; align-items: center; justify-content: start; gap: .55rem; min-width: 0; padding: 0;
+  color: var(--muted); font: 500 .75rem/1.4 var(--models-font-sans);
+}
+.nd-language { font-size: .65rem; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.nd-identity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nd-open-prefix { display: none; }
+.nd-source:has(button.nd-eyebrow), .nd-source:has(button.nd-eyebrow) .cm-content { cursor: pointer; }
+.nd-source:has(button.nd-eyebrow):is(:hover, :focus-within) .nd-eyebrow {
+  background: transparent; color: var(--accent);
+}
+.nd-source:is(:hover, :focus-within) .nd-open-prefix { display: inline; }
+@media (hover: none) {
+  .nd-open-prefix { display: inline; }
+}
 .nd-state { grid-column: 2; grid-row: 1; align-self: start; }
 .nd-state .nb-status { height: 1.65rem; align-items: center; white-space: nowrap; }
 .nd-rail .nb-spin { width: 15px; height: 15px; }
@@ -44,7 +59,7 @@
   border: none; color: var(--muted); background: transparent; padding: .35rem; min-height: 1.65rem;
   text-decoration: none; border-radius: .35rem; box-sizing: border-box;
 }
-.nd-source :is(button, a):hover, .nd-original button:hover, .nd-source:has(:popover-open) [data-block-menu] {
+.nd-source :is(button, a):not(.nd-eyebrow):hover, .nd-original button:hover, .nd-source:has(:popover-open) [data-block-menu] {
   background: var(--tint); color: var(--accent);
 }
 .nd-settings {
@@ -102,8 +117,7 @@
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
 .nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .15rem 0 0; caret-color: var(--accent); }
 .nd-code .cm-editor .cm-line { padding: 0; overflow-wrap: normal; }
-.nd-snippet .cm-scroller { scrollbar-width: thin; }
-.nd-cap:has(.nd-source) { --fade-bg: var(--chrome); }
+.nd-fade { mask-image: linear-gradient(black calc(100% - 2rem), transparent); }
 .nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
 .nd-cell:has(.nd-empty) .nd-rerun { display: none; }
 .nd-empty { display: grid; place-items: center; min-height: 5rem; }
