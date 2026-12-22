@@ -6,6 +6,7 @@ import io
 import json
 import math
 import sys
+import time
 
 import duckdb
 import pyarrow as pa
@@ -85,16 +86,30 @@ def decode(source):
     raise ValueError("Unknown input format")
 
 
+def mark(marker, *fields):
+    """Progress for the parent: "<nonce> step <ms> <id>" or "<nonce> done <ms>"
+    on its own line of the real stderr. Times are this container's monotonic
+    clock, so only differences mean anything. Notebook prints also reach
+    stderr; the leading newline keeps a marker off a partial printed line."""
+    if marker:
+        ms = int(time.monotonic() * 1000)
+        sys.__stderr__.write("\n" + " ".join([marker, fields[0], str(ms), *fields[1:]]) + "\n")
+        sys.__stderr__.flush()
+
+
 def run(payload):
+    marker = payload.get("marker")
     tables = {key: decode(value) for key, value in payload["data"].items()}
     outputs = {}
     for step in payload["steps"]:
+        mark(marker, "step", step["id"])
         try:
             computed = evaluate(step, tables)
             tables.update(computed)
             outputs.update({key: encode(table) for key, table in computed.items()})
         except Exception as error:
             raise ValueError(f'{step["id"]}: {error}') from error
+    mark(marker, "done")
     return outputs
 
 

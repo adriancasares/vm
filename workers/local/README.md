@@ -17,6 +17,13 @@ the credential at the hidden prompt. For automation use MODELS_WORKER_TOKEN.
 uv run --python 3.12 workers/local/worker.py --host http://localhost:2700 --notebook ID
 ```
 
+`uv run` installs the worker's one dependency, `websockets`. The worker keeps
+a WebSocket open to `/api/v1/events` and claims a run as soon as the host
+announces it. Claims, progress and results still use HTTP. If the socket is
+unavailable it polls every two seconds and reconnects in the background. It
+reports each phase (inputs, container, each step, uploading) and sends every
+step's duration with the results.
+
 Use a different worker registration for each active notebook. Stop with Ctrl+C
 and revoke the worker in the browser when finished. Only authorize a trusted
 notebook. This command accepts future runs of that notebook until stopped.

@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["websockets>=13"]
+# ///
 """Personal notebook worker. Only the parent process handles credentials."""
 import argparse
 import base64
@@ -10,7 +14,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from urllib.parse import urlsplit
@@ -18,6 +24,94 @@ from urllib.parse import urlsplit
 MAX_REPLY = 15 * 1024**2
 MAX_INPUT = 10 * 1024**2
 IMAGE = "models-notebook:local"
+USER_AGENT = "models-notebook-worker/1"
+PHASES = ("inputs", "container", "step", "uploading")
+
+
+class StaleRun(Exception):
+    """The host gave this run's lease to another attempt or cancelled it."""
+
+
+class Progress:
+    """Coalesced phase reports: at most one POST per interval, latest wins.
+    Only a 409 (stale lease) stops the run; other failures are logged."""
+
+    def __init__(self, send=None, interval=0.2):
+        self.send, self.interval = send, interval
+        self.last = float("-inf")
+        self.pending = None
+
+    def __call__(self, phase, step=None, force=False):
+        assert phase in PHASES
+        self.pending = dict(phase=phase, **({"step": step} if step is not None else {}))
+        self.flush(force)
+
+    def flush(self, force=False):
+        now = time.monotonic()
+        if self.pending is None or self.send is None or (not force and now - self.last < self.interval):
+            return
+        body, self.pending, self.last = self.pending, None, now
+        try:
+            self.send(**body)
+        except urllib.error.HTTPError as error:
+            if error.code == 409:
+                raise StaleRun("The host no longer accepts this run") from error
+            print(f"Progress report failed: HTTP {error.code}", file=sys.stderr)
+        except (OSError, ValueError) as error:
+            print(f"Progress report failed: {error!r}", file=sys.stderr)
+
+
+class Markers:
+    """Reads compute.py's "<nonce> step <ms> <id>" / "<nonce> done <ms>" lines
+    from the growing stderr file. Unknown step IDs are ignored, so notebook
+    output can at worst mislabel its own progress."""
+
+    def __init__(self, nonce, step_ids, progress):
+        self.prefix = nonce + " "
+        self.step_ids = set(step_ids)
+        self.progress = progress
+        self.offset = 0
+        self.partial = b""
+        self.current = None  # (step id, container ms or None, host monotonic)
+        self.steps = {}
+
+    def end(self, container_ms=None):
+        if self.current:
+            step, started_ms, started = self.current
+            if container_ms is not None and started_ms is not None:
+                self.steps[step] = max(0, container_ms - started_ms)
+            else:
+                self.steps[step] = max(0, round((time.monotonic() - started) * 1000))
+            self.current = None
+
+    def read(self, file):
+        size = os.fstat(file.fileno()).st_size
+        if size <= self.offset:
+            return
+        file.seek(self.offset)
+        chunk = self.partial + file.read(size - self.offset)
+        self.offset = size
+        *lines, self.partial = chunk.split(b"\n")
+        for line in lines:
+            self.line(line.decode(errors="replace"))
+
+    def line(self, text):
+        if not text.startswith(self.prefix):
+            return
+        fields = text[len(self.prefix):].split(" ", 2)
+        try:
+            ms = int(fields[1])
+        except (IndexError, ValueError):
+            ms = None
+        if fields[0] == "done" and len(fields) == 2:
+            self.end(ms)
+        elif fields[0] == "step" and len(fields) == 3 and fields[2] in self.step_ids and fields[2] not in self.steps:
+            self.end(ms)
+            self.current = (fields[2], ms, time.monotonic())
+            self.progress("step", fields[2])
+
+    def strip(self, text):
+        return "\n".join(line for line in text.splitlines() if not line.startswith(self.prefix)).strip()
 
 
 def public_inputs(plan, directory, host=None, heartbeat=None):
@@ -66,8 +160,15 @@ def public_inputs(plan, directory, host=None, heartbeat=None):
     return values
 
 
-def compute(plan, directory, heartbeat, host=None):
-    payload = {"steps": plan["steps"], "data": public_inputs(plan, directory, host, heartbeat)}
+def compute(plan, directory, heartbeat, host=None, progress=None):
+    """Run the plan in a fresh container. Returns (outputs, steps): base64
+    Arrow tables by name, and each step's duration in milliseconds."""
+    progress = progress or Progress()
+    progress("inputs")
+    nonce = uuid.uuid4().hex
+    payload = {"steps": plan["steps"], "marker": nonce,
+               "data": public_inputs(plan, directory, host, heartbeat)}
+    markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
     name = "models-" + uuid.uuid4().hex
     command = [
         "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
@@ -75,6 +176,7 @@ def compute(plan, directory, heartbeat, host=None):
         "--pids-limit=64", "--memory=1g", "--cpus=2", "--log-driver=none",
         "--tmpfs", "/tmp:rw,size=128m", IMAGE,
     ]
+    progress("container")
     with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         stdin.write(json.dumps(payload).encode())
         stdin.seek(0)
@@ -91,20 +193,26 @@ def compute(plan, directory, heartbeat, host=None):
                     next_check = now + 15
                 if os.fstat(stdout.fileno()).st_size > MAX_REPLY or os.fstat(stderr.fileno()).st_size > 1024**2:
                     raise ValueError("Run exceeded output limit")
+                markers.read(stderr)
+                progress.flush()
                 time.sleep(0.2)
         finally:
             if child.poll() is None:
                 subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
                 child.kill()
                 child.wait()
+        markers.read(stderr)
+        markers.end()  # a step that never reached "done" ends at exit
         if child.returncode:
-            stderr.seek(max(0, os.fstat(stderr.fileno()).st_size - 1600))
-            raise ValueError(stderr.read(1600).decode(errors="replace"))
+            size = os.fstat(stderr.fileno()).st_size
+            stderr.seek(max(0, size - 4096))
+            text = markers.strip(stderr.read(4096).decode(errors="replace"))
+            raise ValueError(text[-1600:])
         stdout.seek(0)
         result = json.loads(stdout.read(MAX_REPLY))
         if not isinstance(result, dict) or not all(isinstance(x, str) for x in result.values()):
             raise ValueError("Expected named Arrow tables")
-        return result
+        return result, markers.steps
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -116,11 +224,89 @@ def opener():
     """No redirects, and a named client: Cloudflare rejects urllib's default
     User-Agent with error 1010 before the request reaches the host."""
     client = urllib.request.build_opener(NoRedirects())
-    client.addheaders = [("User-Agent", "models-notebook-worker/1")]
+    client.addheaders = [("User-Agent", USER_AGENT)]
     return client
 
 
-def serve(args, token):
+class Wake:
+    """A WebSocket doorbell. The host sends {"type":"wake"} when a run may be
+    waiting; claims still go over HTTP. Without the socket (no `websockets`,
+    a refused handshake or a dropped connection) the worker polls instead."""
+
+    PING = 30
+
+    def __init__(self, host, token, connect=None, sleep=time.sleep):
+        url = urlsplit(host)
+        scheme = "wss" if url.scheme == "https" else "ws"
+        self.url = f"{scheme}://{url.netloc}/api/v1/events"
+        self.token = token
+        self.connect = connect
+        self.sleep = sleep
+        self.event = threading.Event()
+        self.connected = threading.Event()
+
+    def start(self):
+        threading.Thread(target=self.run, name="wake", daemon=True).start()
+        return self
+
+    def wait(self):
+        """Block until woken or the polling interval passes, then re-arm."""
+        self.event.wait(self.PING if self.connected.is_set() else 2)
+        self.event.clear()
+
+    def run(self):
+        connect = self.connect
+        if connect is None:
+            try:
+                from websockets.sync.client import connect
+            except ImportError:
+                print("Install websockets for instant pickup. Polling every 2 seconds.", file=sys.stderr)
+                return
+        delay = 1
+        while True:
+            try:
+                with connect(self.url, additional_headers={"Authorization": "Bearer " + self.token},
+                             user_agent_header=USER_AGENT, ping_interval=None, open_timeout=10) as socket:
+                    self.connected.set()
+                    self.event.set()  # claim anything queued while disconnected
+                    delay = 1
+                    print("Connected. Waiting for runs.", flush=True)
+                    self.listen(socket)
+            except Exception as error:
+                status = getattr(getattr(error, "response", None), "status_code", None)
+                if status in (401, 403):
+                    print(f"The host refused the event socket (HTTP {status}). "
+                          "Polling every 2 seconds instead.", file=sys.stderr)
+                    return
+                if self.connected.is_set() or delay == 1:
+                    reason = f"HTTP {status}" if status else type(error).__name__
+                    print(f"Event socket unavailable ({reason}). Polling until it reconnects.", file=sys.stderr)
+            finally:
+                self.connected.clear()
+                self.event.set()  # poll once now rather than after a long wait
+            self.sleep(delay)
+            delay = min(delay * 2, 30)
+
+    def listen(self, socket):
+        last_heard = time.monotonic()
+        while True:
+            try:
+                message = socket.recv(timeout=self.PING)
+            except TimeoutError:
+                if time.monotonic() - last_heard > 2 * self.PING + 5:
+                    raise ConnectionError("No reply to pings")
+                socket.send("ping")  # answered by the host without waking it
+                continue
+            last_heard = time.monotonic()
+            try:
+                kind = json.loads(message).get("type") if message != "pong" else None
+            except (ValueError, AttributeError):
+                kind = None
+            if kind == "wake":
+                self.event.set()
+
+
+def serve(args, token, wake=None):
     client = opener()
 
     def post(action, **body):
@@ -131,17 +317,25 @@ def serve(args, token):
             if response.status != 204:
                 return json.load(response)
 
+    if wake is None and not args.once:
+        wake = Wake(args.host, token).start()
     while True:
         job = post("claim")
         if job:
             key = dict(id=job["id"], lease=job["lease"])
             plan = job["plan"]
             print(f'Run {job["id"]}, revision {plan["revision"]}', flush=True)
+            progress = Progress(lambda **body: post("progress", **key, **body))
             try:
                 if plan["notebookId"] != args.notebook:
                     raise ValueError("This worker is paired to a different notebook")
-                result = compute(plan, args.data, lambda: post("heartbeat", **key), args.host)
-                post("complete", **key, outputs=result)
+                started = time.monotonic()
+                result, steps = compute(plan, args.data, lambda: post("heartbeat", **key), args.host, progress)
+                progress("uploading", force=True)
+                post("complete", **key, outputs=result, steps=steps)
+                print(f"Finished in {time.monotonic() - started:.1f}s", flush=True)
+            except StaleRun:
+                print("Run cancelled or reassigned by the host", file=sys.stderr)
             except Exception as error:
                 print(f"Run failed: {error!r}", file=sys.stderr)
                 try:
@@ -152,7 +346,7 @@ def serve(args, token):
         if args.once:
             return
         if not job:
-            time.sleep(2)
+            wake.wait()
 
 
 def main():
