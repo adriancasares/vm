@@ -34,6 +34,11 @@ Each SQL run uses its own SQLite database in a browser worker, with one
 statement, a 500-row limit and a five-second timeout. The two example queries
 run automatically. Python and TSX support editing and export only.
 
+Open **Source** to read or copy the current notebook Markdown. The file
+picker also shows the playground implementation, including `toolbar.ts`,
+`blocks.ts` and `output.ts`. The example chart is a local SVG view of the
+SQL results. The web host uses a separate sandbox for artifact previews.
+
 **Export** downloads a [Markdown notebook](../../packages/notebook/README.md)
 with inline code. The file excludes results and the playground's sample
 table. Queries against `bike_share` need an equivalent input elsewhere.

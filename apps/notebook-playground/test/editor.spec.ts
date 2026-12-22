@@ -142,3 +142,21 @@ test("narrow layout keeps drag grips and notebook within reach", async ({ page }
   await page.mouse.up();
   await expect(page.locator(".tiptap > *").first().locator(".plot")).toBeVisible();
 });
+
+test("source shows the current export and lets you inspect the implementation", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByLabel("Notebook title").fill("My notebook");
+  await page.getByRole("button", { name: "View source" }).click();
+  const viewer = page.getByRole("dialog");
+  const source = await viewer.locator("pre").innerText();
+  expect(source).toContain('title = "My notebook"');
+  expect(source).toContain("FROM bike_share");
+  await viewer.getByRole("button", { name: "Copy source" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+  await viewer.getByLabel("Source file").selectOption({ label: "output.ts" });
+  await expect(viewer.locator("pre")).toContainText("function chart(");
+  await page.keyboard.press("Escape");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export notebook" }).click();
+  expect(readFileSync(await (await download).path(), "utf8")).toBe(source);
+});

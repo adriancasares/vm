@@ -5,7 +5,7 @@ import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { Block } from "@models/protocol";
-import { Check, ChevronDown, Database, Download, Ellipsis, FilePlus, Keyboard, Play, RotateCcw } from "lucide";
+import { Check, ChevronDown, CodeXml, Database, Download, Ellipsis, FilePlus, Keyboard, Play, RotateCcw } from "lucide";
 import { Cell } from "./cell";
 import { controls } from "./controls";
 import { columns, example, rows } from "./example";
@@ -56,7 +56,7 @@ title.onkeydown = e => {
 save();
 controls(editor);
 
-function download() {
+function notebookSource() {
   const blocks: Block[] = [];
   for (const node of editor.getJSON().content ?? []) {
     const language = node.attrs?.language;
@@ -71,8 +71,21 @@ function download() {
       if (content.trim()) blocks.push({ language: "markdown", content });
     }
   }
+  return { blocks, source: serializeNotebook({ title: title.value.trim() || "Untitled notebook", blocks, inputs: {} }) };
+}
+
+async function viewSource() {
   try {
-    const source = serializeNotebook({ title: title.value.trim() || "Untitled notebook", blocks, inputs: {} });
+    const { showSource } = await import("./source");
+    showSource(notebookSource().source);
+  } catch (e) {
+    dialog("Couldn’t open source", element("p", "", (e as Error).message));
+  }
+}
+
+function download() {
+  try {
+    const { blocks, source } = notebookSource();
     const parsed = parseNotebook(source);
     if (parsed.blocks.length !== blocks.length || parsed.blocks.some((b, i) => b.language !== blocks[i].language)) {
       throw Error("Check your Markdown fences and block separators.");
@@ -113,4 +126,5 @@ const more = button(Ellipsis, "Notebook options", () => openMenu(more.getBoundin
     element("p", "", "Move a block with Alt/Option + Shift + ↑ or ↓. Click its grip for more actions."),
     element("p", "", "Run SQL with ⌘/Ctrl + Enter. Python and TSX blocks are for editing and export only."))],
 ]));
-nav.append(button(Download, "Export notebook", download, "Export"), run, more);
+nav.append(button(CodeXml, "View source", viewSource, "Source"),
+  button(Download, "Export notebook", download, "Export"), run, more);
