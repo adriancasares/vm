@@ -1,8 +1,9 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { ArrowRight, FileCode, FolderOpen, Play } from "lucide";
+import { FileCode, FolderOpen } from "lucide";
 import { resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
 import { changeFile } from "./document-edit";
+import { PlayButton } from "./PlayButton";
 import { Icon } from "./Icon";
 import { sourceArchive } from "./repository";
 import type { Viewer } from "./Tabs";
@@ -94,18 +95,15 @@ export function FileEditor({ file, source, block, change, onRun, running, inspec
     onChange={e => change(e.target.value)} />;
 
   const run = block && (block.language === "sql" || block.language === "python") ? () => onRun(block.id) : undefined;
+  const play = run ?? (block && (() => inspect(block.id)));
   return <>
     <Suspense fallback={null}>
       <CodeSurface file label={file} language={block?.language ?? languageOf(file)} code={source.files[file]}
-        change={change} run={run} running={running} />
+        change={change} run={play} running={running} />
     </Suspense>
-    {block && <div className="nb-footer">
-      {run && <button disabled={running} onClick={run} aria-label={"Run " + block.id + " from file"}>
-        <Icon shape={Play} />Run
-      </button>}
-      <button onClick={() => inspect(block.id)}>
-        {run ? "View results" : "Show artifact"} <Icon shape={ArrowRight} />
-      </button>
+    {block && play && <div className="nb-footer">
+      <PlayButton disabled={running} onClick={play} action={run ? "Run" : "Show"} name={run ? block.id + " from file" : "artifact"} />
+      {run && <button onClick={() => inspect(block.id)}>View results</button>}
     </div>}
   </>;
 }

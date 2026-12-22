@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ArrowTable, openArrowTable } from "@models/data";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
-import { ResultFooter } from "./ResultFooter";
+import { ResultFooter, type ResultStatusProps } from "./ResultFooter";
 import { PromoteTable } from "./Promote";
 import { duration } from "./RunStatus";
 
@@ -39,8 +39,8 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
   </div>;
 });
 
-export function ResultTable({ id, name, menu, took, multiple, inspect }: {
-  multiple: boolean;
+export function ResultTable({ id, name, menu, took, multiple, inspect, status }: {
+  multiple: boolean; status?: ResultStatusProps;
   id: string; name: string; menu?: HTMLElement; took?: number; inspect?: (key: string) => void;
 }) {
   const full = !menu;
@@ -84,7 +84,7 @@ export function ResultTable({ id, name, menu, took, multiple, inspect }: {
   return <div className="nb-grid">
     {menu ? <>
       {rows}
-      <ResultFooter name={name} rows={label} columns={data.columns.length}
+      <ResultFooter name={name} status={shown.id === id && status ? status : { state: "Loading" }} rows={label} columns={data.columns.length}
         time={shown.took != null ? duration(shown.took) : undefined} open={() => inspect?.(name)} />
       {createPortal(<div>{tools}</div>, menu)}
     </> : <>

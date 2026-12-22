@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { BlockAction } from "@models/notebook-editor";
-import { ChartNoAxesCombined, Check, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
+import { ChartNoAxesCombined, Check, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
 import CodeSurface from "./CodeSurface";
 
@@ -12,23 +12,22 @@ interface Props {
   published?: string;
   run?: () => void;
   running: boolean;
-  busy: boolean;
   active: boolean;
   deactivate: () => void;
   change: (code: string) => void;
   openFile: (path: string) => void;
   inspect: (key: string) => void;
   actions: BlockAction[];
-  renderOutput: (menu: HTMLElement, status: HTMLElement, open: (key: string) => void) => ReactNode;
+  renderOutput: (menu: HTMLElement, play: HTMLElement, open: (key: string) => void) => ReactNode;
   children: ReactNode;
 }
 
-export default function CellCode({ code, file, published, change, name, language, run, running, busy,
+export default function CellCode({ code, file, published, change, name, language, run, running,
   active, deactivate, openFile, inspect, actions, renderOutput, children }: Props) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const [outputMenu, setOutputMenu] = useState<HTMLDivElement | null>(null);
-  const [status, setStatus] = useState<HTMLSpanElement | null>(null);
+  const [play, setPlay] = useState<HTMLSpanElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : language === "tsx" ? "TSX" : "Artifact";
@@ -67,12 +66,8 @@ export default function CellCode({ code, file, published, change, name, language
         }}>
         {label}
       </button> : <div className="nd-eyebrow">{label}</div>}
-      <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
-        {run && <button type="button" className="nd-rerun" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
-          title="Run (⌘/Ctrl + Enter)" onClick={run}>
-          {busy ? <span className="nb-spin" aria-hidden="true" /> : <Icon shape={Play} />}
-        </button>}
+        <span ref={setPlay} />
         <button type="button" data-block-menu="" popoverTarget={id} aria-haspopup="dialog" aria-label={"Details for " + name}
           title="Block options"><Icon shape={Ellipsis} /></button>
       </div>
@@ -107,6 +102,6 @@ export default function CellCode({ code, file, published, change, name, language
           run={run ?? (() => open(name))} running={running} />
       </div>}
     </div>
-    <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
+    <div className="nd-result">{outputMenu && play && renderOutput(outputMenu, play, open)}</div>
   </>;
 }

@@ -236,12 +236,12 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                   }}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
-                    <CellCode name={block.id} language={block.language} busy={busy} running={running}
+                    <CellCode name={block.id} language={block.language} running={running}
                       active={activeCode === block.id} deactivate={() => setActiveCode(undefined)}
                       run={compute ? () => onRun(block.id) : undefined}
                       file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
-                      renderOutput={(menu, status, open) => <Output key={resultsVersion} {...results} source={source} block={block}
-                        display="inline" shown={shown(block)} menu={menu} slot={status} inspect={open} />}
+                      renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
+                        display="inline" shown={shown(block)} menu={menu} playSlot={play} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                       change={code => file ? write(changeFile(source, file, code))

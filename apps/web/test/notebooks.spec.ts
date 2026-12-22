@@ -76,10 +76,11 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  const empty = page.locator(".nd-result").getByRole("button", { name: "Run features" });
-  await expect(empty).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show map" })).toHaveText("Show");
-  await empty.click();
+  const play = page.getByRole("button", { name: "Run features" });
+  await expect(page.locator(".nd-rail .nd-play svg")).toHaveCount(3);
+  await expect(page.locator(".nd-rail .nd-play")).toHaveText(["Run", "Run", "Show"]);
+  await expect(page.locator(".nd-result-status")).toHaveText(["Not run", "Not run", "Not shown"]);
+  await play.click();
   await page.getByRole("button", { name: "Register worker" }).click();
   const token = await page.getByLabel("Access token").inputValue();
   const id = page.url().split("/").at(-1)!;
@@ -90,7 +91,8 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
-  await expect(empty).toHaveCount(0);
+  await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(2);
+  await expect(play).toBeEnabled();
   await expect(page.locator(".nb-preview table")).toHaveAccessibleName("clusters results");
   await expect(page.getByRole("button", { name: "Show map" })).toBeVisible();
   const sample = page.getByRole("table", { name: "features results" });
@@ -138,7 +140,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await visitor.close();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Open cluster.py" }).click();
   await page.getByRole("textbox", { name: "cluster.py" }).fill("raise ValueError('test failure')");
-  await expect(page.locator(".nb-status")).toHaveText([/Stale/, /Stale/]);
+  await expect(page.locator(".nd-result-status[data-state=Stale]")).toHaveText(["Stale", "Stale"]);
   await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(page.locator(".nd-graph .nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
   await page.getByRole("region", { name: "clusters", exact: true }).getByRole("button", { name: "Run clusters" }).click();
@@ -241,7 +243,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   show([run("r2", { ...next, status: "running", progress: { phase: "container" } }), before]);
   await expect(pill).toContainText("Starting container");
   show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
-  await expect(first.locator(".nb-status")).toContainText("Running");
+  await expect(first.locator(".nd-table-footer .nd-result-status")).toContainText("Running");
   const details = first.locator(".nd-table-footer .nd-stats");
   await expect(details).toHaveText("1–5 of 8 rows2 cols42 ms");
   show([run("r2", { progress: { steps: { first: 65_000 } } }), before]);
@@ -262,6 +264,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   show([failed, run("r2", {}), before]);
   const alert = page.getByRole("region", { name: "second", exact: true }).getByRole("alert");
   await expect(alert).toContainText("no such column");
+  await expect(page.locator(".nd-result-status[data-state=Failed]")).toHaveText("Failed");
   await expect(page.locator(".nb-source").getByRole("alert")).toHaveCount(1);
   await expect(pill).toHaveText(/second failed/);
   await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.clear());
@@ -278,7 +281,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nb-preview").getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "left");
   await reset.click();
   await expect(page.locator(".nb-preview, .nb-pill, .nb-table, [role=alert]")).toHaveCount(0);
-  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
+  await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(2);
   await expect(page.getByLabel("first code")).toHaveText("SELECT 1");
   await expect(page.getByText("Between", { exact: true })).toBeVisible();
   await page.reload();
@@ -286,12 +289,12 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await page.getByText("Run history · 2").click();
   await expect(page.locator(".nb-history a[download]")).toHaveCount(2);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
+  await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(2);
   await expect(page.locator(".nb-pill, [role=alert]")).toHaveCount(0);
   show([run("r6", { createdAt: Date.now(), outputs: ["first"] }), ...runs]);
   await expect(first.locator("table")).toBeVisible();
   await expect(page.locator(".nb-preview")).toHaveCount(0);
-  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(1);
+  await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(1);
 });
 
 test("only an artifact with input data offers Results and Data", async ({ page }) => {
@@ -319,11 +322,19 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await expect(page.locator("iframe")).toHaveCount(0);
   const show = page.getByRole("button", { name: "Show chart", exact: true });
   await expect(show).toHaveText("Show");
+  const rail = page.getByRole("region", { name: "chart", exact: true }).locator(".nd-rail");
+  await page.mouse.move(0, 0);
+  await expect(rail).toHaveCSS("opacity", "0");
+  await show.hover();
+  await expect(rail).toHaveCSS("opacity", "1");
+  await expect(page.getByText("Not shown", { exact: true })).toBeVisible();
   await show.click();
   await expect(page.locator(".nd-result iframe")).toHaveCount(0);
   const footer = page.getByRole("button", { name: "Open results for chart in side panel" });
   await expect(footer.locator(".nd-stats")).toHaveText("ArtifactFrom rows");
-  await expect(footer.locator("svg")).toHaveCount(0);
+  await expect(footer.locator(".nd-result-status[data-state=Current] svg")).toBeVisible();
+  await expect(footer).toHaveAccessibleDescription("Current");
+  await expect(footer.locator(".nd-open svg")).toHaveCount(0);
   const chart = viewer.frameLocator("iframe").getByText("My chart");
   await expect(chart).toBeVisible();
   await viewer.getByRole("button", { name: "Data", exact: true }).click();
@@ -348,6 +359,7 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await expect(viewer).toHaveCount(0);
   await page.getByRole("button", { name: "Reset notebook results" }).click();
   await expect(show).toBeVisible();
+  await expect(page.getByText("Not shown", { exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
@@ -430,9 +442,10 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   const open = cell.getByRole("button", { name: "Open results for main in side panel" });
   const right = page.getByRole("region", { name: "Content viewer" });
   await expect(show).toBeVisible();
+  await expect(page.getByText("Not shown", { exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   await show.press("Enter");
-  await expect(open).toBeVisible();
+  await expect(open.locator(".nd-result-status[data-state=Current] svg")).toBeVisible();
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);
   const box = right.locator(".nb-viewer-frame");
@@ -504,7 +517,8 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
   } } });
   const { id, revision } = await response.json();
   await page.goto("/notebooks/" + id);
-  await expect(page.locator(".nb-status")).toHaveText([/Blocked/, /Blocked/]);
+  await expect(page.locator(".nd-result-status[data-state=Blocked]")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Run votes" })).toBeDisabled();
   const run = await page.request.post("/api/v1/notebooks/" + id + "/run", { data: { revision, workerId: "test" } });
   expect(run.status()).toBe(400);
   expect(await run.text()).toContain("Unavailable public file");
@@ -520,15 +534,17 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect(heading.locator("em")).toHaveText("Which");
   const grip = page.getByRole("button", { name: "Drag or open block 3 menu" });
   const sql = page.getByRole("region", { name: "features", exact: true });
-  await expect(page.locator(".nd-cell .nb-status")).toHaveCount(0);
+  await expect(sql.locator(".nd-result-status")).toHaveText("Not run");
   await expect(page.getByLabel("map code", { exact: true })).toBeEditable();
   await expect(sql.getByRole("button", { name: "Expand code for features" })).toBeVisible();
   await expect(sql.getByRole("button", { name: "Run features" })).toBeVisible();
   const details = sql.getByRole("button", { name: "Details for features" });
   await page.mouse.move(0, 0);
-  await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "0");
+  const rail = sql.locator(".nd-rail");
+  await expect(rail).toHaveCSS("opacity", "0");
   await sql.locator(".nd-source").hover();
-  await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "1");
+  await expect(rail).toHaveCSS("opacity", "1");
+  await expect(rail.locator(".nd-play")).toHaveText("Run");
   const before = await sql.boundingBox();
   const menu = await blockOptions(page, "features");
   await expect(menu.getByRole("button", { name: "Open features.sql" })).toBeVisible();

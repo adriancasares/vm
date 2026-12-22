@@ -69,10 +69,10 @@ cells, expand one with its header chevron. It stays open until you click
 the chevron again. Edits to a linked cell update the original file and every
 cell that shares it. Use the block menu to open that file separately.
 
-Click **Run** beneath SQL or Python. After a run, hover over the code or
-focus it to run again. Click **Show** beneath an artifact to open it in
-the viewer. If its input is missing, this runs the required steps first.
-Cmd/Ctrl + Enter runs an inline query or script or shows an inline TSX block.
+Hover over the code or focus it to reveal the play button. **Run** executes
+SQL or Python. **Show** opens an artifact in the viewer and runs its inputs
+first if needed. Cmd/Ctrl + Enter does the same from the code editor.
+On touchscreens the play button stays visible.
 
 Click **…** or the drag grip to open the block popover. It shows the
 language and inputs. Open a linked file, copy the complete source, hide
@@ -80,9 +80,11 @@ or show code, or use the bottom row to duplicate, move or delete the block.
 Duplicating a file-backed block keeps the same file reference.
 
 While a run is active, the header shows its phase and elapsed time and offers
-**Cancel**. Each cell shows **Running**, **Stale** or **Failed** beside its
-controls. These don't move the page, and the previous result stays until its
-replacement loads. An error appears in the cell that raised it until a later
+**Cancel**. A hollow circle in the footer marks a cell that hasn't been
+run or shown yet. A check marks current results. A clock and **Stale**
+indicate that code or inputs have changed. The footer also shows when a cell
+is running, blocked or failed. Previous results stay available until their
+replacements load. An error appears in the cell that raised it until a later
 run settles. Errors from before the first step appear above the notebook.
 
 Use **Reset notebook results** beside **Run all** to clear displayed tables,
