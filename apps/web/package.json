@@ -30,6 +30,7 @@
     "@models/compile": "workspace:*",
     "@models/data": "workspace:*",
     "@models/map": "workspace:*",
+    "@models/notebook": "workspace:*",
     "@models/protocol": "workspace:*",
     "@models/runtime": "workspace:*",
     "@models/ui": "workspace:*",
