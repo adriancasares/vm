@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { javascript } from "@codemirror/lang-javascript";
@@ -7,7 +7,7 @@ import { python } from "@codemirror/lang-python";
 import { sql } from "@codemirror/lang-sql";
 import { Icon } from "./Icon";
 import { tags as t } from "@lezer/highlight";
-import { Check, ChevronRight, CodeXml, Copy, Database } from "lucide";
+import { Check, ChevronRight, Copy, Ellipsis, Play } from "lucide";
 
 const colors = syntaxHighlighting(HighlightStyle.define([
   { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "light-dark(#8243b6, #d8adff)", fontWeight: "550" },
@@ -19,30 +19,45 @@ const colors = syntaxHighlighting(HighlightStyle.define([
 ]));
 
 interface Props {
-  code: string;
+  code?: string;
+  file?: string;
+  run?: () => void;
+  running: boolean;
+  busy: boolean;
   change: (code: string) => void;
   name: string;
   language: string;
   children: ReactNode;
 }
 
-export default function CellCode({ code, change, name, language, children }: Props) {
+export default function CellCode({ code, file, change, name, language, run, running, busy, children }: Props) {
+  const [open, setOpen] = useState(false);
+  const details = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
+  const editable = code !== undefined;
   const visual = language === "tsx" || language === "artifact";
   const [collapsed, setCollapsed] = useState(visual);
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const latest = useRef({ code, change });
-  useLayoutEffect(() => { latest.current = { code, change }; });
+  const latest = useRef({ code, change, run, running });
+  useLayoutEffect(() => { latest.current = { code, change, run, running }; });
 
   useLayoutEffect(() => {
+    if (!parent.current) return;
     const editor = new EditorView({
-      parent: parent.current!,
+      parent: parent.current,
       doc: latest.current.code,
       extensions: [
         language === "sql" ? sql() : language === "python" ? python() : javascript({ jsx: true, typescript: true }),
         indentUnit.of(language === "python" ? "    " : "  "),
-        colors, lineNumbers(), history(), keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+        colors, history(), keymap.of([
+          { key: "Mod-Enter", run: () => {
+            if (!latest.current.run) return false;
+            if (!latest.current.running) latest.current.run();
+            return true;
+          } },
+          indentWithTab, ...defaultKeymap, ...historyKeymap,
+        ]),
         EditorView.contentAttributes.of({ "aria-label": name + " code", spellcheck: "false" }),
         EditorView.updateListener.of(update => {
           if (update.docChanged) {
@@ -54,44 +69,65 @@ export default function CellCode({ code, change, name, language, children }: Pro
     });
     view.current = editor;
     return () => { editor.destroy(); view.current = null; };
-  }, [language, name]);
+  }, [language, name, editable]);
 
   // A duplicated file-backed cell shares its source with the original.
   useLayoutEffect(() => {
-    const editor = view.current!;
-    if (code !== editor.state.doc.toString()) {
+    const editor = view.current;
+    if (editor && code !== undefined && code !== editor.state.doc.toString()) {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: code } });
     }
   }, [code]);
 
+  async function copy() {
+    if (code === undefined) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch {
+      setCollapsed(false);
+      requestAnimationFrame(() => {
+        const editor = view.current;
+        editor?.focus();
+        editor?.dispatch({ selection: { anchor: 0, head: editor.state.doc.length } });
+      });
+    }
+  }
+
   return <>
-    <div className="nd-bar">
-      <button type="button" className="nd-toggle" aria-expanded={!collapsed}
-        title={collapsed ? "Show code" : "Hide code"}
-        aria-label={(collapsed ? "Show" : "Hide") + " code for " + name} onClick={() => setCollapsed(!collapsed)}>
-        <Icon shape={collapsed ? ChevronRight : language === "sql" ? Database : CodeXml} />
-        <strong>{visual ? "Artifact" : language === "sql" ? "SQL" : "Python"}</strong>
-        <span className="nd-name">{name}</span>
+    <div className="nd-rail">
+      {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
+        title="Run (⌘/Ctrl + Enter)" onClick={run}>
+        {busy ? <span className="nb-spin" aria-hidden="true" /> : <Icon shape={Play} />}
+      </button>}
+      <button type="button" ref={details} aria-label={"Details for " + name}
+        title="Block details and inputs" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon shape={Ellipsis} />
       </button>
-      <button type="button" className="nd-copy" aria-label={"Copy code for " + name} title="Copy code"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(code);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1200);
-          } catch {
-            setCollapsed(false);
-            requestAnimationFrame(() => {
-              const editor = view.current;
-              editor?.focus();
-              editor?.dispatch({ selection: { anchor: 0, head: editor.state.doc.length } });
-            });
-          }
-        }}>
-        <Icon shape={copied ? Check : Copy} />
-      </button>
-      {children}
     </div>
-    <div className="nd-code" ref={parent} hidden={collapsed} />
+    {open && <div className="nd-settings" onKeyDown={e => {
+      if (e.key === "Escape") { setOpen(false); details.current?.focus(); }
+    }}>
+      <div className="nd-bar">
+        <strong>{visual ? "Artifact" : language === "sql" ? "SQL" : "Python"} · {name}</strong>
+        {file && <code className="muted">{file}</code>}
+        {editable && <>
+          <button type="button" aria-label={(collapsed ? "Show" : "Hide") + " code for " + name}
+            onClick={() => { setCollapsed(!collapsed); setOpen(false); details.current?.focus(); }}>
+            {collapsed ? "Show code" : "Hide code"}
+          </button>
+          <button type="button" aria-label={"Copy code for " + name} title="Copy code" onClick={copy}>
+            <Icon shape={copied ? Check : Copy} />
+          </button>
+        </>}
+      </div>
+      {children}
+    </div>}
+    {collapsed && !open && <button className="nd-fold" type="button" aria-label={editable ? "Show code for " + name : "Show " + name}
+      onClick={() => editable ? setCollapsed(false) : setOpen(true)}>
+      <Icon shape={ChevronRight} />{name}
+    </button>}
+    {editable && <div className="nd-code" ref={parent} hidden={collapsed} />}
   </>;
 }

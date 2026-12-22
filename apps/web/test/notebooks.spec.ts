@@ -132,6 +132,10 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect(page.getByLabel("map code", { exact: true })).toBeHidden();
   await expect(sql.getByText("features.sql")).toHaveCount(0);
   const details = sql.getByRole("button", { name: "Details for features" });
+  await page.mouse.move(0, 0);
+  await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "0");
+  await sql.hover();
+  await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "1");
   await details.click();
   await expect(sql.getByText("features.sql")).toBeVisible();
   await expect(sql.getByLabel("votes16")).toBeChecked();
@@ -145,7 +149,8 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", { name: "Drag or open block 1 menu" }).click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
-  await expect(page.locator(".nd-cell .nd-name")).toHaveText(["features", "features2", "clusters", "map"]);
+  await expect.poll(() => page.locator(".nd-cell").evaluateAll(cells =>
+    cells.map(cell => cell.getAttribute("aria-label")))).toEqual(["features", "features2", "clusters", "map"]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTitle("Private · Revision 2")).toBeVisible();
   await page.reload();
@@ -234,6 +239,7 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await expect(lines.first().locator("span").first()).toHaveText("def");
   await expect(lines.first()).toHaveCSS("white-space", "pre");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Details for clusters" }).click();
   await page.getByRole("button", { name: "Hide code for clusters" }).click();
   await expect(python).toBeHidden();
   await page.getByRole("button", { name: "Show code for clusters" }).click();

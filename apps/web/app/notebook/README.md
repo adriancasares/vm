@@ -20,10 +20,11 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
-SQL, Python and TSX use inline CodeMirror editors. Click the language to
-collapse or reopen code. Artifact source starts collapsed. Use the cell’s
-**…** button for the source filename and inputs. Long lines scroll within the cell.
-Use **Run** with a connected worker for SQL or Python. The host renders
+SQL, Python and TSX use inline CodeMirror editors. Hover over or focus a
+block to reveal its margin controls. Choose **…** for the filename, inputs,
+copy and code visibility. Artifact source starts collapsed. Long lines
+scroll within the cell. Use **Run** or Cmd/Ctrl + Enter to run SQL or
+Python with a connected worker. The host renders
 artifacts inside its sandbox and keeps run outputs separate from the source.
 
 Document preserves raw HTML and Markdown it cannot round-trip as inert

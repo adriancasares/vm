@@ -3,7 +3,7 @@ import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol"
 import { executionOrder, resolveFile } from "@models/notebook";
 import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, readDocument, uniqueName } from "./document-edit";
 import { sourceArchive } from "./repository";
-import { ChevronDown, Database, Ellipsis } from "lucide";
+import { ChevronDown, Database } from "lucide";
 import { Icon } from "./Icon";
 import { Prose } from "./Prose";
 import "./document.css";
@@ -162,39 +162,31 @@ function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["i
   </details>;
 }
 
-function Connections({ doc, block, file, onChange }: {
-  doc: Notebook; block: ExecutableBlock; file?: string; onChange: (block: ExecutableBlock) => void;
+function Connections({ doc, block, onChange }: {
+  doc: Notebook; block: ExecutableBlock; onChange: (block: ExecutableBlock) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const visual = block.language === "tsx" || block.language === "artifact";
   const options = [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
     b.language === "markdown" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
       ? [] : b.outputs.length ? b.outputs.map(o => b.id + "." + o) : [b.id])];
 
-  return <>
-    <button type="button" className="nd-more" aria-label={"Details for " + block.id}
-      title="Block details and inputs" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <Icon shape={Ellipsis} />
-    </button>
-    {open && <div className="nd-inputs nd-bar">
-      {file && <code className="muted">{file}</code>}
-      <b>Inputs</b>
-      {!options.length && <span>Attach a dataset above or create a SQL or Python block.</span>}
-      {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
-      {options.map(ref => {
-        const name = ref.split(".").at(-1)!;
-        const bound = Object.values(block.inputs).includes(ref);
-        return <label key={ref}><input type="checkbox" checked={bound}
-          disabled={!bound && (Object.hasOwn(block.inputs, name) || (visual && !!Object.keys(block.inputs).length))}
-          onChange={() => {
-            const inputs = bound
-              ? Object.fromEntries(Object.entries(block.inputs).filter(([, value]) => value !== ref))
-              : { ...block.inputs, [name]: ref };
-            onChange({ ...block, inputs });
-          }} />{ref}</label>;
-      })}
-    </div>}
-  </>;
+  return <div className="nd-inputs nd-bar">
+    <b>Inputs</b>
+    {!options.length && <span>Attach a dataset above or create a SQL or Python block.</span>}
+    {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
+    {options.map(ref => {
+      const name = ref.split(".").at(-1)!;
+      const bound = Object.values(block.inputs).includes(ref);
+      return <label key={ref}><input type="checkbox" checked={bound}
+        disabled={!bound && (Object.hasOwn(block.inputs, name) || (visual && !!Object.keys(block.inputs).length))}
+        onChange={() => {
+          const inputs = bound
+            ? Object.fromEntries(Object.entries(block.inputs).filter(([, value]) => value !== ref))
+            : { ...block.inputs, [name]: ref };
+          onChange({ ...block, inputs });
+        }} />{ref}</label>;
+    })}
+  </div>;
 }
 
 export function Document({ source, onChange, onRun, running, runningBlock, renderOutput,
@@ -220,20 +212,16 @@ export function Document({ source, onChange, onRun, running, runningBlock, rende
               const compute = block.language === "sql" || block.language === "python";
               return <section className="nd-cell" aria-label={block.id}
                 data-running={busy || undefined} aria-busy={busy || undefined}>
-                {block.source.type === "published" ? <div className="nd-bar">
-                  <strong>Artifact</strong> {block.id}
-                  <Connections block={block} file={block.source.reference} doc={doc} onChange={replace} />
-                </div> : <Suspense fallback={<p>Loading code…</p>}>
-                  <CellCode name={block.id} language={block.language}
-                    code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : ""}
+                <Suspense fallback={null}>
+                  <CellCode name={block.id} language={block.language} busy={busy} running={running}
+                    run={compute ? () => onRun(block.id) : undefined}
+                    file={block.source.type === "published" ? block.source.reference : file}
+                    code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                     change={code => file ? write(changeFile(source, file, code))
                       : replace({ ...block, source: { type: "inline", code } })}>
-                    <Connections block={block} file={file} doc={doc} onChange={replace} />
-                    {compute && <button className="nd-run" type="button" disabled={running}
-                      aria-label={busy ? `${block.id} is running` : `Run ${block.id}`} onClick={() => onRun(block.id)}>
-                      {busy ? <><span className="nb-spin" aria-hidden="true" /> Running</> : "▶ Run"}</button>}
+                    <Connections block={block} doc={doc} onChange={replace} />
                   </CellCode>
-                </Suspense>}
+                </Suspense>
                 <div className="nd-result">{renderOutput(block)}</div>
               </section>;
             }} />

@@ -9,8 +9,6 @@
   font-size: .8125rem;
   border-radius: .4rem;
 }
-.nd button.nd-run:disabled { opacity: .4; cursor: default; }
-.nd .nd-bar .nd-run { color: var(--accent); border-color: var(--line); }
 .nd summary { cursor: pointer; color: var(--muted); }
 .nd summary:hover { color: var(--accent); }
 .nd .nd-sources { margin-bottom: 1.85rem; }

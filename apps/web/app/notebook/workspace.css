@@ -148,20 +148,9 @@
   background:#258952; color:white; }
 .nb-toast[data-state=failed] span { background:#cd4646; }
 
-/* The block the worker is executing: a soft light sweeps along its top edge. */
-.nd .nd-cell { position:relative; }
-.nd .nd-cell[data-running]::before { content:""; position:absolute; left:.75rem; right:.75rem; top:-1px; height:2px; border-radius:2px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat; background-size:35% 100%;
-  animation: nb-sweep 1.6s ease-in-out infinite; }
-.nd .nd-cell[data-running] { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); transition: border-color .3s; }
-.nd .nd-cell[data-running] .nd-run, .nd .nd-cell[data-running] .nd-run:disabled { display:inline-flex; align-items:center; gap:.4rem; opacity:1; }
-
 @keyframes nb-rotate { to { transform: rotate(1turn); } }
-@keyframes nb-sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 @keyframes nb-in { from { opacity:0; transform: scale(.96); } }
 @keyframes nb-toast { 0% { opacity:0; translate: 0 .5rem; } 6%, 85% { opacity:1; translate: 0 0; } 100% { opacity:0; translate: 0 .25rem; } }
 @media (prefers-reduced-motion: reduce) {
-  .nb-spin, .nd .nd-cell[data-running]::before, .nb-pill { animation:none; }
-  .nd .nd-cell[data-running]::before { background-size:100% 100%; opacity:.5; }
   .nb-toast { animation: none; }
 }
