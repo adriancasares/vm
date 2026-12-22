@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import type { ArrowTable, openArrowTable } from "@models/data";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
+import { CappedPreview } from "./CappedPreview";
+import { ResultFooter } from "./ResultFooter";
 import { PromoteTable } from "./Promote";
 
 type Reader = ReturnType<typeof openArrowTable>;
@@ -32,7 +34,8 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
   </div>;
 });
 
-export function ResultTable({ id, name, menu, inspect }: {
+export function ResultTable({ id, name, menu, multiple, inspect }: {
+  multiple: boolean;
   id: string; name: string; menu?: HTMLElement; inspect?: (key: string) => void;
 }) {
   const full = !menu;
@@ -66,24 +69,31 @@ export function ResultTable({ id, name, menu, inspect }: {
     ? count.format(start + 1) + "–" + count.format(start + data.rows.length) + " of " : "";
   const label = range + count.format(data.total) + (data.total === 1 ? " row" : " rows");
   const tools = <>
-    {inspect && <button type="button" onClick={() => inspect(name)}>
+    {multiple && inspect && <button type="button" onClick={() => inspect(name)}>
       <Icon shape={PanelRightOpen} />Open {name}
     </button>}
     <a href={url(shown.id)} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
     <PromoteTable key={shown.id} runId={shown.id} name={name} />
   </>;
-  return <div className="nb-grid" data-truncated={!full && data.total > size || undefined}>
-    <Rows key={start} data={data} full={full} name={name} />
-    <div className="nb-footer">
-      <strong>{name}</strong>
-      <span aria-live="polite">{label}</span>
-      {full && last > 0 && <div className="nb-pages">
-        <button title="First page" disabled={!start} onClick={() => setStart(0)}><Icon shape={ChevronFirst} /></button>
-        <button title="Previous page" disabled={!start} onClick={() => setStart(start - size)}><Icon shape={ChevronLeft} /></button>
-        <button title="Next page" disabled={start >= last} onClick={() => setStart(start + size)}><Icon shape={ChevronRight} /></button>
-        <button title="Last page" disabled={start >= last} onClick={() => setStart(last)}><Icon shape={ChevronLast} /></button>
-      </div>}
-      {menu ? createPortal(<div>{tools}</div>, menu) : tools}
-    </div>
+  const rows = <Rows key={start} data={data} full={full} name={name} />;
+  return <div className="nb-grid">
+    {menu ? <>
+      <CappedPreview maxHeight="min(13rem, 30vh)" truncated={data.total > size}>{rows}</CappedPreview>
+      <ResultFooter name={name} rows={label} open={() => inspect?.(name)} />
+      {createPortal(<div>{tools}</div>, menu)}
+    </> : <>
+      {rows}
+      <div className="nb-footer">
+        <strong>{name}</strong>
+        <span aria-live="polite">{label}</span>
+        {last > 0 && <div className="nb-pages">
+          <button title="First page" disabled={!start} onClick={() => setStart(0)}><Icon shape={ChevronFirst} /></button>
+          <button title="Previous page" disabled={!start} onClick={() => setStart(start - size)}><Icon shape={ChevronLeft} /></button>
+          <button title="Next page" disabled={start >= last} onClick={() => setStart(start + size)}><Icon shape={ChevronRight} /></button>
+          <button title="Last page" disabled={start >= last} onClick={() => setStart(last)}><Icon shape={ChevronLast} /></button>
+        </div>}
+        {tools}
+      </div>
+    </>}
   </div>;
 }

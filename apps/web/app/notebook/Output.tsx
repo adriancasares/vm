@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
-import { ArrowRight, ChartNoAxesCombined, PanelBottomClose, PanelBottomOpen } from "lucide";
+import { PanelBottomClose, PanelBottomOpen } from "lucide";
 import { Icon } from "./Icon";
+import { CappedPreview } from "./CappedPreview";
+import { ResultFooter } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
 import { blockCode, computation, fileIds } from "./plan";
@@ -12,7 +14,8 @@ import { PromoteArtifact } from "./Promote";
 import { duration, failedStep, useClock } from "./RunStatus";
 
 // Mount only after the reader opens the side panel or opts into this cell.
-function LivePreview({ frame, code, published, id, name }: {
+function LivePreview({ frame, code, published, id, name, inline }: {
+  inline: boolean;
   frame: string; code: string; published: string; id?: string; name?: string;
 }) {
   const [error, setError] = useState("");
@@ -36,11 +39,12 @@ function LivePreview({ frame, code, published, id, name }: {
     const timer = setTimeout(() => load().catch(e => { if (active) setError(e.message); }), 250);
     return () => { active = false; clearTimeout(timer); };
   }, [code, published]);
+  const preview = compiled && <div className="nb-frame">
+    <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
+  </div>;
   return <>
     {error && <p role="alert">{error}</p>}
-    {compiled && <div className="nb-frame" data-truncated="">
-      <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
-    </div>}
+    {inline && preview ? <CappedPreview truncated>{preview}</CappedPreview> : preview}
   </>;
 }
 
@@ -55,17 +59,12 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
   const save = ready && code && <PromoteArtifact source={code} title={block.id}
     input={id && name ? { runId: id, name } : undefined} />;
 
+  const inline = display === "inline";
   return <>
-    {display === "inline" && !showInline
-      ? <button type="button" className="nd-artifact" aria-label={"Open preview of " + block.id + " in side panel"}
-          onClick={() => inspect?.(block.id)}>
-          <span><Icon shape={ChartNoAxesCombined} /></span>
-          <strong>{block.id}</strong>
-          <span className="nd-open">Open preview <Icon shape={ArrowRight} /></span>
-        </button>
-      : !frame ? <p className="muted">Configure the sandbox to preview.</p>
-      : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
-      : display === "inline" && <p className="muted">Run the notebook to load the input table.</p>}
+    {(!inline || showInline) && (!frame ? <p className="muted">Configure the sandbox to preview.</p>
+      : ready ? <LivePreview inline={inline} frame={frame} code={code} published={published} id={id} name={name} />
+      : inline && <p className="muted">Run the notebook to load the input table.</p>)}
+    {inline && <ResultFooter name={block.id} open={() => inspect?.(block.id)} />}
     {menu ? createPortal(<>
       {frame && <button type="button" onClick={() => {
         menu.closest<HTMLElement>("[popover]")?.hidePopover();
@@ -167,7 +166,7 @@ export function Output({ source, block, frame, runs, active, missing, display, m
     {display !== "graph" && visual && <Artifact frame={frame} source={source} block={block} display={display}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {display !== "graph" && !visual && run && tables.map(name =>
-      <ResultTable key={name} id={run.id} name={name} menu={menu} inspect={tables.length > 1 ? inspect : undefined} />)}
+      <ResultTable key={name} id={run.id} name={name} menu={menu} multiple={tables.length > 1} inspect={inspect} />)}
     {display === "panel" && !run && names.length > 0 && !status.error &&
       <p className="muted">{active ? "Waiting for results…" : visual
         ? "Run the notebook to load the input table." : "Run this block to see its output."}</p>}

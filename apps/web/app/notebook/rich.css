@@ -81,7 +81,7 @@
 .nd-block-actions button:last-child { margin-left: auto; }
 .nd-block-actions button:last-child:hover { color: light-dark(#a43f36,#ff9d8e); background: var(--soft); }
 .nd-original .nd-link { font: inherit; text-decoration: underline; color: var(--accent); padding: 0; }
-.nd-result .nd-artifact {
+.nd-result :is(.nd-artifact, .nd-table-footer) {
   display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem .9rem;
   background: transparent; color: var(--muted); border: 0; border-radius: 0; text-align: left;
   font: .82rem/1.4 var(--models-font-sans); cursor: pointer;
@@ -94,9 +94,9 @@
   flex: 1; font-weight: 550; color: var(--fg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .nd-artifact > span:first-child svg { width: 1.15rem; height: 1.15rem; stroke-width: 2; }
-.nd-artifact .nd-open { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
-.nd-result .nd-artifact:is(:hover, :focus-visible) { color: var(--accent); background: var(--soft); }
-.nd-result .nd-artifact:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nd-result .nd-open { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.nd-result :is(.nd-artifact, .nd-table-footer):is(:hover, :focus-visible) { color: var(--accent); background: var(--soft); }
+.nd-result :is(.nd-artifact, .nd-table-footer):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
@@ -104,7 +104,7 @@
 .nd-code .cm-editor .cm-line { padding: 0; overflow-wrap: normal; }
 .nd-snippet .cm-scroller { scrollbar-width: thin; }
 .nd-cap:has(.nd-source) { --fade-bg: var(--chrome); }
-.nd-result:not(:empty) { border-top: 1px solid var(--line); }
+.nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
 .nd-result .nb-frame { height: min(17rem, 34vh); }
 .nd-result :is(.nb-status, p) { padding: .6rem .9rem; font-size: .82rem; }
 .nb-error { padding: .6rem .9rem; font: .8rem/1.5 var(--models-font-mono); }
@@ -112,8 +112,11 @@
 .nb-error pre { margin: .3rem 0 0; font: inherit; white-space: pre-wrap; }
 /* About the size of the five-row table that replaces it. */
 .nd-result .nb-loading { box-sizing: border-box; height: calc(min(13rem, 30vh) + .5rem); }
-.nd-result .nb-footer { padding: .22rem .65rem; }
-.nd-cap:not([data-overflow]):has(.nb-grid) .nd-fade { bottom: 1.65rem; }
+.nd-result .nb-footer.nd-table-footer {
+  padding: .45rem .75rem; font-size: .76rem; flex-wrap: wrap; gap: .25rem .55rem;
+}
+.nd-table-footer strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.nd-result .nd-cap + .nd-artifact { border-top: 1px solid var(--line); }
 .nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .nd-result .nb-grid + .nb-grid { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
@@ -121,6 +124,7 @@
   .nd-original:not(:hover, :focus-within) > button { opacity: 0; }
 }
 @container (max-width: 650px) {
+  .cell:has(.nd-took) .nb-footer.nd-table-footer { padding-right: 5rem; column-gap: .35rem; }
   .nd-source { padding-inline: .65rem; }
   .nd-code .cm-editor { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }

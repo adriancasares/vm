@@ -92,12 +92,13 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);
   await expect(firstValue).toHaveText(/^-?\d+\.\d{4}$/);
   const exact = await firstValue.getAttribute("title");
-  await expect(page.locator(".nd-result .nb-grid :is(button, a)")).toHaveCount(0);
+  await expect(page.locator(".nd-result .nd-fade button")).toHaveCount(0);
   const options = await blockOptions(page, "features");
   await expect(options.getByRole("link", { name: "Download Arrow" })).toBeVisible();
   await expect(options.getByRole("button", { name: "Open results" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("region", { name: "features", exact: true }).getByRole("button", { name: "Open results" }).click();
+  const footer = page.getByRole("button", { name: "Open results for features in side panel" });
+  await footer.getByText("1–5 of 3,104 rows").click();
   await expect(options).toBeHidden();
   const results = page.getByRole("region", { name: "Results and previews" });
   await expect(results.locator("tbody tr")).toHaveCount(100);
@@ -112,7 +113,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(page.getByLabel("Notebook content")).toBeVisible();
   await results.getByRole("button", { name: "Close features" }).click();
   await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open preview of map in side panel" }).click();
+  await page.getByRole("button", { name: "Open preview for map in side panel" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Save private dataset" }).click();
@@ -144,7 +145,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.getByRole("alert")).toContainText("test failure");
   await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open preview of map in side panel" }).click();
+  await page.getByRole("button", { name: "Open preview for map in side panel" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
 });
@@ -242,7 +243,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await page.getByRole("button", { name: "Copy to notebook" }).click();
   await page.waitForURL("**/notebooks/*");
   const cell = page.locator(".nd-cell");
-  const open = cell.getByRole("button", { name: "Open preview of main in side panel" });
+  const open = cell.getByRole("button", { name: "Open preview for main in side panel" });
   const right = page.getByRole("region", { name: "Results and previews" });
   await expect(open).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
@@ -256,7 +257,8 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await toggle("Show inline preview");
   await expect(cell.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(right).toHaveCount(0);
-  await cell.getByRole("button", { name: "Open preview", exact: true }).click();
+  await expect(cell.locator(".nd-result .nd-fade button")).toHaveCount(0);
+  await open.click({ position: { x: 4, y: 4 } });
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await right.getByRole("button", { name: "Close main" }).click();
   await toggle("Hide inline preview");

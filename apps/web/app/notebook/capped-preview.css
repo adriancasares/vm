@@ -1,12 +1,12 @@
 .nd-cap { position: relative; min-width: 0; }
 .nd-viewport { overflow: auto; }
 .nd-fade {
-  display: none; position: absolute; inset: auto 0 0; z-index: 1;
+  display: flex; position: absolute; inset: auto 0 0; z-index: 1;
   justify-content: center; align-items: end; padding: 1.65rem .6rem .5rem;
   background: linear-gradient(transparent, var(--fade-bg, var(--bg)) 90%);
   pointer-events: none;
 }
-.nd-cap:is([data-overflow], :has([data-truncated])) > .nd-fade { display: flex; }
+.nd-fade:empty { height: 2.5rem; padding: 0; }
 .nd-cap .nd-fade button {
   display: inline-flex; align-items: center; gap: .4rem; min-width: 0; max-width: 100%;
   font: 550 .76rem/1.4 var(--models-font-sans); padding: .32rem .7rem; border-radius: 1rem;

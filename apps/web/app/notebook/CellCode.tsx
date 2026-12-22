@@ -33,7 +33,7 @@ export default function CellCode({ code, file, published, change, name, language
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : "Artifact";
   const lines = file && code ? code.trimEnd().split("\n", 5) : undefined;
   const preview = lines ? lines.slice(0, 4).join("\n") : code;
-  const truncated = !collapsed && lines && lines.length > 4;
+  const truncated = !collapsed && (lines?.length ?? 0) > 4;
   const outputLabel = run ? "Open results" : "Open preview";
   const outputIcon = run ? PanelRightOpen : ChartNoAxesCombined;
   const visibility = collapsed ? "Show code" : "Hide code";
@@ -51,7 +51,7 @@ export default function CellCode({ code, file, published, change, name, language
   }
 
   const source = (
-    <div className="nd-source" data-truncated={truncated || undefined} data-drag-label={lang + " · " + (file || name)}>
+    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
       <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
         {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
@@ -95,12 +95,10 @@ export default function CellCode({ code, file, published, change, name, language
   );
 
   return <>
-    {file ? <CappedPreview label={"Open " + file} icon={FileCode} open={() => openFile(file)}>
+    {file ? <CappedPreview truncated={truncated}
+      action={{ label: "Open " + file, icon: FileCode, open: () => openFile(file) }}>
       {source}
     </CappedPreview> : source}
-    <CappedPreview label={outputLabel} icon={outputIcon}
-      maxHeight="min(21rem, 42vh)" open={() => open(name)}>
-      <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
-    </CappedPreview>
+    <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
   </>;
 }
