@@ -27,6 +27,11 @@ the box, with the save action and run status beside the viewer tabs.
 Press Escape or choose **Restore panels** to return. Close the last
 viewer tab to return to one panel.
 
+Drag a viewer tab onto the notebook to put it beside a pinned **Notebook**
+tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
+edge. Press Escape during a drag to cancel. The notebook tab bar disappears
+when the last extra tab moves away or closes.
+
 Selecting a file or result tab highlights its block and brings it into view.
 Focusing a block selects its tab if it's already open. If several blocks
 share one file, the file tab follows the block you last opened it from.

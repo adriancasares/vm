@@ -708,6 +708,64 @@ test("viewer tabs and notebook cells follow each other without stealing keyboard
   await expect(selected).toHaveCount(0);
 });
 
+test("dragging a viewer tab beside the notebook and back keeps both drafts", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_move_tab" } });
+  await page.goto("/notebooks");
+  await page.getByRole("button", { name: "Try county clustering" }).click();
+  const left = page.getByRole("tablist", { name: "Notebook tabs" });
+  const right = page.getByRole("tablist", { name: "Viewer tabs" });
+  const notebook = page.getByRole("textbox", { name: "Notebook content" });
+  const file = page.getByRole("textbox", { name: "cluster.py", exact: true });
+  const grip = page.getByRole("tab", { name: "cluster.py" });
+  const drop = page.locator(".nb-drop");
+  await expect(notebook).toBeVisible();
+  await openFile(page, "cluster.py");
+  await file.fill("print(42)");
+  await expect(left).toHaveCount(0);
+  await expect(drop).toHaveCount(0);
+  async function drag(cancel = false) {
+    await grip.hover();
+    const bounds = (await grip.boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + 10, bounds.y + 60, { steps: 5 });
+    await expect(drop).toBeVisible();
+    if (cancel) await page.keyboard.press("Escape");
+    else {
+      const target = (await drop.boundingBox())!;
+      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
+    }
+    await page.mouse.up();
+    await expect(drop).toHaveCount(0);
+  }
+  await drag(true);
+  await expect(left).toHaveCount(0);
+  await drag();
+  await expect(right).toHaveCount(0);
+  await expect(left.getByRole("tab")).toHaveText(["Notebook", "cluster.py"]);
+  await expect(notebook).toBeHidden();
+  await expect(file).toHaveText("print(42)");
+  await drag();
+  await expect(left).toHaveCount(0);
+  await expect(right.getByRole("tab")).toHaveText(["cluster.py"]);
+  await drag();
+  await grip.press("Home");
+  await expect(notebook).toBeVisible();
+  await expect(page.getByLabel("clusters code")).toHaveText("print(42)");
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  await grip.click();
+  await expect(page.getByText("Execution order")).toBeVisible();
+  await drag();
+  await expect(left).toHaveCount(0);
+  await expect(right.getByRole("tab")).toHaveText(["Graph", "cluster.py"]);
+  await expect(file).toHaveText("print(42)");
+  await expect(notebook).toBeVisible();
+  await drag();
+  await left.getByRole("button", { name: "Close cluster.py" }).click();
+  await expect(left).toHaveCount(0);
+  await expect(notebook).toBeVisible();
+  await expect(page.getByText("Execution order")).toBeVisible();
+});
+
 test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
   await page.setViewportSize({ width: 1050, height: 520 });

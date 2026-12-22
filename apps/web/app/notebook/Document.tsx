@@ -7,9 +7,9 @@ import { Connections } from "./Inputs";
 import { Output, type Results } from "./Output";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
-import { FileCode, Maximize2, Minimize2, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
+import { FileCode, NotebookText, Maximize2, Minimize2, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
 import { Icon } from "./Icon";
-import { Tabs, type Tab, type Viewer } from "./Tabs";
+import { DropZone, Tabs, type Side, type Tab, type Viewer } from "./Tabs";
 import "./document.css";
 
 const CellCode = lazy(() => import("./CellCode"));
@@ -51,7 +51,11 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const [leftTools, setLeftTools] = useState<HTMLDivElement | null>(null);
+  const [rightTools, setRightTools] = useState<HTMLDivElement | null>(null);
+  const { left, right, dragging } = viewer;
+  const tabbed = left.tabs.length > 1;
+  const showingNotebook = left.active?.kind === "notebook";
   // Rebuild rich content only when the raw Markdown changes in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
@@ -63,15 +67,15 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
     if (origin && blockFile(source, origin) === tab.value) return origin;
     return blocks.find(b => blockFile(source, b) === tab.value);
   }
-  const current = blockFor(viewer.active);
+  const current = blockFor(right.active);
   // Reveal the corresponding cell without taking the caret out of the viewer.
   const reveal = useCallback((cell: HTMLElement | null) => {
-    if (cell && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
-  }, [expanded]);
+    if (cell && showingNotebook && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
+  }, [expanded, showingNotebook]);
   function focusCell(block: ExecutableBlock, file: string | undefined, output: boolean) {
-    if (!viewer.active || current?.id === block.id) return;
-    const hasFile = file && viewer.tabs.some(t => t.kind === "file" && t.value === file);
-    const result = viewer.tabs.find(t => t.kind === "result" && find(t.value)?.id === block.id);
+    if (!right.active || current?.id === block.id) return;
+    const hasFile = file && right.tabs.some(t => t.kind === "file" && t.value === file);
+    const result = right.tabs.find(t => t.kind === "result" && find(t.value)?.id === block.id);
     if (result && (output || !hasFile)) viewer.inspect(result.value);
     else if (hasFile) viewer.openFile(file, block.id);
   }
@@ -89,16 +93,17 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
     setIssue("Could not find this file in the notebook.");
   }
   useEffect(() => {
-    if (!viewer.active) setExpanded(false);
+    if (!right.active) setExpanded(false);
     if (!expanded) return;
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") setExpanded(false);
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [expanded, viewer.active]);
+  }, [expanded, right.active]);
 
-  function content(tab: Tab) {
+  function content(tab: Tab, side: Side) {
+    const tools = side === "left" ? leftTools : rightTools;
     const { kind, value } = tab;
     if (kind === "file") {
       return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
@@ -115,16 +120,49 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
     if (kind === "graph") return <div className="nd"><Graph doc={doc} source={source} results={results} /></div>;
     const block = find(value);
     return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
-      toolbar={tools ? { target: tools, hidden: viewer.active !== tab } : undefined} />
+      toolbar={tools ? { target: tools, hidden: viewer[side].active !== tab } : undefined} />
       : <p className="muted">This block is no longer in the notebook.</p>;
   }
 
-  return <Panels expanded={expanded && !!viewer.active} source={
+  function strip(side: Side) {
+    return <Tabs viewer={viewer} side={side} expanded={expanded} describe={({ kind, value }) => {
+      if (kind === "notebook") return [value, NotebookText];
+      if (kind === "file") return [value, FileCode];
+      if (kind === "graph") return [value, Network];
+      if (kind === "link") return [new URL(value).host, Link2];
+      const lang = find(value)?.language;
+      return [value, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
+    }}>
+      <div className="nb-viewer-tools" ref={side === "left" ? setLeftTools : setRightTools} />
+      {side === "right" && <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"}
+        title={expanded ? "Restore panels (Esc)" : "Full screen"} onClick={() => setExpanded(!expanded)}>
+        <Icon shape={expanded ? Minimize2 : Maximize2} />
+      </button>}
+    </Tabs>;
+  }
+
+  function panels(side: Side) {
+    const { tabs, active } = viewer[side];
+    return <div className="nb-viewer-frame" hidden={active?.kind === "notebook"} onFocus={() => viewer.focus(side)}>
+      {tabs.map(tab => tab.kind !== "notebook" && <div className={tab.kind === "file" ? "nb-file" : "nb-output"}
+        role="tabpanel" id={viewer.panelId(tab)} aria-label={tab.value}
+        key={tab.kind + ":" + tab.value} hidden={active !== tab}>
+        {content(tab, side)}
+      </div>)}
+    </div>;
+  }
+
+  return <Panels expanded={expanded && !!right.active} source={
     <section className="nb-source" aria-label="Notebook">
-      {(error || issue) && <div className="nd-warning" role="alert">
-        {error || issue} {viewer.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
+      {tabbed && strip("left")}
+      {tabbed && panels("left")}
+      {dragging?.from === "right" && <DropZone viewer={viewer} />}
+      {dragging?.from === "left" && !right.active && <DropZone viewer={viewer} edge />}
+      {showingNotebook && (error || issue) && <div className="nd-warning" role="alert">
+        {error || issue} {right.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
       </div>}
-      <div className="nb-page" data-notebook-scroll="">
+      <div className="nb-page" data-notebook-scroll="" hidden={!showingNotebook}
+        role={tabbed ? "tabpanel" : undefined} id={viewer.panelId(left.tabs[0])} aria-label={tabbed ? "Notebook" : undefined}>
         <div className="nd">
           {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
             ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
@@ -157,24 +195,9 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
         </div>
       </div>
     </section>
-  } preview={viewer.active && <section className="nb-preview" aria-label="Content viewer">
-    <Tabs viewer={viewer} describe={({ kind, value }) => {
-      if (kind === "file") return [value, FileCode];
-      if (kind === "graph") return [value, Network];
-      if (kind === "link") return [new URL(value).host, Link2];
-      const lang = find(value)?.language;
-      return [value, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
-    }}>
-      <div className="nb-viewer-tools" ref={setTools} />
-      <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"} title={expanded ? "Restore panels (Esc)" : "Full screen"}
-        onClick={() => setExpanded(!expanded)}><Icon shape={expanded ? Minimize2 : Maximize2} /></button>
-    </Tabs>
-    <div className="nb-viewer-frame">
-      {viewer.tabs.map(tab => <div className={tab.kind === "file" ? "nb-file" : "nb-output"}
-        role="tabpanel" id={viewer.panelId(tab)} aria-label={tab.value}
-        key={tab.kind + ":" + tab.value} hidden={viewer.active !== tab}>
-        {content(tab)}
-      </div>)}
-    </div>
+  } preview={right.active && <section className="nb-preview" aria-label="Content viewer">
+    {strip("right")}
+    {panels("right")}
+    {dragging?.from === "left" && <DropZone viewer={viewer} />}
   </section>} />;
 }

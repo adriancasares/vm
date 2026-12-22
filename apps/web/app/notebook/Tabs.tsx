@@ -2,50 +2,94 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X, type IconNode } from "lucide";
 import { Icon } from "./Icon";
 
-export type Tab = { kind: "file" | "link" | "graph" | "result"; value: string; sourceBlock?: string };
-type State = { tabs: Tab[]; active?: Tab };
+export type Tab = { kind: "notebook" | "file" | "link" | "graph" | "result"; value: string; sourceBlock?: string };
+export type Side = "left" | "right";
+type Group = { tabs: Tab[]; active?: Tab };
+type State = { left: Group; right: Group; focused: Side };
+
+const notebook: Tab = { kind: "notebook", value: "Notebook" };
+const initial: State = { left: { tabs: [notebook], active: notebook }, right: { tabs: [] }, focused: "left" };
+
+function remove({ tabs, active }: Group, tab: Tab): Group {
+  const index = tabs.indexOf(tab);
+  return { tabs: tabs.filter(t => t !== tab), active: active === tab ? tabs[index - 1] ?? tabs[index + 1] : active };
+}
+
+function withoutResults({ tabs, active }: Group): Group {
+  const remaining = tabs.filter(tab => tab.kind !== "result");
+  return { tabs: remaining, active: active?.kind === "result" ? remaining.at(-1) : active };
+}
 
 export function useViewer() {
   const prefix = useId();
-  const [{ tabs, active }, set] = useState<State>({ tabs: [] });
-  const panelId = (tab: Tab) => prefix + "-" + tabs.indexOf(tab);
+  const [state, set] = useState(initial);
+  const [dragging, setDragging] = useState<{ tab: Tab; from: Side }>();
+  const { left, right } = state;
+  const panelId = (tab: Tab) => prefix + "-" + tab.kind + "-" + encodeURIComponent(tab.value);
+
   function open(kind: Tab["kind"], value: string, sourceBlock?: string) {
-    set(({ tabs }) => {
-      // A file and a named output can have the same path.
-      const found = tabs.find(tab => tab.kind === kind && tab.value === value);
-      if (found) {
-        // Several blocks can use the same file. Keep one tab and remember which block opened it.
-        if (!sourceBlock || found.sourceBlock === sourceBlock) return { tabs, active: found };
-        const active = { ...found, sourceBlock };
-        return { tabs: tabs.map(tab => tab === found ? active : tab), active };
-      }
-      const active = { kind, value, sourceBlock };
-      return { tabs: [...tabs, active], active };
+    set(state => {
+      // A file and a named output can have the same path. Reuse a moved tab wherever it lives.
+      const matches = (tab: Tab) => tab.kind === kind && tab.value === value;
+      const side = state.left.tabs.some(matches) ? "left" : "right";
+      const { tabs } = state[side];
+      const found = tabs.find(matches);
+      // Several blocks can share one file. Remember which block opened it.
+      const active = found && (!sourceBlock || found.sourceBlock === sourceBlock) ? found : { kind, value, sourceBlock };
+      const next = found ? tabs.map(tab => tab === found ? active : tab) : [...tabs, active];
+      return { ...state, focused: side, [side]: { tabs: next, active } };
     });
   }
   function close(tab: Tab) {
-    set(({ tabs, active }) => {
-      const index = tabs.indexOf(tab);
-      return { tabs: tabs.filter(t => t !== tab), active: active === tab ? tabs[index - 1] ?? tabs[index + 1] : active };
+    if (tab === notebook) return;
+    set(state => {
+      const side = state.left.tabs.includes(tab) ? "left" : "right";
+      return { ...state, [side]: remove(state[side], tab) };
     });
+  }
+  function move() {
+    if (!dragging) return;
+    const { from, tab } = dragging;
+    const to = from === "left" ? "right" : "left";
+    set(state => {
+      if (!state[from].tabs.includes(tab)) return state;
+      return { ...state, focused: to, [from]: remove(state[from], tab),
+        [to]: { tabs: [...state[to].tabs, tab], active: tab } };
+    });
+    setDragging(undefined);
+  }
+  function focus(side: Side) {
+    set(state => state.focused === side ? state : { ...state, focused: side });
   }
   function clearResults() {
-    set(({ tabs, active }) => {
-      const remaining = tabs.filter(tab => tab.kind !== "result");
-      return { tabs: remaining, active: active?.kind === "result" ? remaining.at(-1) : active };
-    });
+    set(state => ({ ...state, left: withoutResults(state.left), right: withoutResults(state.right) }));
   }
-  return { tabs, active, panelId, open, close, clearResults, clear: () => set({ tabs: [] }),
+  return { left, right, active: state[state.focused].active ?? left.active, panelId, open, close, focus,
+    dragging, setDragging, move, clearResults, clear: () => set(initial),
     openFile: (path: string, sourceBlock?: string) => open("file", path, sourceBlock),
     inspect: (key: string) => open("result", key) };
 }
 
 export type Viewer = ReturnType<typeof useViewer>;
 
-export function Tabs({ viewer, describe, children }: {
-  viewer: Viewer; describe: (tab: Tab) => [string, IconNode]; children: ReactNode;
+export function DropZone({ viewer, edge }: { viewer: Viewer; edge?: boolean }) {
+  const [over, setOver] = useState(false);
+  return <div className="nb-drop" data-edge={edge || undefined} data-over={over || undefined}
+    onDragOver={event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setOver(true);
+    }}
+    onDragLeave={() => setOver(false)}
+    onDrop={event => { event.preventDefault(); viewer.move(); }}>
+    <span>{viewer.dragging?.from === "right" ? "Move beside Notebook" : "Move to viewer"}</span>
+  </div>;
+}
+
+export function Tabs({ viewer, side, describe, children, expanded }: {
+  viewer: Viewer; side: Side; describe: (tab: Tab) => [string, IconNode]; children: ReactNode; expanded?: boolean;
 }) {
-  const { tabs, active } = viewer;
+  const { tabs, active } = viewer[side];
   const list = useRef<HTMLDivElement>(null);
   function close(tab: Tab) {
     viewer.close(tab);
@@ -60,12 +104,19 @@ export function Tabs({ viewer, describe, children }: {
     return () => observer.disconnect();
   }, [active]);
   return <div className="nb-strip">
-    <div role="tablist" aria-label="Viewer tabs" ref={list}>
+    <div role="tablist" aria-label={side === "left" ? "Notebook tabs" : "Viewer tabs"} ref={list}>
       {tabs.map((tab, i) => {
         const selected = tab === active;
         const [name, icon] = describe(tab);
         return <div className="nb-tab" key={tab.kind + ":" + tab.value} data-active={selected || undefined}>
           <button role="tab" aria-controls={viewer.panelId(tab)} aria-selected={selected} tabIndex={selected ? 0 : -1} title={tab.value}
+            draggable={tab !== notebook && !expanded}
+            onDragStart={event => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("application/x-models-tab", tab.kind);
+              viewer.setDragging({ tab, from: side });
+            }}
+            onDragEnd={() => viewer.setDragging(undefined)}
             onClick={() => viewer.open(tab.kind, tab.value)}
             onKeyDown={e => {
               const n = tabs.length;
@@ -75,11 +126,11 @@ export function Tabs({ viewer, describe, children }: {
                 e.preventDefault();
                 viewer.open(tabs[next].kind, tabs[next].value);
                 list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
-              } else if (e.key === "Delete") close(tab);
+              } else if (e.key === "Delete" && tab !== notebook) close(tab);
             }}>
             <Icon shape={icon} /><span>{name}</span>
           </button>
-          <button className="nb-close" aria-label={"Close " + name} onClick={() => close(tab)}><Icon shape={X} /></button>
+          {tab !== notebook && <button className="nb-close" aria-label={"Close " + name} onClick={() => close(tab)}><Icon shape={X} /></button>}
         </div>;
       })}
     </div>
