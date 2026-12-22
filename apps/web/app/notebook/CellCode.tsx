@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { BlockAction } from "@models/notebook-editor";
-import { ChartNoAxesCombined, Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
+import { ArrowUpRight, ChartNoAxesCombined, Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
 import { Icon } from "./Icon";
 import CodeSurface from "./CodeSurface";
 
@@ -50,8 +50,9 @@ export default function CellCode({ code, file, published, change, name, language
   }
 
   const label = <>
-    <span className="nd-language">{lang}</span>
-    <span className="nd-identity">{file && <span className="nd-open-prefix">Open </span>}{file || name}</span>
+    <span className="nd-language">{language}</span>
+    <span className="nd-identity">{file || name}</span>
+    {file && <Icon shape={ArrowUpRight} />}
   </>;
   return <>
     <div className="nd-source" data-drag-label={lang + " · " + (file || name)}

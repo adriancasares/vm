@@ -1,3 +1,5 @@
+@import "@fontsource-variable/inter";
+
 .nd .notebook-editor {
   --green: var(--accent);
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
@@ -36,18 +38,18 @@
 .nd-source > :not(.nd-eyebrow, .nd-state, .nd-rail, .nd-settings) { grid-column: 1 / -1; }
 .nd-source .nd-eyebrow {
   display: flex; align-items: center; justify-content: start; gap: .55rem; min-width: 0; padding: 0;
-  color: var(--muted); font: 500 .75rem/1.4 var(--models-font-sans);
+  color: var(--muted); font: 500 .75rem/1.4 "Inter Variable", Inter, system-ui, sans-serif;
 }
-.nd-language { font-size: .65rem; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; }
+.nd-language { font-weight: 600; }
 .nd-identity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nd-open-prefix { display: none; }
+.nd-eyebrow svg { flex: none; margin-left: -.32rem; visibility: hidden; }
 .nd-source:has(button.nd-eyebrow), .nd-source:has(button.nd-eyebrow) .cm-content { cursor: pointer; }
 .nd-source:has(button.nd-eyebrow):is(:hover, :focus-within) .nd-eyebrow {
   background: transparent; color: var(--accent);
 }
-.nd-source:is(:hover, :focus-within) .nd-open-prefix { display: inline; }
+.nd-source:is(:hover, :focus-within) .nd-eyebrow svg { visibility: visible; }
 @media (hover: none) {
-  .nd-open-prefix { display: inline; }
+  .nd-eyebrow svg { visibility: visible; }
 }
 .nd-state { grid-column: 2; grid-row: 1; align-self: start; }
 .nd-state .nb-status { height: 1.65rem; align-items: center; white-space: nowrap; }
