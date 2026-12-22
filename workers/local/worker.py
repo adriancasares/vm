@@ -16,35 +16,64 @@ import uuid
 from urllib.parse import urlsplit
 
 MAX_REPLY = 15 * 1024**2
+MAX_INPUT = 10 * 1024**2
+IMAGE = "models-notebook:local"
 
 
-def public_inputs(plan, directory):
-    if not plan["inputs"]:
-        return {}
-    manifest = json.loads((directory / "manifest.json").read_bytes())
-    tables = {f'models/{row["id"]}@{row["revision"]}': row for row in manifest["tables"]}
+def public_inputs(plan, directory, host=None, heartbeat=None):
+    tables = None
     values = {}
+    remaining = 32 * 1024**2
+    start = time.monotonic()
+    next_check = start + 15
+    # No cookie jar, bearer token, redirects or notebook-controlled URLs.
+    client = urllib.request.build_opener(NoRedirects())
     for alias, ref in plan["inputs"].items():
-        if not re.fullmatch(r"models/president-(2016|2020|2024)-county@medsl-v20", ref) or ref not in tables:
+        upload = re.fullmatch(r"files/([a-zA-Z0-9]{12})@1", ref)
+        if upload and host:
+            now = time.monotonic()
+            if now - start > 120:
+                raise TimeoutError("Downloading notebook inputs exceeded two minutes")
+            if heartbeat and now > next_check:
+                heartbeat()
+                next_check = now + 15
+            url = host.rstrip("/") + "/api/v1/inputs/" + upload.group(1)
+            with client.open(url, timeout=10) as response:
+                fmt = response.headers.get("X-Table-Format")
+                if fmt not in ("csv", "json"):
+                    raise ValueError(f"Unknown format for {ref}")
+                content = response.read(MAX_INPUT + 1)
+        elif re.fullmatch(r"models/president-(2016|2020|2024)-county@medsl-v20", ref):
+            if tables is None:
+                manifest = json.loads((directory / "manifest.json").read_bytes())
+                tables = {f'models/{row["id"]}@{row["revision"]}': row for row in manifest["tables"]}
+            if ref not in tables:
+                raise ValueError(f"Unavailable public input {ref}")
+            path = tables[ref]["file"]
+            if not re.fullmatch(r"objects/[0-9a-f]{64}\.arrow", path):
+                raise ValueError("Invalid release file")
+            content = (directory / path).read_bytes()
+            if hashlib.sha256(content).hexdigest() != Path(path).stem:
+                raise ValueError(f"Damaged public input {ref}")
+            fmt = "arrow"
+        else:
             raise ValueError(f"Unknown public input {ref}")
-        path = tables[ref]["file"]
-        if not re.fullmatch(r"objects/[0-9a-f]{64}\.arrow", path):
-            raise ValueError("Invalid release file")
-        content = (directory / path).read_bytes()
-        if hashlib.sha256(content).hexdigest() != Path(path).stem:
-            raise ValueError(f"Damaged public input {ref}")
-        values[alias] = base64.b64encode(content).decode("ascii")
+        remaining -= len(content)
+        if len(content) > MAX_INPUT or remaining < 0:
+            raise ValueError("Notebook inputs exceed 10 MiB per file or 32 MiB in total")
+        encoded = base64.b64encode(content).decode("ascii")
+        values[alias] = encoded if fmt == "arrow" else {"format": fmt, "data": encoded}
     return values
 
 
-def compute(plan, directory, heartbeat):
-    payload = {"steps": plan["steps"], "data": public_inputs(plan, directory)}
+def compute(plan, directory, heartbeat, host=None):
+    payload = {"steps": plan["steps"], "data": public_inputs(plan, directory, host, heartbeat)}
     name = "models-" + uuid.uuid4().hex
     command = [
         "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
         "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--pids-limit=64", "--memory=1g", "--cpus=2", "--log-driver=none",
-        "--tmpfs", "/tmp:rw,size=128m", "models-notebook:local",
+        "--tmpfs", "/tmp:rw,size=128m", IMAGE,
     ]
     with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         stdin.write(json.dumps(payload).encode())
@@ -103,7 +132,7 @@ def serve(args, token):
             try:
                 if plan["notebookId"] != args.notebook:
                     raise ValueError("This worker is paired to a different notebook")
-                result = compute(plan, args.data, lambda: post("heartbeat", **key))
+                result = compute(plan, args.data, lambda: post("heartbeat", **key), args.host)
                 post("complete", **key, outputs=result)
             except Exception as error:
                 print(f"Run failed: {error!r}", file=sys.stderr)

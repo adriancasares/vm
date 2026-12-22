@@ -1,6 +1,10 @@
 import base64
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
+import urllib.error
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from worker import compute, public_inputs
 
@@ -13,6 +17,55 @@ class WorkerTests(unittest.TestCase):
     def test_rejects_unlisted_input(self):
         with self.assertRaisesRegex(ValueError, "Unknown public input"):
             public_inputs({"inputs": {"file": "../../private"}}, DATA)
+
+    def test_public_files(self):
+        requests = []
+
+        class Fixture(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                requests.append((self.path, self.headers.get("Authorization")))
+                if self.path.endswith("redirect0012"):
+                    self.send_response(302)
+                    self.send_header("Location", "/private")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                fmt = "csv" if self.path.endswith("csv000000001") else "json"
+                self.send_header("X-Table-Format", fmt)
+                self.end_headers()
+                if fmt == "csv":
+                    self.wfile.write(b"id,votes\r\n01001,42\r\n")
+                elif self.path.endswith("nested000001"):
+                    self.wfile.write(b'[{"id":["01001"]}]')
+                else:
+                    self.wfile.write(b'[{"id":"01001", "active":true,"value":null}]')
+
+        with HTTPServer(("127.0.0.1", 0), Fixture) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            host = "http://127.0.0.1:" + str(server.server_port)
+            try:
+                plan = {"inputs": {"votes": "files/csv000000001@1", "meta": "files/json00000001@1"}, "steps": [
+                    dict(id="checks", language="python", inputs={"a": "votes", "b": "meta"}, outputs=[], code="""
+assert inputs['a'].to_pylist() == [{"id":"01001","votes":"42"}]
+assert inputs['b'].to_pylist() == [{"id":"01001","active":True,"value":None}]
+output(inputs['a'])
+""")]}
+                self.assertIn("checks", compute(plan, None, lambda: None, host))
+                self.assertEqual(requests, [("/api/v1/inputs/csv000000001", None), ("/api/v1/inputs/json00000001", None)])
+                with patch("worker.MAX_INPUT", 8), self.assertRaisesRegex(ValueError, "exceed"):
+                    public_inputs(plan, None, host)
+                with self.assertRaisesRegex(ValueError, "flat JSON"):
+                    compute({"inputs": {"table": "files/nested000001@1"}, "steps": []}, None, lambda: None, host)
+                with self.assertRaises(urllib.error.HTTPError):
+                    public_inputs({"inputs": {"file": "files/redirect0012@1"}}, None, host)
+                self.assertEqual(requests[-1], ("/api/v1/inputs/redirect0012", None))
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_county_clusters(self):
         refs = {f"votes{year}": f"models/president-20{year}-county@medsl-v20" for year in (16, 20, 24)}

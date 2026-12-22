@@ -31,11 +31,12 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
         if (!steps.some(step => step.id === ref.split(".")[0])) throw Error(id + " needs a table from " + ref);
         continue;
       }
-      const pin = doc.inputs[ref].replace(/@latest$/, "@medsl-v20");
-      if (!/^models\/president-(2016|2020|2024)-county@medsl-v20$/.test(pin)) {
-        throw Error("Unavailable dataset " + doc.inputs[ref]);
-      }
-      inputs[ref] = pin;
+      const dataset = doc.inputs[ref];
+      if (/^files\/[a-zA-Z0-9]{12}@(1|latest)$/.test(dataset)) {
+        inputs[ref] = dataset.replace(/@latest$/, "@1");
+      } else if (/^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.test(dataset)) {
+        inputs[ref] = dataset.replace(/@latest$/, "@medsl-v20");
+      } else throw Error("Unavailable dataset " + dataset);
     }
     const code = blockCode(source, block);
     if (!code.trim()) throw Error("Empty source for " + id);

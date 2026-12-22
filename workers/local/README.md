@@ -31,6 +31,19 @@ Each run starts clean. SQL aliases point to the declared Arrow inputs.
 A SQL block returns one table. Python gets an `inputs` dictionary of PyArrow
 tables and calls `output(dataframe)`, or `output(table, "name")` once for
 each named output. The worker sends all resulting Arrow files (10 MiB total)
-to private run storage. Only the three public MEDSL election tables in the
-demo are currently resolved from the local release. No local directory is
-selected by notebook code. Re-run the worker after a network failure.
+to private run storage. Re-run the worker after a network failure.
+
+## Inputs
+
+The three public MEDSL presidential tables come from the local demo release.
+Notebook code cannot select a directory. For a public uploaded table, use
+`votes = "files/abc123xyzABC@1"` in the notebook's `[inputs]` section, with
+the upload's ID. Each ID has a single version. The worker downloads it from
+the configured host without credentials or redirects on each run. Making
+the upload private stops new reads. Input-only notebooks using public
+uploads can skip the local demo build.
+
+The container preserves CSV values as strings, including leading zeroes.
+Cast numeric columns explicitly in SQL. JSON must be a nonempty array of
+flat records with matching keys and compatible types within each column.
+Each input is limited to 10 MiB and the total to 32 MiB per run.

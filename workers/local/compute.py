@@ -1,8 +1,10 @@
 """Run inside the disposable container. No credentials or host mounts."""
 import base64
 import contextlib
+import csv
 import io
 import json
+import math
 import sys
 
 import duckdb
@@ -47,9 +49,44 @@ def encode(table):
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
+def decode(source):
+    if isinstance(source, str):
+        return pa.ipc.open_file(base64.b64decode(source, validate=True)).read_all()
+    text = base64.b64decode(source["data"], validate=True).decode("utf-8-sig")
+    if source["format"] == "csv":
+        # Match the web table reader. Keep all CSV cells as text, including FIPS.
+        csv.field_size_limit(10 * 1024**2)
+        rows = (row for row in csv.reader(io.StringIO(text, newline=""), strict=True) if row and row != [""])
+        names = next(rows, [])
+        if not names or len(set(names)) != len(names) or any(not name.strip() for name in names):
+            raise ValueError("Invalid CSV header")
+        columns = {name: [] for name in names}
+        for row in rows:
+            for name, value in zip(names, row, strict=True):
+                columns[name].append(value)
+        table = pa.table(columns)
+        if not len(table):
+            raise ValueError("Empty CSV")
+        return table
+    if source["format"] == "json":
+        rows = json.loads(text)
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            raise ValueError("Expected a JSON array of records")
+        fields = rows[0].keys()
+        if not fields or any(not name.strip() for name in fields):
+            raise ValueError("Invalid JSON columns")
+        for row in rows:
+            if not isinstance(row, dict) or row.keys() != fields or any(
+                isinstance(v, (dict, list)) or (isinstance(v, float) and not math.isfinite(v))
+                for v in row.values()
+            ):
+                raise ValueError("Use the same columns and flat JSON values in each row")
+        return pa.Table.from_pylist(rows)
+    raise ValueError("Unknown input format")
+
+
 def run(payload):
-    tables = {key: pa.ipc.open_file(base64.b64decode(value)).read_all()
-              for key, value in payload["data"].items()}
+    tables = {key: decode(value) for key, value in payload["data"].items()}
     outputs = {}
     for step in payload["steps"]:
         try:

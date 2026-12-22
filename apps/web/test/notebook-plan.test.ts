@@ -23,3 +23,14 @@ it("excludes unrelated unavailable branches and blocks missing sources", () => {
   expect(() => computation(broken)).toThrow(/Missing source/);
   expect(computation(broken, "features")).toEqual(computation({ entry, files }, "features"));
 });
+
+it("accepts explicit public file references and rejects other paths or versions", () => {
+  const plan = (input: string) => computation({ entry, files: {
+    [entry]: '+++\n[inputs]\nrows = "' + input + '"\n+++\n\n```sql id="sample" inputs=["rows"]\nSELECT * FROM rows\n```',
+  } });
+  expect(plan("files/12aBc3456789@1").inputs).toEqual({ rows: "files/12aBc3456789@1" });
+  expect(plan("files/12aBc3456789@latest").inputs).toEqual({ rows: "files/12aBc3456789@1" });
+  for (const path of ["files/12aBc3456789@2", "files/../secret@1", "files/short@1"]) {
+    expect(() => plan(path)).toThrow("Unavailable dataset");
+  }
+});
