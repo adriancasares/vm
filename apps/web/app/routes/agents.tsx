@@ -124,7 +124,7 @@ export default function Agents({ loaderData: { account, models, keys, origin, oa
       {!keys.length && <p className="muted">No connections yet.</p>}
       {keys.map(k => <div className="agent-key" key={k.id}>
         <div><strong>{k.name || "Unnamed"}</strong>
-          <p>{k.scope === "legacy" ? "Legacy key · Full account access" : k.scope === "account" ? "MCP · All model drafts" : labels[k.scope]}
+          <p>{k.scope === "legacy" ? "Legacy key · Full account access" : k.scope === "account" ? k.notebooks ? "MCP · All model drafts and notebooks" : "MCP · All model drafts" : labels[k.scope]}
             {k.artifactId && <> · {models.find(m => m.id === k.artifactId)?.title ?? "New model"} · {k.artifactId}</>}</p>
           {k.expiresAt && <small className="muted">Expires {new Date(k.expiresAt).toISOString().slice(0, 16).replace("T", " ")} UTC</small>}
         </div>

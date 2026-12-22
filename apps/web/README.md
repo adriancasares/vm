@@ -291,6 +291,17 @@ Owner edits go to the saved draft. Other public releases use temporary
 forks. No account tool can publish, delete, manage keys or read private
 datasets. Account tokens work only on MCP.
 
+If the user also approves notebooks, the connection gets
+[file tools](app/server/api/notebook-files.ts) for all of their notebooks:
+`list_notebooks`, `create_notebook`, `open_notebook`, `read_notebook_file`,
+`edit_notebook_file`, `write_notebook_file`, `run_notebook` and
+`read_notebook_run`. Edits match exact text in the latest revision and
+retry if another save lands first, so agents don't track revisions. Replacing
+a whole file requires the hash from reading it. Runs use the worker seen last
+and wait up to 20 seconds. The approval is stored in the parent key's
+permissions. Connections made without it keep their access to models only.
+Reconnect to add notebooks.
+
 #### Single-model tokens
 
 Open **Agent access** in the account menu at `/agents`. Choose **Read draft**

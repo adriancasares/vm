@@ -19,6 +19,8 @@ If you can only fetch pages or lack \`start_edit\`, ask the user to [connect Mod
 
 An account connection can call \`list_models\` to find a saved model or \`create_model\` to create a new private one. Each creation returns a new model and session. Never publish or delete through this connection.
 
+If the user also allowed notebooks, call \`open_notebook\` with a notebook ID or URL, then \`read_notebook_file\`, \`edit_notebook_file\` and \`run_notebook\`. Without these tools, ask the user to reconnect and allow notebooks.
+
 ## Start an edit
 
 - With MCP write access, call \`start_edit\` with \`{"modelId":"${id}"}\`. Pass the returned \`sessionId\` to \`read_model\`, \`validate_model\` and \`save_model\` on the same connection.

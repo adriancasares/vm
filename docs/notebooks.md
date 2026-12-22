@@ -133,7 +133,14 @@ The ZIP preserves repository paths and includes unsaved text. It omits
 run results and the editor's GitHub origin file. Extract into a separate
 directory and review the diff before copying files into your checkout.
 
-**Agent access** issues a one-hour MCP token for this notebook. Read access
+To work on notebooks from Claude or ChatGPT, connect Models in
+[Agent access](/agents) and tick **Also allow notebooks** when you approve
+the connection. Then paste a notebook's URL or ask for one by name. The agent
+edits your files, runs cells on your worker and reads the results. Keep the
+worker running. An open page offers to load the agent's revision. Reconnect
+if you approved Models before this option existed.
+
+For a single notebook, **Agent access** issues a one-hour MCP token for this notebook. Read access
 is included. Grant editing, reading runs and results, and requesting runs
 on the selected worker independently. The token doesn't publish anything.
 Revoke all notebook tokens in the same panel. If an agent saves a newer

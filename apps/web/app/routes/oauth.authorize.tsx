@@ -67,6 +67,9 @@ export default function Authorize({ loaderData: { client, google, user }, action
           </ul>
           <p>{client} cannot publish or delete models, change visibility or access private datasets.
             Anything embedded in your model source will be visible to {client}.</p>
+          <label className="consent-option"><input type="checkbox" name="notebooks" value="yes" /> <span>
+            <strong>Also allow notebooks.</strong> {client} can read, create and edit all your notebooks, see their
+            results and run their code on your computer while your worker is on.</span></label>
           <p className="muted">Access lasts up to 90 days. Revoke it at any time in Agent access.</p>
           <div className="row">
             <button name="decision" value="deny">Cancel</button>

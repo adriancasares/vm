@@ -6,7 +6,7 @@ import { requireUser } from "../session";
 import type { Services } from "../services";
 import { newId } from "../store/id";
 import { toMs } from "../store/schema";
-import { requireGrant, type VerifiedGrant } from "./keys";
+import { accountAccess, requireGrant, type VerifiedGrant } from "./keys";
 import { predefined, registeredClients } from "./mcp-clients";
 
 const accessPrefix = "mdl_agent_mcp_";
@@ -14,7 +14,7 @@ const connectionSeconds = 90 * 86400;
 const accessSeconds = 3600;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export type McpGrant = VerifiedGrant | {
-  scope: "account"; ownerId: string; parent: VerifiedGrant["parent"];
+  scope: "account"; ownerId: string; notebooks: boolean; parent: VerifiedGrant["parent"];
 };
 
 // The family secret is only present in refresh tokens. Both halves are random.
@@ -32,12 +32,12 @@ function credentials(family = newId(48)) {
   };
 }
 
-export async function connectAccount(s: Services, ownerId: string, client: string, name: string, resource: string) {
+export async function connectAccount(s: Services, ownerId: string, client: string, name: string, resource: string, notebooks = false) {
   // This non-exported key anchors revocation and edit sessions. Its permissions
   // cannot pass the single-model key verifier or authenticate to the host.
   const parent = await s.auth.api.createApiKey({ body: {
     userId: ownerId, name, prefix: "mdl_agent_parent_", expiresIn: connectionSeconds,
-    permissions: { account: ["models"] },
+    permissions: { account: notebooks ? ["models", "notebooks"] : ["models"] },
   } });
   const pair = credentials();
   await s.db.insertInto("mcp_connection").values({
@@ -84,9 +84,12 @@ export async function requireMcpGrant(request: Request, s: Services): Promise<Mc
   const resource = mcpEndpoint(new URL(s.env.BETTER_AUTH_URL).origin);
   if (new URL(request.url).origin !== new URL(resource).origin) throw unauthorized();
   const now = Date.now();
-  const row = await s.db.selectFrom("mcp_connection").select(["owner_id", "parent_key", "expires"])
+  const row = await s.db.selectFrom("mcp_connection").innerJoin("apikey", "apikey.id", "mcp_connection.parent_key")
+    .select(["owner_id", "parent_key", "expires", "apikey.permissions"])
     .where("resource", "=", resource).where("access_digest", "=", digest(token))
     .where("access_expires", ">", now).where("expires", ">", now).executeTakeFirst();
   if (!row) throw unauthorized("Invalid or expired MCP connection.");
-  return { scope: "account", ownerId: row.owner_id, parent: { id: row.parent_key, expiresAt: toMs(row.expires) } };
+  const access = accountAccess(JSON.parse(row.permissions ?? "null"));
+  if (!access) throw unauthorized("Invalid or expired MCP connection.");
+  return { scope: "account", ownerId: row.owner_id, ...access, parent: { id: row.parent_key, expiresAt: toMs(row.expires) } };
 }

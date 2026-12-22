@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { bearerToken } from "../auth";
 import { notebookGrant, notebookTokenPrefix } from "./notebook-access";
+import { notebookInstructions, registerNotebookFileTools } from "./notebook-files";
 import { registerNotebookTools } from "./notebook-tools";
 import { newId } from "../store/id";
 import { editSessions } from "../store/edits";
@@ -49,7 +50,9 @@ export async function mcp(request: Request, s: Services) {
     if (request.method !== "POST") return methodNotAllowed("POST");
 
     // No session state or credentials survive the request, including tool discovery.
-    const server = new McpServer({ name: "models", version: "1.0.0" });
+    const withNotebooks = grant.scope === "account" && grant.notebooks;
+    const server = new McpServer({ name: "models", version: "1.0.0" }, withNotebooks ? { instructions: notebookInstructions } : {});
+    if (withNotebooks) registerNotebookFileTools(server, s, grant.ownerId, tool);
     const account = grant.scope === "account";
     const session = z.string().length(24).describe("Use the sessionId from start_edit for the selected working copy.");
     const sessionId = account ? session : session.optional();

@@ -21,3 +21,5 @@
 .agent-key button { flex: none; }
 @media (max-width: 730px) { .agent-grid { grid-template-columns: minmax(0, 1fr); } }
 .agents.consent { max-width: 28rem; display: grid; gap: 1rem; }
+.agents .consent-option { display: flex; align-items: start; gap: .6rem; font-weight: 400; }
+.agents .consent-option input { width: auto; flex: none; margin-top: .2rem; }

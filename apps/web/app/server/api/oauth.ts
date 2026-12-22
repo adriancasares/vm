@@ -81,7 +81,7 @@ export function consent(request: Request, s: Services) {
       const account = form.get("scope") === "account";
       if (!account && client !== predefined) throw badRequest("Account consent required.");
       if (account && form.has("artifactId")) throw badRequest("Unexpected model selection.");
-      const grant = account ? { ownerId: user.id, scope: "account" as const, artifactId: "" }
+      const grant = account ? { ownerId: user.id, scope: form.get("notebooks") === "yes" ? "workspace" as const : "account" as const, artifactId: "" }
         : await grantFor(s, user.id, { scope: form.get("scope"), artifactId: form.get("artifactId") ?? undefined });
       const code = newId(48);
       await authorizationCodes(s.db).issue({
@@ -138,8 +138,8 @@ export async function exchange(request: Request, s: Services) {
       body.get("redirect_uri") !== client.callback || body.get("resource") !== config.resource) return error("invalid_grant");
   const grant = await authorizationCodes(s.db).consume(await codeDigest(code, client), await digest(verifier), config.resource);
   if (!grant) return error("invalid_grant");
-  if (grant.scope === "account") {
-    const pair = await connectAccount(s, grant.owner_id, client.id, client.name, config.resource);
+  if (grant.scope === "account" || grant.scope === "workspace") {
+    const pair = await connectAccount(s, grant.owner_id, client.id, client.name, config.resource, grant.scope === "workspace");
     return Response.json(pair, { headers });
   }
   const token = await issueKey(s, {

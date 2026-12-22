@@ -39,6 +39,8 @@ export default function AgentGuide({ loaderData: { id, mcp, oauth } }: Route.Com
     <p>Connect, sign in to Models, and review the permissions. One connection can list, read and
       edit all your saved drafts, create private models and fork public models. Only you can publish
       or delete models. Revoke access anytime in <Link to="/agents">Agent access</Link>.</p>
+    <p>To include notebooks, tick <strong>Also allow notebooks</strong> when you approve the connection.
+      The agent can then edit any of your notebooks and run them on your worker.</p>
     <p>For access to just one model, use a single-model token in a compatible client.
       Keep credentials out of chat.</p>
     <h2>Start an edit</h2>

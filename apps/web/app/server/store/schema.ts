@@ -70,6 +70,8 @@ export interface DatasetTable {
 export type ModelScope = "read" | "edit" | "create";
 
 export interface Database {
+  /** Owned by Better Auth. Only the columns read directly. */
+  apikey: { id: string; permissions: string | null };
   mcp_connection: {
     parent_key: string;
     owner_id: string;
@@ -109,7 +111,8 @@ export interface Database {
     resource: string;
     owner_id: string;
     artifact_id: string;
-    scope: ModelScope | "account";
+    /** "workspace" is an account connection that also covers notebooks. */
+    scope: ModelScope | "account" | "workspace";
     expires: Millis;
   };
   notebook_avatar: { owner_id: string; notebook_id: string; icon: string };
