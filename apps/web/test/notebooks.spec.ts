@@ -510,6 +510,29 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await expect(cell.locator("iframe")).toHaveCount(0);
 });
 
+test("artifact checks follow live previews, edits and failures", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_preview_status" } });
+  const entry = "preview.notebook.md";
+  const code = "export default function Chart(){return <p>Ready</p>}";
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```tsx id="chart"\n' + code + '\n```\n',
+  } } });
+  await page.goto("/notebooks/" + (await response.json()).id);
+  const editor = page.getByLabel("chart code", { exact: true });
+  const footer = page.getByRole("button", { name: "Open results for chart in side panel" });
+  await page.getByRole("button", { name: "Show chart" }).click();
+  await expect(footer).toHaveAccessibleDescription("Current");
+  await page.keyboard.press("Escape");
+  await editor.fill("export default function Chart(");
+  await expect(footer).toHaveAccessibleDescription("Stale");
+  await expect(page.locator(".nb-preview")).toHaveCount(0);
+  await footer.click();
+  await expect(footer).toHaveAccessibleDescription("Failed");
+  await editor.fill(code.replace("Ready", "Updated"));
+  await expect(page.frameLocator("iframe").getByText("Updated")).toBeVisible();
+  await expect(footer).toHaveAccessibleDescription("Current");
+});
+
 test("an unavailable file blocks its consumers before dispatch", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "missing_file" } });
   const entry = "missing.notebook.md";

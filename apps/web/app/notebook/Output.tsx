@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
 import { PlayButton } from "./PlayButton";
@@ -11,12 +11,20 @@ import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
 import { duration, failedStep, useClock } from "./RunStatus";
 
+export interface PreviewResult { source: string; state: "Current" | "Failed" }
+interface PreviewProps {
+  preview?: PreviewResult;
+  onPreview?: (result: PreviewResult) => void;
+}
+
 // Live artifacts only mount inside the viewer.
-function LivePreview({ frame, code, published, id, name }: {
+function LivePreview({ frame, code, published, id, name, onPreview }: PreviewProps & {
   frame: string; code: string; published: string; id?: string; name?: string;
 }) {
   const [error, setError] = useState("");
-  const [compiled, setCompiled] = useState<CompileResult>();
+  const source = published || code;
+  const report = useEffectEvent((state: PreviewResult["state"]) => onPreview?.({ source, state }));
+  const [compiled, setCompiled] = useState<{ source: string; result: CompileResult }>();
   const binding = useMemo(() => id && name ? { id, output: name } : undefined, [id, name]);
   useEffect(() => {
     let active = true;
@@ -31,13 +39,23 @@ function LivePreview({ frame, code, published, id, name }: {
         result = await compile({ "model.tsx": code }, { entry: "model.tsx" });
       }
       if (!result.ok) throw Error(result.diagnostics[0].message);
-      if (active) { setCompiled(result); setError(""); }
+      if (active) { setCompiled({ source, result }); setError(""); }
     }
-    const timer = setTimeout(() => load().catch(e => { if (active) setError(e.message); }), 250);
+    const timer = setTimeout(() => load().catch(e => {
+      if (!active) return;
+      setError(e.message);
+      report("Failed");
+    }), 250);
     return () => { active = false; clearTimeout(timer); };
   }, [code, published]);
   const preview = compiled && <div className="nb-frame">
-    <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
+    <LocalPreview src={frame} result={compiled.result} signedIn={false} runInput={binding}
+      onStatus={state => {
+        // A previous preview can still be live while its replacement compiles.
+        if (compiled.source !== source || error) return;
+        if (state === "Live") report("Current");
+        if (state === "Error") report("Failed");
+      }} />
   </div>;
   return <>
     {error && <p role="alert">{error}</p>}
@@ -47,7 +65,7 @@ function LivePreview({ frame, code, published, id, name }: {
 
 type Toolbar = { target: HTMLElement; hidden: boolean };
 
-function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details, status }: {
+function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details, status, preview, onPreview }: PreviewProps & {
   frame: string | null; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
   display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
   toolbar?: Toolbar; details?: ReactNode; status: ResultStatusProps;
@@ -58,16 +76,23 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   const save = code && <PromoteArtifact source={code} title={block.id}
     input={id && name ? { runId: id, name } : undefined} />;
 
-  if (display === "inline") return <>
-    <ResultFooter name={block.id} status={status} input={name} open={() => inspect?.(block.id)} />
-    {menu && save && createPortal(save, menu)}
-  </>;
+  if (display === "inline") {
+    let indicator = status;
+    if (!frame) indicator = { state: "Blocked", detail: "Configure the sandbox to preview." };
+    else if (!preview) indicator = { state: "Loading" };
+    else if (preview.source !== (published || code)) indicator = { state: "Stale", detail: "Artifact code changed" };
+    else if (preview.state === "Failed") indicator = { state: "Failed" };
+    return <>
+      <ResultFooter name={block.id} status={indicator} input={name} open={() => inspect?.(block.id)} />
+      {menu && save && createPortal(save, menu)}
+    </>;
+  }
 
   const data = !!name && !!id;
   return <>
     {data && showData && <ResultTable id={id} name={name} multiple={false} />}
     <div className="nb-artifact-view" hidden={data && showData}>
-      {frame ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
+      {frame ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} onPreview={onPreview} />
         : <p className="muted">Configure the sandbox to preview.</p>}
     </div>
     {toolbar && (save || details || data) && createPortal(
@@ -115,7 +140,7 @@ export interface Results {
   running: boolean;
 }
 
-export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, inspect, selection, toolbar, shown }: Results & {
+export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, inspect, selection, toolbar, shown, preview, onPreview }: Results & PreviewProps & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
@@ -169,7 +194,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
       ? <ResultFooter name={block.id} status={indicator} />
       : <div className="nb-footer">{play}<ResultStatus {...indicator} /></div>)}
     {visual && !needsRun && !firstShow && <Artifact frame={frame} source={source} block={block} display={display}
-      toolbar={toolbar} details={inToolbar && details} status={indicator}
+      toolbar={toolbar} details={inToolbar && details} status={indicator} preview={preview} onPreview={onPreview}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {!visual && run && tables.map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu} status={indicator}

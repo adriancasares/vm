@@ -1,6 +1,6 @@
 import type { CompileResult } from "@models/compile";
 import type { ParamSchema, ParamValue } from "@models/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Controls } from "./Controls";
 import { DatasetPicker } from "./DatasetPicker";
 import { playground, type Status } from "./preview";
@@ -14,12 +14,14 @@ function Loading() {
   return slow ? <p role="status">Loading preview…</p> : null;
 }
 
-export default function LocalPreview({ result: input, src, signedIn, runInput }: {
+export default function LocalPreview({ result: input, src, signedIn, runInput, onStatus }: {
   result: CompileResult | string;
   src: string;
   signedIn: boolean;
   runInput?: { id: string; output: string };
+  onStatus?: (state: Status) => void;
 }) {
+  const report = useEffectEvent((state: Status) => onStatus?.(state));
   const [loaded, setLoaded] = useState<CompileResult>();
   const result = typeof input === "string" ? loaded : input;
   const stage = useRef<HTMLDivElement>(null);
@@ -64,6 +66,7 @@ export default function LocalPreview({ result: input, src, signedIn, runInput }:
     if (!result.ok) setInitial(false);
     const session = playground(stage.current!, (state, message) => {
       setStatus(state);
+      report(state);
       setError(message);
     }, (schema, next) => {
       setParams(schema);

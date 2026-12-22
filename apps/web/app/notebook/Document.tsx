@@ -5,7 +5,7 @@ import { blockFile, changeFile, type readDocument } from "./document-edit";
 import { FileEditor } from "./Files";
 import { Connections } from "./Inputs";
 import { isArtifact, resultNames } from "./plan";
-import { Output, type Results } from "./Output";
+import { Output, type PreviewResult, type Results } from "./Output";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
 import { FileCode, NotebookText, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
@@ -76,8 +76,11 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   }, [activeCode]);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
-  const [previews, setPreviews] = useState(new Map<string, number>());
-  const shown = (block: ExecutableBlock) => previews.get(block.id) === resultsVersion;
+  const [previews, setPreviews] = useState(new Map<string, { version: number; result?: PreviewResult }>());
+  const requested = (block: ExecutableBlock) => previews.get(block.id)?.version === resultsVersion;
+  function recordPreview(id: string, result?: PreviewResult) {
+    setPreviews(prev => new Map(prev).set(id, { version: resultsVersion, result }));
+  }
   useEffect(() => {
     const request = viewer.pendingResult.current;
     if (!request) return;
@@ -88,7 +91,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     // A single-cell run should select its target even if a chart also uses that table.
     const block = executionOrder(doc).reverse().find(block => {
       if (request.target && request.target !== block.id) return false;
-      if (isArtifact(block) && !shown(block)) return false;
+      if (isArtifact(block) && !requested(block)) return false;
       const names = resultNames(block);
       return names.length && names.every(name => run.outputs.includes(name));
     });
@@ -99,7 +102,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   function inspect(key: string) {
     const block = find(key);
     if (block && isArtifact(block)) {
-      if (!shown(block)) setPreviews(prev => new Map(prev).set(block.id, resultsVersion));
+      if (!requested(block)) recordPreview(block.id);
       const [input] = resultNames(block);
       if (input && !results.runs.some(run => run.status === "completed" && run.outputs.includes(input))) {
         if (!running) onRun(block.id);
@@ -163,6 +166,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     if (kind === "graph") return <div className="nd"><Graph doc={doc} source={source} results={results} /></div>;
     const block = find(value);
     return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
+      onPreview={result => recordPreview(block.id, result)}
       toolbar={tools ? { target: tools, hidden: viewer[side].active !== tab } : undefined} />
       : <p className="muted">This block is no longer in the notebook.</p>;
   }
@@ -214,6 +218,8 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                 const busy = block.id === runningBlock;
                 const selected = current?.id === block.id;
                 const compute = !isArtifact(block);
+                const preview = requested(block) ? previews.get(block.id)?.result : undefined;
+                const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
                 return <section className="nd-cell" aria-label={block.id}
                   aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
                   onFocus={event => {
@@ -230,7 +236,8 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                       run={compute ? () => onRun(block.id) : undefined}
                       file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
                       renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
-                        display="inline" shown={shown(block)} menu={menu} playSlot={play} inspect={open} />}
+                        display="inline" menu={menu} playSlot={play} inspect={open} preview={preview}
+                        shown={!!preview || left.tabs.some(mounted) || right.tabs.some(mounted)} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                       change={code => file ? write(changeFile(source, file, code))

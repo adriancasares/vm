@@ -81,7 +81,8 @@ Duplicating a file-backed block keeps the same file reference.
 
 While a run is active, the header shows its phase and elapsed time and offers
 **Cancel**. A hollow circle in the footer marks a cell that hasn't been
-run or shown yet. A check marks current results. A clock and **Stale**
+run or shown yet. A check marks current results once the table loads or
+the sandbox reports a live artifact. A clock and **Stale**
 indicate that code or inputs have changed. The footer also shows when a cell
 is running, blocked or failed. Previous results stay available until their
 replacements load. An error appears in the cell that raised it until a later
