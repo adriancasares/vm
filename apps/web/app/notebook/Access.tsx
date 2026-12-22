@@ -21,7 +21,7 @@ export function Access({ id, host, workerId, onWorker }: {
   }
   return <>
     <details className="nb-worker"><summary>Worker setup</summary>
-      <p>Build the local Docker image once from the Models repository. Only pair a notebook you trust.</p>
+      <p>One worker runs every notebook in your account. Build its Docker image once from the Models repository. Only run notebooks you trust.</p>
       <pre>pnpm --filter @models/pipeline build:demo{"\n"}docker build -t models-notebook:local workers/local</pre>
       <form className="row" onSubmit={e => {
         e.preventDefault();
@@ -36,8 +36,8 @@ export function Access({ id, host, workerId, onWorker }: {
         <button>Register worker</button>
       </form>
       {device && <Secret token={device} />}
-      <p>Run in a terminal and enter the worker token when prompted. Leave it running while you work.</p>
-      <pre>uv run --python 3.12 workers/local/worker.py --host {host} --notebook {id}</pre>
+      <p>Run in a terminal and enter the worker token when prompted. Leave it running. It reconnects on its own after an interruption.</p>
+      <pre>uv run --python 3.12 workers/local/worker.py --host {host}</pre>
       {workerId && <button onClick={() => {
         if (confirm("Revoke the selected worker and cancel its active runs?")) void submit(async () => {
           await api("workers?id=" + workerId, "DELETE");

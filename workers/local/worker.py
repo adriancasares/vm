@@ -7,6 +7,7 @@ import argparse
 import base64
 import getpass
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,14 @@ PHASES = ("inputs", "container", "step", "uploading")
 
 class StaleRun(Exception):
     """The host gave this run's lease to another attempt or cancelled it."""
+
+
+def transient(error):
+    """Whether a failed host request is worth retrying: an outage, restart or
+    garbled reply rather than the host's considered answer."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 429 or error.code >= 500
+    return isinstance(error, (OSError, http.client.HTTPException, json.JSONDecodeError))
 
 
 class Progress:
@@ -57,7 +66,7 @@ class Progress:
             if error.code == 409:
                 raise StaleRun("The host no longer accepts this run") from error
             print(f"Progress report failed: HTTP {error.code}", file=sys.stderr)
-        except (OSError, ValueError) as error:
+        except (OSError, http.client.HTTPException, ValueError) as error:
             print(f"Progress report failed: {error!r}", file=sys.stderr)
 
 
@@ -306,7 +315,9 @@ class Wake:
                 self.event.set()
 
 
-def serve(args, token, wake=None):
+def serve(args, token, wake=None, sleep=time.sleep):
+    """Claim and execute runs until stopped. Host outages are waited out; only
+    a rejected credential ends the loop."""
     client = opener()
 
     def post(action, **body):
@@ -317,32 +328,70 @@ def serve(args, token, wake=None):
             if response.status != 204:
                 return json.load(response)
 
+    def report(action, **body):
+        """Deliver a result across a short outage. The lease lasts a minute;
+        after that the host offers the run again."""
+        for delay in (1, 2, 4, 8, 15, 15, None):
+            try:
+                return post(action, **body)
+            except Exception as error:
+                if delay is None or not transient(error):
+                    raise
+                print(f"Could not send results ({error}). Retrying in {delay}s.", file=sys.stderr)
+                sleep(delay)
+
+    def heartbeat(**key):
+        try:
+            post("heartbeat", **key)
+        except Exception as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code == 409:
+                raise StaleRun("The host no longer accepts this run") from error
+            if not transient(error):
+                raise
+            print(f"Heartbeat failed: {error}", file=sys.stderr)
+
     if wake is None and not args.once:
         wake = Wake(args.host, token).start()
+    delay = 1
     while True:
-        job = post("claim")
+        try:
+            job = post("claim")
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code == 401:
+                sys.exit("The host rejected this worker's token. Register a worker again and restart.")
+            if args.once:
+                raise
+            if delay == 1:
+                print(f"Host unavailable ({error}). Retrying until it returns.", file=sys.stderr)
+            sleep(delay)
+            delay = min(delay * 2, 10)
+            continue
+        if delay > 1:
+            print("Host available again.", flush=True)
+            delay = 1
         if job:
             key = dict(id=job["id"], lease=job["lease"])
             plan = job["plan"]
-            print(f'Run {job["id"]}, revision {plan["revision"]}', flush=True)
+            print(f'Run {job["id"]}, notebook {plan["notebookId"]}, revision {plan["revision"]}', flush=True)
             progress = Progress(lambda **body: post("progress", **key, **body))
             try:
-                if plan["notebookId"] != args.notebook:
-                    raise ValueError("This worker is paired to a different notebook")
+                if args.notebook and plan["notebookId"] != args.notebook:
+                    raise ValueError("This worker was started with --notebook for a different notebook")
                 started = time.monotonic()
-                result, steps = compute(plan, args.data, lambda: post("heartbeat", **key), args.host, progress)
+                result, steps = compute(plan, args.data, lambda: heartbeat(**key), args.host, progress)
                 progress("uploading", force=True)
-                post("complete", **key, outputs=result, steps=steps)
+                report("complete", **key, outputs=result, steps=steps)
                 print(f"Finished in {time.monotonic() - started:.1f}s", flush=True)
             except StaleRun:
                 print("Run cancelled or reassigned by the host", file=sys.stderr)
             except Exception as error:
                 print(f"Run failed: {error!r}", file=sys.stderr)
                 try:
-                    post("fail", **key, error=str(error)[:1600] or "Execution failed")
-                except urllib.error.HTTPError as report:
-                    if report.code != 409:
-                        raise
+                    report("fail", **key, error=str(error)[:1600] or "Execution failed")
+                except Exception as failure:
+                    # Nothing more to do for this run. Stay up for the next one.
+                    if not (isinstance(failure, urllib.error.HTTPError) and failure.code == 409):
+                        print(f"Could not report the failure: {failure}", file=sys.stderr)
         if args.once:
             return
         if not job:
@@ -352,7 +401,7 @@ def serve(args, token, wake=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="http://localhost:2700")
-    parser.add_argument("--notebook", required=True, help="Only execute this notebook ID")
+    parser.add_argument("--notebook", help="Only execute this notebook ID (default: every notebook in the account)")
     parser.add_argument("--data", type=Path, default=Path("pipeline/dist/demo"))
     parser.add_argument("--once", action="store_true", help="Poll once and exit")
     args = parser.parse_args()
@@ -361,7 +410,10 @@ def main():
     if not (url.scheme == "https" or local) or url.path.strip("/") or url.query or url.fragment or url.username:
         parser.error("Use an HTTPS origin or a local development host")
     token = os.environ.pop("MODELS_WORKER_TOKEN", "") or getpass.getpass("Worker token: ")
-    serve(args, token)
+    try:
+        serve(args, token)
+    except KeyboardInterrupt:
+        print("\nStopped.")
 
 
 if __name__ == "__main__":

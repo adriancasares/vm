@@ -28,7 +28,9 @@ export function Workspace(props: Props) {
   const [title, setTitle] = useState(saved.title);
   const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
-  const [selected, setSelected] = useState(workers[0]?.id ?? "");
+  const [selected, setSelected] = useState(() =>
+    // Old registrations linger, so start with the worker that was running last.
+    [...workers].sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0))[0]?.id ?? "");
   const [runs, setRuns] = useState(props.runs);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

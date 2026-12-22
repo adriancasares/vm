@@ -10,8 +10,9 @@ on its own. You can start with any of the three.
 2. Open **Notebook options** (… beside the title), then **Worker setup**.
    Follow the build instructions from the Models repository root.
    Choose **Register worker** and copy the token. Run the command shown
-   for your notebook and paste the token at the terminal prompt. Keep the
-   terminal open. See [personal worker setup](../workers/local/README.md).
+   and paste the token at the terminal prompt. Keep the terminal open. One
+   worker serves all your notebooks and reconnects after interruptions.
+   See [personal worker setup](../workers/local/README.md).
 3. Choose **Run all** in the header. DuckDB joins the 2016, 2020 and 2024 presidential
    returns by reporting unit ID. Python groups the 3,104 shared units into
    six clusters using the two changes in margin. The map colors the groups.
@@ -21,8 +22,8 @@ on its own. You can start with any of the three.
    Open **Execution graph**. Only the clusters and map should turn yellow. Run
    **clusters** again. A failed run leaves the last successful result visible.
 
-Only pair a notebook you trust. The worker accepts future requests for that
-notebook while running, including requests by agents you've authorized.
+Only run notebooks you trust. The worker accepts requests for any notebook
+in your account while running, including requests by agents you've authorized.
 Stop it with Ctrl+C or revoke it in **Worker setup**. SQL and Python run
 in a fresh Docker container on your device. The host stores saved source
 and private Arrow results. A shared artifact can work when the worker is off.

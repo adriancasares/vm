@@ -269,6 +269,82 @@ output(pandas.DataFrame({"a": [1]}))
         self.assertLess(steps["fast"], 2000)
         self.assertEqual(set(bodies[-1]["outputs"]), {"slow", "fast"})
 
+    def serve(self, replies, compute, **options):
+        """Run serve() against scripted host replies until they run out."""
+        posts, delays = [], []
+        replies = iter(replies)
+
+        class Client:
+            def open(self, request, timeout):
+                posts.append(json.loads(request.data))
+                reply = next(replies, None) or Stop()
+                if isinstance(reply, BaseException):
+                    raise reply
+                response = io.BytesIO(json.dumps(reply.get("job")).encode())
+                response.status = 200 if "job" in reply else 204
+                return response
+
+        args = argparse.Namespace(**{"host": "http://h", "notebook": None, "data": DATA, "once": False, **options})
+        wake = type("Idle", (), {"wait": lambda self: None})()
+        with patch("worker.opener", Client), patch("worker.compute", compute), \
+                patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
+            try:
+                worker.serve(args, "tok", wake, delays.append)
+            except Stop:
+                pass
+        return posts, delays
+
+    @staticmethod
+    def job(notebook):
+        return {"job": {"id": "run-" + notebook, "lease": "l",
+                        "plan": {"notebookId": notebook, "revision": "r", "inputs": {}, "steps": []}}}
+
+    @staticmethod
+    def http_error(code):
+        return urllib.error.HTTPError("http://h", code, "x", {}, io.BytesIO())
+
+    def test_runs_every_notebook(self):
+        ok = {}
+        posts, _ = self.serve([self.job("a"), {"x": 1}, {"x": 1}, self.job("b"), {"x": 1}, {"x": 1}],
+                              lambda *_: (ok, ok))
+        self.assertEqual([p["id"] for p in posts if p["action"] == "complete"], ["run-a", "run-b"])
+        posts, _ = self.serve([self.job("b"), {"x": 1}], lambda *_: (ok, ok), notebook="a")
+        self.assertEqual([p["action"] for p in posts][:2], ["claim", "fail"])
+
+    def test_waits_out_host_outages(self):
+        down = urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+        posts, delays = self.serve(
+            [down, self.http_error(503), down, down, down, down,
+             self.job("a"), {"x": 1}, down, {"x": 1}, {"job": None}, down, {"job": None}],
+            lambda *_: ({}, {}))
+        # Back off while claiming, retry the finished result, then start over.
+        self.assertEqual(delays, [1, 2, 4, 8, 10, 10, 1, 1])
+        self.assertEqual([p["action"] for p in posts if p["action"] != "claim"], ["progress", "complete", "complete"])
+
+    def test_survives_an_undeliverable_failure(self):
+        down = urllib.error.URLError("down")
+
+        def broken(*_):
+            raise ValueError("broken")
+        posts, _ = self.serve([self.job("a")] + [down] * 7 + [{"job": None}], broken)
+        self.assertEqual([p["action"] for p in posts], ["claim"] + ["fail"] * 7 + ["claim", "claim"])
+
+    def test_heartbeat_tolerates_outages_but_not_a_lost_lease(self):
+        beats = []
+
+        def compute(plan, data, heartbeat, host, progress):
+            for _ in range(2):
+                heartbeat()
+                beats.append(1)
+            return {}, {}
+        posts, _ = self.serve([self.job("a"), urllib.error.URLError("down"), self.http_error(409), {"job": None}], compute)
+        self.assertEqual(len(beats), 1)
+        self.assertEqual([p["action"] for p in posts], ["claim", "heartbeat", "heartbeat", "claim", "claim"])
+
+    def test_stops_on_a_rejected_token(self):
+        with self.assertRaisesRegex(SystemExit, "rejected this worker's token"):
+            self.serve([self.http_error(401)], None)
+
     def test_error_text_omits_markers(self):
         plan = {"inputs": {}, "steps": [dict(id="boom", language="python", inputs={}, outputs=[],
                                              code="print('before')\nraise RuntimeError('broken')")]}

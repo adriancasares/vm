@@ -9,12 +9,13 @@ docker build -t models-notebook:local workers/local
 uv run --python 3.12 workers/local/test_worker.py
 ```
 
-Register a personal worker in the notebook and copy its one-time credential.
-Run this command in a terminal, replacing ID with the notebook ID, and paste
-the credential at the hidden prompt. For automation use MODELS_WORKER_TOKEN.
+Register a personal worker from any notebook and copy its one-time credential.
+Run this command in a terminal and paste the credential at the hidden prompt.
+For automation use MODELS_WORKER_TOKEN. One worker serves every notebook in
+your account on that host.
 
 ```sh
-uv run --python 3.12 workers/local/worker.py --host http://localhost:2700 --notebook ID
+uv run --python 3.12 workers/local/worker.py --host http://localhost:2700
 ```
 
 `uv run` installs the worker's one dependency, `websockets`. The worker keeps
@@ -24,10 +25,16 @@ unavailable it polls every two seconds and reconnects in the background. It
 reports each phase (inputs, container, each step, uploading) and sends every
 step's duration with the results.
 
-Use a different worker registration for each active notebook. Stop with Ctrl+C
-and revoke the worker in the browser when finished. Only authorize a trusted
-notebook. This command accepts future runs of that notebook until stopped.
-Jobs for other notebook IDs on this device are rejected. The host verifies
+Leave the worker running. If the host restarts or the network drops, it keeps
+retrying and resumes on its own. A finished result is retried for about 45
+seconds. If the run's one-minute lease expires first, the host offers the run
+again. The worker exits only if you stop it with Ctrl+C or the host rejects
+its credential, for example after you revoke it in the browser.
+
+The worker accepts runs you or your authorized agents request for any notebook
+in your account, so only run notebooks you trust. To limit it to one, add
+`--notebook ID`; runs for other notebooks then fail. Localhost and the deployed
+site have separate accounts, so each needs its own worker. The host verifies
 the owner and worker before issuing a job. The credential stays in the polling
 process. Notebook code runs in a fresh, non-root Docker container with no
 network, host mounts or credentials, two CPUs, 1 GiB of memory, temporary
@@ -38,7 +45,7 @@ Each run starts clean. SQL aliases point to the declared Arrow inputs.
 A SQL block returns one table. Python gets an `inputs` dictionary of PyArrow
 tables and calls `output(dataframe)`, or `output(table, "name")` once for
 each named output. The worker sends all resulting Arrow files (10 MiB total)
-to private run storage. Re-run the worker after a network failure.
+to private run storage.
 
 ## Inputs
 
