@@ -59,7 +59,8 @@ function enableWriting(editor: Editor, canvas: HTMLElement, signal: AbortSignal)
     const { nodeBefore, nodeAfter } = state.doc.resolve(pos);
     const paragraph = state.schema.nodes.paragraph;
     const isCell = (node: ProseMirrorNode | null) => node && (node.isAtom || node.type.spec.code);
-    if (nodeAfter && !isCell(nodeAfter) && !isCell(nodeBefore)) return;
+    // Leave gaps beside prose to the editor's native caret handling.
+    if (nodeAfter && (!isCell(nodeAfter) || (nodeBefore && !isCell(nodeBefore)))) return;
 
     const tr = state.tr;
     let caret = pos + 1;

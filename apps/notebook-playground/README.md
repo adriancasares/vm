@@ -20,7 +20,7 @@ undo history. The browser remembers the choice. Each mode also has a link.
 Press Escape to dismiss a bubble or floating toolbar. Undo, redo and insert
 remain available in the header in these two modes.
 
-- Click below the last line or between cells to write. Select text to
+- Click below the last line or between two code cells to write. Select text to
   format it or type `/` on an empty line
   to search for a block. Hover over a block, tap it on a touch screen or
   tab to the gutter to reveal its controls. The **+** inserts below a block.

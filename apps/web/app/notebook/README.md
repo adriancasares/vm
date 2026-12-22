@@ -53,8 +53,9 @@ If no worker is selected, **Run all** or a cell’s **Run** opens the connection
 
 ## Document
 
-Start typing in a new notebook or click below the last line or between
-cells to write. Select prose to format it with the Bubble toolbar. Type `/` on an empty
+Start typing in a new notebook or click below the last line or between two
+code cells to write. Clicking between prose and code leaves the document
+unchanged. Select prose to format it with the Bubble toolbar. Type `/` on an empty
 line to insert a block. Hover over a block to reveal its grip, then drag to
 move it or click for actions. Alt/Option + Shift + ↑ or ↓ moves a text
 block from the keyboard. Backspace at the start of a heading keeps its

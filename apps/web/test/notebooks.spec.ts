@@ -634,6 +634,13 @@ test("writing between cells keeps their actions and edits attached to the right 
   await expect(page.locator(".nb-saved")).toHaveText("Saved");
   await page.reload();
   await expect(page.locator(".tiptap > :nth-child(2)")).toHaveText("Second query");
+  const paragraphs = page.locator(".tiptap > p");
+  const text = (await paragraphs.boundingBox())!;
+  for (const y of [text.y - 4, text.y + text.height + 4]) {
+    await page.mouse.click(text.x + 50, y);
+    await expect(paragraphs).toHaveCount(1);
+    await expect(paragraphs).toHaveText("Second query");
+  }
   await expect(page.getByLabel("one code", { exact: true })).toHaveText("SELECT 1");
   await expect(page.getByLabel("two code", { exact: true })).toHaveText("SELECT 22");
 });
