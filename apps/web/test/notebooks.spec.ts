@@ -843,6 +843,43 @@ test("the notebook heading wraps and its state avatar survives a rename", async 
   await expect(item.locator("img")).toHaveAttribute("src", src);
 });
 
+test("customize a notebook avatar without creating a source revision", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_avatar" } });
+  await page.goto("/notebooks");
+  await page.getByRole("button", { name: "Try county clustering" }).click();
+  const trigger = page.getByRole("button", { name: "Change notebook avatar" });
+  const image = trigger.locator("img");
+  const original = (await image.getAttribute("src"))!;
+  const path = new URL(page.url()).pathname;
+  const state = original.includes("/TX/") ? "WA" : "TX";
+  const prefix = "/avatars/" + state + "/mint/Wink/Cowboy/";
+  const dialog = page.getByRole("dialog", { name: "Notebook avatar" });
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  await page.setViewportSize({ width: 375, height: 740 });
+  await trigger.click();
+  await dialog.getByLabel("State", { exact: true }).selectOption(state);
+  for (const name of ["mint", "Wink", "Cowboy"]) await button(name).click();
+  expect(await dialog.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true);
+  await button("Save avatar").click();
+  await expect(image).toHaveAttribute("src", prefix + "header.svg");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", prefix + "tab.svg");
+  await page.reload();
+  await trigger.click();
+  await button("Reset").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(image).toHaveAttribute("src", prefix + "header.svg");
+  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  const item = page.locator('a[href="' + path + '"]');
+  await expect(item.locator("img")).toHaveAttribute("src", prefix + "header.svg");
+  await expect(item).toContainText("Revision 1");
+  await item.click();
+  await trigger.click();
+  await button("Reset").click();
+  await button("Save avatar").click();
+  await expect(image).toHaveAttribute("src", original);
+});
+
 test("autosave groups revisions, retries a failed save and finishes before leaving", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_autosave" } });
   const entry = "auto.notebook.md";

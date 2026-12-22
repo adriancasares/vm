@@ -7,16 +7,16 @@ import { StateAvatar } from "./StateAvatar";
 interface Props {
   icon: StateIcon;
   active: boolean;
-  toggle: (enabled: boolean) => void;
+  toggle?: (enabled: boolean) => void;
   change: (value: StateIcon) => void;
 }
 
 export function AvatarPicker({ icon, active, toggle, change }: Props) {
   return <section className="avatar-picker">
-    <label className="avatar-toggle">
+    {toggle && <label className="avatar-toggle">
       <input type="checkbox" checked={active} onChange={e => toggle(e.target.checked)} />
       State avatar
-    </label>
+    </label>}
     {active && <>
       <div className="avatar-settings">
         <div className="avatar-sample"><StateAvatar icon={icon} size={144} /></div>

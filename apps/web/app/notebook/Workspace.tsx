@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
-import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
+import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
@@ -12,7 +12,7 @@ import { Datasets } from "./Inputs";
 import { useViewer } from "./Tabs";
 import { Files } from "./Files";
 import { Document } from "./Document";
-import { NotebookAvatar } from "./NotebookAvatar";
+import { EditNotebookAvatar } from "./NotebookAvatar";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { useRunSocket } from "./events";
@@ -20,6 +20,7 @@ import { failedStep, RunPill, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
+  icon: StateIcon;
   host: string;
   workers: WorkerInfo[];
   runs: Run[];
@@ -270,7 +271,7 @@ export function Workspace(props: Props) {
       <p role="alert">Run failed · {failure.error}</p>}
     <Document parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
       heading={<header className="nb-heading">
-        <NotebookAvatar id={saved.id} size={64} />
+        <EditNotebookAvatar id={saved.id} icon={props.icon} />
         <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>
           <textarea ref={titleField} rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
             placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}

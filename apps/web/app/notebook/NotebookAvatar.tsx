@@ -1,6 +1,9 @@
 import { STATES } from "@models/map/ids";
+import { lazy, Suspense, useState } from "react";
 import type { StateIcon } from "@models/protocol";
 import { avatarLabel, avatarPath, colors, faces, hats } from "../publish/options";
+
+const AvatarDialog = lazy(() => import("./AvatarDialog"));
 
 // Notebook IDs are random and stay the same across renames, imports and revisions.
 export function notebookIcon(id: string): StateIcon {
@@ -12,8 +15,20 @@ export function notebookIcon(id: string): StateIcon {
   };
 }
 
-export function NotebookAvatar({ id, size }: { id: string; size: number }) {
-  const icon = notebookIcon(id);
+export function NotebookAvatar({ icon, size }: { icon: StateIcon; size: number }) {
   return <img className="state-avatar" src={avatarPath(icon, "header")} alt={avatarLabel(icon)}
     width={size} height={size} />;
+}
+
+export function EditNotebookAvatar({ id, icon }: { id: string; icon: StateIcon }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="nb-avatar" aria-label="Change notebook avatar" title="Change avatar"
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <NotebookAvatar icon={icon} size={64} />
+    </button>
+    {open && <Suspense fallback={null}>
+      <AvatarDialog id={id} icon={icon} original={notebookIcon(id)} onClose={() => setOpen(false)} />
+    </Suspense>}
+  </>;
 }

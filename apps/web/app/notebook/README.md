@@ -8,8 +8,10 @@ in the notebook as you type. Closing the viewer keeps edits in the draft.
 Edit the title directly above the document. Click the title in the top bar
 to jump back to it, then press Enter to return to the body. Renaming a
 notebook leaves its Markdown intact. Each notebook has a state avatar in
-the library, on the page and in the browser tab. The notebook ID determines
-the avatar, so it stays the same after a rename.
+the library, on the page and in the browser tab. Click the avatar above the
+title to choose a state, color, hat and expression, then choose **Save avatar**.
+Choose **Reset** and save to restore the original avatar. Renaming a notebook
+keeps its avatar, and changing the avatar leaves source revisions untouched.
 
 [Edits save automatically](draft.ts) about a second after you stop typing.
 Autosaves within ten minutes share one revision. Cmd/Ctrl + S, a run or an

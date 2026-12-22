@@ -38,7 +38,14 @@ main.nb-editor { max-width: none; padding: 0; }
 }
 .nb-caption span { overflow: hidden; text-overflow: ellipsis; }
 .nb-heading { padding-top: clamp(1.5rem, 5cqw, 4rem); margin-bottom: 1.65rem; }
-.nb-heading .state-avatar { display: block; margin: 0 0 .75rem -.2rem; }
+.nb-heading .nb-avatar {
+  display: block; margin: 0 0 .75rem -.2rem; padding: 0; background: none; border: none; border-radius: .75rem;
+}
+.nb-avatar img { display: block; }
+.nb-avatar:is(:hover, :focus-visible) { background: var(--soft); }
+.publisher.nb-avatar-picker { width: min(25rem, 90vw); --pad: 1.25rem; }
+.nb-avatar-picker fieldset { margin: 0; min-width: 0; border: none; padding: .25rem var(--pad) var(--pad); }
+.publisher.nb-avatar-picker .avatar-picker { border: 0; padding: 0; }
 .nb-heading h1 {
   display: grid; margin: 0; font: 750 clamp(1.8rem, 5.5cqw, 2.5rem)/1.15 var(--models-font-body);
   letter-spacing: -.035em;

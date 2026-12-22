@@ -35,9 +35,10 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   try {
     const source = await store.read(id);
     const queue = executionStore(s.db);
-    const [runs, workers] = await Promise.all([queue.list(owner, id), queue.workers(owner)]);
-    return { account, host, items: [], favicon: avatarPath(notebookIcon(id), "tab"),
-      workspace: { source, runs, workers, frame: sandboxFrameUrl(s) } };
+    const [runs, workers, custom] = await Promise.all([queue.list(owner, id), queue.workers(owner), store.icon(id)]);
+    const icon = custom ?? notebookIcon(id);
+    return { account, host, items: [], favicon: avatarPath(icon, "tab"),
+      workspace: { source, icon, runs, workers, frame: sandboxFrameUrl(s) } };
   } catch (error) {
     if (error instanceof NotFoundError) throw new Response("Notebook not found", { status: 404 });
     throw error;
@@ -79,7 +80,7 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
           <section>
             {items.length === 0 && <p className="muted">Start from a blank notebook, import your own or try the county example.</p>}
             {items.map(item => <Link className="nb-item" key={item.id} to={"/notebooks/" + item.id}>
-              <NotebookAvatar id={item.id} size={44} />
+              <NotebookAvatar icon={item.icon ?? notebookIcon(item.id)} size={44} />
               <strong>{item.title}</strong>
               <span className="muted">{item.entry} · Revision {item.version}</span>
             </Link>)}
