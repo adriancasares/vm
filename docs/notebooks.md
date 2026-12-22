@@ -7,12 +7,12 @@ on its own. You can start with any of the three.
 ## Try county clustering
 
 1. Open [Notebooks](/notebooks), sign in and choose **Try county clustering**.
-2. Open **Notebook options** (… in the header), then **Worker setup**.
+2. Open **Notebook options** (… beside the title), then **Worker setup**.
    Follow the build instructions from the Models repository root.
    Choose **Register worker** and copy the token. Run the command shown
    for your notebook and paste the token at the terminal prompt. Keep the
    terminal open. See [personal worker setup](../workers/local/README.md).
-3. Choose **Run all**. DuckDB joins the 2016, 2020 and 2024 presidential
+3. Choose **Run all** in **Notebook options**. DuckDB joins the 2016, 2020 and 2024 presidential
    returns by reporting unit ID. Python groups the 3,104 shared units into
    six clusters using the two changes in margin. The map colors the groups.
    Every included unit has the same weight. The sample has
@@ -29,10 +29,11 @@ and private Arrow results. A shared artifact can work when the worker is off.
 
 ## Write a notebook
 
-Use the header to switch between **Document**, **Graph** and **Files**.
+Use **Notebook options** to switch between **Document**, **Graph** and **Files**.
 In **Document**, select text to format it, type `/` to insert a block or
-drag its grip to reorder it. Click the language to show or hide code.
-Open **…** on a block to see its inputs and source filename. **Files** shows the
+drag its grip to reorder it. Hover over or focus a block and open **…**
+to show or hide code and see inputs and the source filename. Use Cmd/Ctrl +
+Enter to run the SQL or Python block you’re editing. **Files** shows the
 underlying `*.notebook.md` and any source files. Markdown determines reading
 order. Block IDs and input names determine execution order. Moving a block
 doesn't change its dependencies. Cycles are errors.

@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
-import { parseNotebook } from "@models/notebook";
+import { editBlocks, readDocument } from "./document-edit";
 import { fileIds } from "./plan";
-import { ArrowLeft, Check, Ellipsis } from "lucide";
-import { Wordmark } from "../LibraryHeader";
+import { ArrowLeft, Ellipsis, Play } from "lucide";
 import { Icon } from "./Icon";
-import { Document, type NotebookView } from "./Document";
+import { Datasets, Document, type NotebookView } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { Output } from "./Output";
@@ -51,11 +50,9 @@ export function Workspace(props: Props) {
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
   const [missing, setMissing] = useState<string[]>([]);
-  const entry = source.files[source.entry];
-  const checks = useMemo(() => {
-    try { return fileIds(parseNotebook(entry).inputs).map(id => "check=" + id).join("&"); }
-    catch { return ""; } // Files shows the parse diagnostic.
-  }, [entry]);
+  const parsed = useMemo(() => readDocument(source), [source]);
+  const { doc } = parsed;
+  const checks = doc ? fileIds(doc.inputs).map(id => "check=" + id).join("&") : "";
   useEffect(() => {
     if (!checks) { setMissing([]); return; }
     let current = true;
@@ -142,11 +139,12 @@ export function Workspace(props: Props) {
 
   function run(target?: string) {
     if (!worker) {
-      options.current?.showPopover();
+      if (!options.current?.matches(":popover-open")) options.current?.showPopover();
       if (!workers.length) options.current!.querySelector<HTMLDetailsElement>(".nb-worker")!.open = true;
-      options.current?.querySelector<HTMLElement>(workers.length ? "select" : ".nb-worker summary")?.focus();
+      options.current?.querySelector<HTMLElement>(workers.length ? ".nb-worker-selector" : ".nb-worker summary")?.focus();
       return;
     }
+    options.current?.hidePopover();
     void action(async () => {
       const snapshot = await save();
       const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
@@ -154,28 +152,40 @@ export function Workspace(props: Props) {
     });
   }
 
-  return <>
-    <header className="nb-head nb-tools" ref={toolbar}>
-      <Wordmark />
-      <Link className="nb-back" to="/notebooks" aria-label="Notebooks"><Icon shape={ArrowLeft} /><span>Notebooks</span></Link>
-      <select className="nb-view" aria-label="Notebook view" value={view}
-        onChange={e => setView(e.target.value as NotebookView)}>
-        <option>Document</option>
-        <option>Graph</option>
-        <option>Files</option>
-      </select>
-      <div className="notebook-editor nb-edit"><div className="quick" ref={quick} /></div>
-      {dirty ? <button type="button" disabled={busy} onClick={() => void action(async () => { await save(); })}>Save</button>
-        : <span className="nb-saved" title={"Private · Revision " + saved.revision}><Icon shape={Check} /> Saved</span>}
-      {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
-        : <button className="primary" disabled={busy} onClick={() => run()} aria-label="Run all">▶ <span>Run all</span></button>}
+  return <article className="nb-work">
+    <div className="nb-head nb-tools" ref={toolbar}>
+      <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
+        <Icon shape={ArrowLeft} />
+      </Link>
+      <textarea rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
+        placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/\n/g, " "))}
+        onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
+      {dirty && <button className="nb-save" type="button" disabled={busy} onClick={() => void action(async () => { await save(); })}>Save</button>}
       <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
         popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>
-    </header>
+    </div>
     <div className="nb-options" ref={options} id="notebook-options" popover="auto">
-      <span className="muted">Private · Revision {saved.revision}</span>
       <div className="nb-tools">
-        <select value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
+        <select aria-label="Notebook view" value={view} onChange={e => {
+          setView(e.target.value as NotebookView);
+          options.current?.hidePopover();
+        }}>
+          <option>Document</option>
+          <option>Graph</option>
+          <option>Files</option>
+        </select>
+        <button type="button" className="primary" disabled={busy || !!active} onClick={() => run()}>
+          <Icon shape={Play} /> Run all
+        </button>
+      </div>
+      <div className="notebook-editor nb-edit">
+        <div className="quick" ref={quick} onClick={e => {
+          if ((e.target as Element).closest("button")) options.current?.hidePopover();
+        }} />
+      </div>
+      {doc && <Datasets doc={doc} update={inputs => setSource(editBlocks(source, { ...doc, inputs }, doc.blocks))} />}
+      <div className="nb-tools">
+        <select className="nb-worker-selector" value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
           <option value="">Select a worker</option>
           {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
         </select>
@@ -203,34 +213,34 @@ export function Workspace(props: Props) {
           setSource(next); setTitle(label); resetDocument(v => v + 1);
         }
       }} />
+      <span className="muted">Private · Revision {saved.revision}</span>
     </div>
-    <article className="nb-work">
-      <input className="nb-title" value={title} onChange={e => setTitle(e.target.value)}
-        aria-label="Notebook title" maxLength={200} placeholder="Untitled notebook" />
-      {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
-        A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
-        <button disabled={busy} onClick={() => {
-          if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
-            const latest = await api<NotebookRevision>(path);
-            setView("Document"); setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
-          });
-        }}>Load revision {remoteRevision}</button>
-      </p>}
-      {error && <p role="alert">{error}</p>}
-      {active && !toolbarVisible && <RunPill floating run={active} worker={runner} online={runnerOnline}
-        disabled={busy} onCancel={cancel} />}
-      {finished && <div className="nb-toast" role="status" data-state={finished.status}>
-        {finished.status === "completed"
-          ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
-          : <><span aria-hidden="true">!</span> Run failed</>}
-      </div>}
-      {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
-        ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
-      {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
-      <Document key={documentVersion + view} view={view} quick={quick} openFiles={() => setView("Files")}
-        source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
-        renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
-          frame={props.frame} runs={runs} active={active} />} />
-    </article>
-  </>;
+    {view !== "Document" && <button type="button" className="nb-return" onClick={() => setView("Document")}>
+      ← Document
+    </button>}
+    {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
+      A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
+      <button disabled={busy} onClick={() => {
+        if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
+          const latest = await api<NotebookRevision>(path);
+          setView("Document"); setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+        });
+      }}>Load revision {remoteRevision}</button>
+    </p>}
+    {error && <p role="alert">{error}</p>}
+    {active && <RunPill floating={!toolbarVisible} run={active} worker={runner} online={runnerOnline}
+      disabled={busy} onCancel={cancel} />}
+    {finished && <div className="nb-toast" role="status" data-state={finished.status}>
+      {finished.status === "completed"
+        ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
+        : <><span aria-hidden="true">!</span> Run failed</>}
+    </div>}
+    {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
+      ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
+    {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
+    <Document parsed={parsed} key={documentVersion + view} view={view} quick={quick} openFiles={() => setView("Files")}
+      source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
+      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
+        frame={props.frame} runs={runs} active={active} />} />
+  </article>;
 }

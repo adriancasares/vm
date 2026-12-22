@@ -1,10 +1,8 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
-import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, readDocument, uniqueName } from "./document-edit";
+import { attachInput, datasetReference, electionYears, blockFile, changeFile, type readDocument, uniqueName } from "./document-edit";
 import { sourceArchive } from "./repository";
-import { ChevronDown, Database } from "lucide";
-import { Icon } from "./Icon";
 import { Prose } from "./Prose";
 import "./document.css";
 
@@ -15,6 +13,7 @@ export type NotebookView = "Document" | "Graph" | "Files";
 
 interface DocumentProps {
   view: NotebookView;
+  parsed: ReturnType<typeof readDocument>;
   openFiles: () => void;
   quick: RefObject<HTMLDivElement | null>;
   source: NotebookFiles;
@@ -100,15 +99,14 @@ function Graph({ doc, renderOutput }: { doc: Notebook } & Pick<DocumentProps, "r
   </>;
 }
 
-function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["inputs"]) => void }) {
+export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["inputs"]) => void }) {
   const [choice, select] = useState(electionYears[0]);
   const [message, setMessage] = useState("");
   const entries = Object.entries(doc.inputs);
   const isFile = choice === "file";
   const suggested = uniqueName(doc, isFile ? "data" : "votes" + choice.slice(-2));
   return <details className="nd-sources">
-    <summary><Icon shape={Database} />{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}
-      <Icon shape={ChevronDown} /></summary>
+    <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
     {entries.map(([name, ref]) => {
       const locked = doc.blocks.some(b => b.language !== "markdown" && Object.values(b.inputs).includes(name));
       const election = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.exec(ref);
@@ -172,7 +170,7 @@ function Connections({ doc, block, onChange }: {
 
   return <div className="nd-inputs nd-bar">
     <b>Inputs</b>
-    {!options.length && <span>Attach a dataset above or create a SQL or Python block.</span>}
+    {!options.length && <span>Attach a dataset in Notebook options or create a SQL or Python block.</span>}
     {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
     {options.map(ref => {
       const name = ref.split(".").at(-1)!;
@@ -190,9 +188,8 @@ function Connections({ doc, block, onChange }: {
 }
 
 export function Document({ source, onChange, onRun, running, runningBlock, renderOutput,
-  view, openFiles, quick }: DocumentProps) {
+  view, openFiles, quick, parsed: { doc, error } }: DocumentProps) {
   const [issue, setIssue] = useState("");
-  const { doc, error } = useMemo(() => readDocument(source), [source]);
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   return <section className="nd" aria-label="Notebook">
     {(error || issue) && <div className="nd-warning" role="alert">
@@ -201,7 +198,6 @@ export function Document({ source, onChange, onRun, running, runningBlock, rende
     </div>}
     {view === "Files" && <Files source={source} onChange={write} />}
     {doc && view !== "Files" && <>
-      <Datasets doc={doc} update={inputs => write(editBlocks(source, { ...doc, inputs }, doc.blocks))} />
       {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> :
         <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
           ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>

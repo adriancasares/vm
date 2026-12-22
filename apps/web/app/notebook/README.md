@@ -1,13 +1,13 @@
 # Notebook editing
 
 The Document view edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
-Use the view selector in the header to switch to **Graph** for dependency
-order or **Files** for the entry and its supporting
-sources, even if a draft has syntax errors. Duplicating a file-backed block
+Open **Notebook options** (… beside the title) and switch to **Graph**
+for dependency order or **Files** for the entry and its supporting sources,
+even if a draft has syntax errors. Duplicating a file-backed block
 keeps the same file reference.
 
-Open **Notebook options** (… in the header) for revision information, run
-history, worker setup, agent access and imports. If no worker is selected,
+The same menu contains editing commands, datasets, revision information,
+run history, worker setup, agent access and imports. If no worker is selected,
 **Run all** or a cell’s **Run** opens the connection controls. Use **Save**
 after editing to create a revision.
 
@@ -33,7 +33,7 @@ before accepting a change that would disconnect a required input.
 
 ## Datasets
 
-1. Expand **Datasets** or **Attach a dataset** above the blocks. Choose a
+1. In **Notebook options**, expand **Datasets** or **Attach a dataset**. Choose a
    presidential year or **Public upload**. For an upload, paste its 12-character
    file ID or a reference such as `files/abc123xyzABC@1`.
 2. Choose a unique alias or accept the suggested name. For presidential

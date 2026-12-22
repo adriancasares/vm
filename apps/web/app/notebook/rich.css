@@ -59,6 +59,9 @@
   .nd-cell:not(:hover, :focus-within, [data-running], :has(.nd-settings)) .nd-rail,
   .nd-cell:not(:hover, :focus-within) .nb-footer :is(button:enabled, a[download]) { opacity: 0; }
 }
+@media (hover: none) {
+  .nd-cell:has(.nd-code:not([hidden])):not(:focus-within, [data-running], :has(.nd-settings)) .nd-rail { opacity: 0; }
+}
 .nd-code { border-left: 2px solid var(--line); }
 .nd-code:focus-within, .nd-cell[data-running] .nd-code { border-color: var(--accent); }
 .nd-code .cm-editor {

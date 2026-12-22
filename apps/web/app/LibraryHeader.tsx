@@ -20,23 +20,19 @@ function Account({ name }: { name: string }) {
   </>;
 }
 
-export function Wordmark() {
-  return <Link prefetch="intent" className="wordmark" to="/">
-    <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
-      <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
-      <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
-    </svg>
-    Models
-  </Link>;
-}
-
 export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
   // Docs pages share /docs with the component gallery, which has its own tab.
   const { pathname } = useLocation();
   const inDocs = /^\/docs(\/|$)/.test(pathname) && !pathname.startsWith("/docs/component-gallery");
   return (
     <header className="masthead">
-      <Wordmark />
+      <Link prefetch="intent" className="wordmark" to="/">
+        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
+          <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
+          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
+        </svg>
+        Models
+      </Link>
       <nav aria-label="Main">
         <NavLink prefetch="intent" to="/" end>Artifacts</NavLink>
         <NavLink prefetch="intent" to="/notebooks">Notebooks</NavLink>

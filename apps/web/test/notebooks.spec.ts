@@ -1,21 +1,35 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { execFileSync } from "node:child_process";
+
+async function openOptions(page: Page) {
+  await page.getByRole("button", { name: "Notebook options" }).click();
+}
+
+async function switchView(page: Page, view: string) {
+  await openOptions(page);
+  await page.getByLabel("Notebook view", { exact: true }).selectOption(view);
+}
 
 test("save a private notebook, edit a source and reopen its graph", async ({ page }) => {
   const response = await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_author" } });
   expect(response.ok()).toBeTruthy();
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
+  await expect(page.getByLabel("Notebook title")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run all" })).toBeHidden();
+  await expect(page.getByText("Datasets · 3")).toBeHidden();
   await expect(page.getByText("Worker setup", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Notebook options" }).click();
   await expect(page.getByText("Worker setup", { exact: true })).toBeVisible();
   await expect(page.getByText("Agent access", { exact: true })).toBeVisible();
+  await page.getByText("Datasets · 3").click();
+  await expect(page.getByLabel("votes16 version")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Graph");
+  await switchView(page, "Graph");
   await expect(page.locator(".nd-graph strong")).toHaveText(["features", "clusters", "map"]);
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Files");
+  await switchView(page, "Files");
   await page.getByLabel("Source file").selectOption("cluster.py");
   const code = page.getByLabel("cluster.py", { exact: true });
   await code.fill((await code.inputValue()).replace("n_clusters=6", "n_clusters=7"));
@@ -24,7 +38,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   const archived = unzipSync(readFileSync(await (await download).path()));
   expect(strFromU8(archived["cluster.py"])).toContain("n_clusters=7");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByTitle("Private · Revision 2")).toBeVisible();
+  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
   await expect(page.getByLabel("clusters code")).toContainText(/n_clusters=7/);
   const id = page.url().split("/").at(-1);
@@ -47,12 +61,13 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  await page.getByRole("button", { name: "Run all" }).click();
+  await page.getByLabel("features code", { exact: true }).press("ControlOrMeta+Enter");
   await page.getByRole("button", { name: "Register worker" }).click();
   const token = await page.getByLabel("Access token").inputValue();
   const id = page.url().split("/").at(-1)!;
   await expect(page.getByLabel("Active worker")).not.toHaveValue("");
   await page.keyboard.press("Escape");
+  await openOptions(page);
   await page.getByRole("button", { name: "Run all" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
@@ -77,9 +92,9 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await visitor.close();
   await page.getByLabel("clusters code").fill("raise ValueError('test failure')");
   await expect(page.locator(".nb-status")).toHaveText([/Stale/, /Stale/]);
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Graph");
+  await switchView(page, "Graph");
   await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Document");
+  await switchView(page, "Document");
   await page.getByRole("button", { name: "Run clusters" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
@@ -152,13 +167,13 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await expect.poll(() => page.locator(".nd-cell").evaluateAll(cells =>
     cells.map(cell => cell.getAttribute("aria-label")))).toEqual(["features", "features2", "clusters", "map"]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByTitle("Private · Revision 2")).toBeVisible();
+  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
   await expect(heading.locator("em")).toHaveText("Which");
   await expect(sql.locator(".cm-line").first()).toContainText("SELECT");
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Graph");
+  await switchView(page, "Graph");
   await expect(page.locator(".nd-graph strong")).toHaveText(["features", "features2", "clusters", "map"]);
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Files");
+  await switchView(page, "Files");
   const text = await page.getByLabel("clusters.notebook.md", { exact: true }).inputValue();
   expect(text).toContain('id="features2" src="./features.sql" inputs=["votes16","votes20","votes24"]');
   expect(text).toContain('id="clusters" src="./cluster.py" inputs=["features"]');
@@ -181,14 +196,16 @@ test("clear a heading, insert a query with slash and save inline edits", async (
   await expect(page.getByRole("menuitem", { name: "SQL" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator(".nd-code")).toBeVisible();
+  await openOptions(page);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".nd-code")).toHaveCount(0);
+  await openOptions(page);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   const area = page.getByLabel("query code", { exact: true });
   await area.fill("SELECT 12");
   await area.pressSequentially("3 AS value");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByTitle("Private · Revision 2")).toBeVisible();
+  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
   await expect(page.locator(".tiptap > p")).toHaveText("My heading");
   await expect(page.getByLabel("query code", { exact: true })).toHaveText("SELECT 123 AS value");
@@ -207,10 +224,10 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
     return route.abort();
   });
   const raw = '<img src="https://example.invalid/example.png">\n\n[Read more](https://example.invalid/link)';
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Files");
+  await switchView(page, "Files");
   const file = page.getByLabel("index.notebook.md", { exact: true });
   await file.fill(raw + '\n\n```sql id="example"\nSELECT 1\n```\n\n# Notes\n');
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Document");
+  await switchView(page, "Document");
   await expect(page.locator(".nd-original")).toContainText("Read more");
   await expect(page.locator(".nd-original img, .nd-original a")).toHaveCount(0);
   await page.locator(".tiptap > h1").click();
@@ -245,9 +262,9 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await page.getByRole("button", { name: "Show code for clusters" }).click();
   await expect(python).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByTitle("Private · Revision 2")).toBeVisible();
+  await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
-  await page.getByLabel("Notebook view", { exact: true }).selectOption("Files");
+  await switchView(page, "Files");
   await page.getByLabel("Source file").selectOption("cluster.py");
   await expect(page.getByLabel("cluster.py", { exact: true })).toHaveValue("def example():\n    " + line);
 });
