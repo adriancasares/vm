@@ -254,6 +254,28 @@ importers:
         specifier: ^3.0.0
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(happy-dom@21.0.4)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.9.3))
 
+  packages/notebook:
+    dependencies:
+      '@models/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      marked:
+        specifier: ^18.4.2
+        version: 18.4.2
+      smol-toml:
+        specifier: ^1.9.1
+        version: 1.9.1
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.7
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.7)(happy-dom@21.0.4)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.9.3))
+
   packages/protocol:
     devDependencies:
       typescript:
@@ -3651,6 +3673,10 @@ packages:
   slash@5.1.0:
     resolution: {integrity: sha512-ZA6oR3T/pEyuqwMgAKT0/hAv8oAXckzbkmR0UkUosQ+Mc4RxGoJkRmwHgHufaenlyAgE1Mxgpdcrf75y6XcnDg==}
     engines: {node: '>=14.16'}
+
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
 
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
@@ -7957,6 +7983,8 @@ snapshots:
   signal-exit@4.1.0: {}
 
   slash@5.1.0: {}
+
+  smol-toml@1.9.1: {}
 
   source-map-js@1.2.4: {}
 
