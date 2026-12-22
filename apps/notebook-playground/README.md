@@ -26,6 +26,9 @@ remain available in the header in these two modes.
 - Drag a six-dot grip to the green line. Press Escape to cancel or use
   Undo after dropping. Click the grip for actions. With the cursor inside
   a block, press Alt/Option + Shift + ↑ or ↓ to move it.
+- Press Backspace at the start of a heading to keep its words as a paragraph.
+  Erasing all its text or choosing **Delete heading** leaves a blank paragraph
+  in place. Undo restores the heading.
 - Open **bike_share** to inspect the fictional rows. Edit a SQL block and
   press Cmd/Ctrl + Enter. Try adding `WHERE rider = 'Member'` before
   `GROUP BY` in the first query. Toggle Chart and Table to compare results.

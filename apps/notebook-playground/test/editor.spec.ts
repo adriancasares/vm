@@ -160,3 +160,47 @@ test("source shows the current export and lets you inspect the implementation", 
   await page.getByRole("button", { name: "Export notebook" }).click();
   expect(readFileSync(await (await download).path(), "utf8")).toBe(source);
 });
+
+test("Backspace at a heading boundary keeps its words out of the preceding SQL cell", async ({ page }) => {
+  const block = page.locator(".tiptap > *").nth(2);
+  await block.click({ position: { x: 1, y: 14 } });
+  await page.keyboard.press("Backspace");
+  await expect(page.locator(".tiptap > p").nth(1)).toHaveText("Weekdays vs. weekends");
+  await expect(page.locator(".cell").first().locator(".plot")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".tiptap h2")).toHaveText("Weekdays vs. weekends");
+});
+
+test("deleting a selected heading or using its menu leaves an editable paragraph", async ({ page }) => {
+  const heading = page.locator(".tiptap h2");
+  const paragraph = page.locator(".tiptap > p").nth(1);
+  await heading.click();
+  await heading.evaluate(el => window.getSelection()!.selectAllChildren(el));
+  await expect(page.getByRole("toolbar")).toBeVisible();
+  await page.keyboard.press("Delete");
+  await expect(paragraph).toHaveText("");
+  await expect(page.getByRole("toolbar")).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(heading).toHaveText("Weekdays vs. weekends");
+  await page.getByRole("button", { name: "Drag or open block 3 menu" }).click();
+  await page.getByRole("menuitem", { name: "Delete heading" }).click();
+  await page.keyboard.type("Replacement");
+  await expect(paragraph).toHaveText("Replacement");
+  await expect(page.locator(".tiptap > *")).toHaveCount(6);
+});
+
+test("new empty headings accept text and return to paragraphs when cleared", async ({ page }) => {
+  for (const level of [1, 2, 3]) {
+    await page.getByRole("button", { name: "Insert after block 1" }).click();
+    await page.getByRole("menuitem", { name: "Heading " + level }).click();
+    const heading = page.locator(".tiptap > h" + level).first();
+    await expect(heading).toHaveText("");
+    if (level === 1) {
+      await page.keyboard.type("X");
+      await expect(heading).toHaveText("X");
+    }
+    await page.keyboard.press(level === 3 ? "Delete" : "Backspace");
+    await page.keyboard.type("Body");
+    await expect(page.locator(".tiptap > p").nth(1)).toHaveText("Body");
+  }
+});

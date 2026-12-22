@@ -49,7 +49,9 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     const { from, to } = blocks(editor)[index];
     const node = state.doc.child(index);
     const tr = closeHistory(state.tr);
-    if (action !== "copy") tr.delete(from, to);
+    const clearHeading = action === "delete" && node.type === state.schema.nodes.heading;
+    if (clearHeading) tr.replaceWith(from, to, state.schema.nodes.paragraph.create());
+    else if (action !== "copy") tr.delete(from, to);
     let pos = from;
     if (action !== "delete") {
       pos = tr.doc.content.size;
@@ -69,7 +71,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
       target.scrollIntoView({ block: "nearest" });
       target.animate([{ backgroundColor: "#d9f5e8" }, { backgroundColor: "transparent" }], 450);
     }
-    announce.textContent = action === "delete" ? "Deleted block" :
+    announce.textContent = clearHeading ? "Cleared heading" : action === "delete" ? "Deleted block" :
       (action === "move" ? "Moved" : "Copied") + " block to position " + (destination + 1);
   }
 
@@ -77,7 +79,8 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     const items: Item[] = [["Duplicate", Copy, () => change(index, "copy")]];
     if (index) items.push(["Move up", ArrowUp, () => change(index, "move", index - 1)]);
     if (index < editor.state.doc.childCount - 1) items.push(["Move down", ArrowDown, () => change(index, "move", index + 1)]);
-    items.push(["Delete", Trash2, () => change(index, "delete")]);
+    const heading = editor.state.doc.child(index).type === editor.schema.nodes.heading;
+    items.push([heading ? "Delete heading" : "Delete", Trash2, () => change(index, "delete")]);
     return items;
   }
 

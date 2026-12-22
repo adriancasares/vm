@@ -7,6 +7,7 @@ import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { Block } from "@models/protocol";
 import { Check, ChevronDown, CodeXml, Database, Download, Ellipsis, FilePlus, Keyboard, Play, RotateCcw } from "lucide";
 import { Cell } from "./cell";
+import { HeadingDeletion } from "./headings";
 import { controls } from "./controls";
 import { columns, example, rows } from "./example";
 import { table } from "./output";
@@ -24,7 +25,7 @@ const editor = new Editor({
   element: document.querySelector("#editor")!,
   extensions: [
     StarterKit.configure({ codeBlock: false, link: false, underline: false, trailingNode: false, heading: { levels: [1, 2, 3] } }),
-    Markdown, Cell,
+    Markdown, Cell, HeadingDeletion,
   ],
   content: draft?.doc ?? example,
   editorProps: {
