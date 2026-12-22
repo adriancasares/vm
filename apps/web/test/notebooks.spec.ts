@@ -299,6 +299,31 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await open.press("Enter");
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);
+  const box = right.locator(".nb-viewer-frame");
+  const edge = page.getByRole("separator", { name: "Resize panels" });
+  const bounds = (await box.boundingBox())!;
+  expect(await right.locator("iframe").boundingBox()).toEqual({
+    x: bounds.x + 1, y: bounds.y + 1, width: bounds.width - 2, height: bounds.height - 2,
+  });
+  await expect(right.getByRole("button", { name: "Save private artifact" })).toBeVisible();
+  const middle = bounds.y + bounds.height / 2;
+  await page.mouse.move(bounds.x, middle);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x * .8, middle, { steps: 5 });
+  await page.mouse.up();
+  expect((await box.boundingBox())!.width).toBeGreaterThan(bounds.width);
+  const pane = (await page.locator(".nb-page").boundingBox())!;
+  const content = (await page.locator(".tiptap").boundingBox())!;
+  expect(content.x - pane.x).toBeCloseTo(pane.x + pane.width - content.x - content.width, 1);
+  await edge.press("ArrowRight");
+  await expect(edge).toHaveAttribute("aria-valuenow", "45");
+  await edge.dblclick();
+  expect(await box.boundingBox()).toEqual(bounds);
+  await right.getByRole("button", { name: "Full screen" }).click();
+  await expect(edge).toHaveCount(0);
+  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edge).toBeVisible();
   await right.getByRole("button", { name: "Close main" }).click();
   const toggle = async (label: string) => (await blockOptions(page, "main")).getByRole("button", { name: label }).click();
   await toggle("Show inline preview");
@@ -597,6 +622,7 @@ test("the notebook stays visible while files, links and previews share the viewe
   await page.keyboard.press("Escape");
   await openFile.click();
   await expect(file).toBeVisible();
+  await expect(right.getByRole("button", { name: "Save private artifact" })).toHaveCount(0);
   await (await blockOptions(page, "chart")).getByRole("button", { name: "Open view.tsx" }).click();
   await expect(tabs.getByRole("tab")).toHaveText(["view.tsx", "example.invalid", "chart"]);
   await expect(file).toContainText("Second version");

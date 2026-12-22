@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
 import { PanelBottomClose, PanelBottomOpen, Play } from "lucide";
@@ -46,9 +46,12 @@ function LivePreview({ frame, code, published, id, name }: {
   </>;
 }
 
-function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
+type Toolbar = { target: HTMLElement; hidden: boolean };
+
+function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details }: {
   frame: string | null; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
   display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
+  toolbar?: Toolbar; details?: ReactNode;
 }) {
   const [showInline, setShowInline] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
@@ -72,7 +75,8 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
         {showInline ? "Hide inline preview" : "Show inline preview"}
       </button>}
       {save}
-    </>, menu) : save && <div className="nb-footer">{save}</div>}
+    </>, menu) : toolbar && (save || details) && createPortal(
+      <div className="nb-footer" hidden={toolbar.hidden}>{details}{save}</div>, toolbar.target)}
   </>;
 }
 
@@ -126,7 +130,7 @@ export interface Results {
   running: boolean;
 }
 
-export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, slot, inspect, selection }: Results & {
+export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, slot, inspect, selection, toolbar }: Results & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
@@ -134,6 +138,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   slot?: HTMLElement;
   inspect?: (key: string) => void;
   selection?: string;
+  toolbar?: Toolbar;
 }) {
   const visual = block.language === "tsx" || block.language === "artifact";
   const names = visual ? Object.values(block.inputs)
@@ -151,17 +156,19 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
   const inline = display === "inline";
   const brief = progress ? "Running" : failure ? "Failed" : status.label === "Stale" ? "Stale" : undefined;
+  const details = progress && !inline ? <div className="nb-status" data-state="Running">
+    Running · {duration(now - (progress.at ?? now))}
+  </div> : (!inline || status.label === "Blocked") && names.length > 0 && <div className="nb-status" data-state={status.label}>
+    {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
+    {status.error && " · " + status.error}
+  </div>;
+  const inToolbar = visual && display === "panel" && run && !status.error;
   return <>
     {inline && slot && brief && createPortal(<span className="nb-status" data-state={brief}
       title={brief === "Stale" ? "The code or inputs changed since revision " + run?.revision : undefined}>
       {brief}{progress && <span className="nb-time">{duration(now - (progress.at ?? now))}</span>}
     </span>, slot)}
-    {progress && !inline ? <div className="nb-status" data-state="Running">
-      Running · {duration(now - (progress.at ?? now))}
-    </div> : (!inline || status.label === "Blocked") && names.length > 0 && <div className="nb-status" data-state={status.label}>
-      {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
-      {status.error && " · " + status.error}
-    </div>}
+    {!inToolbar && details}
     {display !== "graph" && failure && <RunError text={failure} step={block.id} />}
     {display !== "graph" && !run && names.length > 0 &&
       <div className="nd-empty">
@@ -174,6 +181,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
         </button>
       </div>}
     {display !== "graph" && visual && <Artifact frame={frame} source={source} block={block} display={display}
+      toolbar={toolbar} details={inToolbar && details}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {display !== "graph" && !visual && run && tables.map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu}

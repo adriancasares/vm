@@ -51,6 +51,7 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   // Rebuild rich content only when the raw Markdown changes in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
@@ -78,7 +79,8 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
     return () => window.removeEventListener("keydown", escape);
   }, [expanded, viewer.active]);
 
-  function content({ kind, value }: Tab) {
+  function content(tab: Tab) {
+    const { kind, value } = tab;
     if (kind === "file") {
       const block = blocks.find(b => blockFile(source, b) === value);
       return <FileEditor file={value} source={source} block={block} running={running} onRun={onRun}
@@ -94,7 +96,8 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
     if (!doc) return <p className="muted">{error}</p>;
     if (kind === "graph") return <div className="nd"><Graph doc={doc} source={source} results={results} /></div>;
     const block = find(value);
-    return block ? <Output {...results} source={source} block={block} display="panel" selection={value} />
+    return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
+      toolbar={tools ? { target: tools, hidden: viewer.active !== tab } : undefined} />
       : <p className="muted">This block is no longer in the notebook.</p>;
   }
 
@@ -141,6 +144,7 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
       const lang = find(value)?.language;
       return [value, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
     }}>
+      <div className="nb-viewer-tools" ref={setTools} />
       <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"} title={expanded ? "Restore panels (Esc)" : "Full screen"}
         onClick={() => setExpanded(!expanded)}><Icon shape={expanded ? Minimize2 : Maximize2} /></button>
     </Tabs>

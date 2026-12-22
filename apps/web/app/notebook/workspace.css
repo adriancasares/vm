@@ -73,6 +73,10 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-strip .nb-close { padding: .22rem; border-radius: 50%; }
 .nb-strip .nb-close svg { width: .8rem; height: .8rem; }
 .nb-strip > button { flex: none; }
+.nb-viewer-tools:not(:has(> :not([hidden]))), .nb-viewer-tools [hidden] { display: none; }
+.nb-viewer-tools { max-width: 55%; }
+.nb-viewer-tools .nb-footer { justify-content: flex-end; }
+.nb-viewer-tools .nb-footer button { white-space: normal; }
 .nb-files-toggle { anchor-name: --files; }
 .nb-files {
   position: fixed; position-anchor: --files; margin: 0; inset: 3rem auto auto max(.5rem, 100vw - 20rem);
@@ -101,17 +105,34 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-file-code .cm-editor .cm-content { padding-block: 1rem; }
 .nb-file-code .cm-editor .cm-line { padding-left: 1rem; }
 .nb-file .nb-footer { border-top: 1px solid var(--line); padding: .35rem .7rem; }
-.nb-page { flex: 1; overflow: auto; container-type: inline-size; }
+.nb-page { flex: 1; overflow: auto; container-type: inline-size; scrollbar-gutter: stable both-edges; }
 .nb-page > .nd { display: grid; min-height: 100%; max-width: 47rem; padding-inline: 4rem; margin: 0 auto; }
-/* The frame marks the split. Keep the divider available for dragging. */
-.nb-work .editor-divider:not(:hover, :active, :focus-visible)::before { background: transparent; }
-.nb-preview { background: var(--bg); padding: .8rem 1rem 1rem .5rem; gap: .65rem; }
+.nb-preview { background: var(--bg); padding: .8rem 1rem 1rem; gap: .65rem; }
 .nb-viewer-frame {
   display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
   border: 1px solid var(--line); border-radius: 1rem;
 }
-.nb-work [data-expanded] .nb-preview { padding-inline: 1rem; }
+/* Share the frame row so the resize target tracks its left edge, even when the tabs wrap. */
+@media (width > 800px) {
+  .nb-work .editor-panels[data-split] { grid-template-rows: auto minmax(0, 1fr); }
+  .nb-work [data-split] > .nb-source { grid-row: 1 / -1; }
+  .nb-work [data-split] > .nb-preview {
+    display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+    padding: 0 1rem 0 0; gap: 0;
+  }
+  .nb-work [data-split] .nb-strip { margin-block: .8rem .65rem; }
+  .nb-work [data-split] .nb-viewer-frame { margin-bottom: 1rem; }
+  .nb-work .editor-divider { grid-row: 2; width: 12px; margin-left: -6px; bottom: 1rem; outline: none; }
+  .nb-work .editor-divider::before { display: none; }
+  .nb-work .editor-divider:is(:hover, :active, :focus-visible) + .nb-preview .nb-viewer-frame {
+    border-color: var(--accent);
+  }
+}
 .nb-output { overflow: auto; padding: 1rem; gap: .7rem; }
+.nb-output:has(> .nb-frame) { padding: 0; }
+.nb-output > .nb-frame .controls {
+  padding: .75rem 1rem; border-top: 1px solid var(--line); max-height: 35%; overflow: auto;
+}
 .nb-output > a { font: 500 .85rem var(--models-font-sans); }
 .nb-output > iframe { flex: 1; width: 100%; border: none; }
 .nb-work .editor-panels[data-expanded] { position: fixed; inset: 0; z-index: 10; }
@@ -129,7 +150,7 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-output { padding: .6rem; }
 }
 @container (max-width: 650px) {
-  .nb-page > .nd { padding-inline: 2.35rem 1rem; }
+  .nb-page > .nd { padding-inline: 2.35rem; }
 }
 .nb-edit { color: var(--muted); --green: var(--accent); --tint: var(--chrome); }
 .nb-edit:has(.quick:empty) { display: none; }
@@ -186,7 +207,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-frame { display: flex; flex-direction: column; min-height: 0; }
 .nb-frame .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
 .nb-frame .controls > * { flex: 1 1 9rem; }
-.nb-output .nb-frame { flex: 1; min-height: 12rem; }
+.nb-output .nb-frame { flex: 1; }
 .nb-output .nb-grid { flex: 1; min-height: 12rem; display: flex; flex-direction: column; gap: .6rem; }
 .nb-output .nb-table { flex: 1; }
 @media(max-width:740px) {

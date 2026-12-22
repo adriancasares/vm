@@ -20,8 +20,10 @@ It doesn't check for newer commits or push.
 The [editor panels](../editor/Panels.tsx) start with just the notebook.
 Files, the **Execution graph**, results, artifacts and web links share the
 viewer on the right. On phones, the viewer appears below the notebook.
-Drag the divider or focus it and use the arrow keys to resize the panels.
-Double-click to reset the split. **Full screen** expands the preview.
+Drag the left edge of the viewer box or focus it and use the arrow keys to
+resize the panels. Double-click the edge to reset the split. Artifacts fill
+the box, with the save action and run status beside the viewer tabs.
+**Full screen** expands the preview.
 Press Escape or choose **Restore panels** to return. Close the last
 viewer tab to return to one panel.
 
