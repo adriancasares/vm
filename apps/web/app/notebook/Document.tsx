@@ -54,7 +54,7 @@ export function Document({ heading, source, onChange, runningBlock, results, qui
   const [expanded, setExpanded] = useState(false);
   const [leftTools, setLeftTools] = useState<HTMLDivElement | null>(null);
   const [rightTools, setRightTools] = useState<HTMLDivElement | null>(null);
-  const { left, right, dragging } = viewer;
+  const { left, right, dragging, dismiss } = viewer;
   const tabbed = left.tabs.length > 1;
   const showingNotebook = left.active?.kind === "notebook";
   // Rebuild rich content only when the raw Markdown changes in the viewer.
@@ -75,10 +75,12 @@ export function Document({ heading, source, onChange, runningBlock, results, qui
   }, [expanded, showingNotebook]);
   function focusCell(block: ExecutableBlock, file: string | undefined, output: boolean) {
     if (!right.active || current?.id === block.id) return;
-    const hasFile = file && right.tabs.some(t => t.kind === "file" && t.value === file);
-    const result = right.tabs.find(t => t.kind === "result" && find(t.value)?.id === block.id);
-    if (result && (output || !hasFile)) viewer.inspect(result.value);
-    else if (hasFile) viewer.openFile(file, block.id);
+    // Focusing a cell must never hide the notebook behind a pinned left tab.
+    if (file && !output && !left.tabs.some(t => t.kind === "file" && t.value === file)) {
+      viewer.openFile(file, block.id);
+    } else if (!left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
+      viewer.inspect(block.id);
+    }
   }
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   function openEntry() { setIssue(""); viewer.openFile(source.entry); }
@@ -94,14 +96,17 @@ export function Document({ heading, source, onChange, runningBlock, results, qui
     setIssue("Could not find this file in the notebook.");
   }
   useEffect(() => {
-    if (!right.active) setExpanded(false);
-    if (!expanded) return;
+    if (!right.active) { setExpanded(false); return; }
+    if (dragging) return;
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") setExpanded(false);
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+        document.querySelector(":popover-open, dialog[open], .notebook-editor.dragging")) return;
+      if (expanded) setExpanded(false);
+      else dismiss();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [expanded, right.active]);
+  }, [expanded, right.active, dragging, dismiss]);
 
   function content(tab: Tab, side: Side) {
     const tools = side === "left" ? leftTools : rightTools;
@@ -146,7 +151,7 @@ export function Document({ heading, source, onChange, runningBlock, results, qui
     const { tabs, active } = viewer[side];
     return <div className="nb-viewer-frame" hidden={active?.kind === "notebook"} onFocus={() => viewer.focus(side)}>
       {tabs.map(tab => tab.kind !== "notebook" && <div className={tab.kind === "file" ? "nb-file" : "nb-output"}
-        role="tabpanel" id={viewer.panelId(tab)} aria-label={tab.value}
+        role={side === "right" ? "group" : "tabpanel"} id={viewer.panelId(tab)} aria-label={tab.value}
         key={tab.kind + ":" + tab.value} hidden={active !== tab}>
         {content(tab, side)}
       </div>)}

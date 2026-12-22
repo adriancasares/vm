@@ -54,6 +54,7 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   toolbar?: Toolbar; details?: ReactNode;
 }) {
   const [showInline, setShowInline] = useState(false);
+  const [showData, setShowData] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
   const code = published ? "" : blockCode(source, block);
   const ready = !name || !!id;
@@ -61,10 +62,14 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
     input={id && name ? { runId: id, name } : undefined} />;
 
   const inline = display === "inline";
+  const data = !inline && !!name && !!id;
   return <>
-    {(!inline || showInline) && (!frame ? <p className="muted">Configure the sandbox to preview.</p>
-      : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
-      : null)}
+    {data && showData && <ResultTable id={id} name={name} multiple={false} />}
+    <div className="nb-artifact-view" hidden={data && showData}>
+      {(!inline || showInline) && (!frame ? <p className="muted">Configure the sandbox to preview.</p>
+        : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
+        : null)}
+    </div>
     {inline && <ResultFooter name={block.id} open={() => inspect?.(block.id)} />}
     {menu ? createPortal(<>
       {frame && <button type="button" onClick={() => {
@@ -75,8 +80,14 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
         {showInline ? "Hide inline preview" : "Show inline preview"}
       </button>}
       {save}
-    </>, menu) : toolbar && (save || details) && createPortal(
-      <div className="nb-footer" hidden={toolbar.hidden}>{details}{save}</div>, toolbar.target)}
+    </>, menu) : toolbar && (save || details || data) && createPortal(
+      <div className="nb-footer" hidden={toolbar.hidden}>
+        {data && <div className="nb-switch" role="group" aria-label="Artifact view">
+          <button type="button" aria-pressed={!showData} onClick={() => setShowData(false)}>Results</button>
+          <button type="button" aria-pressed={showData} onClick={() => setShowData(true)}>Data</button>
+        </div>}
+        {details}{save}
+      </div>, toolbar.target)}
   </>;
 }
 

@@ -150,7 +150,7 @@
 .nd-stats { display: flex; flex-wrap: wrap; column-gap: .55rem; font-variant-numeric: tabular-nums; }
 .nd-stats span { white-space: nowrap; }
 .nd-result .nb-table { max-height: min(13rem, 30vh); }
-.nd-result .nb-frame + .nd-artifact { border-top: 1px solid var(--line); }
+.nd-result .nb-artifact-view:has(.nb-frame) + .nd-artifact { border-top: 1px solid var(--line); }
 .nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .nd-result .nb-grid + .nb-grid { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {

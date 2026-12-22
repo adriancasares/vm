@@ -225,7 +225,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
   });
   window.addEventListener("blur", () => cancel?.(), { signal });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") cancel?.();
+    if (e.key === "Escape" && cancel) { e.preventDefault(); cancel(); }
     if (!e.altKey || !e.shiftKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     if (!editor.isFocused && !gutter.contains(e.target as Node)) return;
     e.preventDefault();

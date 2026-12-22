@@ -293,6 +293,36 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nd-empty .nd-run")).toHaveCount(1);
 });
 
+test("only an artifact with input data offers Results and Data", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_views" } });
+  const entry = "views.notebook.md";
+  const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="rows"\nSELECT 42 AS value\n```\n\n' +
+      '```tsx id="chart" inputs=["rows"]\nexport default function Chart(){return <p>My chart</p>}\n```\n',
+  } } })).json();
+  await page.route("**/api/v1/runs?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("output") === "rows") return route.fulfill({ body: Buffer.from(arrow({ value: [42] })) });
+    return route.fulfill({ json: [{ id: "run", notebookId: id, revision, workerId: "w", status: "completed",
+      createdAt: 1, finishedAt: 2, inputs: {}, outputs: ["rows"] }] });
+  });
+  await page.goto("/notebooks/" + id);
+  const viewer = page.getByRole("region", { name: "Content viewer" });
+  await page.getByRole("button", { name: "Open preview for chart in side panel" }).click();
+  const chart = viewer.frameLocator("iframe").getByText("My chart");
+  await expect(chart).toBeVisible();
+  await viewer.getByRole("button", { name: "Data", exact: true }).click();
+  await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
+  await expect(viewer.locator("iframe")).toBeHidden();
+  await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(chart).toBeVisible();
+  await page.getByLabel("rows code", { exact: true }).click();
+  await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
+  await expect(viewer.getByRole("group", { name: "Artifact view" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+});
+
 test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_copy" } });
   const response = await page.request.post("/api/v1/artifacts", { data: {
@@ -530,7 +560,8 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
   await page.keyboard.type(" on the query");
   await expect(file).toHaveValue(raw + '\n\n```sql id="example"\nSELECT 1\n```\n\n# Notes on the query\n');
   await page.getByRole("button", { name: "Edit in Files" }).click();
-  await expect(page.getByRole("tab", { name: "index.notebook.md" })).toHaveCount(1);
+  await expect(file).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
   expect(requests).toHaveLength(0);
 });
 
@@ -566,7 +597,7 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await expect(python.locator(".cm-line")).toHaveText(["def example():", "    " + line]);
 });
 
-test("the notebook stays visible while files, links and previews share the viewer", async ({ page }) => {
+test("the viewer replaces files and links and returns to the current preview", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_panels" } });
   const entry = "demo.notebook.md";
   const lines = Array.from({ length: 25 }, (_, i) => "// Line " + i).join("\n");
@@ -586,7 +617,6 @@ test("the notebook stays visible while files, links and previews share the viewe
   await page.goto("/notebooks/" + id);
   const right = page.getByRole("region", { name: "Content viewer" });
   const notebook = page.getByRole("region", { name: "Notebook", exact: true });
-  const tabs = right.getByRole("tablist", { name: "Viewer tabs" });
   const file = right.getByRole("textbox", { name: "view.tsx", exact: true });
   await expect(right).toHaveCount(0);
   await expect(notebook.getByRole("textbox", { name: "Notebook content" })).toBeVisible();
@@ -613,7 +643,7 @@ test("the notebook stays visible while files, links and previews share the viewe
   await expect(file).toContainText("First version");
   await expect(snippet).toBeVisible();
   await expect(notebook.getByRole("tab")).toHaveCount(0);
-  await tabs.getByRole("button", { name: "Close view.tsx" }).click();
+  await right.getByRole("button", { name: "Close view.tsx" }).click();
   await expect(right).toHaveCount(0);
   await page.mouse.move(0, 0);
   await openFile.focus();
@@ -633,7 +663,7 @@ test("the notebook stays visible while files, links and previews share the viewe
   await expect(remove).toBeVisible();
   await page.keyboard.press("Escape");
   await right.getByRole("button", { name: "View preview" }).click();
-  const chart = right.getByRole("tabpanel", { name: "chart" });
+  const chart = right.getByRole("group", { name: "chart" });
   await expect(chart.frameLocator("iframe").getByText("Second version")).toBeVisible();
   await files.click();
   await expect(remove).toHaveCount(0);
@@ -642,29 +672,30 @@ test("the notebook stays visible while files, links and previews share the viewe
   await expect(file).toBeVisible();
   await expect(right.getByRole("button", { name: "Save private artifact" })).toHaveCount(0);
   await (await blockOptions(page, "chart")).getByRole("button", { name: "Open view.tsx" }).click();
-  await expect(tabs.getByRole("tab")).toHaveText(["view.tsx", "example.invalid", "chart"]);
+  await expect(right.getByRole("tablist")).toHaveCount(0);
   await expect(file).toContainText("Second version");
-  await tabs.getByRole("tab", { name: "chart" }).press("ArrowLeft");
-  await expect(tabs.getByRole("tab", { name: "example.invalid" })).toHaveAttribute("aria-selected", "true");
-  await tabs.getByRole("tab", { name: "chart" }).click();
+  await right.getByRole("button", { name: "Back to results" }).click();
+  await expect(chart).toBeVisible();
+  await expect(right.getByRole("button", { name: "Data" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  await expect(right.getByText("Execution order")).toBeVisible();
+  await right.getByRole("button", { name: "Back to results" }).click();
   await page.setViewportSize({ width: 320, height: 844 });
-  await expect(tabs.getByRole("button", { name: "Close chart" })).toBeInViewport({ ratio: 1 });
+  await expect(right.getByRole("button", { name: "Close chart" })).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(right).toBeInViewport();
   await expect(notebook).toBeInViewport();
   await expect(chart).toBeVisible();
   await page.getByRole("button", { name: "Reset notebook results" }).click();
-  await expect(tabs.getByRole("tab")).toHaveText(["view.tsx", "example.invalid"]);
-  await tabs.getByRole("tab", { name: "example.invalid" }).click();
-  await expect(right.frameLocator("iframe").getByText("Reference page")).toBeVisible();
-  await tabs.getByRole("button", { name: "Close example.invalid" }).click();
+  await expect(right).toHaveCount(0);
+  await openFile.click();
   await expect(file).toContainText("Second version");
-  await tabs.getByRole("button", { name: "Close view.tsx" }).click();
+  await page.keyboard.press("Escape");
   await expect(right).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("viewer tabs and notebook cells follow each other without stealing keyboard focus", async ({ page }) => {
+test("the open viewer follows notebook focus until Escape", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_focus" } });
   const entry = "focus.notebook.md";
   const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
@@ -677,8 +708,7 @@ test("viewer tabs and notebook cells follow each other without stealing keyboard
   await page.goto("/notebooks/" + id);
   const selected = page.locator(".nd-cell[aria-current=true]");
   const query = page.getByRole("textbox", { name: "query code" });
-  const file = page.getByRole("tab", { name: "shared.sql" });
-  const results = page.getByRole("tab", { name: "query" });
+  const right = page.getByRole("region", { name: "Content viewer" });
   await query.focus();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await (await blockOptions(page, "query")).getByRole("button", { name: "Open results" }).click();
@@ -687,24 +717,17 @@ test("viewer tabs and notebook cells follow each other without stealing keyboard
   await expect(selected).toHaveAccessibleName("copy");
   await expect(page.getByRole("button", { name: "Run copy from file" })).toBeVisible();
   await expect(query).not.toBeInViewport();
-  await file.press("ArrowLeft");
-  await expect(results).toBeFocused();
-  await expect(selected).toHaveAccessibleName("query");
-  await expect(query).toBeInViewport();
-  await file.click();
-  await expect(selected).toHaveAccessibleName("copy");
-  await expect(selected).toBeInViewport();
   await query.click();
   await expect(query).toBeFocused();
-  await expect(results).toHaveAttribute("aria-selected", "true");
+  await expect(right.getByRole("button", { name: "Run query from preview" })).toBeVisible();
   await page.getByRole("region", { name: "original", exact: true }).getByRole("button", { name: "Open shared.sql" }).focus();
-  await expect(file).toHaveAttribute("aria-selected", "true");
   await expect(selected).toHaveAccessibleName("original");
   await expect(page.getByRole("button", { name: "Run original from file" })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(2);
-  await page.getByRole("button", { name: "Close shared.sql" }).click();
-  await expect(selected).toHaveAccessibleName("query");
-  await page.getByRole("button", { name: "Close query" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(right).toHaveCount(0);
+  await query.click();
+  await expect(right).toHaveCount(0);
   await expect(selected).toHaveCount(0);
 });
 
@@ -713,10 +736,10 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const left = page.getByRole("tablist", { name: "Notebook tabs" });
-  const right = page.getByRole("tablist", { name: "Viewer tabs" });
+  const right = page.getByRole("region", { name: "Content viewer" });
   const notebook = page.getByRole("textbox", { name: "Notebook content" });
   const file = page.getByRole("textbox", { name: "cluster.py", exact: true });
-  const grip = page.getByRole("tab", { name: "cluster.py" });
+  const grip = left.getByRole("tab", { name: "cluster.py" }).or(right.getByTitle("cluster.py", { exact: true }));
   const drop = page.locator(".nb-drop");
   await expect(notebook).toBeVisible();
   await openFile(page, "cluster.py");
@@ -746,7 +769,7 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
   await expect(file).toHaveText("print(42)");
   await drag();
   await expect(left).toHaveCount(0);
-  await expect(right.getByRole("tab")).toHaveText(["cluster.py"]);
+  await expect(right.locator(".nb-context-name")).toHaveText("cluster.py");
   await drag();
   await grip.press("Home");
   await expect(notebook).toBeVisible();
@@ -756,10 +779,12 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
   await expect(page.getByText("Execution order")).toBeVisible();
   await drag();
   await expect(left).toHaveCount(0);
-  await expect(right.getByRole("tab")).toHaveText(["Graph", "cluster.py"]);
+  await expect(right.locator(".nb-context-name")).toHaveText("cluster.py");
+  await expect(right.getByRole("tablist")).toHaveCount(0);
   await expect(file).toHaveText("print(42)");
   await expect(notebook).toBeVisible();
   await drag();
+  await page.getByRole("button", { name: "Execution graph" }).click();
   await left.getByRole("button", { name: "Close cluster.py" }).click();
   await expect(left).toHaveCount(0);
   await expect(notebook).toBeVisible();
@@ -782,6 +807,7 @@ test("a drag scrolls the notebook panel and Escape cancels without changing the 
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(page.locator(".marker")).toHaveCount(0);
+  await expect(page.getByText("Execution order")).toBeVisible();
   await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
   await expect(page.locator(".tiptap > :first-child")).toHaveText("Which counties moved together?");
 });

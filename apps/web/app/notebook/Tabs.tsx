@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { X, type IconNode } from "lucide";
+import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { ArrowLeft, X, type IconNode } from "lucide";
 import { Icon } from "./Icon";
 
 export type Tab = { kind: "notebook" | "file" | "link" | "graph" | "result"; value: string; sourceBlock?: string };
@@ -36,6 +36,11 @@ export function useViewer() {
       const found = tabs.find(matches);
       // Several blocks can share one file. Remember which block opened it.
       const active = found && (!sourceBlock || found.sourceBlock === sourceBlock) ? found : { kind, value, sourceBlock };
+      if (side === "right") {
+        // Only temporary views have a Back action. Following a new result replaces the context.
+        const context = kind !== "result" && tabs.find(tab => tab.kind === "result");
+        return { ...state, focused: side, right: { tabs: context ? [context, active] : [active], active } };
+      }
       const next = found ? tabs.map(tab => tab === found ? active : tab) : [...tabs, active];
       return { ...state, focused: side, [side]: { tabs: next, active } };
     });
@@ -47,6 +52,9 @@ export function useViewer() {
       return { ...state, [side]: remove(state[side], tab) };
     });
   }
+  const dismiss = useCallback(() => {
+    set(state => ({ ...state, focused: "left", right: { tabs: [] } }));
+  }, []);
   function move() {
     if (!dragging) return;
     const { from, tab } = dragging;
@@ -54,7 +62,7 @@ export function useViewer() {
     set(state => {
       if (!state[from].tabs.includes(tab)) return state;
       return { ...state, focused: to, [from]: remove(state[from], tab),
-        [to]: { tabs: [...state[to].tabs, tab], active: tab } };
+        [to]: { tabs: to === "left" ? [...state.left.tabs, tab] : [tab], active: tab } };
     });
     setDragging(undefined);
   }
@@ -65,7 +73,7 @@ export function useViewer() {
     set(state => ({ ...state, left: withoutResults(state.left), right: withoutResults(state.right) }));
   }
   return { left, right, active: state[state.focused].active ?? left.active, panelId, open, close, focus,
-    dragging, setDragging, move, clearResults, clear: () => set(initial),
+    dragging, setDragging, move, dismiss, clearResults, clear: () => set(initial),
     openFile: (path: string, sourceBlock?: string) => open("file", path, sourceBlock),
     inspect: (key: string) => open("result", key) };
 }
@@ -96,27 +104,43 @@ export function Tabs({ viewer, side, describe, children, expanded }: {
     requestAnimationFrame(() => list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus());
   }
   useEffect(() => {
-    const strip = list.current!;
+    const strip = list.current;
+    if (!strip) return;
     const reveal = () => strip.querySelector(".nb-tab[data-active]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(strip);
     return () => observer.disconnect();
   }, [active]);
+  function drag(tab: Tab) {
+    return {
+      draggable: tab !== notebook && !expanded,
+      onDragStart(event: DragEvent) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("application/x-models-tab", tab.kind);
+        viewer.setDragging({ tab, from: side });
+      },
+      onDragEnd: () => viewer.setDragging(undefined),
+    };
+  }
+  if (side === "right" && active) {
+    const [name, icon] = describe(active);
+    return <div className="nb-strip nb-context">
+      {tabs.length > 1 && <button type="button" aria-label="Back to results" title="Back to results"
+        onClick={() => viewer.close(active)}><Icon shape={ArrowLeft} /></button>}
+      <div className="nb-context-name" title={name} {...drag(active)}><Icon shape={icon} /><span>{name}</span></div>
+      {children}
+      <button type="button" aria-label={"Close " + name} title="Close viewer (Esc)" onClick={viewer.dismiss}><Icon shape={X} /></button>
+    </div>;
+  }
   return <div className="nb-strip">
-    <div role="tablist" aria-label={side === "left" ? "Notebook tabs" : "Viewer tabs"} ref={list}>
+    <div role="tablist" aria-label="Notebook tabs" ref={list}>
       {tabs.map((tab, i) => {
         const selected = tab === active;
         const [name, icon] = describe(tab);
         return <div className="nb-tab" key={tab.kind + ":" + tab.value} data-active={selected || undefined}>
           <button role="tab" aria-controls={viewer.panelId(tab)} aria-selected={selected} tabIndex={selected ? 0 : -1} title={tab.value}
-            draggable={tab !== notebook && !expanded}
-            onDragStart={event => {
-              event.dataTransfer.effectAllowed = "move";
-              event.dataTransfer.setData("application/x-models-tab", tab.kind);
-              viewer.setDragging({ tab, from: side });
-            }}
-            onDragEnd={() => viewer.setDragging(undefined)}
+            {...drag(tab)}
             onClick={() => viewer.open(tab.kind, tab.value)}
             onKeyDown={e => {
               const n = tabs.length;

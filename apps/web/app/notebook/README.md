@@ -3,7 +3,7 @@
 The [portable Markdown notebook](../../../../packages/notebook/README.md) is
 the main page. Choose **Files** in its header to open the entry or supporting
 source in the side viewer, even if the draft has syntax errors. Edits appear
-in the notebook as you type. Closing a viewer tab keeps edits in the draft.
+in the notebook as you type. Closing the viewer keeps edits in the draft.
 
 Edit the title directly above the document. Click the title in the top bar
 to jump back to it, then press Enter to return to the body. Renaming a
@@ -28,19 +28,19 @@ Files, the **Execution graph**, results, artifacts and web links share the
 viewer on the right. On phones, the viewer appears below the notebook.
 Drag the left edge of the viewer box or focus it and use the arrow keys to
 resize the panels. Double-click the edge to reset the split. Artifacts fill
-the box, with the save action and run status beside the viewer tabs.
-**Full screen** expands the preview.
-Press Escape or choose **Restore panels** to return. Close the last
-viewer tab to return to one panel.
+the box. Switch between **Results** and **Data** when a preview has a
+table input. **Full screen** expands the viewer. Escape restores the split,
+then Escape again closes the viewer.
 
-Drag a viewer tab onto the notebook to put it beside a pinned **Notebook**
+The viewer shows one item at a time. While it is open, focusing a different
+block shows its file or results. A file or result highlights the corresponding
+block. Open a file, graph or link over a result and use **Back to results**
+to return. Escape closes the viewer without discarding edits.
+
+Drag the view name onto the notebook to put it beside a pinned **Notebook**
 tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
 edge. Press Escape during a drag to cancel. The notebook tab bar disappears
 when the last extra tab moves away or closes.
-
-Selecting a file or result tab highlights its block and brings it into view.
-Focusing a block selects its tab if it's already open. If several blocks
-share one file, the file tab follows the block you last opened it from.
 
 **Notebook options** (… in the header) contains editing commands, datasets,
 revision information, run history, worker setup, agent access and imports.
@@ -83,7 +83,7 @@ previews and run errors. The browser remembers the reset for this notebook.
 Source files, prose, undo history and downloads in **Run history** stay intact.
 New runs show their results as usual.
 
-Click the artifact icon beneath the code to open the preview in a side tab.
+Click the artifact icon beneath the code to open the preview in the viewer.
 The notebook only loads the sandbox when you open a preview. To see a
 height-limited preview inside one block, choose **… → Show inline preview**.
 Choose **Hide inline preview** or reload to return to the icon.
