@@ -140,7 +140,7 @@ export default function RichDocument(props: Props) {
     const quick = latest.current.quick.current!;
     const { actions } = controls(editor, {
       root: shell,
-      header: shell.closest(".nb-source")?.querySelector<HTMLElement>(".nb-strip") ?? undefined,
+      header: shell.closest(".nb-work")?.querySelector<HTMLElement>(".nb-head") ?? undefined,
       toolbar(_bar, history, add, setMode) {
         quick.replaceChildren(history, add);
         setMode("bubble");

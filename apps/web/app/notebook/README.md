@@ -1,9 +1,9 @@
 # Notebook editing
 
-The pinned **Notebook** tab edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
-Choose **Files** to open the entry or any supporting source in another
-tab, even if the draft has syntax errors. Closing a tab keeps edits in the
-draft.
+The [portable Markdown notebook](../../../../packages/notebook/README.md) is
+the main page. Choose **Files** in its header to open the entry or supporting
+source in the side viewer, even if the draft has syntax errors. Edits appear
+in the notebook as you type. Closing a viewer tab keeps edits in the draft.
 
 [Edits save automatically](draft.ts) about a second after you stop typing.
 Autosaves within ten minutes share one revision. Cmd/Ctrl + S, a run or an
@@ -17,13 +17,13 @@ recorded at import. Import a notebook again if its `.models-origin.json` has no
 `files` list.
 It doesn't check for newer commits or push.
 
-The [editor panels](../editor/Panels.tsx) start with just the source.
-Open **Execution graph**, a result, an artifact or a web link to add a
-preview tab on the right. On phones, previews appear below the source.
+The [editor panels](../editor/Panels.tsx) start with just the notebook.
+Files, the **Execution graph**, results, artifacts and web links share the
+viewer on the right. On phones, the viewer appears below the notebook.
 Drag the divider or focus it and use the arrow keys to resize the panels.
 Double-click to reset the split. **Full screen** expands the preview.
 Press Escape or choose **Restore panels** to return. Close the last
-preview tab to return to one panel.
+viewer tab to return to one panel.
 
 **Notebook options** (… in the header) contains editing commands, datasets,
 revision information, run history, worker setup, agent access and imports.
@@ -40,9 +40,10 @@ words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
 Each code block shows the language and its file path or block ID.
+An arrow appears beside the file on hover or keyboard focus.
 Inline SQL, Python and TSX are editable in full. File-backed blocks show
 up to four lines, with a fade for longer files. Click anywhere on that
-code or focus its header and press Enter to open the source tab.
+code or focus its header and press Enter to open the file in the viewer.
 
 Click **Run** in an empty result area or **Run inputs**
 for an artifact waiting on a table. After a run, hover over the code or

@@ -52,28 +52,27 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-work > :is([role=alert], .nb-history), .nd-warning {
   margin: 0; padding: .55rem 1rem; overflow: auto; max-height: 20vh; border-bottom: 1px solid var(--line);
 }
-.nb-strip {
-  height: 2.25rem; flex: none; display: flex; align-items: center;
-  background: var(--chrome); border-bottom: 1px solid var(--line); padding-right: .45rem;
+.nb-strip { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.nb-strip [role=tablist] {
+  display: flex; align-items: center; gap: .4rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none;
 }
-.nb-strip [role=tablist] { flex: 1; height: 100%; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nb-tab {
-  display: flex; align-items: center; flex: none; max-width: min(16rem, 65vw);
-  padding-inline: .35rem; border-right: 1px solid var(--line);
+  display: flex; align-items: center; flex: none; min-width: 0; max-width: min(16rem, 80%);
+  border-radius: 999px; padding: .15rem .35rem .15rem .25rem; background: var(--soft);
 }
-.nb-tab[data-active] { background: var(--bg); box-shadow: inset 0 2px var(--accent); }
-.nb-tab button[role=tab] { padding-inline: .6rem; min-width: 0; height: 100%; border-radius: 0; }
+.nb-tab[data-active] { background: var(--tint); }
+.nb-tab button[role=tab] { padding: .25rem .45rem; min-width: 0; font-size: .78rem; }
 .nb-tab button[role=tab]:hover { background: none; }
-.nb-tab[data-active] button[role=tab] { color: var(--fg); }
-.nb-tab[data-active] svg { color: var(--accent); }
+.nb-tab[data-active] button { color: var(--accent); }
+.nb-tab button:focus-visible { outline-offset: -2px; }
 .nb-tab span { overflow: hidden; text-overflow: ellipsis; }
 .nb-tab svg { flex: none; }
-.nb-strip .nb-close { padding: .22rem; }
+.nb-strip .nb-close { padding: .22rem; border-radius: 50%; }
 .nb-strip .nb-close svg { width: .8rem; height: .8rem; }
 .nb-strip > button { flex: none; }
-.nb-strip > [popoverTarget] { anchor-name: --files; margin-left: .25rem; }
+.nb-files-toggle { anchor-name: --files; }
 .nb-files {
-  position: fixed; position-anchor: --files; margin: 0; inset: 5rem auto auto .5rem;
+  position: fixed; position-anchor: --files; margin: 0; inset: 3rem auto auto max(.5rem, 100vw - 20rem);
   top: calc(anchor(bottom) + .35rem); left: max(.5rem, anchor(right) - 19rem);
   width: min(19rem, 100vw - 1rem); font: 550 .82rem var(--models-font-sans);
   max-height: calc(100dvh - 6rem); box-sizing: border-box; padding: .65rem;
@@ -81,8 +80,8 @@ main.nb-editor { max-width: none; padding: 0; }
   border-radius: .65rem; box-shadow: 0 8px 32px #1029211c;
 }
 .nb-files strong { display: block; margin: .3rem .4rem .45rem; }
-.nb-files > button { justify-content: flex-start; width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; }
-.nb-files button[aria-current] { color: var(--accent); background: var(--tint); }
+.nb .nb-head .nb-files > button { justify-content: flex-start; width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+.nb .nb-head .nb-files button[aria-current] { color: var(--accent); background: var(--tint); }
 .nb-files .nd-bar { border-top: 1px solid var(--line); margin-top: .45rem; padding-top: .45rem; gap: .25rem; }
 .nb-files form { width: 100%; }
 .nb-files input { flex: 1; width: 0; }
@@ -101,18 +100,28 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-file .nb-footer { border-top: 1px solid var(--line); padding: .35rem .7rem; }
 .nb-page { flex: 1; overflow: auto; container-type: inline-size; }
 .nb-page > .nd { display: grid; min-height: 100%; max-width: 47rem; padding-inline: 4rem; margin: 0 auto; }
-.nb-preview { background: var(--bg); }
+/* The frame marks the split. Keep the divider available for dragging. */
+.nb-work .editor-divider:not(:hover, :active, :focus-visible)::before { background: transparent; }
+.nb-preview { background: var(--bg); padding: .8rem 1rem 1rem .5rem; gap: .65rem; }
+.nb-viewer-frame {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 1rem;
+}
+.nb-work [data-expanded] .nb-preview { padding-inline: 1rem; }
 .nb-output { overflow: auto; padding: 1rem; gap: .7rem; }
 .nb-output > a { font: 500 .85rem var(--models-font-sans); }
 .nb-output > iframe { flex: 1; width: 100%; border: none; }
 .nb-work .editor-panels[data-expanded] { position: fixed; inset: 0; z-index: 10; }
 .nb-work:has([data-expanded]) > :not(.editor-panels) { visibility: hidden; }
 @media (max-width: 800px) {
-  .nb-preview { border-top: 1px solid var(--line); }
+  .nb-preview { padding: .45rem .65rem .65rem; gap: .45rem; }
   .nb-saved:not([data-unsaved]), .nb-github span { display: none; }
   .nb .nb-head { padding-inline: .4rem; gap: .15rem; }
   .nb-title { font-size: .85rem; }
-  .nb-strip > button span { display: none; }
+  .nb-files-toggle span { display: none; }
+  .nb .nb-head .nb-github { max-width: 4rem; overflow: hidden; }
+  .nb .nb-head .nb-pill { max-width: 7rem; }
+  .nb-head .nb-pill .nb-time { display: none; }
   .nb-strip .nb-close { padding: .42rem; }
   .nb-output { padding: .6rem; }
 }
@@ -214,5 +223,4 @@ main.nb-editor { max-width: none; padding: 0; }
 
 @keyframes nb-rotate { to { transform: rotate(1turn); } }
 @keyframes nb-in { from { opacity:0; transform: scale(.96); } }
-.nb-work:has(.nb-file:not([hidden])) .nb-edit { display: none; }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

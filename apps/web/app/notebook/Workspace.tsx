@@ -6,10 +6,11 @@ import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { editBlocks, readDocument } from "./document-edit";
 import { fileIds } from "./plan";
-import { ArrowLeft, Ellipsis, Play, RotateCcw } from "lucide";
+import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { Datasets } from "./Inputs";
-import { useTabs } from "./Tabs";
+import { useViewer } from "./Tabs";
+import { Files } from "./Files";
 import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
@@ -34,7 +35,7 @@ export function Workspace(props: Props) {
     // Old registrations linger, so start with the worker that was running last.
     [...workers].sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0))[0]?.id ?? "");
   const [runHistory, setRunHistory] = useState(props.runs);
-  const previews = useTabs();
+  const viewer = useViewer();
   const [resultsVersion, setResultsVersion] = useState(0);
   // Only the view is reset. Polling can still return every historical run.
   const resetKey = "models.notebook.cleared." + props.source.id;
@@ -153,7 +154,7 @@ export function Workspace(props: Props) {
     try { localStorage.setItem(resetKey, String(latest)); } catch { /* Storage is optional. */ }
     setError("");
     setResultsVersion(v => v + 1);
-    previews.closeWhere(key => key !== "#graph" && !key.includes("://"));
+    viewer.clearResults();
   }
 
   function cancel() {
@@ -198,6 +199,10 @@ export function Workspace(props: Props) {
           onClick={() => { save().catch(() => {}); }}>Save</button>
         : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
           {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
+      <Files source={source} onChange={setSource} viewer={viewer} />
+      <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
+        <Icon shape={Network} />
+      </button>
       <button type="button" disabled={busy || !!active} aria-label="Reset notebook results"
         title="Clear results and errors. Keep code, text and run history." onClick={resetResults}>
         <Icon shape={RotateCcw} />
@@ -242,7 +247,7 @@ export function Workspace(props: Props) {
         if (confirm("Replace the working files with this import? Your current files stay in the previous revision.")) void action(async () => {
           await save();
           options.current?.hidePopover();
-          setSource(next); setTitle(label); resetDocument(v => v + 1);
+          setSource(next); setTitle(label); viewer.clear(); resetDocument(v => v + 1);
         });
       }} />
       <span className="muted">Private · Revision {saved.revision}</span>
@@ -252,7 +257,7 @@ export function Workspace(props: Props) {
       <button disabled={busy} onClick={() => {
         if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
           const latest = await api<NotebookRevision>(path);
-          draft.load(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+          draft.load(latest); setSource(latest); viewer.clear(); resetDocument(v => v + 1); setTitle(latest.title); setError("");
         });
       }}>Load revision {remoteRevision}</button>
     </p>}
@@ -260,7 +265,7 @@ export function Workspace(props: Props) {
     {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
     {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
       <p role="alert">Run failed · {failure.error}</p>}
-    <Document parsed={parsed} key={documentVersion} quick={quick} previews={previews} resultsVersion={resultsVersion}
+    <Document parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
       source={source} onChange={setSource} runningBlock={runningBlock}
       results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
   </article>;

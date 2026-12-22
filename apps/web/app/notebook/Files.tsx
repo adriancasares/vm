@@ -1,24 +1,24 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { FileCode, FolderOpen } from "lucide";
+import { ArrowRight, FileCode, FolderOpen, Play } from "lucide";
 import { resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
 import { changeFile } from "./document-edit";
 import { Icon } from "./Icon";
 import { sourceArchive } from "./repository";
-import type { useTabs } from "./Tabs";
+import type { Viewer } from "./Tabs";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
-export function Files({ source, onChange, tabs }: {
+export function Files({ source, onChange, viewer }: {
   source: NotebookFiles;
   onChange: (next: NotebookFiles) => void;
-  tabs: ReturnType<typeof useTabs>;
+  viewer: Viewer;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
-  const path = tabs.active;
+  const current = viewer.active?.kind === "file" ? viewer.active : undefined;
   function select(file: string) {
-    tabs.open(file);
+    viewer.openFile(file);
     menu.current?.hidePopover();
   }
 
@@ -34,13 +34,13 @@ export function Files({ source, onChange, tabs }: {
   }
 
   return <>
-    <button type="button" popoverTarget="nb-files" title="Notebook files" aria-label="Notebook files">
+    <button type="button" className="nb-files-toggle" popoverTarget="nb-files" title="Notebook files" aria-label="Notebook files">
       <Icon shape={FolderOpen} /><span>Files</span>
     </button>
     <div id="nb-files" popover="auto" className="nb-files" ref={menu}>
       <strong>Notebook files</strong>
       {Object.keys(source.files).map(file => <button type="button" key={file} onClick={() => select(file)}
-        aria-current={path === file || undefined}><Icon shape={FileCode} />{file}</button>)}
+        aria-current={current?.value === file || undefined}><Icon shape={FileCode} />{file}</button>)}
       <div className="nd-bar">
         <button type="button" onClick={async () => {
           try {
@@ -52,12 +52,13 @@ export function Files({ source, onChange, tabs }: {
             setError("");
           } catch (e) { setError((e as Error).message); }
         }}>Download source</button>
-        {path && path !== source.entry && <button type="button" onClick={() => {
+        {current && current.value !== source.entry && <button type="button" onClick={() => {
+          const path = current.value;
           if (!confirm("Delete " + path + " from this notebook?")) return;
           const files = { ...source.files };
           delete files[path];
           onChange({ ...source, files });
-          tabs.close(path);
+          viewer.close(current);
           menu.current?.hidePopover();
           setError("");
         }}>Delete file</button>}
@@ -99,8 +100,12 @@ export function FileEditor({ file, source, block, change, onRun, running, inspec
         change={change} run={run} running={running} />
     </Suspense>
     {block && <div className="nb-footer">
-      {run && <button disabled={running} onClick={run}>Run {block.id}</button>}
-      <button onClick={() => inspect(block.id)}>Open {block.id} in side panel</button>
+      {run && <button disabled={running} onClick={run} aria-label={"Run " + block.id + " from file"}>
+        <Icon shape={Play} />Run
+      </button>}
+      <button onClick={() => inspect(block.id)}>
+        {run ? "View results" : "View preview"} <Icon shape={ArrowRight} />
+      </button>
     </div>}
   </>;
 }
