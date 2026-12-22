@@ -5,6 +5,26 @@ Use Graph to check dependency order. Files shows the entry and its supporting
 sources, even if a draft has syntax errors. Duplicating a file-backed block
 keeps the same file reference.
 
+## Document
+
+Select prose to format it with the Bubble toolbar. Type `/` on an empty
+line to insert a block. Hover over a block to reveal its grip, then drag to
+move it or click for actions. Alt/Option + Shift + ↑ or ↓ moves a text
+block from the keyboard. Backspace at the start of a heading keeps its
+words as a paragraph. The [playground](../../../notebook-playground/README.md)
+shares these controls and lets you compare toolbar modes.
+
+SQL, Python and TSX use inline CodeMirror editors. Click the language and
+block name to collapse or reopen the code. Long lines scroll within the cell.
+Use **Run** with a connected worker for SQL or Python. The host renders
+artifacts inside its sandbox and keeps run outputs separate from the source.
+
+Document preserves raw HTML and Markdown it cannot round-trip as inert
+blocks. Use **Edit in Files** for those blocks. The editor checks the graph
+before accepting a change that would disconnect a required input.
+
+## Datasets
+
 1. Expand **Datasets** or **Attach a dataset** above the blocks. Choose a
    presidential year or **Public upload**. For an upload, paste its 12-character
    file ID or a reference such as `files/abc123xyzABC@1`.
@@ -18,5 +38,4 @@ keeps the same file reference.
    `inputs`. Disconnect a dataset from all blocks before removing it.
 
 Use Files to rename inputs, bind individual named outputs and edit advanced
-TOML settings. The editor renders prose as React elements and leaves raw HTML
-and remote resources inert. Artifact preview and run controls belong to the host.
+TOML settings.

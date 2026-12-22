@@ -1,10 +1,13 @@
-import { useMemo, useState, type ReactNode } from "react";
-import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
-import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, newBlock, readDocument, uniqueName } from "./document-edit";
+import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, readDocument, uniqueName } from "./document-edit";
 import { sourceArchive } from "./repository";
 import { Prose } from "./Prose";
 import "./document.css";
+
+const CellCode = lazy(() => import("./CellCode"));
+const RichDocument = lazy(() => import("./RichDocument"));
 
 interface DocumentProps {
   source: NotebookFiles;
@@ -180,43 +183,13 @@ function Connections({ doc, block, onChange }: {
   </details>;
 }
 
-function Markdown({ content, update }: { content: string; update: (text: string) => void }) {
-  const [editing, edit] = useState(false);
-  if (!editing) return <>
-    <Prose content={content} />
-    <button type="button" onClick={() => edit(true)}>Edit text</button>
-  </>;
-  return <textarea autoFocus aria-label="Edit Markdown" defaultValue={content}
-    rows={Math.min(25, content.split("\n").length + 3)}
-    onFocus={event => event.target.select()}
-    onBlur={() => edit(false)}
-    onChange={e => { if (e.target.value.trim()) update(e.target.value); }} />;
-}
-
 const views = ["Document", "Graph", "Files"] as const;
-const kinds = ["markdown", "sql", "python", "tsx"] as const;
-const labels = { markdown: "Text", sql: "SQL", python: "Python", tsx: "Artifact" };
 
 export function Document({ source, onChange, onRun, running, runningBlock, renderOutput }: DocumentProps) {
   const [view, setView] = useState<typeof views[number]>("Document");
   const [issue, setIssue] = useState("");
   const { doc, error } = useMemo(() => readDocument(source), [source]);
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
-  function edit(blocks: Block[]) {
-    if (!doc) return;
-    try { write(editBlocks(source, doc, blocks)); }
-    catch (e) { setIssue((e as Error).message); }
-  }
-  function move(i: number, by: number) {
-    const blocks = doc!.blocks.slice();
-    blocks.splice(i + by, 0, ...blocks.splice(i, 1));
-    edit(blocks);
-  }
-  function duplicate(block: Block, i: number) {
-    const blocks = doc!.blocks.slice();
-    blocks.splice(i + 1, 0, block.language === "markdown" ? block : { ...block, id: uniqueName(doc!, block.id) });
-    edit(blocks);
-  }
   return <section className="nd" aria-label="Notebook">
     <nav className="nd-nav" aria-label="Notebook views">
       {views.map(name => <button key={name} type="button" aria-pressed={view === name}
@@ -230,54 +203,35 @@ export function Document({ source, onChange, onRun, running, runningBlock, rende
     {view === "Files" && <Files source={source} onChange={write} />}
     {doc && view !== "Files" && <>
       <Datasets doc={doc} update={inputs => write(editBlocks(source, { ...doc, inputs }, doc.blocks))} />
-      {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> : <>
-        {doc.blocks.map((block, i) => {
-          const prose = block.language === "markdown";
-          const name = prose ? "text " + (i + 1) : block.id;
-          const file = prose ? undefined : blockFile(source, block);
-          const replace = (next: Block) => edit(doc.blocks.map((b, j) => i === j ? next : b));
-          const compute = block.language === "sql" || block.language === "python";
-          const controls = <div className="nd-actions">
-            <button type="button" aria-label={`Move ${name} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
-            <button type="button" aria-label={`Move ${name} down`} disabled={i === doc.blocks.length - 1} onClick={() => move(i, 1)}>↓</button>
-            <button type="button" aria-label={`Duplicate ${name}`} onClick={() => duplicate(block, i)}>Duplicate</button>
-            <button type="button" aria-label={`Delete ${name}`} onClick={() => {
-              if (confirm("Remove this block from the document?")) edit(doc.blocks.filter((_, j) => i !== j));
-            }}>Delete</button>
-          </div>;
-          const busy = !prose && block.id === runningBlock;
-          return <section className={prose ? "nd-text" : "nd-cell"} key={prose ? i : block.id} aria-label={name}
-            data-running={busy || undefined} aria-busy={busy || undefined}>
-            {prose ? <>
-              <Markdown content={block.content} update={content => replace({ ...block, content })} />
-              {controls}
-            </> : <>
-              <div className="nd-bar">
-                <small>{block.language.toUpperCase()}</small>
-                <strong>{name}</strong>
-                {compute && <button className="nd-run" type="button" disabled={running}
-                  aria-label={busy ? `${name} is running` : `Run ${name}`} onClick={() => onRun(name)}>
-                  {busy ? <><span className="nb-spin" aria-hidden="true" /> Running</> : "▶ Run"}</button>}
-                {controls}
-              </div>
-              <Connections block={block} doc={doc} onChange={replace} />
-              {block.source.type === "published" ? <p>{block.source.reference}</p> :
-                <details className="nd-code">
-                  <summary>Code · {file ?? "Inline"}</summary>
-                  <textarea spellCheck={false} rows={10} aria-label={name + " code"}
-                    value={file ? source.files[file] : block.source.type === "inline" ? block.source.code : ""}
-                    onChange={e => file ? write(changeFile(source, file, e.target.value))
-                      : replace({ ...block, source: { type: "inline", code: e.target.value } })} />
-                </details>}
-              {renderOutput(block)}
-            </>}
-          </section>;
-        })}
-        <div className="nd-bar nd-add"><strong>Add block</strong>
-          {kinds.map(kind => <button key={kind} type="button"
-            onClick={() => edit([...doc.blocks, newBlock(doc, kind)])}>+ {labels[kind]}</button>)}
-        </div>
-      </>}
+      {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> :
+        <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
+          ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
+          <RichDocument doc={doc} source={source} write={write} report={setIssue} files={() => setView("Files")}
+            renderCell={(block, replace) => {
+              const file = blockFile(source, block);
+              const busy = block.id === runningBlock;
+              const compute = block.language === "sql" || block.language === "python";
+              return <section className="nd-cell" aria-label={block.id}
+                data-running={busy || undefined} aria-busy={busy || undefined}>
+                {block.source.type === "published" ? <div className="nd-bar">
+                  <small>{block.language.toUpperCase()}</small><strong>{block.id}</strong>
+                  <code>{block.source.reference}</code>
+                  <Connections block={block} doc={doc} onChange={replace} />
+                </div> : <Suspense fallback={<p>Loading code…</p>}>
+                  <CellCode name={block.id} language={block.language} file={file}
+                    code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : ""}
+                    change={code => file ? write(changeFile(source, file, code))
+                      : replace({ ...block, source: { type: "inline", code } })}>
+                    <Connections block={block} doc={doc} onChange={replace} />
+                    {compute && <button className="nd-run" type="button" disabled={running}
+                      aria-label={busy ? `${block.id} is running` : `Run ${block.id}`} onClick={() => onRun(block.id)}>
+                      {busy ? <><span className="nb-spin" aria-hidden="true" /> Running</> : "▶ Run"}</button>}
+                  </CellCode>
+                </Suspense>}
+                {renderOutput(block)}
+              </section>;
+            }} />
+        </Suspense>}
     </>}
   </section>;
 }

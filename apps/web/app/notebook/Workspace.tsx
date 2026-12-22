@@ -22,6 +22,7 @@ interface Props {
 export function Workspace(props: Props) {
   const [saved, setSaved] = useState(props.source);
   const [source, setSource] = useState<NotebookFiles>(props.source);
+  const [documentVersion, resetDocument] = useState(0);
   const [title, setTitle] = useState(saved.title);
   const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
@@ -169,7 +170,7 @@ export function Workspace(props: Props) {
       }} />
       <RepositoryImport source={source} onImport={(next, label) => {
         if (confirm("Replace the working files with this import? Save to create a new revision.")) {
-          setSource(next); setTitle(label);
+          setSource(next); setTitle(label); resetDocument(v => v + 1);
         }
       }} />
     </div>
@@ -178,7 +179,7 @@ export function Workspace(props: Props) {
       <button disabled={busy} onClick={() => {
         if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
           const latest = await api<NotebookRevision>(path);
-          setSaved(latest); setSource(latest); setTitle(latest.title); setError("");
+          setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
         });
       }}>Load revision {remoteRevision}</button>
     </p>}
@@ -206,7 +207,7 @@ export function Workspace(props: Props) {
           download={name + ".arrow"}>{name} ↓</a>)}
       </div>)}
     </section>}
-    <Document source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
+    <Document key={documentVersion} source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
       renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
         frame={props.frame} runs={runs} active={active} />} />
   </article>;

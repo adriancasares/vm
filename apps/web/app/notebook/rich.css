@@ -1,0 +1,76 @@
+.nd .notebook-editor {
+  --green: var(--accent);
+  --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  font-family: var(--models-font-body);
+}
+.nd .quick { justify-content: flex-end; gap: 4px; color: var(--muted); }
+.nd .quick .insert { color: var(--accent); }
+.nd:has(.notebook-editor) .nd-sources:not([open]) { float: left; margin-block: .35rem; }
+.nd .nd-sources[open] { margin: 1rem 0; }
+.nd #canvas { clear: both; margin-top: 1.35rem; }
+.nd .tiptap {
+  display: flow-root; font: 1.075rem/1.65 var(--models-font-body); caret-color: var(--accent);
+  outline: none; min-height: 5rem;
+}
+.nd .tiptap > * { margin: 0 0 1.1rem; scroll-margin-top: 4rem; }
+.nd .tiptap > :is(h1,h2,h3) {
+  font-family: var(--models-font-body); font-weight: 700; line-height: 1.25;
+  letter-spacing: -.025em; margin: 1.7rem 0 .55rem;
+}
+.nd .tiptap > h1 { font-size: 1.9rem; }
+.nd .tiptap > h2 { font-size: 1.5rem; }
+.nd .tiptap > h3 { font-size: 1.25rem; }
+.nd .tiptap > :first-child { margin-top: 0; }
+.nd .tiptap > :is(ol,ul) { padding-left: 1.5rem; }
+.nd .tiptap > blockquote { border-left: 3px solid var(--accent); padding-left: 1.1rem; font-style: italic; }
+.nd .tiptap > pre { background: var(--chrome); padding: .85rem; border-radius: .5rem; overflow: auto; }
+.nd .tiptap > :not(.cell, pre) code { font: .86em var(--models-font-mono); background: var(--chrome); padding: .1em .22em; }
+.nd .tiptap > hr { border: none; border-top: 1px solid var(--line); }
+.nd .tiptap > p:has(> br:only-child)::before {
+  content: "Type / to insert a block"; color: var(--muted); opacity: .65; pointer-events: none; float: left; height: 0;
+}
+.nd .tiptap ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.nd .notebook-editor footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted);
+  border-top: 1px solid var(--line); padding-top: .8rem; font: .78rem var(--models-font-sans); }
+.nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
+.nd .tiptap .nd-cell { margin: 0; }
+.nd .nd-cell .nd-bar small { color: var(--accent); }
+.nd .nd-cell .nd-inputs { margin: 0 .35rem; font-size: .8rem; }
+.nd .nd-cell .nd-inputs[open] { order: 1; width: 100%; margin: .25rem 0; }
+.nd .nd-cell :is(.nd-toggle, .nd-copy) {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .25rem 0; border: none; color: var(--fg);
+}
+.nd .nd-cell .nd-copy { margin-left: auto; padding-inline: .3rem; color: var(--muted); }
+.nd .nd-cell :is(.nd-toggle, .nd-copy):hover { color: var(--accent); background: var(--chrome); }
+.nd-path { font: .75rem var(--models-font-mono); color: var(--muted); max-width: 40%; text-overflow: ellipsis;
+  overflow: hidden; white-space: nowrap; }
+.nd .nd-cell .nd-code { margin: .65rem 0 0; }
+.nd .nd-cell .nb-status { margin-top: .6rem; }
+.nd-code .cm-editor {
+  background: var(--chrome); color: var(--fg); border-radius: .5rem; overflow: hidden;
+  font: .83rem/1.65 var(--models-font-mono);
+}
+.nd-code .cm-editor.cm-focused { outline: 1px solid color-mix(in srgb, var(--accent) 48%, transparent); }
+.nd-code .cm-editor .cm-scroller { font: inherit; max-height: min(16rem, 45vh); overflow: auto; }
+/* Override the surrounding ProseMirror editor's nested contenteditable style. */
+.nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .7rem 0; caret-color: var(--accent); }
+.nd-code .cm-editor .cm-line { padding: 0 1rem 0 .5rem; overflow-wrap: normal; }
+.nd-code .cm-editor .cm-gutters { background: var(--chrome); color: var(--muted); border: none; }
+.nd-code .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 .45rem 0 .85rem; opacity: .65; min-width: 0; }
+@media (max-width: 1000px) {
+  .nd #canvas { margin-left: 2.6rem; }
+}
+@media (max-width: 640px) {
+  .nd #canvas { margin-left: 1.4rem; }
+  .nd-path { display: none; }
+  .nd .nd-cell .nd-bar { gap: .32rem; }
+  .nd .nd-cell .nd-inputs { margin-inline: 0; }
+  .nd-code .cm-editor { font-size: .76rem; }
+  .nd .notebook-editor #gutter { left: -34px; }
+  .nd .notebook-editor .handle button:first-child, .nd .notebook-editor footer span { display: none; }
+  .nd .notebook-editor .handle button:last-child { width: 32px; }
+  .nd .quick .insert { font-size: 0; gap: 0; }
+  .nd .quick .insert svg:last-child { display: none; }
+  .nd .tiptap { font-size: 1rem; }
+}
