@@ -11,6 +11,8 @@ import { NotFoundError } from "../server/store/store";
 import { api } from "../notebook/client";
 import { RepositoryImport } from "../notebook/RepositoryImport";
 import { Workspace } from "../notebook/Workspace";
+import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
+import { avatarPath } from "../publish/options";
 import clusters from "../../../../examples/notebooks/county-clusters/clusters.notebook.md?raw";
 import sql from "../../../../examples/notebooks/county-clusters/features.sql?raw";
 import python from "../../../../examples/notebooks/county-clusters/cluster.py?raw";
@@ -34,7 +36,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     const source = await store.read(id);
     const queue = executionStore(s.db);
     const [runs, workers] = await Promise.all([queue.list(owner, id), queue.workers(owner)]);
-    return { account, host, items: [], workspace: { source, runs, workers, frame: sandboxFrameUrl(s) } };
+    return { account, host, items: [], favicon: avatarPath(notebookIcon(id), "tab"),
+      workspace: { source, runs, workers, frame: sandboxFrameUrl(s) } };
   } catch (error) {
     if (error instanceof NotFoundError) throw new Response("Notebook not found", { status: 404 });
     throw error;
@@ -62,8 +65,8 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
     finally { setBusy(false); }
   }
   return <main className={workspace ? "nb nb-editor" : "library nb"}>
-    <title>{(workspace?.source.title || "Notebooks") + " · Models"}</title>
     {workspace ? <Workspace key={workspace.source.id} {...workspace} host={host} /> : <>
+      <title>Notebooks · Models</title>
       <LibraryHeader {...account} />
       <div className="section-heading">
         <h1>Notebooks</h1>
@@ -76,6 +79,7 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
           <section>
             {items.length === 0 && <p className="muted">Start from a blank notebook, import your own or try the county example.</p>}
             {items.map(item => <Link className="nb-item" key={item.id} to={"/notebooks/" + item.id}>
+              <NotebookAvatar id={item.id} size={44} />
               <strong>{item.title}</strong>
               <span className="muted">{item.entry} · Revision {item.version}</span>
             </Link>)}

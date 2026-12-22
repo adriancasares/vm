@@ -5,7 +5,11 @@
 .nb-library aside, .nb-history { align-self: start; background: var(--chrome); border-radius: .85rem; padding: 1.35rem; }
 .nb-library aside h2 { margin: .4rem 0; line-height: 1.2; letter-spacing: -.025em; }
 .nb-library aside button { background: var(--bg); margin-top: 1rem; }
-.nb-item { display: grid; gap: .2rem; border-top: 1px solid var(--line); padding: 1rem 0; text-decoration: none; overflow-wrap: anywhere; }
+.nb-item {
+  display: grid; grid-template-columns: auto 1fr; gap: .2rem .85rem;
+  border-top: 1px solid var(--line); padding: 1rem 0; text-decoration: none; overflow-wrap: anywhere;
+}
+.nb-item .state-avatar { grid-row: span 2; align-self: center; }
 .nb-item strong { font-size: 1.1rem; }
 .nb-item:hover strong { text-decoration: underline; }
 .nb-item span, .nb-tools, .nb-options, .repository-import, .nb-footer, .nb-history {
@@ -28,11 +32,28 @@ main.nb-editor { max-width: none; padding: 0; }
   padding: .45rem .8rem; border-bottom: 1px solid var(--line); flex-wrap: nowrap;
   background: var(--bg); min-width: 0; gap: .4rem;
 }
-.nb-title {
-  min-width: 0; flex: 1; padding: .28rem 0; color: inherit; background: none; border: none;
-  font: 650 .94rem/1.4 var(--models-font-sans); letter-spacing: -.02em; text-overflow: ellipsis;
+.nb .nb-head .nb-caption {
+  min-width: 0; margin-right: auto; padding: .28rem; color: inherit;
+  font: 550 .85rem/1.4 var(--models-font-sans); letter-spacing: -.015em;
 }
-.nb-title:focus { outline: none; box-shadow: inset 0 -1px var(--line); }
+.nb-caption span { overflow: hidden; text-overflow: ellipsis; }
+.nb-heading { padding-top: clamp(1.5rem, 5cqw, 4rem); margin-bottom: 1.65rem; }
+.nb-heading .state-avatar { display: block; margin: 0 0 .75rem -.2rem; }
+.nb-heading h1 {
+  display: grid; margin: 0; font: 750 clamp(1.8rem, 5.5cqw, 2.5rem)/1.15 var(--models-font-body);
+  letter-spacing: -.035em;
+}
+/* The invisible copy sizes the field as the title wraps or the pane resizes. */
+.nb-heading h1::after, .nb-title {
+  grid-area: 1 / 1; min-width: 0; font: inherit; letter-spacing: inherit;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nb-heading h1::after { content: attr(data-title) " "; visibility: hidden; }
+.nb-title {
+  width: 100%; padding: 0; color: inherit; caret-color: var(--accent); background: transparent;
+  border: none; resize: none; overflow: hidden; outline: none;
+}
+.nb-title:focus-visible { box-shadow: 0 1px var(--line); }
 .nb-saved { font-size: .76rem; margin-right: .35rem; min-width: 3.4rem; text-align: right; }
 .nb .nb-head .nb-github { color: light-dark(#8a5a00, #e5b95c); }
 #nb-github { inset: 3rem .8rem auto auto; }
@@ -106,7 +127,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-file-code .cm-editor .cm-line { padding-left: 1rem; }
 .nb-file .nb-footer { border-top: 1px solid var(--line); padding: .35rem .7rem; }
 .nb-page { flex: 1; overflow: auto; container-type: inline-size; scrollbar-gutter: stable both-edges; }
-.nb-page > .nd { display: grid; min-height: 100%; max-width: 47rem; padding-inline: 4rem; margin: 0 auto; }
+.nb-page > .nd { display: grid; grid-template-rows: auto 1fr; min-height: 100%; max-width: 47rem; padding-inline: 4rem; margin: 0 auto; }
 .nb-source, .nb-preview { position: relative; }
 .nb-source > .nb-strip { margin: .8rem 1rem .65rem; }
 .nb-source > .nb-viewer-frame { margin: 0 1rem 1rem; }
@@ -154,7 +175,6 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-preview { padding: .45rem .65rem .65rem; gap: .45rem; }
   .nb-saved:not([data-unsaved]), .nb-github span { display: none; }
   .nb .nb-head { padding-inline: .4rem; gap: .15rem; }
-  .nb-title { font-size: .85rem; }
   .nb-files-toggle span { display: none; }
   .nb .nb-head .nb-github { max-width: 4rem; overflow: hidden; }
   .nb .nb-head .nb-pill { max-width: 7rem; }

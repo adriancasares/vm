@@ -12,6 +12,7 @@ import { Datasets } from "./Inputs";
 import { useViewer } from "./Tabs";
 import { Files } from "./Files";
 import { Document } from "./Document";
+import { NotebookAvatar } from "./NotebookAvatar";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { useRunSocket } from "./events";
@@ -29,6 +30,7 @@ export function Workspace(props: Props) {
   const [source, setSource] = useState<NotebookFiles>(props.source);
   const [documentVersion, resetDocument] = useState(0);
   const [title, setTitle] = useState(props.source.title);
+  const titleField = useRef<HTMLTextAreaElement>(null);
   const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
   const [selected, setSelected] = useState(() =>
@@ -183,14 +185,15 @@ export function Workspace(props: Props) {
       save().catch(() => {});
     }
   }}>
+    <title>{(title.trim() || saved.title) + " · Models"}</title>
     <header className="nb-head nb-tools">
       <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
         <Icon shape={ArrowLeft} />
       </Link>
-      <input className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
-        placeholder="Untitled notebook" onChange={e => setTitle(e.target.value)}
-        onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
-        onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
+      <button type="button" className="nb-caption" title="Edit title" onClick={() => {
+        viewer.open("notebook", "Notebook");
+        requestAnimationFrame(() => titleField.current?.focus());
+      }}><span>{title.trim() || saved.title}</span></button>
       {shown && <RunPill run={shown} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel}
         ahead={pending.filter(r => r.workerId === shown.workerId && r !== shown).length} />}
       <GithubStatus source={source} />
@@ -266,6 +269,19 @@ export function Workspace(props: Props) {
     {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
       <p role="alert">Run failed · {failure.error}</p>}
     <Document parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
+      heading={<header className="nb-heading">
+        <NotebookAvatar id={saved.id} size={64} />
+        <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>
+          <textarea ref={titleField} rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
+            placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+            onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
+            onKeyDown={e => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              e.currentTarget.closest(".nb-page")?.querySelector<HTMLElement>(".tiptap")?.focus();
+            }} />
+        </h1>
+      </header>}
       source={source} onChange={setSource} runningBlock={runningBlock}
       results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
   </article>;

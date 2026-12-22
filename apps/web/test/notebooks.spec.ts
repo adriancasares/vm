@@ -786,6 +786,37 @@ test("a drag scrolls the notebook panel and Escape cancels without changing the 
   await expect(page.locator(".tiptap > :first-child")).toHaveText("Which counties moved together?");
 });
 
+test("the notebook heading wraps and its state avatar survives a rename", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_heading" } });
+  await page.goto("/notebooks");
+  await page.getByRole("button", { name: "Try county clustering" }).click();
+  const heading = page.getByRole("heading", { name: "County swing clusters", level: 1 });
+  const title = page.getByLabel("Notebook title");
+  await expect(heading.getByRole("textbox")).toHaveValue("County swing clusters");
+  const id = page.url().split("/").at(-1);
+  const avatar = page.locator(".nb-heading img");
+  await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const src = (await avatar.getAttribute("src"))!;
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", src.replace("header.svg", "tab.svg"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTitle("Edit title", { exact: true }).click();
+  await expect(title).toBeFocused();
+  const name = "Where did the closest elections change between 2016 and 2024?";
+  await title.fill(name);
+  expect(await title.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth === el.clientWidth)).toBe(true);
+  await title.press("Enter");
+  await expect(page.locator(".tiptap")).toBeFocused();
+  await expect(page).toHaveTitle(name + " · Models");
+  await autosaved(page);
+  await page.reload();
+  await expect(title).toHaveValue(name);
+  await expect(avatar).toHaveAttribute("src", src);
+  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  const item = page.locator('a[href="/notebooks/' + id + '"]');
+  await expect(item).toContainText(name);
+  await expect(item.locator("img")).toHaveAttribute("src", src);
+});
+
 test("autosave groups revisions, retries a failed save and finishes before leaving", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_autosave" } });
   const entry = "auto.notebook.md";

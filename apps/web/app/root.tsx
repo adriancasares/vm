@@ -13,6 +13,7 @@ import {
 
 import type { Route } from "./+types/root";
 import type { loader as viewerLoader } from "./routes/viewer";
+import type { loader as notebookLoader } from "./routes/notebooks";
 import "./app.css";
 import { servicesMiddleware } from "./server/context";
 
@@ -22,12 +23,13 @@ export const middleware: Route.MiddlewareFunction[] = [servicesMiddleware];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const viewer = useRouteLoaderData<typeof viewerLoader>("routes/viewer");
+  const notebook = useRouteLoaderData<typeof notebookLoader>("routes/notebooks");
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" type="image/svg+xml" sizes="any" href={viewer?.favicon ?? "/favicon.svg"} />
+        <link rel="icon" type="image/svg+xml" sizes="any" href={viewer?.favicon ?? notebook?.favicon ?? "/favicon.svg"} />
         <Meta />
         <Links />
       </head>

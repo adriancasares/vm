@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
@@ -16,6 +16,7 @@ const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
 interface DocumentProps {
+  heading: ReactNode;
   parsed: ReturnType<typeof readDocument>;
   quick: RefObject<HTMLDivElement | null>;
   source: NotebookFiles;
@@ -46,7 +47,7 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ source, onChange, runningBlock, results, quick, resultsVersion, viewer,
+export function Document({ heading, source, onChange, runningBlock, results, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
@@ -164,6 +165,7 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
       <div className="nb-page" data-notebook-scroll="" hidden={!showingNotebook}
         role={tabbed ? "tabpanel" : undefined} id={viewer.panelId(left.tabs[0])} aria-label={tabbed ? "Notebook" : undefined}>
         <div className="nd">
+          {heading}
           {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
             ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
             <RichDocument key={entryVersion} doc={doc} source={source} write={write} report={setIssue}

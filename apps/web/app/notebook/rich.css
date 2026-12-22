@@ -3,7 +3,7 @@
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
   font-family: var(--models-font-body); display: flex; flex-direction: column; min-width: 0;
 }
-.nd .notebook-editor #canvas { flex: 1; padding-top: clamp(2rem, 5cqw, 4rem); }
+.nd .notebook-editor #canvas { flex: 1; }
 .nd .tiptap {
   display: flow-root; font: 1.025rem/1.65 var(--models-font-body); caret-color: var(--accent);
   outline: none; min-height: 5rem;

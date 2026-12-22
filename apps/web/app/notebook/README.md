@@ -5,6 +5,12 @@ the main page. Choose **Files** in its header to open the entry or supporting
 source in the side viewer, even if the draft has syntax errors. Edits appear
 in the notebook as you type. Closing a viewer tab keeps edits in the draft.
 
+Edit the title directly above the document. Click the title in the top bar
+to jump back to it, then press Enter to return to the body. Renaming a
+notebook leaves its Markdown intact. Each notebook has a state avatar in
+the library, on the page and in the browser tab. The notebook ID determines
+the avatar, so it stays the same after a rename.
+
 [Edits save automatically](draft.ts) about a second after you stop typing.
 Autosaves within ten minutes share one revision. Cmd/Ctrl + S, a run or an
 import keeps the current one. If a save fails, the header offers **Save** and
