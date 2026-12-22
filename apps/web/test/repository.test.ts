@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { githubOrigin, githubRepository, localRepository, readNotebook } from "../app/notebook/repository";
+import { strFromU8, unzipSync } from "fflate";
+import { sourceArchive, githubOrigin, githubRepository, localRepository, readNotebook } from "../app/notebook/repository";
 
 const entry = "analysis/forecast.notebook.md";
 const notebook = [
@@ -63,4 +64,17 @@ it("rejects hidden or missing source files, escaped paths, oversized files and n
   const request = vi.fn<typeof fetch>();
   await expect(githubRepository("https://example.com/user/repo", "main", request)).rejects.toThrow("public GitHub");
   expect(request).not.toHaveBeenCalled();
+});
+
+it("round trips a monorepo notebook with working edits and no origin or unrelated files", async () => {
+  const files = { [entry]: notebook, "shared/baseline.py": "print('Δ')", ".models-origin.json": "{}" };
+  const zip = await sourceArchive({ entry, files });
+  const entries = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  expect(Object.keys(entries)).toEqual([entry, "shared/baseline.py"]);
+  const checkout = localRepository(Object.entries(entries).map(([path, bytes]) => file(path, strFromU8(bytes))));
+  const { source } = await readNotebook(checkout, entry);
+  expect(source.files).toEqual({ [entry]: notebook, "shared/baseline.py": "print('Δ')" });
+  for (const bad of ["../script", ".git/config", "shared/.env", "SHARED/baseline.py"]) {
+    await expect(sourceArchive({ entry, files: { ...files, [bad]: "" } })).rejects.toThrow(/path/);
+  }
 });

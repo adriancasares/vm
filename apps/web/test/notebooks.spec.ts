@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { strFromU8, unzipSync } from "fflate";
 import { execFileSync } from "node:child_process";
 
 test("save a private notebook, edit a source and reopen its graph", async ({ page }) => {
@@ -12,6 +14,10 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.getByLabel("Source file").selectOption("cluster.py");
   const code = page.getByLabel("cluster.py", { exact: true });
   await code.fill((await code.inputValue()).replace("n_clusters=6", "n_clusters=7"));
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download source" }).click();
+  const archived = unzipSync(readFileSync(await (await download).path()));
+  expect(strFromU8(archived["cluster.py"])).toContain("n_clusters=7");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Private · Revision 2")).toBeVisible();
   await page.reload();

@@ -111,3 +111,21 @@ export async function readNotebook(repo: Repository, entry: string) {
   const title = doc.title ?? entry.split("/").at(-1)!.replace(/\.notebook\.md$/, "");
   return { source: { entry, files: Object.fromEntries(files) }, title };
 }
+
+// Export working files only. The origin is private editor metadata and a
+// downloaded archive must not place files inside a checkout's .git directory.
+export async function sourceArchive(source: NotebookFiles) {
+  const { zipSync, strToU8 } = await import("fflate");
+  const entries: Record<string, Uint8Array> = Object.create(null);
+  const paths = new Set<string>();
+  for (const [path, text] of Object.entries(source.files)) {
+    if (path === originFile) continue;
+    if (!isSourcePath(path) || path.split("/").some(s => s.endsWith(".") || s === "__proto__")) {
+      throw Error("Rename the unsupported path before exporting: " + path);
+    }
+    if (paths.has(path.toLowerCase())) throw Error("Two paths differ only in case: " + path);
+    paths.add(path.toLowerCase());
+    entries[path] = strToU8(text);
+  }
+  return new Blob([new Uint8Array(zipSync(entries))], { type: "application/zip" });
+}

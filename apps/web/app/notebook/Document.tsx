@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, newBlock, readDocument, uniqueName } from "./document-edit";
+import { sourceArchive } from "./repository";
 import { Prose } from "./Prose";
 import "./document.css";
 
@@ -34,6 +35,16 @@ function Files({ source, onChange }: Pick<DocumentProps, "source" | "onChange">)
       <select aria-label="Source file" value={path} onChange={e => select(e.target.value)}>
         {Object.keys(source.files).map(file => <option key={file}>{file}</option>)}
       </select>
+      <button type="button" onClick={async () => {
+        try {
+          const link = document.createElement("a");
+          link.download = source.entry.split("/").at(-1)!.replace(/\.md$/, ".zip");
+          link.href = URL.createObjectURL(await sourceArchive(source));
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          setError("");
+        } catch (e) { setError((e as Error).message); }
+      }}>Download source</button>
       {path !== source.entry && <button type="button" onClick={() => {
         if (!confirm("Delete " + path + " from this notebook?")) return;
         const files = { ...source.files };

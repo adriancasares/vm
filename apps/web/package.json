@@ -36,6 +36,7 @@
     "@models/ui": "workspace:*",
     "better-auth": "1.7.28",
     "codemirror": "^6.0.2",
+    "fflate": "^0.8.4",
     "isbot": "5.2.4",
     "kysely": "0.29.9",
     "marked": "^18.4.2",
