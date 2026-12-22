@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @models/pipeline build:demo && node playground/build.mjs --local-frame && pnpm run '/^dev:(host|frame)$/'",
+    "dev:same-origin": "SAME_ORIGIN_PREVIEW=1 pnpm dev",
     "dev:host": "react-router dev",
     "dev:frame": "wrangler dev --config playground/wrangler.jsonc --assets playground/local/dist --ip 127.0.0.1 --port 8788 --local",
     "build": "react-router build",
@@ -15,6 +16,7 @@
     "db:generate": "vitest run test/d1-sql.test.ts -u",
     "db:migrate:local": "wrangler d1 migrations apply models --local",
     "local:test": "playwright test --config test/local.config.ts",
+    "same-origin:test": "playwright test --config test/same-origin.config.ts",
     "usercontent:build": "pnpm --filter @models/pipeline build:demo && node playground/build.mjs --usercontent",
     "usercontent:test": "playwright test --config playground/usercontent.config.ts",
     "playground:build": "pnpm --filter @models/pipeline build:demo && node playground/build.mjs",

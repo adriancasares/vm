@@ -8,7 +8,7 @@ type Preview = Extract<HostToFrame, { type: "preview" }>;
 // Inline only the shell fonts actually loaded. Resolving relative CSS URLs
 // through a temporary <base> (the library default) violates our frame CSP.
 async function loadedFonts() {
-  const sheet = document.querySelector<HTMLLinkElement>('link[href="/fonts.css"]')?.sheet;
+  const sheet = document.querySelector<HTMLLinkElement>('link[href$="fonts.css"]')?.sheet;
   if (!sheet?.href) return "";
   const loaded: FontFace[] = [];
   document.fonts.forEach(font => { if (font.status === "loaded") loaded.push(font); });

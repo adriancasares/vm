@@ -16,6 +16,11 @@ if (usercontent && (!host || !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(host) |
     !URL.canParse(host) || new URL(host).origin !== host)) {
   throw Error("Set MODELS_HOST_ORIGIN to an HTTPS origin such as https://models.example");
 }
+// Opt-in for browsers that block local frames on another host or port. Vite
+// forwards these two paths, and the policy must exclude the rest of the host.
+const sameOrigin = localFrame && process.env.SAME_ORIGIN_PREVIEW === "1";
+const assets = sameOrigin ? `${host}/__preview/` : "'self'";
+const data = sameOrigin ? `${assets} ${host}/data/` : assets;
 const outdir = usercontent ? "../../workers/usercontent/dist" : localFrame ? "playground/local/dist" : "playground/dist";
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -42,9 +47,10 @@ if (host && existsSync(districts + "/plans.json")) {
 
 // Build the SDK and frame together so every ESM entry shares one React instance.
 // Supply explicit named exports for the two CommonJS React entry points.
+// Paths are relative because the frame can be served under a prefix.
 const imports = {
-  react: "/react.js", "react/jsx-runtime": "/jsx.js",
-  "@models/map": "/map.js", "@models/ui": "/ui.js", "@models/data": "/data.js",
+  react: "./react.js", "react/jsx-runtime": "./jsx.js",
+  "@models/map": "./map.js", "@models/ui": "./ui.js", "@models/data": "./data.js",
 };
 const common = {
   outdir, bundle: true, format: "esm", minify: true, jsx: "automatic",
@@ -91,17 +97,17 @@ const map = JSON.stringify({ imports });
 const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Model preview</title><link crossorigin="anonymous" rel="stylesheet" href="/fonts.css"><style>
+<title>Model preview</title><link crossorigin="anonymous" rel="stylesheet" href="./fonts.css"><style>
 body{margin:0;font:14px/1.45 var(--models-font-body);color:#212b31}
 h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-display,var(--models-font-body));letter-spacing:-.025em;margin:0 0 12px}
 button,input,select,output{font-family:var(--models-font-sans)}
 button{font-size:inherit;cursor:pointer}
 code,pre{font-family:var(--models-font-mono)}
 </style><script type="importmap">${map}</script>
-<div id="root" data-parent-origin="${host}"></div><script type="module" src="/frame.js"></script></html>`);
+<div id="root" data-parent-origin="${host}"></div><script type="module" src="./frame.js"></script></html>`);
 // On the dedicated Worker, enforce the frame policy on every asset path.
-const framePolicy = `sandbox allow-scripts; default-src 'none'; script-src 'self' blob: 'sha256-${hash}'; worker-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${host ? ' ' + host + '/api/v1/inputs/' : ''}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}`;
-const pagePolicies = usercontent ? `
+const framePolicy = `sandbox allow-scripts; default-src 'none'; script-src ${assets} blob: 'sha256-${hash}'; worker-src 'none'; style-src ${assets} 'unsafe-inline'; font-src ${assets}; connect-src ${data}${host ? ' ' + host + '/api/v1/inputs/' : ''}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors ${host || "'self'"}`;
+const pagePolicies = usercontent || sameOrigin ? `
   Content-Security-Policy: ${framePolicy}` : `
 /
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'

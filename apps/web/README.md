@@ -595,6 +595,14 @@ files land. Open http://localhost:2700 and sign in with a local ID such as
 terminal running and press Ctrl+C to stop both. Do not expose local sign-in
 to a network. Local D1 and R2 are emulated on disk.
 
+Claude desktop's in-app browser blocks local frames on another host or port,
+so previews time out there. For that browser, stop `dev` and run
+`pnpm --filter web dev:same-origin`. It serves the frame from
+`http://localhost:2700/__preview/frame`. The iframe and CSP sandbox still keep
+model code away from the page, cookies and API, but the separate hostname no
+longer backs them up. Use plain `dev` otherwise. Hosted sites reject this setup.
+With ports 2700 and 8788 free, check it with `pnpm --filter web same-origin:test`.
+
 ### Host on your own Cloudflare account
 
 Deploy the sandbox and authenticated host as separate Workers. The standalone
