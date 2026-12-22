@@ -45,3 +45,12 @@ them. TypeScript alone cannot validate a postMessage. Do not send credentials,
 tables, geometry or a React tree over this channel. Keep changes additive
 within v1. Loading a saved hash, console forwarding, resize and
 heartbeats are future extensions.
+
+## Notebook contracts
+
+[Notebook](src/notebook.ts) separates document order from the explicit bindings
+that order computations. The [county example](../../examples/notebooks/county-clusters/clusters.notebook.md)
+uses versioned public tables. A job contains resolved SQL and Python steps only.
+A worker claims work for its own account and returns Arrow files keyed by block
+or named output. The TSX view reads a selected table inside the preview sandbox.
+Run plans and results stay private. Publishing is a separate operation.

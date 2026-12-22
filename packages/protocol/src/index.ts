@@ -2,3 +2,4 @@ export type { ArtifactMeta, Presentation, StateIcon, Revision, Visibility } from
 export type {
   CompiledDraft, FrameToHost, HostToFrame, MarketSnapshot, ModelsHost, ParamSchema, ParamValue, Theme,
 } from "./preview.ts";
+export type * from "./notebook.ts";

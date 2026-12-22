@@ -1,0 +1,61 @@
+/** Portable document. Order is visual. Input references determine execution order. */
+export type BlockSource =
+  | { type: "inline"; code: string }
+  | { type: "file"; path: string }
+  | { type: "published"; reference: string };
+
+export type InputBinding = Record<string, string>; // local name -> dataset alias, block or block.output
+export interface ExecutableBlock {
+  id: string;
+  language: "python" | "sql" | "tsx" | "artifact";
+  source: BlockSource;
+  inputs: InputBinding;
+  outputs: string[]; // empty for a single default output (addressed by block ID)
+  execution: "manual" | "auto";
+}
+export type Block = { language: "markdown"; content: string } | ExecutableBlock;
+export interface Notebook {
+  title?: string;
+  inputs: Record<string, string>; // alias -> owner/dataset@version or @latest
+  blocks: Block[];
+}
+export interface NotebookFiles {
+  entry: string;
+  files: Record<string, string>; // repository-relative paths, including the entry
+}
+export interface NotebookRevision extends NotebookFiles {
+  id: string;
+  revision: string;
+  title: string;
+}
+export interface WorkerInfo { id: string; name: string; lastSeen: number | null }
+export type RunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+/** Issued to a single personal worker. Only SQL and Python leave the web sandbox. */
+export interface RunPlan {
+  notebookId: string;
+  revision: string;
+  inputs: Record<string, string>; // aliases -> immutable references
+  steps: {
+    id: string;
+    language: "python" | "sql";
+    code: string;
+    inputs: InputBinding;
+    outputs: string[];
+  }[];
+}
+export interface Job {
+  id: string;
+  lease: string;
+  plan: RunPlan;
+}
+export interface Run {
+  id: string;
+  notebookId: string;
+  revision: string;
+  workerId: string;
+  status: RunStatus;
+  createdAt: number;
+  error?: string;
+  outputs: string[]; // block or block.output, Arrow IPC files
+}
