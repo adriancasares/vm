@@ -6,9 +6,10 @@ import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { editBlocks, readDocument } from "./document-edit";
 import { fileIds } from "./plan";
-import { ArrowLeft, Ellipsis, Play } from "lucide";
+import { ArrowLeft, Ellipsis, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { Datasets } from "./Inputs";
+import { useTabs } from "./Tabs";
 import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
@@ -32,7 +33,18 @@ export function Workspace(props: Props) {
   const [selected, setSelected] = useState(() =>
     // Old registrations linger, so start with the worker that was running last.
     [...workers].sort((a, b) => (b.lastSeen ?? 0) - (a.lastSeen ?? 0))[0]?.id ?? "");
-  const [runs, setRuns] = useState(props.runs);
+  const [runHistory, setRunHistory] = useState(props.runs);
+  const previews = useTabs();
+  const [resultsVersion, setResultsVersion] = useState(0);
+  // Only the view is reset. Polling can still return every historical run.
+  const resetKey = "models.notebook.cleared." + props.source.id;
+  const [clearedThrough, setClearedThrough] = useState<number>();
+  useEffect(() => {
+    try { setClearedThrough(Number(localStorage.getItem(resetKey)) || 0); }
+    catch { setClearedThrough(0); }
+  }, [resetKey]);
+  const runs = useMemo(() => clearedThrough === undefined ? []
+    : runHistory.filter(run => run.createdAt > clearedThrough), [runHistory, clearedThrough]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const quick = useRef<HTMLDivElement>(null);
@@ -57,7 +69,7 @@ export function Workspace(props: Props) {
     if (draft.error) api<string>(path + "?head").then(setRemoteRevision, () => {});
   }, [draft.error, path]);
   // Oldest first: the worker claims in that order.
-  const pending = runs.filter(r => r.status === "queued" || r.status === "running").reverse();
+  const pending = runHistory.filter(r => r.status === "queued" || r.status === "running").reverse();
   const active = pending.at(-1);
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
@@ -87,7 +99,7 @@ export function Workspace(props: Props) {
     const list = await api<Run[]>("runs?notebookId=" + saved.id);
     if (request < applied.current) return;
     applied.current = request;
-    setRuns(list);
+    setRunHistory(list);
   }, [saved.id]);
   const refreshRuns = useCallback(() => { loadRuns().catch((e: Error) => setError(e.message)); }, [loadRuns]);
   const socket = useRunSocket(saved.id, refreshRuns);
@@ -135,6 +147,15 @@ export function Workspace(props: Props) {
     finally { setBusy(false); }
   }
 
+  function resetResults() {
+    const latest = runHistory.reduce((time, run) => Math.max(time, run.createdAt), clearedThrough ?? 0);
+    setClearedThrough(latest);
+    try { localStorage.setItem(resetKey, String(latest)); } catch { /* Storage is optional. */ }
+    setError("");
+    setResultsVersion(v => v + 1);
+    previews.closeWhere(key => key !== "#graph" && !key.includes("://"));
+  }
+
   function cancel() {
     if (active) void action(async () => { await api("runs?id=" + active.id, "DELETE"); });
   }
@@ -151,7 +172,7 @@ export function Workspace(props: Props) {
       const snapshot = await save();
       const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
       applied.current = ++requested.current;
-      setRuns(current => [next, ...current.filter(r => r.id !== next.id)]);
+      setRunHistory(current => [next, ...current.filter(r => r.id !== next.id)]);
     });
   }
 
@@ -177,6 +198,10 @@ export function Workspace(props: Props) {
           onClick={() => { save().catch(() => {}); }}>Save</button>
         : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
           {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
+      <button type="button" disabled={busy || !!active} aria-label="Reset notebook results"
+        title="Clear results and errors. Keep code, text and run history." onClick={resetResults}>
+        <Icon shape={RotateCcw} />
+      </button>
       <button type="button" className="primary" disabled={busy || !!active} onClick={() => run()}>
         <Icon shape={Play} /> Run all
       </button>
@@ -198,9 +223,9 @@ export function Workspace(props: Props) {
         {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
       </div>
       <details className="nb-history">
-        <summary>Run history · {runs.length}</summary>
-        {!runs.length && <p>No runs yet.</p>}
-        {runs.map(run => <div className="row" key={run.id}>
+        <summary>Run history · {runHistory.length}</summary>
+        {!runHistory.length && <p>No runs yet.</p>}
+        {runHistory.map(run => <div className="row" key={run.id}>
           <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
           {run.finishedAt && <> · <RunTimes run={run} /></>}
           {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
@@ -235,7 +260,7 @@ export function Workspace(props: Props) {
     {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
     {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
       <p role="alert">Run failed · {failure.error}</p>}
-    <Document parsed={parsed} key={documentVersion} quick={quick}
+    <Document parsed={parsed} key={documentVersion} quick={quick} previews={previews} resultsVersion={resultsVersion}
       source={source} onChange={setSource} runningBlock={runningBlock}
       results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
   </article>;

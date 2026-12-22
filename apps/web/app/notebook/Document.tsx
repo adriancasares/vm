@@ -23,6 +23,8 @@ interface DocumentProps {
   /** The block the worker is executing now. */
   runningBlock?: string;
   results: Results;
+  resultsVersion: number;
+  previews: ReturnType<typeof useTabs>;
 }
 
 function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps, "source" | "results">) {
@@ -44,12 +46,11 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ source, onChange, runningBlock, results, quick,
+export function Document({ source, onChange, runningBlock, results, quick, resultsVersion, previews: right,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
   const left = useTabs("");
-  const right = useTabs();
   const [expanded, setExpanded] = useState(false);
   // Keep the rich editor and its undo history alive across tab changes.
   // Rebuild it from Markdown only after a raw edit, once the user returns.
@@ -109,7 +110,7 @@ export function Document({ source, onChange, runningBlock, results, quick,
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
                       run={compute ? () => onRun(block.id) : undefined}
                       file={file} openFile={left.open} inspect={right.open} actions={actions}
-                      renderOutput={(menu, status, open) => <Output {...results} source={source} block={block}
+                      renderOutput={(menu, status, open) => <Output key={resultsVersion} {...results} source={source} block={block}
                         display="inline" menu={menu} slot={status} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}

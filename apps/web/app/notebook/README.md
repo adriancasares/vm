@@ -60,6 +60,11 @@ controls. These don't move the page, and the previous result stays until its
 replacement loads. An error appears in the cell that raised it until a later
 run settles. Errors from before the first step appear above the notebook.
 
+Use **Reset notebook results** beside **Run all** to clear displayed tables,
+previews and run errors. The browser remembers the reset for this notebook.
+Source files, prose, undo history and downloads in **Run history** stay intact.
+New runs show their results as usual.
+
 Click the artifact icon beneath the code to open the preview in a side tab.
 The notebook only loads the sandbox when you open a preview. To see a
 height-limited preview inside one block, choose **… → Show inline preview**.

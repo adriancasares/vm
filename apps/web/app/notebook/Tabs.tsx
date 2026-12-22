@@ -17,7 +17,12 @@ export function useTabs(pinned?: string) {
     setKeys(keys.filter(k => k !== key));
     if (active === key) setActive(keys[index - 1] ?? keys[index + 1]);
   }
-  return { keys, active, pinned, open, close, panelId };
+  function closeWhere(matches: (key: string) => boolean) {
+    const remaining = keys.filter(key => key === pinned || !matches(key));
+    setKeys(remaining);
+    if (active !== undefined && !remaining.includes(active)) setActive(remaining.at(-1));
+  }
+  return { keys, active, pinned, open, close, closeWhere, panelId };
 }
 
 export function Tabs({ tabs, label, describe, children }: {

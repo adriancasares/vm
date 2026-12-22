@@ -207,6 +207,8 @@ test("a run reports its status without moving the page", async ({ page }) => {
   show([run("r2", { ...next, status: "queued" }), before]);
   await expect(pill).toContainText("Queued");
   await expect(page.getByRole("button", { name: "Run all" })).toBeDisabled();
+  const reset = page.getByRole("button", { name: "Reset notebook results" });
+  await expect(reset).toBeDisabled();
   show([run("r2", { ...next, status: "running", progress: { phase: "container" } }), before]);
   await expect(pill).toContainText("Starting container");
   show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
@@ -242,6 +244,23 @@ test("a run reports its status without moving the page", async ({ page }) => {
   // With no step to blame, the error goes above the notebook.
   show([run("r5", { status: "failed", outputs: [], progress: { phase: "container" }, error: "Docker is not running" }), before]);
   await expect(page.getByText("Run failed · Docker is not running")).toBeVisible();
+  await first.locator(".nd-table-footer").click();
+  await expect(page.locator(".nb-preview table")).toBeVisible();
+  await reset.click();
+  await expect(page.locator(".nb-preview, .nb-pill, .nb-table, [role=alert]")).toHaveCount(0);
+  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
+  await expect(page.getByLabel("first code")).toHaveText("SELECT 1");
+  await expect(page.getByText("Between", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Notebook options" }).click();
+  await page.getByText("Run history · 2").click();
+  await expect(page.locator(".nb-history a[download]")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
+  await expect(page.locator(".nb-pill, [role=alert]")).toHaveCount(0);
+  show([run("r6", { createdAt: Date.now(), outputs: ["first"] }), ...runs]);
+  await expect(first.locator("table")).toBeVisible();
+  await expect(page.locator(".nd-empty .nd-run")).toHaveCount(1);
 });
 
 test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
@@ -274,6 +293,10 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await right.getByRole("button", { name: "Close main" }).click();
   await toggle("Hide inline preview");
   await expect(open).toBeVisible();
+  await expect(cell.locator("iframe")).toHaveCount(0);
+  await toggle("Show inline preview");
+  await expect(cell.locator("iframe")).toHaveCount(1);
+  await page.getByRole("button", { name: "Reset notebook results" }).click();
   await expect(cell.locator("iframe")).toHaveCount(0);
   await toggle("Show inline preview");
   await expect(cell.locator("iframe")).toHaveCount(1);

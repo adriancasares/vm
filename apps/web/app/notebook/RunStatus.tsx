@@ -114,5 +114,5 @@ export function useFinished(runs: Run[], active: Run | undefined, ms = 4500): Ru
     return () => clearTimeout(timer);
   }, [shown, ms]);
   // A new run replaces the toast.
-  return active ? undefined : shown;
+  return !active && shown && runs.some(run => run.id === shown.id) ? shown : undefined;
 }
