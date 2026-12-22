@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { BlockAction } from "@models/notebook-editor";
-import { ArrowUpRight, ChartNoAxesCombined, Check, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
+import { ChartNoAxesCombined, Check, ChevronDown, ChevronRight, Copy, Ellipsis, Eye, EyeOff, FileCode, PanelRightOpen, Play } from "lucide";
 import { Icon } from "./Icon";
 import CodeSurface from "./CodeSurface";
 
@@ -30,9 +30,8 @@ export default function CellCode({ code, file, published, change, name, language
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : language === "tsx" ? "TSX" : "Artifact";
-  const lines = file && code ? code.trimEnd().split("\n", 5) : undefined;
-  const preview = lines ? lines.slice(0, 4).join("\n") : code;
-  const truncated = !collapsed && (lines?.length ?? 0) > 4;
+  const [expanded, setExpanded] = useState(false);
+  const long = !collapsed && code !== undefined && code.trimEnd().split("\n", 5).length > 4;
   const outputLabel = run ? "Open results" : "Show artifact";
   const outputIcon = run ? PanelRightOpen : ChartNoAxesCombined;
   const visibility = collapsed ? "Show code" : "Hide code";
@@ -51,15 +50,13 @@ export default function CellCode({ code, file, published, change, name, language
 
   const label = <>
     <span className="nd-language">{language}</span>
-    <span className="nd-identity">{file || name}</span>
-    {file && <Icon shape={ArrowUpRight} />}
+    <span className="nd-identity">{name}</span>
+    {long && <Icon shape={expanded ? ChevronDown : ChevronRight} />}
   </>;
   return <>
-    <div className="nd-source" data-drag-label={lang + " · " + (file || name)}
-      onClick={file ? event => {
-        if (!(event.target as Element).closest(".nd-rail, .nd-settings")) openFile(file);
-      } : undefined}>
-      {file ? <button type="button" className="nd-eyebrow" aria-label={"Open " + file} title={file}>
+    <div className="nd-source" data-drag-label={lang + " · " + name}>
+      {long ? <button type="button" className="nd-eyebrow" aria-expanded={expanded}
+        aria-label={(expanded ? "Collapse" : "Expand") + " code for " + name} onClick={() => setExpanded(!expanded)}>
         {label}
       </button> : <div className="nd-eyebrow">{label}</div>}
       <span className="nd-state" ref={setStatus} />
@@ -97,8 +94,9 @@ export default function CellCode({ code, file, published, change, name, language
         </div>
       </div>
       {(collapsed || published) && <span className="nd-placeholder">{published ? "Published artifact" : "Code hidden"}</span>}
-      {preview !== undefined && <div hidden={collapsed} className={truncated ? "nd-fade" : undefined}>
-        <CodeSurface label={name + " code"} code={preview} language={language} change={file ? undefined : change}
+      {code !== undefined && <div hidden={collapsed} className={long && !expanded ? "nd-fade" : undefined}
+        onFocus={() => setExpanded(true)}>
+        <CodeSurface label={name + " code"} code={code} language={language} change={change}
           run={run ?? (() => open(name))} running={running} />
       </div>}
     </div>

@@ -41,7 +41,7 @@ At 33% or a custom width it closes the viewer. On phones, Escape closes
 the stacked viewer directly.
 
 The viewer shows one item at a time. While it is open, focusing a different
-block shows its file or results. A file or result highlights the corresponding
+block shows its results once available. A file or result highlights the corresponding
 block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
 
@@ -64,11 +64,10 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
-Each code block shows the language and its file path or block ID.
-An arrow appears beside the file on hover or keyboard focus.
-Inline SQL, Python and TSX are editable in full. File-backed blocks show
-up to four lines, with a fade for longer files. Click anywhere on that
-code or focus its header and press Enter to open the file in the viewer.
+Code cells show the language and block ID. Long cells start with four lines.
+Click in the code to expand and edit it in place, or toggle the header to
+expand or collapse it. Edits to a linked cell update the original file and
+every cell that shares it. Use the block menu to open that file separately.
 
 Click **Run** beneath SQL or Python. After a run, hover over the code or
 focus it to run again. Click **Show** beneath an artifact to open it in

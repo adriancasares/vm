@@ -44,15 +44,8 @@
   color: var(--muted); font: 400 .75rem/1.4 var(--models-font-sans);
 }
 .nd-identity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nd-eyebrow svg { flex: none; visibility: hidden; }
-.nd-source:has(button.nd-eyebrow), .nd-source:has(button.nd-eyebrow) .cm-content { cursor: pointer; }
-.nd-source:has(button.nd-eyebrow):is(:hover, :focus-within) .nd-eyebrow {
-  background: transparent; color: var(--accent);
-}
-.nd-source:is(:hover, :focus-within) .nd-eyebrow svg { visibility: visible; }
-@media (hover: none) {
-  .nd-eyebrow svg { visibility: visible; }
-}
+.nd-eyebrow svg { flex: none; width: .85rem; height: .85rem; }
+.nd-source button.nd-eyebrow:is(:hover, :focus-visible) { color: var(--accent); }
 .nd-state { grid-column: 2; grid-row: 1; align-self: start; }
 .nd-state .nb-status { height: 1.65rem; align-items: center; white-space: nowrap; }
 .nd-rail .nb-spin { width: 15px; height: 15px; }
@@ -112,7 +105,11 @@
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
 .nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .15rem 0 0; caret-color: var(--accent); }
 .nd-code .cm-editor .cm-line { padding: 0; overflow-wrap: normal; }
-.nd-fade { mask-image: linear-gradient(black calc(100% - 2rem), transparent); }
+/* Clip the editor visually so selecting or editing code always uses the complete source. */
+.nd-fade {
+  font: .84rem/1.6 var(--models-font-mono); max-height: calc(4lh + .15rem); overflow: clip;
+  mask-image: linear-gradient(black calc(100% - 2rem), transparent);
+}
 .nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
 .nd-cell:has(.nd-empty) .nd-rerun { display: none; }
 .nd-empty { display: grid; place-items: center; min-height: 5rem; }

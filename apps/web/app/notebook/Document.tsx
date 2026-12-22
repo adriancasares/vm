@@ -110,12 +110,10 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const reveal = useCallback((cell: HTMLElement | null) => {
     if (cell && showingNotebook && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
   }, [expanded, showingNotebook]);
-  function focusCell(block: ExecutableBlock, file: string | undefined) {
+  function focusCell(block: ExecutableBlock) {
     if (!right.active || current?.id === block.id) return;
     // Focusing a cell must never hide the notebook behind a pinned left tab.
-    if (file && !left.tabs.some(t => t.kind === "file" && t.value === file)) {
-      viewer.openFile(file, block.id);
-    } else if ((!isArtifact(block) || shown(block)) && !left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
+    if ((!isArtifact(block) || shown(block)) && !left.tabs.some(t => t.kind === "result" && t.value === block.id)) {
       viewer.inspect(block.id);
     }
   }
@@ -232,7 +230,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                   aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
                   onFocus={event => {
                     // Moving the split on pointer-down would move a menu or result button before click.
-                    if (event.target.closest(".nd-code, .nd-eyebrow")) focusCell(block, file);
+                    if (event.target.closest(".nd-code")) focusCell(block);
                   }}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
@@ -243,7 +241,8 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
                         display="inline" shown={shown(block)} menu={menu} slot={status} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
-                      change={code => replace({ ...block, source: { type: "inline", code } })}>
+                      change={code => file ? write(changeFile(source, file, code))
+                        : replace({ ...block, source: { type: "inline", code } })}>
                       <Connections block={block} doc={doc} onChange={replace} />
                     </CellCode>
                   </Suspense>
