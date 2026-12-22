@@ -109,7 +109,7 @@
 }
 .nd-artifact > span:first-child svg { width: 1.15rem; height: 1.15rem; stroke-width: 2; }
 .nd-result .nd-open { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
-.nd-result :is(.nd-artifact, .nd-table-footer):is(:hover, :focus-visible) { color: var(--accent); background: var(--soft); }
+.nd-result .nd-artifact:is(:hover, :focus-visible) { color: var(--accent); background: var(--soft); }
 .nd-result :is(.nd-artifact, .nd-table-footer):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
@@ -139,7 +139,9 @@
 .nd-result .nb-footer.nd-table-footer {
   padding: .45rem .75rem; font-size: .76rem; flex-wrap: wrap; gap: .25rem .55rem;
 }
-.nd-table-footer strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.nd-table-name { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.nd-table-footer .nd-open { padding: .2rem .5rem; margin-block: -.2rem; margin-right: -.5rem; border-radius: .35rem; }
+.nd-table-footer:is(:hover, :focus-visible) .nd-open { background: var(--tint); color: var(--accent); }
 .nd-stats { display: flex; flex-wrap: wrap; column-gap: .55rem; font-variant-numeric: tabular-nums; }
 .nd-stats span { white-space: nowrap; }
 .nd-result .nb-table { max-height: min(13rem, 30vh); }

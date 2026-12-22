@@ -191,16 +191,29 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(table.getByRole("columnheader", { name: "label" })).toHaveCSS("text-align", "right");
   await expect(table.getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "right");
   const footer = page.locator(".nd-table-footer").first();
+  const action = footer.getByText("Open results");
+  await expect(action.locator("svg")).toHaveCount(0);
+  const weight = await footer.locator(".nd-stats").evaluate(el => getComputedStyle(el).fontWeight);
+  await expect(footer.getByText("first", { exact: true })).toHaveCSS("font-weight", weight);
+  await expect(action).toHaveCSS("font-weight", weight);
   await page.mouse.move(0, 0);
   const background = await cell.evaluate(el => getComputedStyle(el).backgroundColor);
   const resting = await footer.evaluate(el => getComputedStyle(el).backgroundColor);
+  const idle = await action.evaluate(el => getComputedStyle(el).backgroundColor);
   await cell.hover();
   await expect(cell).toHaveCSS("background-color", background);
   await expect(cell).not.toHaveAttribute("title");
   await expect(page.locator(".nd-rail").first()).toHaveCSS("opacity", "0");
   await footer.hover();
-  await expect(footer).not.toHaveCSS("background-color", resting);
+  await expect(footer).toHaveCSS("background-color", resting);
+  await expect(action).not.toHaveCSS("background-color", idle);
   await page.mouse.move(0, 0);
+  await expect(action).toHaveCSS("background-color", idle);
+  await footer.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(action).not.toHaveCSS("background-color", idle);
+  await footer.blur();
 
   // Record positions on every frame, so a brief jump counts too.
   await page.evaluate(() => {
