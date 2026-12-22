@@ -27,6 +27,10 @@ the box, with the save action and run status beside the viewer tabs.
 Press Escape or choose **Restore panels** to return. Close the last
 viewer tab to return to one panel.
 
+Selecting a file or result tab highlights its block and brings it into view.
+Focusing a block selects its tab if it's already open. If several blocks
+share one file, the file tab follows the block you last opened it from.
+
 **Notebook options** (… in the header) contains editing commands, datasets,
 revision information, run history, worker setup, agent access and imports.
 If no worker is selected, **Run all** or a cell’s **Run** opens the connection controls.

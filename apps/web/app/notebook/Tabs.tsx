@@ -2,19 +2,24 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X, type IconNode } from "lucide";
 import { Icon } from "./Icon";
 
-export type Tab = { kind: "file" | "link" | "graph" | "result"; value: string };
+export type Tab = { kind: "file" | "link" | "graph" | "result"; value: string; sourceBlock?: string };
 type State = { tabs: Tab[]; active?: Tab };
 
 export function useViewer() {
   const prefix = useId();
   const [{ tabs, active }, set] = useState<State>({ tabs: [] });
   const panelId = (tab: Tab) => prefix + "-" + tabs.indexOf(tab);
-  function open(kind: Tab["kind"], value: string) {
+  function open(kind: Tab["kind"], value: string, sourceBlock?: string) {
     set(({ tabs }) => {
       // A file and a named output can have the same path.
       const found = tabs.find(tab => tab.kind === kind && tab.value === value);
-      if (found) return { tabs, active: found };
-      const active = { kind, value };
+      if (found) {
+        // Several blocks can use the same file. Keep one tab and remember which block opened it.
+        if (!sourceBlock || found.sourceBlock === sourceBlock) return { tabs, active: found };
+        const active = { ...found, sourceBlock };
+        return { tabs: tabs.map(tab => tab === found ? active : tab), active };
+      }
+      const active = { kind, value, sourceBlock };
       return { tabs: [...tabs, active], active };
     });
   }
@@ -31,7 +36,8 @@ export function useViewer() {
     });
   }
   return { tabs, active, panelId, open, close, clearResults, clear: () => set({ tabs: [] }),
-    openFile: (path: string) => open("file", path), inspect: (key: string) => open("result", key) };
+    openFile: (path: string, sourceBlock?: string) => open("file", path, sourceBlock),
+    inspect: (key: string) => open("result", key) };
 }
 
 export type Viewer = ReturnType<typeof useViewer>;

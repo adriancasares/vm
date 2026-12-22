@@ -664,6 +664,50 @@ test("the notebook stays visible while files, links and previews share the viewe
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test("viewer tabs and notebook cells follow each other without stealing keyboard focus", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_focus" } });
+  const entry = "focus.notebook.md";
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="query"\nSELECT 1\n```\n\n' +
+      '```sql id="original" src="./shared.sql"\n```\n\n' + "Notes\n\n".repeat(30) +
+      '```sql id="copy" src="./shared.sql"\n```\n',
+    "shared.sql": "SELECT 2",
+  } } });
+  const { id } = await response.json();
+  await page.goto("/notebooks/" + id);
+  const selected = page.locator(".nd-cell[aria-current=true]");
+  const query = page.getByRole("textbox", { name: "query code" });
+  const file = page.getByRole("tab", { name: "shared.sql" });
+  const results = page.getByRole("tab", { name: "query" });
+  await query.focus();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await (await blockOptions(page, "query")).getByRole("button", { name: "Open results" }).click();
+  await expect(selected).toHaveAccessibleName("query");
+  await page.getByRole("region", { name: "copy", exact: true }).getByRole("button", { name: "Open shared.sql" }).click();
+  await expect(selected).toHaveAccessibleName("copy");
+  await expect(page.getByRole("button", { name: "Run copy from file" })).toBeVisible();
+  await expect(query).not.toBeInViewport();
+  await file.press("ArrowLeft");
+  await expect(results).toBeFocused();
+  await expect(selected).toHaveAccessibleName("query");
+  await expect(query).toBeInViewport();
+  await file.click();
+  await expect(selected).toHaveAccessibleName("copy");
+  await expect(selected).toBeInViewport();
+  await query.click();
+  await expect(query).toBeFocused();
+  await expect(results).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("region", { name: "original", exact: true }).getByRole("button", { name: "Open shared.sql" }).focus();
+  await expect(file).toHaveAttribute("aria-selected", "true");
+  await expect(selected).toHaveAccessibleName("original");
+  await expect(page.getByRole("button", { name: "Run original from file" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await page.getByRole("button", { name: "Close shared.sql" }).click();
+  await expect(selected).toHaveAccessibleName("query");
+  await page.getByRole("button", { name: "Close query" }).click();
+  await expect(selected).toHaveCount(0);
+});
+
 test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
   await page.setViewportSize({ width: 1050, height: 520 });

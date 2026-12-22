@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
@@ -56,6 +56,25 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
   const [entryVersion, setEntryVersion] = useState(0);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
+  function blockFor(tab?: Tab) {
+    if (tab?.kind === "result") return find(tab.value);
+    if (tab?.kind !== "file") return;
+    const origin = tab.sourceBlock && blocks.find(b => b.id === tab.sourceBlock);
+    if (origin && blockFile(source, origin) === tab.value) return origin;
+    return blocks.find(b => blockFile(source, b) === tab.value);
+  }
+  const current = blockFor(viewer.active);
+  // Reveal the corresponding cell without taking the caret out of the viewer.
+  const reveal = useCallback((cell: HTMLElement | null) => {
+    if (cell && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
+  }, [expanded]);
+  function focusCell(block: ExecutableBlock, file: string | undefined, output: boolean) {
+    if (!viewer.active || current?.id === block.id) return;
+    const hasFile = file && viewer.tabs.some(t => t.kind === "file" && t.value === file);
+    const result = viewer.tabs.find(t => t.kind === "result" && find(t.value)?.id === block.id);
+    if (result && (output || !hasFile)) viewer.inspect(result.value);
+    else if (hasFile) viewer.openFile(file, block.id);
+  }
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   function openEntry() { setIssue(""); viewer.openFile(source.entry); }
   function follow(href: string) {
@@ -82,8 +101,7 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
   function content(tab: Tab) {
     const { kind, value } = tab;
     if (kind === "file") {
-      const block = blocks.find(b => blockFile(source, b) === value);
-      return <FileEditor file={value} source={source} block={block} running={running} onRun={onRun}
+      return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
         inspect={viewer.inspect} change={code => {
           if (value === source.entry) setEntryVersion(v => v + 1);
           write(changeFile(source, value, code));
@@ -115,13 +133,16 @@ export function Document({ source, onChange, runningBlock, results, quick, resul
               renderCell={(block, replace, actions) => {
                 const file = blockFile(source, block);
                 const busy = block.id === runningBlock;
+                const selected = current?.id === block.id;
                 const compute = block.language === "sql" || block.language === "python";
                 return <section className="nd-cell" aria-label={block.id}
+                  aria-current={selected || undefined} ref={selected ? reveal : undefined}
+                  onFocus={event => focusCell(block, file, !!event.target.closest(".nd-result"))}
                   data-running={busy || undefined} aria-busy={busy || undefined}>
                   <Suspense fallback={null}>
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
                       run={compute ? () => onRun(block.id) : undefined}
-                      file={file} openFile={viewer.openFile} inspect={viewer.inspect} actions={actions}
+                      file={file} openFile={path => viewer.openFile(path, block.id)} inspect={viewer.inspect} actions={actions}
                       renderOutput={(menu, status, open) => <Output key={resultsVersion} {...results} source={source} block={block}
                         display="inline" menu={menu} slot={status} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}

@@ -28,7 +28,12 @@
   min-width: 0; overflow: clip; border-radius: .65rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   transition: border-color .12s;
 }
-.nd .nd-cell:is(:focus-within, [data-running]) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.nd .nd-cell:is(:focus-within, [data-running]),
+.nd:not(:has(.nd-cell:focus-within)) .nd-cell[aria-current] {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+.nd-cell[aria-current] { scroll-margin-block: 1rem; }
+.nd-cell[aria-current] .nd-eyebrow { color: var(--accent); }
 .nd-source {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .35rem;
   background: var(--chrome); padding: .35rem .6rem .6rem .9rem;
