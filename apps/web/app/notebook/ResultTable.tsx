@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import type { ArrowTable, openArrowTable } from "@models/data";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
-import { CappedPreview } from "./CappedPreview";
 import { ResultFooter } from "./ResultFooter";
 import { PromoteTable } from "./Promote";
+import { duration } from "./RunStatus";
 
 type Reader = ReturnType<typeof openArrowTable>;
 const count = new Intl.NumberFormat("en-US");
@@ -34,13 +34,13 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
   </div>;
 });
 
-export function ResultTable({ id, name, menu, multiple, inspect }: {
+export function ResultTable({ id, name, menu, took, multiple, inspect }: {
   multiple: boolean;
-  id: string; name: string; menu?: HTMLElement; inspect?: (key: string) => void;
+  id: string; name: string; menu?: HTMLElement; took?: number; inspect?: (key: string) => void;
 }) {
   const full = !menu;
   // Keep showing the previous run's table until the next one has loaded.
-  const [shown, setShown] = useState<{ id: string; reader: Reader }>();
+  const [shown, setShown] = useState<{ id: string; reader: Reader; took?: number }>();
   const reader = shown?.reader;
   const [error, setError] = useState("");
   const [start, setStart] = useState(0);
@@ -53,7 +53,7 @@ export function ResultTable({ id, name, menu, multiple, inspect }: {
       if (!response.ok) throw Error("Unable to load this table.");
       const { openArrowTable } = await import("@models/data");
       const result = openArrowTable(new Uint8Array(await response.arrayBuffer()));
-      if (!abort.signal.aborted) { setShown({ id, reader: result }); setStart(0); setError(""); }
+      if (!abort.signal.aborted) { setShown({ id, reader: result, took }); setStart(0); setError(""); }
     }
     load().catch(e => { if (!abort.signal.aborted) setError(e.message); });
     return () => abort.abort();
@@ -78,8 +78,9 @@ export function ResultTable({ id, name, menu, multiple, inspect }: {
   const rows = <Rows key={start} data={data} full={full} name={name} />;
   return <div className="nb-grid">
     {menu ? <>
-      <CappedPreview maxHeight="min(13rem, 30vh)" truncated={data.total > size}>{rows}</CappedPreview>
-      <ResultFooter name={name} rows={label} open={() => inspect?.(name)} />
+      {rows}
+      <ResultFooter name={name} rows={label} columns={data.columns.length}
+        time={shown.took != null ? duration(shown.took) : undefined} open={() => inspect?.(name)} />
       {createPortal(<div>{tools}</div>, menu)}
     </> : <>
       {rows}

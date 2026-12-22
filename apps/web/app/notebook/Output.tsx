@@ -3,7 +3,6 @@ import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
 import { PanelBottomClose, PanelBottomOpen, Play } from "lucide";
 import { Icon } from "./Icon";
-import { CappedPreview } from "./CappedPreview";
 import { ResultFooter } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
@@ -14,8 +13,7 @@ import { PromoteArtifact } from "./Promote";
 import { duration, failedStep, Spinner, useClock } from "./RunStatus";
 
 // Mount only after the reader opens the side panel or opts into this cell.
-function LivePreview({ frame, code, published, id, name, inline }: {
-  inline: boolean;
+function LivePreview({ frame, code, published, id, name }: {
   frame: string; code: string; published: string; id?: string; name?: string;
 }) {
   const [error, setError] = useState("");
@@ -44,7 +42,7 @@ function LivePreview({ frame, code, published, id, name, inline }: {
   </div>;
   return <>
     {error && <p role="alert">{error}</p>}
-    {inline && preview ? <CappedPreview truncated>{preview}</CappedPreview> : preview}
+    {preview}
   </>;
 }
 
@@ -62,7 +60,7 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
   const inline = display === "inline";
   return <>
     {(!inline || showInline) && (!frame ? <p className="muted">Configure the sandbox to preview.</p>
-      : ready ? <LivePreview inline={inline} frame={frame} code={code} published={published} id={id} name={name} />
+      : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
       : null)}
     {inline && <ResultFooter name={block.id} open={() => inspect?.(block.id)} />}
     {menu ? createPortal(<>
@@ -178,6 +176,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     {display !== "graph" && visual && <Artifact frame={frame} source={source} block={block} display={display}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {display !== "graph" && !visual && run && tables.map(name =>
-      <ResultTable key={name} id={run.id} name={name} menu={menu} multiple={tables.length > 1} inspect={inspect} />)}
+      <ResultTable key={name} id={run.id} name={name} menu={menu}
+        took={name === tables[0] ? took : undefined} multiple={tables.length > 1} inspect={inspect} />)}
   </>;
 }

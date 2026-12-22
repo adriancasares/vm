@@ -61,10 +61,11 @@ The notebook only loads the sandbox when you open a preview. To see a
 height-limited preview inside one block, choose **… → Show inline preview**.
 Choose **Hide inline preview** or reload to return to the icon.
 
-A fade marks clipped previews. Hover over external code or tab to its
+A fade marks clipped code. Hover over external code or tab to its
 centered button to open the full file. On touchscreens it stays visible.
 Click anywhere in a result footer to open the table or artifact in the
-side panel. Inline tables show five rows, with 100 per page in the panel.
+side panel. Each table footer shows the row range, column count and run
+time when available. Inline tables show five rows, with 100 per page in the panel.
 The popover and the preview panel both offer Arrow downloads and private
 copies of datasets or artifacts.
 

@@ -97,7 +97,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);
   await expect(firstValue).toHaveText(/^-?\d+\.\d{4}$/);
   const exact = await firstValue.getAttribute("title");
-  await expect(page.locator(".nd-result .nd-fade button")).toHaveCount(0);
+  await expect(page.locator(".nd-result .nd-fade")).toHaveCount(0);
   const options = await blockOptions(page, "features");
   await expect(options.getByRole("link", { name: "Download Arrow" })).toBeVisible();
   await expect(options.getByRole("button", { name: "Open results" })).toBeVisible();
@@ -163,7 +163,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   } } })).json();
   const run = (name: string, more: Partial<Run>): Run => ({ id: name, notebookId: id, revision, workerId: "w",
     status: "completed", createdAt: Date.now() - 1000, finishedAt: Date.now(), inputs: {}, outputs: ["first", "second"], ...more });
-  let runs = [run("r1", { createdAt: 1, finishedAt: 2 })];
+  let runs = [run("r1", { createdAt: 1, finishedAt: 2, progress: { steps: { first: 42, second: 1234 } } })];
   const sockets = new Set<WebSocketRoute>(); // Strict Mode opens a second one
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -211,11 +211,17 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(pill).toContainText("Starting container");
   show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
   await expect(first.locator(".nb-status")).toContainText("Running");
-  show([run("r2", {}), before]);
+  const details = first.locator(".nd-table-footer .nd-stats");
+  await expect(details).toHaveText("1–5 of 8 rows1 col42 ms");
+  show([run("r2", { progress: { steps: { first: 65_000 } } }), before]);
   await expect(pill).toContainText("Completed in");
-  await expect(first.locator("tbody td").first()).toHaveText("0"); // the old table, until the new one loads
+  // The old table and its details, until the new one loads.
+  await expect(first.locator("tbody td").first()).toHaveText("0");
+  await expect(details).toContainText("42 ms");
   release();
   await expect(first.locator("tbody td").first()).toHaveText("100");
+  await expect(details).toHaveText("1–5 of 8 rows1 col1 min 05 s");
+  await expect(details).toBeInViewport({ ratio: 1 });
   await expect(pill).toHaveCount(0);
   expect(await positions()).toHaveLength(1);
 
@@ -262,7 +268,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await toggle("Show inline preview");
   await expect(cell.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(right).toHaveCount(0);
-  await expect(cell.locator(".nd-result .nd-fade button")).toHaveCount(0);
+  await expect(cell.locator(".nd-result .nd-fade")).toHaveCount(0);
   await open.click({ position: { x: 4, y: 4 } });
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await right.getByRole("button", { name: "Close main" }).click();
