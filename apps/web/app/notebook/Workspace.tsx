@@ -175,6 +175,7 @@ export function Workspace(props: Props) {
     void action(async () => {
       const snapshot = await save();
       const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
+      viewer.pendingResult.current = { id: next.id, target };
       applied.current = ++requested.current;
       setRunHistory(current => [next, ...current.filter(r => r.id !== next.id)]);
     });

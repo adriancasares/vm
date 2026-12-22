@@ -25,22 +25,25 @@ recorded at import. Import a notebook again if its `.models-origin.json` has no
 `files` list.
 It doesn't check for newer commits or push.
 
-The [editor panels](../editor/Panels.tsx) show the last result in execution
-order from the latest completed run. Without results, only the notebook opens.
-Escape closes the viewer until you open it or a new result arrives.
+The [editor panels](../editor/Panels.tsx) always open with just the notebook.
+A run started in this tab opens its result when it finishes. **Run all** shows
+the last available result in execution order. Runs from other tabs and earlier
+visits can update inline tables without opening the viewer.
 Files, the **Execution graph**, results, artifacts and web links share the
-full-height viewer on the right. Tables start at 20% of the window width
-and artifacts at 55%. On phones, the viewer appears below the notebook.
+full-height viewer on the right. Tables start at 33% of the window width
+and artifacts at 60%. On phones, the viewer appears below the notebook.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
-Each layout remembers its width while the notebook is open. Double-click
-the edge to reset the split. Switch between **Results** and **Data** when a preview has a
-table input. **Full screen** expands the viewer. Escape restores the split,
-then Escape again closes the viewer.
+Opening another item can widen the viewer but never shrinks it. Double-click
+the edge to reset the split for the current item. Switch between **Results**
+and **Data** when a preview has a table input. Escape leaves **Full screen**
+first. At exactly 60% viewer width, Escape steps down to 33%.
+At 33% or a custom width it closes the viewer. On phones, Escape closes
+the stacked viewer directly.
 
 The viewer shows one item at a time. While it is open, focusing a different
 block shows its file or results. A file or result highlights the corresponding
 block. Open a file, graph or link over a result and use **Back to results**
-to return. Escape closes the viewer without discarding edits.
+to return. Closing the viewer keeps your edits.
 
 Drag the view name onto the notebook to put it beside a pinned **Notebook**
 tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted

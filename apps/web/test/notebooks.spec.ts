@@ -91,6 +91,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
   await expect(empty).toHaveCount(0);
+  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("clusters results");
   await expect(page.getByRole("button", { name: "Show map" })).toBeVisible();
   const sample = page.getByRole("table", { name: "features results" });
   await expect(sample.locator("tbody tr")).toHaveCount(5);
@@ -185,7 +186,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await page.goto("/notebooks/" + id);
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
 
-  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("second results");
+  await expect(page.locator(".nb-preview")).toHaveCount(0);
   const table = page.locator(".nd-result").getByRole("table", { name: "first results" });
   const cell = table.getByRole("cell").first();
   await expect(cell).toHaveCSS("text-align", "left");
@@ -291,7 +292,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator(".nb-pill, [role=alert]")).toHaveCount(0);
   show([run("r6", { createdAt: Date.now(), outputs: ["first"] }), ...runs]);
   await expect(first.locator("table")).toBeVisible();
-  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("first results");
+  await expect(page.locator(".nb-preview")).toHaveCount(0);
   await expect(page.locator(".nd-empty .nd-run")).toHaveCount(1);
 });
 
@@ -310,7 +311,12 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   });
   await page.goto("/notebooks/" + id);
   const viewer = page.getByRole("region", { name: "Content viewer" });
+  const table = page.getByRole("button", { name: "Open results for rows in side panel" });
+  await expect(table).toBeVisible();
+  await expect(viewer).toHaveCount(0);
+  await table.click();
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
+  expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .33, 1);
   await page.getByLabel("chart code", { exact: true }).focus();
   await expect(page.locator("iframe")).toHaveCount(0);
   const show = page.getByRole("button", { name: "Show chart", exact: true });
@@ -330,18 +336,26 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await page.getByLabel("rows code", { exact: true }).click();
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Artifact view" })).toHaveCount(0);
-  expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .2);
-  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "80");
+  expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .60, 1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "67");
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
+  await table.click();
+  const edge = page.getByRole("separator", { name: "Resize panels" });
+  await edge.press("Home");
+  await expect(edge).toHaveAttribute("aria-valuenow", "30");
   await footer.click();
   await expect(chart).toBeVisible();
+  await expect(edge).toHaveAttribute("aria-valuenow", "30");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
   await page.getByRole("button", { name: "Reset notebook results" }).click();
   await expect(show).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("Show runs missing inputs and Escape keeps the viewer closed until another result arrives", async ({ page }) => {
+test("only this tab’s runs can open results, including inputs requested by Show", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_show" } });
   const entry = "show.notebook.md";
   const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
@@ -358,8 +372,9 @@ test("Show runs missing inputs and Escape keeps the viewer closed until another 
   let runs: Run[] = [];
   await page.route("**/api/v1/workers", route => route.fulfill({ json: [{ id: "w", name: "Laptop" }] }));
   await page.route("**/api/v1/notebooks/*/run", route => {
-    runs = [task];
-    return route.fulfill({ json: task });
+    const next = { ...task, id: runs.length ? "three" : "one" };
+    runs = [next, ...runs];
+    return route.fulfill({ json: next });
   });
   await page.route("**/api/v1/runs?*", route => {
     if (new URL(route.request().url()).searchParams.has("output")) {
@@ -387,12 +402,25 @@ test("Show runs missing inputs and Escape keeps the viewer closed until another 
   const plot = viewer.frameLocator("iframe").getByText("Plot");
   await expect(plot).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "67");
+  await expect(plot).toBeVisible();
+  await page.keyboard.press("Escape");
   await refresh();
   await expect(viewer).toHaveCount(0);
+  // A newer completion from another client updates the table but leaves this tab alone.
   runs = [{ ...runs[0], id: "two", createdAt: 3, finishedAt: 4 }, ...runs];
+  await refresh();
+  await expect(page.locator(".nd-result a[download], .nd-settings a[download]").first()).toHaveAttribute("href", /id=two/);
+  await expect(viewer).toHaveCount(0);
+  await page.getByRole("button", { name: "Run all" }).click();
+  await expect(page.locator(".nb-pill")).toContainText("Queued");
+  runs = [{ ...runs[0], status: "completed", createdAt: 5, finishedAt: 6, outputs: ["rows"] }, ...runs.slice(1)];
   await refresh();
   await expect(plot).toBeVisible();
   await expect(page.locator(".nd-result iframe")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".nd-result table")).toBeVisible();
+  await expect(viewer).toHaveCount(0);
 });
 
 test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
@@ -418,7 +446,8 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   const edge = page.getByRole("separator", { name: "Resize panels" });
   const bounds = (await box.boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  expect(await right.boundingBox()).toEqual({ x: width * .45, y: 0, width: width * .55, height });
+  expect(await right.boundingBox()).toMatchObject({ y: 0, height });
+  expect((await right.boundingBox())!.width).toBeCloseTo(width * .60, 1);
   expect(await right.locator("iframe").boundingBox()).toEqual(bounds);
   expect(bounds.x + bounds.width).toBe(width);
   expect(bounds.y + bounds.height).toBe(height);
@@ -430,7 +459,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await expect(edge).toHaveCSS("cursor", "col-resize");
   await expect(right).toHaveCSS("border-left-color", border);
   await page.mouse.down();
-  await page.mouse.move(width * .4, middle, { steps: 5 });
+  await page.mouse.move(width * .3, middle, { steps: 5 });
   await expect(right).toHaveCSS("border-left-color", border);
   await page.mouse.up();
   expect((await box.boundingBox())!.width).toBeGreaterThan(bounds.width);
@@ -438,7 +467,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   const content = (await page.locator(".tiptap").boundingBox())!;
   expect(content.x - pane.x).toBeCloseTo(pane.x + pane.width - content.x - content.width, 1);
   await edge.press("ArrowRight");
-  await expect(edge).toHaveAttribute("aria-valuenow", "45");
+  await expect(edge).toHaveAttribute("aria-valuenow", "35");
   await expect(right).not.toHaveCSS("border-left-color", border);
   await edge.dblclick();
   expect(await box.boundingBox()).toEqual(bounds);
@@ -446,9 +475,18 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await expect(edge).toHaveCount(0);
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(edge).toBeVisible();
-  await right.getByRole("button", { name: "Close main" }).click();
+  await expect(edge).toHaveAttribute("aria-valuenow", "40");
+  await page.keyboard.press("Escape");
+  await expect(edge).toHaveAttribute("aria-valuenow", "67");
+  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.locator("iframe")).toHaveCount(0);
+  await open.click();
+  await expect(edge).toHaveAttribute("aria-valuenow", "40");
+  await edge.press("ArrowRight");
+  await expect(edge).toHaveAttribute("aria-valuenow", "45");
+  await page.keyboard.press("Escape");
+  await expect(right).toHaveCount(0);
   await expect((await blockOptions(page, "main")).getByText(/inline preview/)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await open.click({ position: { x: 4, y: 4 } });

@@ -1,14 +1,14 @@
 import { useState, type ReactNode, type CSSProperties } from "react";
 
 /** Both editors keep their source mounted while the preview opens or expands. */
-export function Panels({ source, preview, expanded, initial = 50, max = 70 }: {
+export function Panels({ source, preview, expanded, initial = 50, max = 70, size }: {
   source: ReactNode; preview?: ReactNode; expanded?: boolean; initial?: number; max?: number;
+  size?: { width: number; resize: (width: number) => void };
 }) {
-  // Keep manual sizes separate for the notebook's table, artifact and file layouts.
-  const [widths, setWidths] = useState<Record<number, number>>({});
-  const width = widths[initial] ?? initial;
+  const [localWidth, setWidth] = useState(initial);
+  const width = size?.width ?? localWidth;
   const split = !!preview && !expanded;
-  const resize = (value: number) => setWidths({ ...widths, [initial]: Math.max(30, Math.min(max, Math.round(value))) });
+  const resize = (value: number) => (size?.resize ?? setWidth)(Math.max(30, Math.min(max, Math.round(value))));
   return <div className="workspace editor-panels" data-split={split || undefined}
     data-expanded={expanded || undefined} style={{ "--source-width": width + "%" } as CSSProperties}>
     {source}

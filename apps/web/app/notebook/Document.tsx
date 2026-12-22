@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
@@ -12,6 +12,9 @@ import { FileCode, NotebookText, Maximize2, Minimize2, Network, ChartNoAxesCombi
 import { Icon } from "./Icon";
 import { DropZone, Tabs, type Side, type Tab, type Viewer } from "./Tabs";
 import "./document.css";
+
+const tableWidth = 33;
+const artifactWidth = 60;
 
 const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
@@ -65,20 +68,23 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
   const [previews, setPreviews] = useState(new Map<string, number>());
   const shown = (block: ExecutableBlock) => previews.get(block.id) === resultsVersion;
-  const presented = useRef<string>(undefined);
-  const latest = results.runs.find(run => run.status === "completed" && run.outputs.length);
   useEffect(() => {
-    // Polling re-creates run objects. Only a new completion can reopen a dismissed viewer.
-    if (!doc || !latest || latest.id === presented.current) return;
-    presented.current = latest.id;
+    const request = viewer.pendingResult.current;
+    if (!request) return;
+    const run = results.runs.find(run => run.id === request.id);
+    if (!run || run.status === "queued" || run.status === "running") return;
+    viewer.pendingResult.current = undefined;
+    if (!doc || run.status !== "completed") return;
+    // A single-cell run should select its target even if a chart also uses that table.
     const block = executionOrder(doc).reverse().find(block => {
+      if (request.target && request.target !== block.id) return false;
       if (isArtifact(block) && !shown(block)) return false;
       const names = resultNames(block);
-      return names.length && names.every(name => latest.outputs.includes(name));
+      return names.length && names.every(name => run.outputs.includes(name));
     });
     if (!block || left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
     viewer.inspect(block.id);
-  }, [doc, latest, left.tabs, viewer]);
+  }, [doc, results.runs, viewer]);
 
   function inspect(key: string) {
     const block = find(key);
@@ -126,6 +132,13 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     } catch { /* Only repository files and web links can be opened. */ }
     setIssue("Could not find this file in the notebook.");
   }
+  // Opening another item may widen the viewer. Only a resize or Escape should shrink it.
+  const initial = right.active?.kind !== "result" ? 50 : current && isArtifact(current) ? artifactWidth : tableWidth;
+  const [width, resize] = useState(tableWidth);
+  useLayoutEffect(() => {
+    resize(previous => right.active ? Math.max(previous, initial) : tableWidth);
+  }, [right.active, initial]);
+
   useEffect(() => {
     if (!right.active) { setExpanded(false); return; }
     if (dragging) return;
@@ -133,11 +146,12 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
         document.querySelector(":popover-open, dialog[open], .notebook-editor.dragging")) return;
       if (expanded) setExpanded(false);
+      else if (width === artifactWidth && window.matchMedia("(width > 800px)").matches) resize(tableWidth);
       else dismiss();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [expanded, right.active, dragging, dismiss]);
+  }, [expanded, right.active, dragging, dismiss, width]);
 
   function content(tab: Tab, side: Side) {
     const tools = side === "left" ? leftTools : rightTools;
@@ -189,9 +203,9 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
     </div>;
   }
 
-  const artifact = current && isArtifact(current);
-  const sourceWidth = right.active?.kind === "result" ? (artifact ? 45 : 80) : 50;
-  return <Panels initial={sourceWidth} max={80} expanded={expanded && !!right.active} source={
+  // Panels measures the source column.
+  const size = { width: 100 - width, resize: (value: number) => resize(100 - value) };
+  return <Panels initial={100 - initial} size={size} max={80} expanded={expanded && !!right.active} source={
     <section className="nb-source" aria-label="Notebook">
       {header}
       {tabbed && strip("left")}

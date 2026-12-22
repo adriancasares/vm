@@ -22,6 +22,8 @@ function withoutResults({ tabs, active }: Group): Group {
 
 export function useViewer() {
   const prefix = useId();
+  // Only a run submitted from this mounted notebook may open the viewer on completion.
+  const pendingResult = useRef<{ id: string; target?: string }>(undefined);
   const [state, set] = useState(initial);
   const [dragging, setDragging] = useState<{ tab: Tab; from: Side }>();
   const { left, right } = state;
@@ -73,7 +75,8 @@ export function useViewer() {
     set(state => ({ ...state, left: withoutResults(state.left), right: withoutResults(state.right) }));
   }
   return { left, right, active: state[state.focused].active ?? left.active, panelId, open, close, focus,
-    dragging, setDragging, move, dismiss, clearResults, clear: () => set(initial),
+    dragging, setDragging, move, dismiss, clearResults, pendingResult,
+    clear: () => { pendingResult.current = undefined; set(initial); },
     openFile: (path: string, sourceBlock?: string) => open("file", path, sourceBlock),
     inspect: (key: string) => open("result", key) };
 }
