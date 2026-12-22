@@ -1,4 +1,5 @@
 import { ensureBlockIds } from "@models/notebook";
+import { syncNotebookArtifacts } from "./artifact-drafts";
 import type { Kysely } from "kysely";
 import type { NotebookRevision, StateIcon } from "@models/protocol";
 import { DraftConflict, NotFoundError } from "./store";
@@ -46,7 +47,7 @@ export function notebooks(db: Kysely<Database>, owner: string) {
         .orderBy("created_at", "desc").execute();
       return rows.map(({ icon, ...item }) => ({ ...item, icon: icon ? JSON.parse(icon) as StateIcon : undefined }));
     },
-    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean }) {
+    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean; skipArtifact?: string }) {
       const current = base && await read(base.id);
       source = ensureBlockIds(source, current);
       if (base && current?.revision !== base.revision) throw new DraftConflict("A newer revision of this notebook was saved.");
@@ -69,7 +70,9 @@ export function notebooks(db: Kysely<Database>, owner: string) {
           .where(eb => eb.not(eb.exists(eb.selectFrom("notebook_run").select("notebook_run.id")
             .where("notebook_id", "=", id).where("revision", "=", base.revision)))).execute();
       }
-      return { ...source, id, revision: String(version) };
+      const snapshot = { ...source, id, revision: String(version) };
+      if (base) await syncNotebookArtifacts(db, owner, snapshot, base.skipArtifact);
+      return snapshot;
     },
   };
 }
