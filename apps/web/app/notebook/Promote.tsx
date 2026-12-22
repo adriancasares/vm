@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { compile } from "@models/compile";
-import { readArrowTable, type ArrowTable } from "@models/data";
+import type { ArrowTable } from "@models/data";
 import { fileLimit } from "../lib/datasets";
 import { editorPath } from "../lib/urls";
 
@@ -11,6 +10,7 @@ async function loadOutput({ runId, name }: RunOutput) {
   const query = new URLSearchParams({ id: runId, output: name });
   const response = await fetch("/api/v1/runs?" + query, { cache: "no-store" });
   if (!response.ok) throw Error("Couldn’t read this output. Check access and run again.");
+  const { readArrowTable } = await import("@models/data");
   return readArrowTable(new Uint8Array(await response.arrayBuffer()));
 }
 
@@ -83,6 +83,7 @@ export async function saveArtifact({ source, title, input }: ArtifactProps) {
   const code = input ? await freezeTable(source, await loadOutput(input)) : source;
   if (new Blob([code]).size > 256 * 1024) throw Error("Artifact exceeds 256 KiB. Try a smaller output.");
   const files = { [entry]: code };
+  const { compile } = await import("@models/compile");
   const result = await compile(files, { entry });
   if (!result.ok) throw Error(result.diagnostics[0].message);
   const id = await post("/api/v1/artifacts", JSON.stringify({ title, visibility: "private", entry, files }));
