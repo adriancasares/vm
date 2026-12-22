@@ -16,6 +16,7 @@ const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
 interface DocumentProps {
+  header: ReactNode;
   heading: ReactNode;
   parsed: ReturnType<typeof readDocument>;
   quick: RefObject<HTMLDivElement | null>;
@@ -47,7 +48,7 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ heading, source, onChange, runningBlock, results, quick, resultsVersion, viewer,
+export function Document({ header, heading, source, onChange, runningBlock, results, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
@@ -158,8 +159,11 @@ export function Document({ heading, source, onChange, runningBlock, results, qui
     </div>;
   }
 
-  return <Panels expanded={expanded && !!right.active} source={
+  const artifact = current?.language === "tsx" || current?.language === "artifact";
+  const sourceWidth = right.active?.kind === "result" ? (artifact ? 45 : 80) : 50;
+  return <Panels initial={sourceWidth} max={80} expanded={expanded && !!right.active} source={
     <section className="nb-source" aria-label="Notebook">
+      {header}
       {tabbed && strip("left")}
       {tabbed && panels("left")}
       {dragging?.from === "right" && <DropZone viewer={viewer} />}

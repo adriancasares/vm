@@ -180,13 +180,7 @@ export function Workspace(props: Props) {
     });
   }
 
-  return <article className="nb-work" onKeyDown={event => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      save().catch(() => {});
-    }
-  }}>
-    <title>{(title.trim() || saved.title) + " · Models"}</title>
+  const header = <>
     <header className="nb-head nb-tools">
       <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
         <Icon shape={ArrowLeft} />
@@ -269,7 +263,16 @@ export function Workspace(props: Props) {
     {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
     {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
       <p role="alert">Run failed · {failure.error}</p>}
-    <Document parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
+  </>;
+
+  return <article className="nb-work" onKeyDown={event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      save().catch(() => {});
+    }
+  }}>
+    <title>{(title.trim() || saved.title) + " · Models"}</title>
+    <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
       heading={<header className="nb-heading">
         <EditNotebookAvatar id={saved.id} icon={props.icon} />
         <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>

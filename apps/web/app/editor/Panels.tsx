@@ -1,22 +1,24 @@
 import { useState, type ReactNode, type CSSProperties } from "react";
 
 /** Both editors keep their source mounted while the preview opens or expands. */
-export function Panels({ source, preview, expanded, initial = 50 }: {
-  source: ReactNode; preview?: ReactNode; expanded?: boolean; initial?: number;
+export function Panels({ source, preview, expanded, initial = 50, max = 70 }: {
+  source: ReactNode; preview?: ReactNode; expanded?: boolean; initial?: number; max?: number;
 }) {
-  const [width, setWidth] = useState(initial);
+  // Keep manual sizes separate for the notebook's table, artifact and file layouts.
+  const [widths, setWidths] = useState<Record<number, number>>({});
+  const width = widths[initial] ?? initial;
   const split = !!preview && !expanded;
-  const resize = (value: number) => setWidth(Math.max(30, Math.min(70, Math.round(value))));
+  const resize = (value: number) => setWidths({ ...widths, [initial]: Math.max(30, Math.min(max, Math.round(value))) });
   return <div className="workspace editor-panels" data-split={split || undefined}
     data-expanded={expanded || undefined} style={{ "--source-width": width + "%" } as CSSProperties}>
     {source}
     {split && <div className="editor-divider" role="separator" tabIndex={0}
-      aria-label="Resize panels" aria-orientation="vertical" aria-valuenow={width} aria-valuemin={30} aria-valuemax={70}
+      aria-label="Resize panels" aria-orientation="vertical" aria-valuenow={width} aria-valuemin={30} aria-valuemax={max}
       onKeyDown={e => {
         if (e.key === "ArrowLeft") resize(width - 5);
         else if (e.key === "ArrowRight") resize(width + 5);
         else if (e.key === "Home") resize(30);
-        else if (e.key === "End") resize(70);
+        else if (e.key === "End") resize(max);
         else return;
         e.preventDefault();
       }}

@@ -27,10 +27,11 @@ It doesn't check for newer commits or push.
 
 The [editor panels](../editor/Panels.tsx) start with just the notebook.
 Files, the **Execution graph**, results, artifacts and web links share the
-viewer on the right. On phones, the viewer appears below the notebook.
-Drag the left edge of the viewer box or focus it and use the arrow keys to
-resize the panels. Double-click the edge to reset the split. Artifacts fill
-the box. Switch between **Results** and **Data** when a preview has a
+full-height viewer on the right. Tables start at 20% of the window width
+and artifacts at 55%. On phones, the viewer appears below the notebook.
+Drag the left edge or focus it and use the arrow keys to resize the panels.
+Each layout remembers its width while the notebook is open. Double-click
+the edge to reset the split. Switch between **Results** and **Data** when a preview has a
 table input. **Full screen** expands the viewer. Escape restores the split,
 then Escape again closes the viewer.
 

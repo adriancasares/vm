@@ -80,7 +80,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb .nb-head .primary:enabled:hover { color: white; background: #183f32; }
 .nb .nb-head .nb-save:enabled { color: var(--accent); background: var(--tint); padding-inline: .75rem; }
 .nb .nb-head .nb-more svg, .nb-back svg { width: 1.12rem; height: 1.12rem; }
-.nb-work > :is([role=alert], .nb-history), .nd-warning {
+.nb-source > :is([role=alert], .nb-history), .nd-warning {
   margin: 0; padding: .55rem 1rem; overflow: auto; max-height: 20vh; border-bottom: 1px solid var(--line);
 }
 .nb-strip { display: flex; align-items: center; gap: .5rem; min-width: 0; }
@@ -157,25 +157,23 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-drop[data-edge] { left: 50%; }
 .nb-drop[data-over] { border-style: solid; background: color-mix(in srgb, var(--tint) 88%, transparent); }
 .nb-drop span { pointer-events: none; background: var(--bg); padding: .55rem .85rem; border-radius: .65rem; }
-.nb-preview { background: var(--bg); padding: .8rem 1rem 1rem; gap: .65rem; }
+.nb-source { container: notebook / inline-size; }
+.nb-preview { background: var(--bg); }
+.nb-head, .nb-preview > .nb-strip { min-height: 2.9rem; box-sizing: border-box; }
+.nb-preview > .nb-strip { padding: .45rem .8rem; border-bottom: 1px solid var(--line); }
 .nb-viewer-frame:not([hidden]) {
   display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
-  border: 1px solid var(--line); border-radius: 1rem;
 }
-/* Share the frame row so the resize target tracks its left edge, even when the tabs wrap. */
+.nb-source > .nb-viewer-frame { border: 1px solid var(--line); border-radius: 1rem; }
 @media (width > 800px) {
-  .nb-work .editor-panels[data-split] { grid-template-rows: auto minmax(0, 1fr); }
-  .nb-work [data-split] > .nb-source { grid-row: 1 / -1; }
-  .nb-work [data-split] > .nb-preview {
-    display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
-    padding: 0 1rem 0 0; gap: 0;
-  }
-  .nb-work [data-split] .nb-strip { margin-block: .8rem .65rem; }
-  .nb-work [data-split] .nb-viewer-frame { margin-bottom: 1rem; }
-  .nb-work .editor-divider { grid-row: 2; width: 12px; margin-left: -6px; bottom: 1rem; outline: none; }
+  .nb-work [data-split] > .nb-preview { border-left: 1px solid var(--line); }
+  .nb-work .editor-divider { width: 12px; margin-left: -6px; outline: none; }
   .nb-work .editor-divider::before { display: none; }
-  .nb-work .editor-divider:focus-visible + .nb-preview .nb-viewer-frame { border-color: var(--accent); }
+  .nb-work .editor-divider:focus-visible + .nb-preview { border-left-color: var(--accent); }
 }
+.nb-preview .nb-output { padding: 0; }
+.nb-preview .nb-output > :is(.nd, .nb-status, .nb-error, p, a),
+.nb-preview .nb-grid > .nb-footer { margin: .6rem .75rem; }
 .nb-output { overflow: auto; padding: 1rem; gap: .7rem; }
 .nb-artifact-view:not([hidden]) { display: contents; }
 .nb-output:has(.nb-artifact-view:not([hidden]) .nb-frame) { padding: 0; }
@@ -190,15 +188,18 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-source > .nb-strip { margin: .45rem .65rem; }
   .nb-source > .nb-viewer-frame { margin: 0 .65rem .65rem; }
   .nb-drop[data-edge] { left: .8rem; top: 50%; }
-  .nb-preview { padding: .45rem .65rem .65rem; gap: .45rem; }
+  [data-split] > .nb-preview { border-top: 1px solid var(--line); }
+  .nb-preview > .nb-strip { padding: .4rem; }
+  .nb-strip .nb-close { padding: .42rem; }
+  .nb-output { padding: .6rem; }
+}
+@container notebook (max-width: 800px) {
   .nb-saved:not([data-unsaved]), .nb-github span { display: none; }
   .nb .nb-head { padding-inline: .4rem; gap: .15rem; }
   .nb-files-toggle span { display: none; }
   .nb .nb-head .nb-github { max-width: 4rem; overflow: hidden; }
   .nb .nb-head .nb-pill { max-width: 7rem; }
   .nb-head .nb-pill .nb-time { display: none; }
-  .nb-strip .nb-close { padding: .42rem; }
-  .nb-output { padding: .6rem; }
 }
 @container (max-width: 650px) {
   .nb-page > .nd { padding-inline: 2.35rem; }
