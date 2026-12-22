@@ -52,3 +52,22 @@ it.each([
   const ds = await Dataset.open(memorySource(source));
   await expect(ds.table("president-2024-cd")).rejects.toThrow(message);
 });
+
+it("loads an immutable manifest and never falls back to latest when pinned", async () => {
+  const pinned = fixture();
+  pinned.release = "a".repeat(64);
+  const read = vi.fn(memorySource({
+    ...files(),
+    [`manifest-${pinned.release}.json`]: JSON.stringify(pinned),
+    [`manifest-${"b".repeat(64)}.json`]: JSON.stringify(pinned),
+  }).read);
+  const ds = await Dataset.open({ read }, pinned.release);
+  expect(ds.manifest).toEqual(pinned);
+  expect((await ds.table("president-2024-cd")).byId("margin")["0101"]).toBe(0.2);
+  await expect(Dataset.open({ read }, "b".repeat(64))).rejects.toThrow("release pin mismatch");
+  await expect(Dataset.open({ read }, "c".repeat(64))).rejects.toThrow("Missing file");
+  expect(read).not.toHaveBeenCalledWith("manifest.json");
+  read.mockClear();
+  await expect(Dataset.open({ read }, "../private")).rejects.toThrow("release pin");
+  expect(read).not.toHaveBeenCalled();
+});

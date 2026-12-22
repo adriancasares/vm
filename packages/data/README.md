@@ -36,6 +36,24 @@ origin and enable CORS there. `httpSource(url, fetchImpl)` accepts an injected
 fetch function. `memorySource({ "manifest.json": json, ...files })` takes
 strings or `Uint8Array` contents. Failed reads can be retried.
 
+### Pin an immutable release
+
+Save `ds.manifest.release` to record the exact pipeline snapshot. Pass it as
+the optional second argument to `Dataset.open(source, release)` or
+`readManifest(source, release)` to request `manifest-<sha256>.json` directly.
+The source must retain that manifest and its objects. The reader checks the
+declared release ID and fails if the pin is missing or mismatched. This check
+assumes a trusted source and does not recompute content hashes.
+
+## Standalone notebook tables
+
+Use `readArrowTable(bytes)` for a flat Arrow IPC file without a geography.
+It returns `{ columns, rows, total }` in source order and allows absent or
+repeated IDs. Pass a row limit, for example `readArrowTable(bytes, 5)`, to
+materialize just a preview while retaining the full row count. Only materialized
+values are checked. Supported cells are strings, booleans, finite numbers and
+null. Export integers outside the JavaScript safe range as text.
+
 ## Tables and geography
 
 - `ds.manifest.tables` lists table IDs, revisions, coverage, provenance,

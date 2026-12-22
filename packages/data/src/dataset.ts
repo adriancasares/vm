@@ -19,8 +19,8 @@ export class Dataset {
 
   private constructor(private readonly source: DataSource, readonly manifest: Manifest) {}
 
-  static async open(source: DataSource) {
-    return new Dataset(source, await readManifest(source));
+  static async open(source: DataSource, release?: string) {
+    return new Dataset(source, await readManifest(source, release));
   }
 
   geography(level: Level): Promise<Geography> {
