@@ -65,6 +65,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const visitor = await browser.newPage();
   await visitor.goto("/m/" + artifactId);
   await expect(visitor.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  const groups = visitor.frameLocator("iframe").getByRole("button", { name: /^Group / });
+  await expect(groups).toHaveCount(6);
+  await groups.first().click();
+  await expect(groups.first()).toHaveAttribute("aria-pressed", "true");
   await visitor.close();
   await page.locator(".nd-cell").nth(1).locator(".nd-code summary").click();
   await page.getByLabel("clusters code").fill("raise ValueError('test failure')");

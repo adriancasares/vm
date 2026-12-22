@@ -42,7 +42,7 @@
 .nb-table th, .nb-table td { border-bottom:1px solid var(--line); padding:.35rem .6rem; white-space:nowrap; }
 .nb-table th { background:var(--chrome); }
 .nb-frame { margin: .75rem 0; }
-.nb-frame .local-preview { height: clamp(305px, 68vw, 600px); border-radius: .55rem; overflow:hidden; }
+.nb-frame .local-preview { height: clamp(455px, 75vw, 600px); border-radius: .55rem; overflow:hidden; }
 @media(max-width:740px) {
   .nb-library { grid-template-columns:minmax(0,1fr); gap:1.5rem; }
   .nb-tools, .nb-options { gap: .45rem .75rem; }
