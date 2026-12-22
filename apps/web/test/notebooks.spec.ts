@@ -74,9 +74,15 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nb-table")).toHaveCount(2);
+  const sample = page.getByRole("table", { name: "features results" });
+  await expect(sample.locator("tbody tr")).toHaveCount(5);
+  const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);
+  await expect(firstValue).toHaveText(/^-?\d+\.\d{4}$/);
+  const exact = await firstValue.getAttribute("title");
   await page.getByRole("button", { name: "Open features output" }).click();
   const results = page.getByRole("region", { name: "Results and previews" });
   await expect(results.locator("tbody tr")).toHaveCount(100);
+  await expect(results.locator("tbody tr").first().locator("td").nth(1)).toHaveText(exact!);
   await results.getByTitle("Next page").click();
   await expect(results.getByText(/101–200 of 3,104/)).toBeVisible();
   await results.getByRole("button", { name: "Full screen" }).click();

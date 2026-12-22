@@ -1,0 +1,82 @@
+import { memo, useEffect, useMemo, useState } from "react";
+import type { ArrowTable, openArrowTable } from "@models/data";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
+import { Icon } from "./Icon";
+import { PromoteTable } from "./Promote";
+
+type Reader = ReturnType<typeof openArrowTable>;
+const count = new Intl.NumberFormat("en-US");
+const decimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: string; full: boolean }) {
+  const fields = data.columns.map(key => {
+    const numeric = data.rows.some(row => typeof row[key] === "number");
+    const fractional = numeric && data.rows.some(row => typeof row[key] === "number" && !Number.isInteger(row[key]));
+    return { key, numeric, fractional };
+  });
+  return <div className="nb-table" tabIndex={0}>
+    <table aria-label={name + " results"}>
+      <thead><tr>{fields.map(({ key, numeric }) =>
+        <th scope="col" key={key} data-number={numeric || undefined}>{key}</th>)}</tr></thead>
+      <tbody>{data.rows.map((row, i) => <tr key={i}>{fields.map(({ key, numeric, fractional }) => {
+        const value = row[key];
+        const text = !full && typeof value === "number"
+          ? (fractional ? decimal : count).format(value) : String(value ?? "—");
+        return <td key={key} data-number={numeric || undefined} title={String(value ?? "Missing value")}>
+          {text}
+        </td>;
+      })}</tr>)}</tbody>
+    </table>
+    {!data.total && <p className="muted">No rows returned</p>}
+  </div>;
+});
+
+export function ResultTable({ id, name, inspect }: {
+  id: string; name: string; inspect?: (key: string) => void;
+}) {
+  const full = !inspect;
+  const [reader, setReader] = useState<Reader>();
+  const [error, setError] = useState("");
+  const [start, setStart] = useState(0);
+  const size = full ? 100 : 5;
+  const path = "/api/v1/runs?" + new URLSearchParams({ id, output: name });
+  useEffect(() => {
+    const abort = new AbortController();
+    async function load() {
+      const response = await fetch(path, { signal: abort.signal });
+      if (!response.ok) throw Error("Unable to load this table.");
+      const { openArrowTable } = await import("@models/data");
+      const result = openArrowTable(new Uint8Array(await response.arrayBuffer()));
+      if (!abort.signal.aborted) setReader(result);
+    }
+    load().catch(e => { if (!abort.signal.aborted) setError(e.message); });
+    return () => abort.abort();
+  }, [path]);
+  const data = useMemo(() => {
+    try { return reader?.read(start, size); }
+    catch (e) { return (e as Error).message; }
+  }, [reader, start, size]);
+  if (error || typeof data === "string") return <p role="alert">{error || String(data)}</p>;
+  if (!data) return <p className="muted">Loading table…</p>;
+  const last = Math.max(0, Math.ceil(data.total / size) - 1) * size;
+  const range = data.total > size
+    ? count.format(start + 1) + "–" + count.format(start + data.rows.length) + " of " : "";
+  const label = range + count.format(data.total) + (data.total === 1 ? " row" : " rows");
+  return <div className="nb-grid">
+    <Rows key={start} data={data} full={full} name={name} />
+    <div className="nb-footer">
+      <strong>{name}</strong>
+      {inspect ? <button type="button" onClick={() => inspect(name)} className="nb-range" title="Open table in side panel"
+        aria-label={"Open " + name + " output"}>{label}<Icon shape={PanelRightOpen} /></button>
+        : <span aria-live="polite">{label}</span>}
+      {full && last > 0 && <div className="nb-pages">
+        <button title="First page" disabled={!start} onClick={() => setStart(0)}><Icon shape={ChevronFirst} /></button>
+        <button title="Previous page" disabled={!start} onClick={() => setStart(start - size)}><Icon shape={ChevronLeft} /></button>
+        <button title="Next page" disabled={start >= last} onClick={() => setStart(start + size)}><Icon shape={ChevronRight} /></button>
+        <button title="Last page" disabled={start >= last} onClick={() => setStart(last)}><Icon shape={ChevronLast} /></button>
+      </div>}
+      <a href={path} download={name + ".arrow"}>Arrow ↓</a>
+      <PromoteTable runId={id} name={name} />
+    </div>
+  </div>;
+}

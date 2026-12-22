@@ -1,73 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
-import { PanelRightOpen, ChevronLeft, ChevronRight, ChevronFirst, ChevronLast } from "lucide";
+import { PanelRightOpen } from "lucide";
 import { Icon } from "./Icon";
-import type { openArrowTable } from "@models/data";
+import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
 import { blockCode, computation, fileIds } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
-import { PromoteArtifact, PromoteTable } from "./Promote";
+import { PromoteArtifact } from "./Promote";
 import { duration, useClock } from "./RunStatus";
-
-function Table({ id, name, inspect }: { id: string; name: string; inspect?: (key: string) => void }) {
-  const [page, setPage] = useState(0);
-  const limit = inspect ? 5 : 100;
-  const [reader, setReader] = useState<ReturnType<typeof openArrowTable>>();
-  const [error, setError] = useState("");
-  const path = "/api/v1/runs?" + new URLSearchParams({ id, output: name });
-  useEffect(() => {
-    const abort = new AbortController();
-    async function load() {
-      const response = await fetch(path, { signal: abort.signal });
-      if (!response.ok) throw Error("Unable to load this table.");
-      const { openArrowTable } = await import("@models/data");
-      const sample = openArrowTable(new Uint8Array(await response.arrayBuffer()));
-      if (!abort.signal.aborted) setReader(sample);
-    }
-    load().catch(e => { if (!abort.signal.aborted) setError(e.message); });
-    return () => abort.abort();
-  }, [path]);
-  const data = useMemo(() => {
-    try { return reader?.read(page * limit, limit); }
-    catch (e) { return (e as Error).message; }
-  }, [reader, page, limit]);
-  if (error || typeof data === "string") return <p role="alert">{error || String(data)}</p>;
-  if (!data) return <p>Loading table…</p>;
-  const last = Math.ceil(data.total / limit) - 1;
-  const count = data.total.toLocaleString("en-US") + (data.total === 1 ? " row" : " rows");
-  const range = last > 0 ? `${page * limit + 1}–${page * limit + data.rows.length} of ${count}` : count;
-  const numeric = new Set(data.columns.filter(c => data.rows.some(row => typeof row[c] === "number")));
-  return <div className="nb-grid">
-    <div className="nb-table" key={page} tabIndex={0}>
-      <table aria-label={name + " results"}>
-        <thead><tr>{data.columns.map(c => <th key={c} data-number={numeric.has(c) || undefined}>{c}</th>)}</tr></thead>
-        <tbody>{data.rows.map((row, i) => <tr key={i}>{data.columns.map(c => {
-          const value = row[c];
-          return <td key={c} title={String(value ?? "Missing value")} data-number={numeric.has(c) || undefined}>
-            {inspect && typeof value === "number" ? value.toLocaleString("en-US", { maximumFractionDigits: 4 })
-              : String(value ?? "—")}
-          </td>;
-        })}</tr>)}</tbody>
-      </table>
-      {!data.total && <p className="muted">No rows returned</p>}
-    </div>
-    <div className="nb-footer">
-      <strong>{name}</strong>
-      {inspect ? <button className="nb-range" onClick={() => inspect(name)} aria-label={"Open " + name + " output"}>
-        {range}<Icon shape={PanelRightOpen} />
-      </button> : <span aria-live="polite">{range}</span>}
-      {!inspect && last > 0 && <div className="nb-pages">
-        <button title="First page" disabled={page === 0} onClick={() => setPage(0)}><Icon shape={ChevronFirst} /></button>
-        <button title="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon shape={ChevronLeft} /></button>
-        <button title="Next page" disabled={page === last} onClick={() => setPage(page + 1)}><Icon shape={ChevronRight} /></button>
-        <button title="Last page" disabled={page === last} onClick={() => setPage(last)}><Icon shape={ChevronLast} /></button>
-      </div>}
-      <a href={path} download={name + ".arrow"}>Arrow ↓</a>
-      <PromoteTable runId={id} name={name} />
-    </div>
-  </div>;
-}
 
 function Preview({ frame, source, block, id, name, inspect }: {
   inspect?: (key: string) => void;
@@ -179,7 +120,7 @@ export function Output({ source, block, frame, runs, active, missing, display, i
           id={run?.id} name={names[0]} />
       : <p className="muted">Configure the sandbox to preview.</p>)}
     {display !== "graph" && !visual && run && tables.map(name =>
-      <Table key={run.id + name} id={run.id} name={name} inspect={inspect} />)}
+      <ResultTable key={run.id + name} id={run.id} name={name} inspect={inspect} />)}
     {display === "panel" && !run && names.length > 0 && !status.error &&
       <p className="muted">{active ? "Waiting for results…" : visual
         ? "Run the notebook to load the input table." : "Run this block to see its output."}</p>}
