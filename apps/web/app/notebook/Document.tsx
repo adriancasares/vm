@@ -1,9 +1,9 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, readDocument, uniqueName } from "./document-edit";
 import { sourceArchive } from "./repository";
-import { Ellipsis } from "lucide";
+import { ChevronDown, Database, Ellipsis } from "lucide";
 import { Icon } from "./Icon";
 import { Prose } from "./Prose";
 import "./document.css";
@@ -11,7 +11,12 @@ import "./document.css";
 const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
+export type NotebookView = "Document" | "Graph" | "Files";
+
 interface DocumentProps {
+  view: NotebookView;
+  openFiles: () => void;
+  quick: RefObject<HTMLDivElement | null>;
   source: NotebookFiles;
   onChange: (next: NotebookFiles) => void;
   onRun: (id: string) => void;
@@ -102,7 +107,8 @@ function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["i
   const isFile = choice === "file";
   const suggested = uniqueName(doc, isFile ? "data" : "votes" + choice.slice(-2));
   return <details className="nd-sources">
-    <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
+    <summary><Icon shape={Database} />{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}
+      <Icon shape={ChevronDown} /></summary>
     {entries.map(([name, ref]) => {
       const locked = doc.blocks.some(b => b.language !== "markdown" && Object.values(b.inputs).includes(name));
       const election = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.exec(ref);
@@ -191,21 +197,14 @@ function Connections({ doc, block, file, onChange }: {
   </>;
 }
 
-const views = ["Document", "Graph", "Files"] as const;
-
-export function Document({ source, onChange, onRun, running, runningBlock, renderOutput }: DocumentProps) {
-  const [view, setView] = useState<typeof views[number]>("Document");
+export function Document({ source, onChange, onRun, running, runningBlock, renderOutput,
+  view, openFiles, quick }: DocumentProps) {
   const [issue, setIssue] = useState("");
   const { doc, error } = useMemo(() => readDocument(source), [source]);
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   return <section className="nd" aria-label="Notebook">
-    <nav className="nd-nav" aria-label="Notebook views">
-      {views.map(name => <button key={name} type="button" aria-pressed={view === name}
-        onClick={() => { setView(name); setIssue(""); }}>{name}</button>)}
-      <span>{source.entry}</span>
-    </nav>
     {(error || issue) && <div className="nd-warning" role="alert">
-      {error || issue} {view !== "Files" && <button type="button" onClick={() => { setIssue(""); setView("Files"); }}>
+      {error || issue} {view !== "Files" && <button type="button" onClick={() => { setIssue(""); openFiles(); }}>
         Edit source</button>}
     </div>}
     {view === "Files" && <Files source={source} onChange={write} />}
@@ -214,7 +213,7 @@ export function Document({ source, onChange, onRun, running, runningBlock, rende
       {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> :
         <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
           ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
-          <RichDocument doc={doc} source={source} write={write} report={setIssue} files={() => setView("Files")}
+          <RichDocument doc={doc} source={source} write={write} report={setIssue} files={openFiles} quick={quick}
             renderCell={(block, replace) => {
               const file = blockFile(source, block);
               const busy = block.id === runningBlock;

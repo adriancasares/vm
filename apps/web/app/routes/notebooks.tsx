@@ -44,7 +44,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 const example = { entry: "clusters.notebook.md", files: {
   "clusters.notebook.md": clusters, "features.sql": sql, "cluster.py": python, "map.tsx": map,
 } };
-const blank = { entry: "index.notebook.md", files: { "index.notebook.md": "# Untitled notebook\n" } };
+const blank = { entry: "index.notebook.md", files: { "index.notebook.md": "\n" } };
 
 export default function Notebooks({ loaderData }: Route.ComponentProps) {
   const { account, host, items, workspace } = loaderData;
@@ -63,8 +63,8 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
   }
   return <main className="library nb">
     <title>{(workspace?.source.title || "Notebooks") + " · Models"}</title>
-    <LibraryHeader {...account} />
     {workspace ? <Workspace key={workspace.source.id} {...workspace} host={host} /> : <>
+      <LibraryHeader {...account} />
       <div className="section-heading">
         <h1>Notebooks</h1>
         {account.user && <button className="primary" disabled={busy}

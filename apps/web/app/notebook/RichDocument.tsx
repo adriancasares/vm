@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Editor, Node, type JSONContent } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
@@ -18,6 +18,7 @@ interface Props {
   write: (next: NotebookFiles) => void;
   report: (message: string) => void;
   files: () => void;
+  quick: RefObject<HTMLDivElement | null>;
   renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void) => ReactNode;
 }
 
@@ -135,8 +136,13 @@ export default function RichDocument(props: Props) {
       latest.current.write(validated);
     });
     const listeners = new AbortController();
+    const quick = latest.current.quick.current!;
     controls(editor, {
       root: shell,
+      toolbar(_bar, history, add, setMode) {
+        quick.replaceChildren(history, add);
+        setMode("bubble");
+      },
       menu: createMenu(shell.querySelector("#menu")!, listeners.signal),
       createCell: language => entry(newBlock(latest.current.doc, language)),
       copy(node) {
@@ -150,12 +156,12 @@ export default function RichDocument(props: Props) {
       listeners.abort();
       editor.destroy();
       editorRef.current = null;
-      shell.querySelectorAll("#toolbar, #gutter, .quick, footer, #menu").forEach(el => el.replaceChildren());
+      quick.replaceChildren();
+      shell.querySelectorAll("#toolbar, #gutter, footer, #menu").forEach(el => el.replaceChildren());
     };
   }, []);
 
   return <div ref={root} className="notebook-editor" data-toolbar="bubble">
-    <div className="quick" />
     <div id="toolbar" role="toolbar" aria-label="Formatting" hidden />
     <div id="canvas">
       <div id="editor" />

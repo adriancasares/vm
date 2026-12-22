@@ -7,8 +7,9 @@ on its own. You can start with any of the three.
 ## Try county clustering
 
 1. Open [Notebooks](/notebooks), sign in and choose **Try county clustering**.
-2. In **Worker setup**, follow the build instructions from the Models repository
-   root. Choose **Register worker** and copy the token. Run the command shown
+2. Open **Notebook options** (… in the header), then **Worker setup**.
+   Follow the build instructions from the Models repository root.
+   Choose **Register worker** and copy the token. Run the command shown
    for your notebook and paste the token at the terminal prompt. Keep the
    terminal open. See [personal worker setup](../workers/local/README.md).
 3. Choose **Run all**. DuckDB joins the 2016, 2020 and 2024 presidential
@@ -28,7 +29,10 @@ and private Arrow results. A shared artifact can work when the worker is off.
 
 ## Write a notebook
 
-Use **Document** to add, edit and reorder blocks. **Files** shows the
+Use the header to switch between **Document**, **Graph** and **Files**.
+In **Document**, select text to format it, type `/` to insert a block or
+drag its grip to reorder it. Click the language to show or hide code.
+Open **…** on a block to see its inputs and source filename. **Files** shows the
 underlying `*.notebook.md` and any source files. Markdown determines reading
 order. Block IDs and input names determine execution order. Moving a block
 doesn't change its dependencies. Cycles are errors.
@@ -74,6 +78,8 @@ from [Datasets](/datasets?view=public). Give it an alias and select it under
 tables from the demo build and downloads public files without credentials.
 CSV values start as strings. Use SQL casts when calculating with them.
 
+Open **Graph** to see the status of every block. Document highlights stale and blocked results.
+
 - **Uncomputed** means the block has no successful output yet.
 - **Current** means the last result matches the upstream code and input versions.
 - **Stale** means an upstream step or input changed, or its version cannot be
@@ -82,7 +88,8 @@ CSV values start as strings. Use SQL casts when calculating with them.
   Check the file's visibility, source paths and version. An offline worker
   is shown separately. A queued job can wait for it.
 
-**Runs** lists saved revisions, resolved inputs and Arrow downloads. Choosing
+**Run history** in **Notebook options** lists saved revisions, resolved inputs
+and Arrow downloads. Choosing
 `@latest` resolves the release when a run is requested. Today the available
 county release is `medsl-v20` and each upload has one version.
 
@@ -100,7 +107,8 @@ county release is `medsl-v20` and each upload has one version.
 
 ## Work with Git and agents
 
-No project is required. Import a local checkout or enter a public GitHub
+Open **Notebook options** for imports and agent access. No project is
+required. Import a local checkout or enter a public GitHub
 repository and a branch or commit. Pick one notebook path in the monorepo,
 review the files and import. Relative paths can reach shared files inside
 the repository. **Check for GitHub updates** lets you review a fresh copy

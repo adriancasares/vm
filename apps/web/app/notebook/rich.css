@@ -3,13 +3,8 @@
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
   font-family: var(--models-font-body);
 }
-.nd .quick { justify-content: flex-end; gap: 4px; color: var(--muted); }
-.nd .quick .insert { color: var(--accent); }
-.nd:has(.notebook-editor) .nd-sources:not([open]) { float: left; margin-block: .35rem; }
-.nd .nd-sources[open] { margin: 1rem 0; }
-.nd #canvas { clear: both; margin-top: 1.35rem; }
 .nd .tiptap {
-  display: flow-root; font: 1.075rem/1.65 var(--models-font-body); caret-color: var(--accent);
+  display: flow-root; font: 1.025rem/1.65 var(--models-font-body); caret-color: var(--accent);
   outline: none; min-height: 5rem;
 }
 .nd .tiptap > * { margin: 0 0 1.1rem; scroll-margin-top: 4rem; }
@@ -17,7 +12,7 @@
   font-family: var(--models-font-body); font-weight: 700; line-height: 1.25;
   letter-spacing: -.025em; margin: 1.7rem 0 .55rem;
 }
-.nd .tiptap > h1 { font-size: 1.9rem; }
+.nd .tiptap > h1 { font-size: 1.6rem; }
 .nd .tiptap > h2 { font-size: 1.5rem; }
 .nd .tiptap > h3 { font-size: 1.25rem; }
 .nd .tiptap > :first-child { margin-top: 0; }
@@ -31,7 +26,11 @@
 }
 .nd .tiptap ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .nd .notebook-editor footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted);
-  border-top: 1px solid var(--line); padding-top: .8rem; font: .78rem var(--models-font-sans); }
+  font: .78rem var(--models-font-sans); }
+@media (hover: hover) {
+  .nd .notebook-editor footer:not(:hover, :focus-within) { opacity: 0; }
+}
+.nd .notebook-editor footer span { display: none; }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
 .nd .tiptap .nd-cell {
@@ -69,19 +68,13 @@
 .nd-code .cm-editor .cm-line { padding: 0 1rem 0 .5rem; overflow-wrap: normal; }
 .nd-code .cm-editor .cm-gutters { background: var(--paper); color: var(--muted); border: none; }
 .nd-code .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 .65rem 0 1rem; opacity: .55; min-width: 2.65rem; }
-@media (max-width: 1000px) {
-  .nd #canvas { margin-left: 2.6rem; }
-}
 @media (max-width: 640px) {
-  .nd #canvas { margin-left: 1.4rem; }
   .nd .nd-cell .nd-bar { gap: .32rem; }
   .nd .nd-cell > .nd-bar { padding-inline: .5rem; }
   .nd .nd-cell .nd-toggle { max-width: 48%; }
   .nd-code .cm-editor { font-size: .76rem; }
   .nd .notebook-editor #gutter { left: -34px; }
-  .nd .notebook-editor .handle button:first-child, .nd .notebook-editor footer span { display: none; }
+  .nd .notebook-editor .handle button:first-child { display: none; }
   .nd .notebook-editor .handle button:last-child { width: 32px; }
-  .nd .quick .insert { font-size: 0; gap: 0; }
-  .nd .quick .insert svg:last-child { display: none; }
   .nd .tiptap { font-size: 1rem; }
 }

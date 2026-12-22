@@ -4,7 +4,10 @@ import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/p
 import { api } from "./client";
 import { parseNotebook } from "@models/notebook";
 import { fileIds } from "./plan";
-import { Document } from "./Document";
+import { ArrowLeft, Check, Ellipsis } from "lucide";
+import { Wordmark } from "../LibraryHeader";
+import { Icon } from "./Icon";
+import { Document, type NotebookView } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { Output } from "./Output";
@@ -30,7 +33,9 @@ export function Workspace(props: Props) {
   const [runs, setRuns] = useState(props.runs);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<NotebookView>("Document");
+  const quick = useRef<HTMLDivElement>(null);
+  const options = useRef<HTMLDivElement>(null);
   const dirty = saved.files !== source.files || saved.title !== title || saved.entry !== source.entry;
   const path = "notebooks/" + saved.id;
   const [remoteRevision, setRemoteRevision] = useState(saved.revision);
@@ -136,33 +141,57 @@ export function Workspace(props: Props) {
   }
 
   function run(target?: string) {
+    if (!worker) {
+      options.current?.showPopover();
+      if (!workers.length) options.current!.querySelector<HTMLDetailsElement>(".nb-worker")!.open = true;
+      options.current?.querySelector<HTMLElement>(workers.length ? "select" : ".nb-worker summary")?.focus();
+      return;
+    }
     void action(async () => {
-      if (!worker) throw Error("Choose a worker or register one under Worker setup.");
       const snapshot = await save();
       const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
       setRuns(current => [next, ...current]);
     });
   }
 
-  return <article className="nb-work">
-    <div className="nb-tools">
-      <Link to="/notebooks">← Notebooks</Link>
-      <span className="muted">{dirty ? "Unsaved changes" : "Private · Revision " + saved.revision}</span>
-      <button disabled={!dirty || busy} onClick={() => void action(async () => { await save(); })}>Save</button>
-    </div>
-    <input className="nb-title" value={title} onChange={e => setTitle(e.target.value)}
-      aria-label="Notebook title" maxLength={200} placeholder="Untitled notebook" />
-    <div className="nb-tools" ref={toolbar}>
-      <select value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
-        <option value="">Select a worker</option>
-        {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
+  return <>
+    <header className="nb-head nb-tools" ref={toolbar}>
+      <Wordmark />
+      <Link className="nb-back" to="/notebooks" aria-label="Notebooks"><Icon shape={ArrowLeft} /><span>Notebooks</span></Link>
+      <select className="nb-view" aria-label="Notebook view" value={view}
+        onChange={e => setView(e.target.value as NotebookView)}>
+        <option>Document</option>
+        <option>Graph</option>
+        <option>Files</option>
       </select>
-      {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
-      <button aria-expanded={history} onClick={() => setHistory(!history)}>Runs ({runs.length})</button>
+      <div className="notebook-editor nb-edit"><div className="quick" ref={quick} /></div>
+      {dirty ? <button type="button" disabled={busy} onClick={() => void action(async () => { await save(); })}>Save</button>
+        : <span className="nb-saved" title={"Private · Revision " + saved.revision}><Icon shape={Check} /> Saved</span>}
       {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
-        : <button className="primary" disabled={busy} onClick={() => run()}>Run all</button>}
-    </div>
-    <div className="nb-options">
+        : <button className="primary" disabled={busy} onClick={() => run()} aria-label="Run all">▶ <span>Run all</span></button>}
+      <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
+        popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>
+    </header>
+    <div className="nb-options" ref={options} id="notebook-options" popover="auto">
+      <span className="muted">Private · Revision {saved.revision}</span>
+      <div className="nb-tools">
+        <select value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
+          <option value="">Select a worker</option>
+          {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
+        </select>
+        {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
+      </div>
+      <details className="nb-history">
+        <summary>Run history · {runs.length}</summary>
+        {!runs.length && <p>No runs yet.</p>}
+        {runs.map(run => <div className="row" key={run.id}>
+          <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
+          {run.finishedAt && <> · <RunTimes run={run} /></>}
+          {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
+          {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
+            download={name + ".arrow"}>{name} ↓</a>)}
+        </div>)}
+      </details>
       <Access id={saved.id} host={props.host} workerId={selected} onWorker={device => {
         workerVersion.current++;
         setWorkers(list => device ? [...list.filter(w => w.id !== device.id), device] : list.filter(w => w.id !== selected));
@@ -170,45 +199,38 @@ export function Workspace(props: Props) {
       }} />
       <RepositoryImport source={source} onImport={(next, label) => {
         if (confirm("Replace the working files with this import? Save to create a new revision.")) {
+          options.current?.hidePopover(); setView("Document");
           setSource(next); setTitle(label); resetDocument(v => v + 1);
         }
       }} />
     </div>
-    {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
-      A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
-      <button disabled={busy} onClick={() => {
-        if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
-          const latest = await api<NotebookRevision>(path);
-          setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
-        });
-      }}>Load revision {remoteRevision}</button>
-    </p>}
-    {error && <p role="alert">{error}</p>}
-    {active && !toolbarVisible && <RunPill floating run={active} worker={runner} online={runnerOnline}
-      disabled={busy} onCancel={cancel} />}
-    {finished && <div className="nb-toast" role="status" data-state={finished.status}>
-      {finished.status === "completed"
-        ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
-        : <><span aria-hidden="true">!</span> Run failed</>}
-    </div>}
-    {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
-      ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
-    {!active && runs[0]?.status === "completed" && <p className="nb-run" data-state="completed">
-      <b>Completed</b> in <RunTimes run={runs[0]} />
-    </p>}
-    {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
-    {history && <section className="nb-history">
-      {!runs.length && <p>No runs yet.</p>}
-      {runs.map(run => <div className="row" key={run.id}>
-        <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
-        {run.finishedAt && <> · <RunTimes run={run} /></>}
-        {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
-        {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
-          download={name + ".arrow"}>{name} ↓</a>)}
-      </div>)}
-    </section>}
-    <Document key={documentVersion} source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
-      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
-        frame={props.frame} runs={runs} active={active} />} />
-  </article>;
+    <article className="nb-work">
+      <input className="nb-title" value={title} onChange={e => setTitle(e.target.value)}
+        aria-label="Notebook title" maxLength={200} placeholder="Untitled notebook" />
+      {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
+        A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
+        <button disabled={busy} onClick={() => {
+          if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
+            const latest = await api<NotebookRevision>(path);
+            setView("Document"); setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+          });
+        }}>Load revision {remoteRevision}</button>
+      </p>}
+      {error && <p role="alert">{error}</p>}
+      {active && !toolbarVisible && <RunPill floating run={active} worker={runner} online={runnerOnline}
+        disabled={busy} onCancel={cancel} />}
+      {finished && <div className="nb-toast" role="status" data-state={finished.status}>
+        {finished.status === "completed"
+          ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
+          : <><span aria-hidden="true">!</span> Run failed</>}
+      </div>}
+      {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
+        ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
+      {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
+      <Document key={documentVersion + view} view={view} quick={quick} openFiles={() => setView("Files")}
+        source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
+        renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
+          frame={props.frame} runs={runs} active={active} />} />
+    </article>
+  </>;
 }

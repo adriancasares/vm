@@ -20,7 +20,7 @@ export function Access({ id, host, workerId, onWorker }: {
     try { await task(); } catch (e) { setError((e as Error).message); }
   }
   return <>
-    <details><summary>Worker setup</summary>
+    <details className="nb-worker"><summary>Worker setup</summary>
       <p>Build the local Docker image once from the Models repository. Only pair a notebook you trust.</p>
       <pre>pnpm --filter @models/pipeline build:demo{"\n"}docker build -t models-notebook:local workers/local</pre>
       <form className="row" onSubmit={e => {

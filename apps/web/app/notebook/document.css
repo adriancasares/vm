@@ -1,19 +1,8 @@
-.nd { margin-block: 1.5rem; min-width: 0; overflow-wrap: anywhere; }
-.nd :is(.nd-nav, .nd-bar, .nd-inputs, .nd-sources, .nd-graph, .nd-warning) {
+.nd { margin-block: .25rem 1.5rem; min-width: 0; overflow-wrap: anywhere; }
+.nd :is(.nd-bar, .nd-inputs, .nd-sources, .nd-graph, .nd-warning) {
   font: 500 .875rem/1.45 var(--models-font-sans);
 }
-.nd .nd-nav, .nd-bar, .nd-bar form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.nd .nd-nav { gap: 1.4rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
-.nd .nd-nav button {
-  background: none;
-  color: var(--muted);
-  padding: .6rem 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-.nd .nd-nav button[aria-pressed=true] { color: var(--accent); border-bottom-color: currentColor; }
-.nd-nav span { margin-left: auto; color: var(--muted); font: .77rem var(--models-font-mono); }
+.nd-bar, .nd-bar form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .nd :is(.nd-bar, .nd-warning) button {
   background: transparent;
   padding: .25rem .55rem;
@@ -24,7 +13,11 @@
 .nd .nd-bar .nd-run { color: var(--accent); border-color: var(--line); }
 .nd summary { cursor: pointer; color: var(--muted); }
 .nd summary:hover { color: var(--accent); }
-.nd .nd-sources { margin-block: 1.5rem; }
+.nd .nd-sources { margin-bottom: 1.85rem; }
+.nd .nd-sources summary { display: inline-flex; gap: .5rem; align-items: center; font-size: .82rem; color: var(--muted); }
+.nd .nd-sources summary::-webkit-details-marker { display: none; }
+.nd .nd-sources summary svg:first-child { color: var(--accent); }
+.nd .nd-sources[open] summary svg:last-child { transform: rotate(180deg); }
 .nd-sources div { margin-top: .6rem; display: flex; flex-wrap: wrap; gap: .6rem; }
 .nd-prose { width: 100%; line-height: 1.65; padding-bottom: .3rem; }
 .nd-prose > :is(h1,h2,h3,h4,h5,h6) { letter-spacing: -.03em; line-height: 1.18; margin: .8rem 0; }
@@ -67,8 +60,6 @@
 .nd-graph div { display: grid; justify-items: start; gap: .3rem; }
 .nd-graph code, .nd-sources code { color: var(--accent); background: var(--chrome); padding: .15rem .45rem; border-radius: .25rem; }
 @media (max-width: 600px) {
-  .nd .nd-nav { gap: .95rem; }
-  .nd-nav span { display: none; }
   .nd-graph li { gap: .25rem; font-size: .75rem; }
   .nd .nd-bar form { width: 100%; }
 }

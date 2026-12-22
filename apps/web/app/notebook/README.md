@@ -1,9 +1,15 @@
 # Notebook editing
 
 The Document view edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
-Use Graph to check dependency order. Files shows the entry and its supporting
+Use the view selector in the header to switch to **Graph** for dependency
+order or **Files** for the entry and its supporting
 sources, even if a draft has syntax errors. Duplicating a file-backed block
 keeps the same file reference.
+
+Open **Notebook options** (… in the header) for revision information, run
+history, worker setup, agent access and imports. If no worker is selected,
+**Run all** or a cell’s **Run** opens the connection controls. Use **Save**
+after editing to create a revision.
 
 ## Document
 
