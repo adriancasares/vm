@@ -94,7 +94,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-file-code .cm-editor .cm-line { padding-left: 1rem; }
 .nb-file .nb-footer { border-top: 1px solid var(--line); padding: .35rem .7rem; }
 .nb-page { flex: 1; overflow: auto; container-type: inline-size; }
-.nb-page > .nd { max-width: 47rem; padding: clamp(2rem, 5cqw, 4rem) 4rem 30vh; margin: 0 auto; }
+.nb-page > .nd { display: grid; min-height: 100%; max-width: 47rem; padding-inline: 4rem; margin: 0 auto; }
 .nb-preview { background: var(--bg); }
 .nb-output { overflow: auto; padding: 1rem; gap: .7rem; }
 .nb-output > a { font: 500 .85rem var(--models-font-sans); }

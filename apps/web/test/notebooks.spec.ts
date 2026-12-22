@@ -236,7 +236,8 @@ test("clear a heading, insert a query with slash and save inline edits", async (
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "New notebook" }).click();
   await expect(page.locator(".tiptap > h1")).toHaveCount(0);
-  await page.locator(".tiptap > p").click();
+  await expect(page.locator(".tiptap")).toBeFocused();
+  expect(await page.locator(".tiptap > p").evaluate(p => getComputedStyle(p, "::before").content)).toBe("none");
   await page.keyboard.type("# My heading");
   await page.locator(".tiptap h1").click({ position: { x: 1, y: 14 } });
   await page.keyboard.press("Backspace");
@@ -255,14 +256,48 @@ test("clear a heading, insert a query with slash and save inline edits", async (
   const area = page.getByLabel("query code", { exact: true });
   await area.fill("SELECT 12");
   await area.pressSequentially("3 AS value");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
   await expect(page.locator(".tiptap > p")).toHaveText("My heading");
   await expect(page.getByLabel("query code", { exact: true })).toHaveText("SELECT 123 AS value");
-  await page.getByRole("button", { name: "Add block at end" }).click();
-  await page.getByRole("menuitem", { name: "Python" }).click();
+  await expect(page.getByRole("button", { name: "Add block at end" })).toHaveCount(0);
+  const pane = (await page.locator(".nb-page").boundingBox())!;
+  const below = () => page.mouse.click(pane.x + pane.width / 2, pane.y + pane.height - 40);
+  await below();
+  await below();
+  await expect(page.locator(".tiptap > p")).toHaveCount(2);
+  await expect(page.locator(".nb-saved")).toHaveText("Saved");
+  await page.keyboard.type("A note below the query");
+  await expect(page.locator(".tiptap > p").last()).toHaveText("A note below the query");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/python");
+  await page.keyboard.press("Enter");
   await expect(page.getByLabel("analysis code", { exact: true })).toContainText(/pyarrow/);
+});
+
+test("writing between cells keeps their actions and edits attached to the right code", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_prose" } });
+  const entry = "write.notebook.md";
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="one"\nSELECT 1\n```\n\n```sql id="two"\nSELECT 2\n```\n',
+  } } });
+  await page.goto("/notebooks/" + (await response.json()).id);
+  const first = page.locator(".tiptap > .cell").first();
+  await expect(page.getByLabel("two code", { exact: true })).toBeVisible();
+  const rect = (await first.boundingBox())!;
+  await page.mouse.click(rect.x + 50, rect.y + rect.height + 8);
+  await expect(page.locator(".tiptap > :nth-child(2)")).toHaveJSProperty("tagName", "P");
+  await expect(page.locator(".nb-saved")).toHaveText("Saved");
+  await page.getByLabel("two code", { exact: true }).fill("SELECT 22");
+  await page.locator(".tiptap > p").click();
+  await page.keyboard.type("Second query");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.locator(".nb-saved")).toHaveText("Saved");
+  await page.reload();
+  await expect(page.locator(".tiptap > :nth-child(2)")).toHaveText("Second query");
+  await expect(page.getByLabel("one code", { exact: true })).toHaveText("SELECT 1");
+  await expect(page.getByLabel("two code", { exact: true })).toHaveText("SELECT 22");
 });
 
 test("rich edits preserve unsupported Markdown and keep its remote content inert", async ({ page }) => {

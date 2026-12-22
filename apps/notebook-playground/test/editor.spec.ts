@@ -34,6 +34,22 @@ test("show the hovered block's controls across the gutter and on keyboard focus"
   await expect(rows.nth(1)).toHaveCSS("opacity", "1");
 });
 
+test("click below the last block and type without a prompt or an extra undo step", async ({ page }) => {
+  const canvas = page.locator("#canvas");
+  const { height } = (await canvas.boundingBox())!;
+  const below = () => canvas.click({ position: { x: 45, y: height - 24 } });
+  await below();
+  await below();
+  const line = page.locator(".tiptap > p:last-child");
+  await expect(line).toBeEmpty();
+  expect(await line.evaluate(p => getComputedStyle(p, "::before").content)).toBe("none");
+  await page.keyboard.type("Notes");
+  await expect(line).toHaveText("Notes");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(line).toBeEmpty();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
 test("drag, cancel, drop and undo keep a query together with its output", async ({ page }) => {
   const first = page.locator(".tiptap > *").first();
   await drag(page, 2, 1, false);

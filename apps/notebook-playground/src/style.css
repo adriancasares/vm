@@ -22,7 +22,7 @@ button:disabled { opacity: .36; cursor: default; background: none; }
 button[aria-pressed=true] { background: var(--tint); color: var(--green); }
 button:focus-visible { outline: 2px solid var(--green); }
 button svg { flex: none; }
-header, nav, .cover, #toolbar, #save, footer, .cell-bar, .result-bar { display: flex; align-items: center; }
+header, nav, .cover, #toolbar, #save, .cell-bar, .result-bar { display: flex; align-items: center; }
 header {
   height: var(--header); padding: 0 30px; gap: 10px; border-bottom: 1px solid var(--line);
   position: sticky; top: 0; z-index: 5; background: white;
@@ -61,7 +61,7 @@ main { width: min(820px, 100% - 160px); margin: 0 auto; }
 #toolbar .style { width: 105px; justify-content: space-between; }
 .separator { flex: none; height: 19px; width: 1px; background: var(--line); margin: 0 7px; }
 .insert { margin-left: auto; color: var(--green); }
-#canvas { position: relative; margin-top: 26px; }
+#canvas { padding-top: 26px; min-height: 60vh; }
 .tiptap { display: flow-root; font-family: var(--models-font-body); outline: none; line-height: 1.7; font-size: 16.5px; letter-spacing: -.014em; caret-color: var(--green); }
 .tiptap > * { margin: 0 0 19px; scroll-margin-top: calc(var(--header) + 70px); }
 .tiptap p { color: #35403e; }
@@ -76,7 +76,6 @@ main { width: min(820px, 100% - 160px); margin: 0 auto; }
 .tiptap :is(li,blockquote) p { margin: 0; }
 .tiptap hr { border: none; border-top: 1px solid #d3dcda; }
 .tiptap :not(pre) > code { font: .88em var(--mono); padding: 2px 4px; border-radius: 4px; background: var(--tint); color: #00624a; }
-.tiptap > p:has(> br:only-child)::before { content: "Type / to insert a block"; color: #a1aca9; float: left; pointer-events: none; height: 0; }
 .tiptap ::selection, #title::selection { background: #cceee1; }
 .cell { border: 1px solid #dce4e1; border-radius: 12px; overflow: hidden; background: #f7f9f9; letter-spacing: normal; }
 .cell:focus-within { border-color: #86b9a9; }
@@ -113,7 +112,6 @@ th { position: sticky; top: 0; background: #f5f8f7; font-weight: 580; }
 .point { position: absolute; z-index: 2; pointer-events: none; width: 11px; height: 11px; background: #098763; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); }
 .point::after { content: attr(data-tip); position: absolute; bottom: 11px; left: 0; white-space: nowrap; background: #173a30; color: white; padding: 3px 9px; border-radius: 5px; }
 .point.right::after { left: auto; right: 0; }
-footer { color: var(--muted); border-top: 1px solid var(--line); padding: 12px 0 100px; font-size: 12px; justify-content: space-between; }
 dialog { background: white; padding: 6px; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 8px 36px #23393119, 0 1px 4px #23393110; color: inherit; }
 dialog { padding: 22px; width: min(520px,90vw); font-size: 14px; line-height: 1.6; }
 dialog h2 { margin: 0; }
@@ -133,7 +131,7 @@ dialog::backdrop { background: #112e2740; }
 @media (max-width: 660px) {
   body { --header: 55px; }
   header { gap: 5px; padding: 0 12px; }
-  header strong, .slash, #save, footer span { display: none; }
+  header strong, .slash, #save { display: none; }
   nav { margin-left: auto; gap: 4px; }
   nav button { padding: 0 8px; }
   nav button:not(.primary) { font-size: 0; gap: 0; border: 0; box-shadow: none; }

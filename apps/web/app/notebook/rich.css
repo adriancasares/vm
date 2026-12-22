@@ -1,8 +1,9 @@
 .nd .notebook-editor {
   --green: var(--accent);
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
-  font-family: var(--models-font-body);
+  font-family: var(--models-font-body); display: flex; flex-direction: column; min-width: 0;
 }
+.nd .notebook-editor #canvas { flex: 1; padding-top: clamp(2rem, 5cqw, 4rem); }
 .nd .tiptap {
   display: flow-root; font: 1.025rem/1.65 var(--models-font-body); caret-color: var(--accent);
   outline: none; min-height: 5rem;
@@ -21,16 +22,7 @@
 .nd .tiptap > pre { background: var(--chrome); padding: .85rem; border-radius: .5rem; overflow: auto; }
 .nd .tiptap > :not(.cell, pre) code { font: .86em var(--models-font-mono); background: var(--chrome); padding: .1em .22em; }
 .nd .tiptap > hr { border: none; border-top: 1px solid var(--line); }
-.nd .tiptap > p:has(> br:only-child)::before {
-  content: "Type / to insert a block"; color: var(--muted); opacity: .65; pointer-events: none; float: left; height: 0;
-}
 .nd .tiptap ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.nd .notebook-editor footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted);
-  font: .78rem var(--models-font-sans); }
-@media (hover: hover) {
-  .nd .notebook-editor footer:not(:hover, :focus-within) { opacity: 0; }
-}
-.nd .notebook-editor footer span { display: none; }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
 .nd .nd-cell {

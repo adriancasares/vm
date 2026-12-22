@@ -1,15 +1,16 @@
 .notebook-editor {
-  #canvas { position: relative; }
+  #canvas { position: relative; padding-bottom: 30vh; cursor: text; }
+  #gutter, .cell { cursor: auto; }
   #toolbar, .quick, .history { display: flex; align-items: center; }
   #toolbar { box-sizing: border-box; z-index: 6; border-radius: 11px; }
   .separator { flex: none; height: 19px; width: 1px; background: var(--line); margin: 0 7px; }
-  :where(#toolbar, #menu, #gutter, .quick, footer) button {
+  :where(#toolbar, #menu, #gutter, .quick) button {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box;
     cursor: pointer; color: inherit; border: none; background: none; height: 32px; padding: 0 8px;
     font: 520 13px var(--models-font-sans); border-radius: 6px; white-space: nowrap;
   }
-  :where(#toolbar, #menu, #gutter, .quick, footer) button:disabled { opacity: .36; cursor: default; }
-  :where(#toolbar, #menu, #gutter, .quick, footer) button:hover { background: var(--tint); color: var(--green); }
+  :where(#toolbar, #menu, #gutter, .quick) button:disabled { opacity: .36; cursor: default; }
+  :where(#toolbar, #menu, #gutter, .quick) button:hover { background: var(--tint); color: var(--green); }
   button svg { flex: none; }
   #menu {
     box-sizing: border-box; padding: 6px; border-radius: 12px; border: 1px solid var(--line);

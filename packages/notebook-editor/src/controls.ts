@@ -1,7 +1,7 @@
 import type {} from "@tiptap/starter-kit";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Editor, JSONContent } from "@tiptap/core";
-import { Selection } from "@tiptap/pm/state";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Bold, ChevronDown, Code, CodeXml, Database, FileCode, Heading1, Heading2, Heading3,
   Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
@@ -31,6 +31,47 @@ interface Options {
   createCell?: (language: "sql" | "python" | "tsx") => JSONContent;
   copy?: (node: ProseMirrorNode) => ProseMirrorNode;
   toolbar?: (bar: HTMLElement, history: HTMLElement, add: HTMLElement, setMode: (mode: string) => void) => void;
+}
+
+// The space around cells belongs to the document. Leave selections inside
+// paragraphs and embedded editors to their normal mouse handlers.
+function enableWriting(editor: Editor, canvas: HTMLElement, signal: AbortSignal) {
+  // Leaving a nested contenteditable can focus the document with no native
+  // caret until the next frame. Restore it before the first keystroke.
+  editor.view.dom.addEventListener("click", event => {
+    const { view, state } = editor;
+    if (!view.hasFocus() || window.getSelection()?.rangeCount || !(event.target instanceof Element)
+        || event.target.closest(".cell")) return;
+    const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (hit && state.doc.resolve(hit.pos).parent.inlineContent) {
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, hit.pos)));
+      view.focus();
+    }
+  }, { signal });
+
+  canvas.addEventListener("mousedown", event => {
+    if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+    const { view, state } = editor;
+    if (event.target !== canvas && event.target !== view.dom && event.target !== view.dom.parentElement) return;
+    const items = blocks(editor);
+    const next = items.find(item => item.el.getBoundingClientRect().top > event.clientY);
+    const pos = next?.from ?? state.doc.content.size;
+    const { nodeBefore, nodeAfter } = state.doc.resolve(pos);
+    const paragraph = state.schema.nodes.paragraph;
+    const isCell = (node: ProseMirrorNode | null) => node && (node.isAtom || node.type.spec.code);
+    if (nodeAfter && !isCell(nodeAfter) && !isCell(nodeBefore)) return;
+
+    const tr = state.tr;
+    let caret = pos + 1;
+    if (nodeBefore?.type === paragraph && !nodeBefore.content.size) caret = pos - 1;
+    else if (nodeAfter?.type !== paragraph || nodeAfter.content.size) {
+      // Placing the caret shouldn't create an undo step or dirty a saved draft.
+      tr.insert(pos, paragraph.create()).setMeta("addToHistory", false).setMeta("preventUpdate", true);
+    }
+    event.preventDefault();
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView());
+    view.focus();
+  }, { capture: true, signal });
 }
 
 export function controls(editor: Editor, options: Options) {
@@ -128,7 +169,6 @@ export function controls(editor: Editor, options: Options) {
   }
   editor.on("transaction", update);
   update();
-  const end = button(Plus, "Add block at end", () => openMenu(end.getBoundingClientRect(), insert(editor.state.doc.childCount - 1)), "Add block");
-  root.querySelector("footer")!.replaceChildren(end, element("span", "", "Type / for blocks · Drag ⠿ to reorder"));
+  enableWriting(editor, root.querySelector<HTMLElement>("#canvas")!, listeners.signal);
   return { actions };
 }

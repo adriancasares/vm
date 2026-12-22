@@ -131,10 +131,11 @@ export default function RichDocument(props: Props) {
         }
       },
     }));
-    editor.on("update", () => {
-      portals();
-      latest.current.write(validated);
+    // Even an unsaved empty line can shift the positions used by cell actions.
+    editor.on("transaction", ({ transaction }) => {
+      if (transaction.docChanged) portals();
     });
+    editor.on("update", () => latest.current.write(validated));
     const listeners = new AbortController();
     const quick = latest.current.quick.current!;
     const { actions } = controls(editor, {
@@ -154,12 +155,13 @@ export default function RichDocument(props: Props) {
       },
     });
     portals();
+    if (!latest.current.doc.blocks.length && document.activeElement === document.body) editor.view.focus();
     return () => {
       listeners.abort();
       editor.destroy();
       editorRef.current = null;
       quick.replaceChildren();
-      shell.querySelectorAll("#toolbar, #gutter, footer, #menu").forEach(el => el.replaceChildren());
+      shell.querySelectorAll("#toolbar, #gutter, #menu").forEach(el => el.replaceChildren());
     };
   }, []);
 
@@ -169,7 +171,6 @@ export default function RichDocument(props: Props) {
       <div id="editor" />
       <div id="gutter" />
     </div>
-    <footer />
     <div id="menu" role="menu" hidden />
     <div id="announce" role="status" className="nd-announce" />
     {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
