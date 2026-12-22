@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
+import { parseNotebook } from "@models/notebook";
+import { fileIds } from "./plan";
 import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
@@ -37,6 +39,25 @@ export function Workspace(props: Props) {
   const active = runs.find(r => r.status === "queued" || r.status === "running");
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
+  const [missing, setMissing] = useState<string[]>([]);
+  const entry = source.files[source.entry];
+  const checks = useMemo(() => {
+    try { return fileIds(parseNotebook(entry).inputs).map(id => "check=" + id).join("&"); }
+    catch { return ""; } // Files shows the parse diagnostic.
+  }, [entry]);
+  useEffect(() => {
+    if (!checks) { setMissing([]); return; }
+    let current = true;
+    async function check() {
+      try {
+        const ids = await api<string[]>("notebooks?" + checks);
+        if (current) setMissing(ids);
+      } catch (e) { if (current) setError((e as Error).message); }
+    }
+    void check();
+    const timer = window.setInterval(check, 30000);
+    return () => { current = false; clearInterval(timer); };
+  }, [checks]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -140,11 +161,12 @@ export function Workspace(props: Props) {
       {!runs.length && <p>No runs yet.</p>}
       {runs.map(run => <div className="row" key={run.id}>
         <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
+        {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
         {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
           download={name + ".arrow"}>{name} ↓</a>)}
       </div>)}
     </section>}
     <Document source={source} onChange={setSource} onRun={run} running={busy || !!active}
-      renderOutput={block => <Output source={source} block={block} frame={props.frame} runs={runs} />} />
+      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block} frame={props.frame} runs={runs} />} />
   </article>;
 }

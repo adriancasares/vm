@@ -9,6 +9,13 @@ export function blockCode({ entry, files }: NotebookFiles, { source }: Executabl
   return files[path];
 }
 
+export function fileIds(inputs: RunPlan["inputs"]) {
+  return [...new Set(Object.values(inputs).flatMap(ref => {
+    const match = /^files\/([a-zA-Z0-9]{12})@(1|latest)$/.exec(ref);
+    return match ? [match[1]] : [];
+  }))];
+}
+
 /** A targeted run includes its dependencies, never its consumers or unrelated steps. */
 export function computation(source: NotebookFiles, target?: string): Pick<RunPlan, "inputs" | "steps"> {
   const doc = parseNotebook(source.files[source.entry]);
@@ -22,15 +29,19 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   }
   const steps: RunPlan["steps"] = [];
   const inputs: RunPlan["inputs"] = {};
+  const materialize = new Set<string>();
   for (const block of order) {
     const { id, language, outputs } = block;
-    if ((target && !required.has(id)) || (language !== "sql" && language !== "python")) continue;
+    if (target && !required.has(id)) continue;
+    const visual = language === "tsx" || language === "artifact";
+    if (visual && Object.keys(block.inputs).length > 1) throw Error(id + " needs a single table.");
     if (language === "sql" && outputs.length > 1) throw Error(id + " needs one SQL output.");
     for (const ref of Object.values(block.inputs)) {
       if (!Object.hasOwn(doc.inputs, ref)) {
         if (!steps.some(step => step.id === ref.split(".")[0])) throw Error(id + " needs a table from " + ref);
         continue;
       }
+      if (visual) materialize.add(ref);
       const dataset = doc.inputs[ref];
       if (/^files\/[a-zA-Z0-9]{12}@(1|latest)$/.test(dataset)) {
         inputs[ref] = dataset.replace(/@latest$/, "@1");
@@ -38,9 +49,16 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
         inputs[ref] = dataset.replace(/@latest$/, "@medsl-v20");
       } else throw Error("Unavailable dataset " + dataset);
     }
+    if (language !== "sql" && language !== "python") continue;
     const code = blockCode(source, block);
     if (!code.trim()) throw Error("Empty source for " + id);
     steps.push({ id, language, code, inputs: block.inputs, outputs });
   }
+  // A view can consume a dataset directly. Save a single Arrow snapshot per
+  // alias after the user's steps so other readers see the original input.
+  for (const id of materialize) {
+    steps.push({ id, language: "sql", code: "SELECT * FROM source_table", inputs: { source_table: id }, outputs: [] });
+  }
+  if (fileIds(inputs).length > 64) throw Error("Use at most 64 public files per run.");
   return { steps, inputs };
 }

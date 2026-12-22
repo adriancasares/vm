@@ -63,6 +63,9 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.locator(".nd-cell").nth(1).locator(".nd-code summary").click();
   await page.getByLabel("clusters code").fill("raise ValueError('test failure')");
   await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
+  await page.getByRole("button", { name: "Document", exact: true }).click();
   await page.getByRole("button", { name: "Run clusters" }).click();
   await expect(page.getByText("Waiting for worker…")).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
@@ -82,4 +85,21 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await page.waitForURL("**/notebooks/*");
   await expect(page.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(page.locator(".nd-cell")).toHaveCount(1);
+});
+
+test("an unavailable file blocks its consumers before dispatch", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "missing_file" } });
+  const entry = "missing.notebook.md";
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '+++\n[inputs]\nrows = "files/12aBc3456789@1"\n+++\n\n' +
+      '```sql id="votes" inputs=["rows"]\nSELECT * FROM rows\n```\n\n' +
+      '```python id="result" inputs=["votes"]\noutput(inputs["votes"])\n```\n\n' +
+      '```sql id="ok"\nSELECT 1\n```',
+  } } });
+  const { id, revision } = await response.json();
+  await page.goto("/notebooks/" + id);
+  await expect(page.locator(".nb-status")).toHaveText([/Blocked/, /Blocked/, /Uncomputed/]);
+  const run = await page.request.post("/api/v1/notebooks/" + id + "/run", { data: { revision, workerId: "test" } });
+  expect(run.status()).toBe(400);
+  expect(await run.text()).toContain("Unavailable public file");
 });

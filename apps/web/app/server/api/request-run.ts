@@ -1,4 +1,4 @@
-import { computation } from "../../notebook/plan";
+import { computation, fileIds } from "../../notebook/plan";
 import { badRequest, handle, methodNotAllowed, readJson } from "../http";
 import type { Services } from "../services";
 import { requireUser } from "../session";
@@ -15,6 +15,8 @@ export async function requestRun(s: Services, owner: string, notebookId: string,
     plan = computation(source, target);
   } catch (error) { throw badRequest(error instanceof Error ? error.message : "Invalid notebook."); }
   if (!plan.steps.length) throw badRequest("Add a SQL or Python block to run on your worker.");
+  const missing = await s.store.datasets.unavailable(fileIds(plan.inputs));
+  if (missing.length) throw badRequest("Unavailable public file " + missing.join(", "));
   return enqueue(s, owner, workerId, { notebookId, revision, ...plan });
 }
 

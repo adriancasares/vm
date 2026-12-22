@@ -32,6 +32,13 @@ export function datasetStore(db: Kysely<Database>) {
 
   return {
     usage, remove,
+    async unavailable(ids: string[]) {
+      if (!ids.length) return [];
+      const rows = await db.selectFrom("dataset").select("id")
+        .where("status", "=", "public").where("id", "in", ids).execute();
+      const available = new Set(rows.map(row => row.id));
+      return ids.filter(id => !available.has(id));
+    },
     // Host-only, called with the authorized immutable R2 key. Upload IDs never contain slashes.
     issueOutput(owner: string, key: string) {
       if (!key.startsWith("runs/")) throw Error("Expected a run output");

@@ -10,7 +10,7 @@ interface DocumentProps {
   onChange: (next: NotebookFiles) => void;
   onRun: (id: string) => void;
   running: boolean;
-  renderOutput: (block: ExecutableBlock) => ReactNode;
+  renderOutput: (block: ExecutableBlock, statusOnly?: boolean) => ReactNode;
 }
 
 function Files({ source, onChange }: Pick<DocumentProps, "source" | "onChange">) {
@@ -58,7 +58,7 @@ function Files({ source, onChange }: Pick<DocumentProps, "source" | "onChange">)
   </>;
 }
 
-function Graph({ doc }: { doc: Notebook }) {
+function Graph({ doc, renderOutput }: { doc: Notebook } & Pick<DocumentProps, "renderOutput">) {
   const ordered = executionOrder(doc);
   return <>
     <h2>Execution order</h2>
@@ -68,7 +68,7 @@ function Graph({ doc }: { doc: Notebook }) {
         <div>{Object.entries(block.inputs).map(([local, input]) => <code key={local}>{input}</code>)}
           {!Object.keys(block.inputs).length && <span className="muted">No inputs</span>}</div>
         <span aria-hidden="true">→</span>
-        <div><strong>{block.id}</strong> <small>{block.language.toUpperCase()}</small></div>
+        <div><strong>{block.id}</strong> <small>{block.language.toUpperCase()}</small>{renderOutput(block, true)}</div>
         <span aria-hidden="true">→</span>
         <div>{block.outputs.length ? block.outputs.map(out => <code key={out}>{block.id}.{out}</code>)
           : <code>{block.language === "tsx" || block.language === "artifact" ? "Preview" : block.id}</code>}</div>
@@ -141,6 +141,7 @@ function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["i
 function Connections({ doc, block, onChange }: {
   doc: Notebook; block: ExecutableBlock; onChange: (block: ExecutableBlock) => void;
 }) {
+  const visual = block.language === "tsx" || block.language === "artifact";
   const options = [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
     b.language === "markdown" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
       ? [] : b.outputs.length ? b.outputs.map(o => b.id + "." + o) : [b.id])];
@@ -149,11 +150,12 @@ function Connections({ doc, block, onChange }: {
     <summary>Inputs · {Object.keys(block.inputs).length}</summary>
     <div className="nd-bar">
       {!options.length && <span>Attach a dataset above or create a SQL or Python block.</span>}
+      {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
       {options.map(ref => {
         const name = ref.split(".").at(-1)!;
         const bound = Object.values(block.inputs).includes(ref);
         return <label key={ref}><input type="checkbox" checked={bound}
-          disabled={!bound && Object.hasOwn(block.inputs, name)}
+          disabled={!bound && (Object.hasOwn(block.inputs, name) || (visual && !!Object.keys(block.inputs).length))}
           onChange={() => {
             const inputs = bound
               ? Object.fromEntries(Object.entries(block.inputs).filter(([, value]) => value !== ref))
@@ -215,7 +217,7 @@ export function Document({ source, onChange, onRun, running, renderOutput }: Doc
     {view === "Files" && <Files source={source} onChange={write} />}
     {doc && view !== "Files" && <>
       <Datasets doc={doc} update={inputs => write(editBlocks(source, { ...doc, inputs }, doc.blocks))} />
-      {view === "Graph" ? <Graph doc={doc} /> : <>
+      {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> : <>
         {doc.blocks.map((block, i) => {
           const prose = block.language === "markdown";
           const name = prose ? "text " + (i + 1) : block.id;

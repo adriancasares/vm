@@ -34,3 +34,14 @@ it("accepts explicit public file references and rejects other paths or versions"
     expect(() => plan(path)).toThrow("Unavailable dataset");
   }
 });
+
+it("materializes a directly bound dataset once for two views", () => {
+  const source = { entry, files: {
+    [entry]: '+++\n[inputs]\nrows = "files/12aBc3456789@1"\n+++\n\n' +
+      ['one', 'two'].map(id => '```tsx id="' + id + '" inputs=["rows"]\nexport default () => null\n```').join("\n\n"),
+  } };
+  const plan = computation(source);
+  expect(plan.steps).toEqual([{ id: "rows", language: "sql", code: "SELECT * FROM source_table",
+    inputs: { source_table: "rows" }, outputs: [] }]);
+  expect(computation(source, "two")).toEqual(plan);
+});

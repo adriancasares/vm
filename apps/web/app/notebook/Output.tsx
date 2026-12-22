@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import type { ArrowTable } from "@models/data";
 import type { CompileResult } from "@models/compile";
-import { blockCode, computation } from "./plan";
+import { blockCode, computation, fileIds } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact, PromoteTable } from "./Promote";
@@ -77,7 +77,7 @@ function Preview({ frame, source, block, id, name }: {
 
 // Compare only this block's transitive computation with its last successful snapshot.
 // Changing prose, presentation order or an unrelated file doesn't invalidate a table.
-function useFreshness(source: NotebookFiles, run: Run | undefined, target: string) {
+function useFreshness(source: NotebookFiles, run: Run | undefined, target: string, missing: string[]) {
   const [base, setBase] = useState<NotebookFiles>();
   const notebook = run?.notebookId, version = run?.revision;
   useEffect(() => {
@@ -93,30 +93,36 @@ function useFreshness(source: NotebookFiles, run: Run | undefined, target: strin
     let now;
     try { now = computation(source, target); }
     catch (e) { return { label: "Blocked", error: (e as Error).message }; }
+    const unavailable = fileIds(now.inputs).filter(id => missing.includes(id));
+    if (unavailable.length) return { label: "Blocked", error: "Unavailable public file " + unavailable.join(", ") };
     if (!run) return { label: "Uncomputed" };
     try {
-      if (base && JSON.stringify(computation(base, target)) === JSON.stringify(now)) return { label: "Current" };
+      const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => run.inputs?.[alias] === ref);
+      if (base && sameVersions && JSON.stringify(computation(base, target)) === JSON.stringify(now)) {
+        return { label: "Current" };
+      }
     } catch { /* A new block can reuse the name of an older output. */ }
     return { label: "Stale" };
-  }, [source, run, target, base]);
+  }, [source, run, target, base, missing]);
 }
 
-export function Output({ source, block, frame, runs }: {
+export function Output({ source, block, frame, runs, missing, statusOnly }: {
+  missing: string[]; statusOnly?: boolean;
   source: NotebookFiles; block: ExecutableBlock; frame: string | null; runs: Run[];
 }) {
   const visual = block.language === "tsx" || block.language === "artifact";
   const names = visual ? Object.values(block.inputs)
     : block.outputs.length ? block.outputs.map(o => block.id + "." + o) : [block.id];
   const run = names.length ? runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n))) : undefined;
-  const status = useFreshness(source, run, block.id);
+  const status = useFreshness(source, run, block.id, missing);
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
   return <>
     {names.length > 0 && <div className="nb-status" data-state={status.label}>
       {status.label}{run && " · Revision " + run.revision}{status.error && " · " + status.error}
     </div>}
-    {visual ? frame && (!names.length || run)
+    {statusOnly ? null : visual ? frame && (!names.length || run)
       ? <Preview frame={frame} source={source} block={block} id={run?.id} name={names[0]} />
-      : <p className="muted">{frame ? "Run the upstream table to preview this view." : "Configure the sandbox to preview."}</p>
+      : <p className="muted">{frame ? "Choose Run all to load this table for the preview." : "Configure the sandbox to preview."}</p>
       : run && names.map(name => <Table key={run.id + name} id={run.id} name={name} />)}
   </>;
 }
