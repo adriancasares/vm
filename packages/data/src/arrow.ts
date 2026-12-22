@@ -20,10 +20,8 @@ function cell(value: unknown, column: string): ArrowCell {
 
 const scalars = new Set<number>([Type.Null, Type.Bool, Type.Int, Type.Float, Type.Utf8, Type.LargeUtf8, Type.Utf8View]);
 
-/** Read a flat Arrow IPC table in source order, without any geographic ID requirement.
- * The limit bounds materialized rows for previews. total covers the entire file. */
-export function readArrowTable(bytes: Uint8Array, limit = Infinity): ArrowTable {
-  if (limit !== Infinity && (!Number.isSafeInteger(limit) || limit < 0)) throw Error("Invalid preview limit");
+/** Open an Arrow result once and materialize only the requested rows. */
+export function openArrowTable(bytes: Uint8Array) {
   const table = tableFromIPC(bytes, { useBigInt: true });
   const columns = table.schema.fields.map(({ name, type }) => {
     const scalar = type.typeId === Type.Dictionary ? type.dictionary : type;
@@ -35,7 +33,20 @@ export function readArrowTable(bytes: Uint8Array, limit = Infinity): ArrowTable 
   }
   const total = table.numRows;
   if (table.children.some(column => column.length !== total)) throw Error("Inconsistent Arrow column lengths");
-  const rows = Array.from({ length: Math.min(limit, total) }, (_, i) =>
-    Object.fromEntries(columns.map((name, j) => [name, cell(table.getChildAt(j).get(i), name)])));
-  return { columns, rows, total };
+  const vectors = columns.map((_, j) => table.getChildAt(j));
+  function read(offset: number, limit: number): ArrowTable {
+    if (!Number.isSafeInteger(offset) || offset < 0) throw Error("Invalid row offset");
+    if (limit !== Infinity && (!Number.isSafeInteger(limit) || limit < 0)) throw Error("Invalid preview limit");
+    const length = Math.max(0, Math.min(limit, total - offset));
+    const rows = Array.from({ length }, (_, i) =>
+      Object.fromEntries(columns.map((name, j) => [name, cell(vectors[j].get(offset + i), name)])));
+    return { columns, rows, total };
+  }
+  return { total, read };
+}
+
+/** Read a flat Arrow IPC table in source order, without any geographic ID requirement.
+ * The limit bounds materialized rows for previews. total covers the entire file. */
+export function readArrowTable(bytes: Uint8Array, limit = Infinity): ArrowTable {
+  return openArrowTable(bytes).read(0, limit);
 }

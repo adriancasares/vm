@@ -1,6 +1,6 @@
 import { int64, tableFromArrays, tableToIPC } from "@uwdata/flechette";
 import { expect, it } from "vitest";
-import { readArrowTable } from "../src/index.ts";
+import { openArrowTable, readArrowTable } from "../src/index.ts";
 import { arrow } from "./fixture.ts";
 
 it("preserves source order, repeated IDs and missing cells across Arrow batches", () => {
@@ -15,6 +15,12 @@ it("preserves source order, repeated IDs and missing cells across Arrow batches"
       { id: "02013", votes: 100, done: true, comment: null },
     ],
   });
+  const result = openArrowTable(bytes);
+  expect(result.read(1, 2)).toEqual({ ...all, rows: all.rows.slice(1) });
+  expect(result.read(2, 100).rows).toEqual(all.rows.slice(2));
+  expect(result.read(3, 10).rows).toEqual([]);
+  expect(result.read(5, 10).rows).toEqual([]);
+  expect(() => result.read(-1, 1)).toThrow("offset");
   expect(readArrowTable(bytes, 1)).toEqual({ ...all, rows: [all.rows[0]] });
   expect(readArrowTable(bytes, 0)).toEqual({ ...all, rows: [] });
   expect(() => readArrowTable(bytes, -1)).toThrow("limit");

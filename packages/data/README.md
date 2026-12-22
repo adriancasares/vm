@@ -5,6 +5,10 @@ Framework-free TypeScript SDK for [v2 releases](../../pipeline/README.md).
 loads Arrow tables and geographies on demand through an injected DataSource.
 The reader works in a browser, worker or test. It has no map or React dependency.
 
+For a flat Arrow result, `openArrowTable(bytes)` exposes the full row count
+as `total`. Call `read(offset, limit)` with a zero-based offset to page through
+rows in source order without converting the entire result to objects.
+
 ## Map an election
 
 Serve the generated demo release at `/data/`, with its `manifest.json`
