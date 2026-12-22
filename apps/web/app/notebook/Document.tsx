@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
-import { blockFile, changeFile, editBlocks, newBlock, readDocument, uniqueName } from "./document-edit";
+import { attachInput, datasetReference, electionYears, blockFile, changeFile, editBlocks, newBlock, readDocument, uniqueName } from "./document-edit";
 import { Prose } from "./Prose";
 import "./document.css";
 
@@ -77,6 +77,67 @@ function Graph({ doc }: { doc: Notebook }) {
   </>;
 }
 
+function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["inputs"]) => void }) {
+  const [choice, select] = useState(electionYears[0]);
+  const [message, setMessage] = useState("");
+  const entries = Object.entries(doc.inputs);
+  const isFile = choice === "file";
+  const suggested = uniqueName(doc, isFile ? "data" : "votes" + choice.slice(-2));
+  return <details className="nd-sources">
+    <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
+    {entries.map(([name, ref]) => {
+      const locked = doc.blocks.some(b => b.language !== "markdown" && Object.values(b.inputs).includes(name));
+      const election = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.exec(ref);
+      return <div key={name} className="nd-bar">
+        <code>{name}</code> {election ? <>
+          {election[1]} presidential results
+          <select aria-label={name + " version"} value={election[2]}
+            onChange={e => update({ ...doc.inputs, [name]: datasetReference(election[1], e.target.value) })}>
+            <option value="medsl-v20">Pinned · MEDSL v20</option>
+            <option value="latest">Follow latest</option>
+          </select>
+        </> : ref}
+        <button type="button" disabled={locked} aria-label={"Remove " + name}
+          title={locked ? "Disconnect this dataset from its blocks first" : "Remove dataset"}
+          onClick={() => {
+            const inputs = { ...doc.inputs };
+            delete inputs[name];
+            update(inputs);
+          }}>Remove</button>
+      </div>;
+    })}
+    <div className="nd-bar">
+      <form onSubmit={e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const values = new FormData(form);
+        try {
+          const ref = datasetReference(isFile ? String(values.get("file")) : choice, String(values.get("version")));
+          const alias = String(values.get("alias")).trim() || suggested;
+          update(attachInput(doc, alias, ref));
+          setMessage("");
+          form.reset();
+          select(electionYears[0]);
+        } catch (e) { setMessage((e as Error).message); }
+      }}>
+        <select aria-label="Dataset to attach" value={choice} onChange={e => { select(e.target.value); setMessage(""); }}>
+          {electionYears.map(year => <option value={year} key={year}>{year} presidential results</option>)}
+          <option value="file">Public upload</option>
+        </select>
+        {isFile ? <input name="file" placeholder="Public file ID" aria-label="Public file ID" required />
+          : <select name="version" aria-label="Version policy">
+            <option value="medsl-v20">Pinned · MEDSL v20</option>
+            <option value="latest">Follow latest</option>
+          </select>}
+        <input name="alias" placeholder={suggested} size={12} aria-label="Dataset alias" />
+        <button>Attach</button>
+      </form>
+    </div>
+    {message && <p role="alert" className="error">{message}</p>}
+    <div className="muted">Select the dataset under Inputs in each block that needs it.</div>
+  </details>;
+}
+
 function Connections({ doc, block, onChange }: {
   doc: Notebook; block: ExecutableBlock; onChange: (block: ExecutableBlock) => void;
 }) {
@@ -87,7 +148,7 @@ function Connections({ doc, block, onChange }: {
   return <details className="nd-inputs">
     <summary>Inputs · {Object.keys(block.inputs).length}</summary>
     <div className="nd-bar">
-      {!options.length && <span>Add datasets in Files or create a SQL or Python block.</span>}
+      {!options.length && <span>Attach a dataset above or create a SQL or Python block.</span>}
       {options.map(ref => {
         const name = ref.split(".").at(-1)!;
         const bound = Object.values(block.inputs).includes(ref);
@@ -153,10 +214,7 @@ export function Document({ source, onChange, onRun, running, renderOutput }: Doc
     </div>}
     {view === "Files" && <Files source={source} onChange={write} />}
     {doc && view !== "Files" && <>
-      {Object.keys(doc.inputs).length > 0 && <details className="nd-sources">
-        <summary>Datasets · {Object.keys(doc.inputs).length}</summary>
-        {Object.entries(doc.inputs).map(([name, ref]) => <div key={name}><code>{name}</code> {ref}</div>)}
-      </details>}
+      <Datasets doc={doc} update={inputs => write(editBlocks(source, { ...doc, inputs }, doc.blocks))} />
       {view === "Graph" ? <Graph doc={doc} /> : <>
         {doc.blocks.map((block, i) => {
           const prose = block.language === "markdown";

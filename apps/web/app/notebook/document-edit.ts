@@ -54,3 +54,22 @@ export function readDocument(source: NotebookFiles) {
     return { error: (e as Error).message };
   }
 }
+
+export const electionYears = ["2024", "2020", "2016"];
+export function datasetReference(table: string, version: string) {
+  if (electionYears.includes(table)) {
+    if (version !== "latest" && version !== "medsl-v20") throw Error("Choose an election release.");
+    return `models/president-${table}-county@${version}`;
+  }
+  const file = /^(?:files\/)?([A-Za-z0-9]{12})(?:@1)?$/.exec(table.trim());
+  if (!file) throw Error("Enter a public file ID of 12 letters and numbers.");
+  return "files/" + file[1] + "@1";
+}
+
+export function attachInput(doc: Notebook, alias: string, ref: string) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias) || Object.hasOwn(Object.prototype, alias)) {
+    throw Error("Choose a name starting with a letter or underscore. Use only letters, numbers and underscores.");
+  }
+  if (uniqueName(doc, alias) !== alias) throw Error("That name is already used in this notebook.");
+  return { ...doc.inputs, [alias]: ref };
+}
