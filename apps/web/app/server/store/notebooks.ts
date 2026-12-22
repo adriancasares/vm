@@ -19,6 +19,12 @@ export function notebooks(db: Kysely<Database>, owner: string) {
 
   return {
     read,
+    async head(id: string) {
+      const row = await owned().select("version").where("id", "=", id)
+        .orderBy("version", "desc").limit(1).executeTakeFirst();
+      if (!row) throw new NotFoundError();
+      return String(row.version);
+    },
     async list() {
       const heads = owned().select(["id", db.fn.max("version").as("latest")]).groupBy("id").as("heads");
       return owned().innerJoin(heads, join => join.onRef("heads.id", "=", "notebook_revision.id")

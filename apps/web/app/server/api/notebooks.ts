@@ -10,7 +10,9 @@ export function notebookApi(request: Request, s: Services, id?: string) {
     const store = notebooks(s.db, user.id);
     const headers = { "Cache-Control": "private, no-store" };
     if (request.method === "GET") {
-      const revision = new URL(request.url).searchParams.get("revision") ?? undefined;
+      const query = new URL(request.url).searchParams;
+      if (id && query.has("head")) return Response.json(await store.head(id), { headers });
+      const revision = query.get("revision") ?? undefined;
       return Response.json(id ? await store.read(id, revision) : await store.list(), { headers });
     }
     if (request.method !== (id ? "PUT" : "POST")) return methodNotAllowed(id ? "GET, PUT" : "GET, POST");

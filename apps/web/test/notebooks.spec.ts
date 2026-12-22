@@ -17,6 +17,17 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.reload();
   await page.locator(".nd-cell").nth(1).locator(".nd-code summary").click();
   await expect(page.getByLabel("clusters code")).toHaveValue(/n_clusters=7/);
+  const id = page.url().split("/").at(-1);
+  const path = "/api/v1/notebooks/" + id;
+  const current = await (await page.request.get(path)).json();
+  expect((await page.request.put(path, { data: { ...current, title: "Edited by another session" } })).ok()).toBeTruthy();
+  await page.getByLabel("Notebook title").fill("My draft");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Load revision 3" })).toBeVisible();
+  await expect(page.getByLabel("Notebook title")).toHaveValue("My draft");
+  page.once("dialog", d => d.accept());
+  await page.getByRole("button", { name: "Load revision 3" }).click();
+  await expect(page.getByLabel("Notebook title")).toHaveValue("Edited by another session");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

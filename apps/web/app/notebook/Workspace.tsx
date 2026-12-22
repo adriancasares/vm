@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
 import { Document } from "./Document";
@@ -27,6 +27,13 @@ export function Workspace(props: Props) {
   const [history, setHistory] = useState(false);
   const dirty = saved.files !== source.files || saved.title !== title || saved.entry !== source.entry;
   const path = "notebooks/" + saved.id;
+  const [remoteRevision, setRemoteRevision] = useState(saved.revision);
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (confirm("Discard unsaved notebook changes and leave?")) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
   const active = runs.find(r => r.status === "queued" || r.status === "running");
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
@@ -43,8 +50,11 @@ export function Workspace(props: Props) {
     let timer: number;
     async function refresh() {
       try {
-        const [list, devices] = await Promise.all([api<Run[]>("runs?notebookId=" + saved.id), api<WorkerInfo[]>("workers")]);
+        const [list, devices, head] = await Promise.all([
+          api<Run[]>("runs?notebookId=" + saved.id), api<WorkerInfo[]>("workers"), api<string>(path + "?head"),
+        ]);
         if (!stopped) {
+          setRemoteRevision(head);
           setWorkers(devices);
           setRuns(list);
           setNow(Date.now());
@@ -54,7 +64,7 @@ export function Workspace(props: Props) {
     }
     if (!busy) void refresh();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [active?.id, busy, saved.id]);
+  }, [active?.id, busy, saved.id, path]);
 
   async function action(task: () => Promise<void>) {
     setBusy(true); setError("");
@@ -70,6 +80,7 @@ export function Workspace(props: Props) {
     });
     // Preserve changes made while saving.
     setSaved({ ...next, files: source.files });
+    setRemoteRevision(next.revision);
     if (!title.trim()) setTitle(current => current === title ? next.title : current);
     return next;
   }
@@ -113,6 +124,15 @@ export function Workspace(props: Props) {
         }
       }} />
     </div>
+    {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
+      A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
+      <button disabled={busy} onClick={() => {
+        if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
+          const latest = await api<NotebookRevision>(path);
+          setSaved(latest); setSource(latest); setTitle(latest.title); setError("");
+        });
+      }}>Load revision {remoteRevision}</button>
+    </p>}
     {error && <p role="alert">{error}</p>}
     {active && <p role="status">{active.status === "queued" ? "Waiting for worker…" : "Running on worker…"}</p>}
     {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}

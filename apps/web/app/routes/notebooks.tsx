@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { NotebookFiles, NotebookRevision } from "@models/protocol";
 import { LibraryHeader } from "../LibraryHeader";
 import { getServices } from "../server/context";
@@ -50,7 +50,8 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
   const { account, host, items, workspace } = loaderData;
   const navigate = useNavigate();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  useEffect(() => setBusy(false), []);
   async function create(source: NotebookFiles, title: string) {
     if (busy) return;
     setBusy(true);
