@@ -3,6 +3,8 @@ import { Lexer } from "marked";
 import { parse, stringify } from "smol-toml";
 import { executionOrder } from "./graph.ts";
 
+const proseBoundary = "<!-- models:block -->";
+
 type Fields = Record<string, unknown>;
 
 function fields(value: unknown, context: string): Fields {
@@ -108,6 +110,10 @@ export function parseNotebook(source: string): Notebook {
     prose = "";
   }
   for (const token of Lexer.lex(body.slice(offset))) {
+    if (token.type === "html" && token.raw.trim() === proseBoundary) {
+      flush();
+      continue;
+    }
     // Only annotated top-level fences are executable. Code examples stay prose.
     const match = token.type === "code" && /^ {0,3}(`{3,}|~{3,})[ \t]*(sql|python|tsx|artifact)[ \t]+([^\n]+)\n/.exec(token.raw);
     if (!match) {
@@ -166,5 +172,9 @@ export function serializeNotebook(doc: Notebook): string {
     ...(Object.keys(doc.inputs).length ? { inputs: doc.inputs } : {}),
     ...(Object.keys(blocks).length ? { blocks } : {}),
   }).trimEnd();
-  return (meta ? "+++\n" + meta + "\n+++\n\n" : "") + doc.blocks.map(renderBlock).join("\n\n") + "\n";
+  const body = doc.blocks.map((block, index) => {
+    const adjacent = block.language === "markdown" && doc.blocks[index - 1]?.language === "markdown";
+    return (adjacent ? proseBoundary + "\n\n" : "") + renderBlock(block);
+  });
+  return (meta ? "+++\n" + meta + "\n+++\n\n" : "") + body.join("\n\n") + "\n";
 }

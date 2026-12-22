@@ -19,6 +19,12 @@ describe("notebook format", () => {
     expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
   });
 
+  it("keeps adjacent prose sections separate after moving a computation", () => {
+    const doc = parseNotebook("Intro\n\n" + quote('sql id="x"', 'select 1') + "Notes");
+    doc.blocks.push(...doc.blocks.splice(1,1));
+    expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
+  });
+
   it("supports named bindings and forward references across mixed inline, file and published blocks", () => {
     const source = `+++
 title = "Test"

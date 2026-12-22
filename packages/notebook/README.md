@@ -14,7 +14,8 @@ shows a notebook with three public datasets and external source files.
   fields can also go under `[blocks.<id>]` in front matter. Duplicate settings,
   unknown properties and unresolved block references throw.
 - `serializeNotebook(doc)` emits canonical source. Comments and spacing in
-  TOML can change, adjacent prose is combined and line endings become LF.
+  TOML can change and line endings become LF. The editor separates adjacent
+  prose blocks with a reserved `<!-- models:block -->` comment.
 - `executionOrder(doc)` validates IDs, names, output references and cycles.
   It returns executable blocks in dependency order, including visualizations,
   leaving display order unchanged. SQL and Python default to manual execution.
