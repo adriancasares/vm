@@ -1,6 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { readArrowTable } from "@models/data";
 import { z } from "zod";
 import { badRequest, notFound } from "../http";
 import type { Services } from "../services";
@@ -66,6 +65,7 @@ export function registerNotebookTools(
       if (!run || run.notebookId !== id) throw notFound();
       if (!input.output) return run;
       const bytes = await getRunOutput(s, owner, run.id, input.output);
+      const { readArrowTable } = await import("@models/data");
       try { return readArrowTable(new Uint8Array(bytes), 25); }
       catch { throw badRequest("Could not read this Arrow output."); }
     }));
