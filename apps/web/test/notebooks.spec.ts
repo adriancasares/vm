@@ -48,8 +48,9 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const token = await page.getByLabel("Access token").inputValue();
   const id = page.url().split("/").at(-1)!;
   await page.getByText("Worker setup", { exact: true }).click();
+  await expect(page.getByLabel("Active worker")).not.toHaveValue("");
   await page.getByRole("button", { name: "Run all" }).click();
-  await expect(page.getByText("Waiting for worker…")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nb-table")).toHaveCount(2);
@@ -77,7 +78,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
   await page.getByRole("button", { name: "Document", exact: true }).click();
   await page.getByRole("button", { name: "Run clusters" }).click();
-  await expect(page.getByText("Waiting for worker…")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.getByRole("alert")).toContainText("test failure");

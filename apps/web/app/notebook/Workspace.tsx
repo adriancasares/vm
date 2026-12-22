@@ -23,6 +23,7 @@ export function Workspace(props: Props) {
   const [saved, setSaved] = useState(props.source);
   const [source, setSource] = useState<NotebookFiles>(props.source);
   const [title, setTitle] = useState(saved.title);
+  const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
   const [selected, setSelected] = useState(workers[0]?.id ?? "");
   const [runs, setRuns] = useState(props.runs);
@@ -91,12 +92,14 @@ export function Workspace(props: Props) {
     let timer: number;
     async function refresh() {
       try {
+        const version = workerVersion.current;
         const [list, devices, head] = await Promise.all([
           api<Run[]>("runs?notebookId=" + saved.id), api<WorkerInfo[]>("workers"), api<string>(path + "?head"),
         ]);
         if (!stopped) {
           setRemoteRevision(head);
-          setWorkers(devices);
+          // An older poll can finish after registering or revoking a worker.
+          if (version === workerVersion.current) setWorkers(devices);
           setRuns(list);
           setNow(Date.now());
         }
@@ -160,7 +163,8 @@ export function Workspace(props: Props) {
     </div>
     <div className="nb-options">
       <Access id={saved.id} host={props.host} workerId={selected} onWorker={device => {
-        setWorkers(list => device ? [...list, device] : list.filter(w => w.id !== selected));
+        workerVersion.current++;
+        setWorkers(list => device ? [...list.filter(w => w.id !== device.id), device] : list.filter(w => w.id !== selected));
         setSelected(device?.id ?? "");
       }} />
       <RepositoryImport source={source} onImport={(next, label) => {
