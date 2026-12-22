@@ -84,13 +84,14 @@ export function readInput(request: Request, s: Services, id: string) {
       ? await store.consumeInput(new TextDecoder().decode(await readBytes(request, 32, tooLarge)))
       : (await store.get(id))?.file;
     if (!file) throw notFound();
-    const object = await s.artifacts.get(key(file.id));
+    const output = "outputKey" in file;
+    const object = await s.artifacts.get(output ? file.outputKey : key(file.id));
     if (!object) throw notFound();
     return new Response(await object.arrayBuffer(), { headers: {
       "Cache-Control": "private, no-store",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Expose-Headers": "X-Table-Format",
-      "X-Table-Format": /\.csv$/i.test(file.name) ? "csv" : "json",
+      "X-Table-Format": output ? "arrow" : /\.csv$/i.test(file.name) ? "csv" : "json",
       "Content-Type": "application/octet-stream",
       "X-Content-Type-Options": "nosniff",
     } });

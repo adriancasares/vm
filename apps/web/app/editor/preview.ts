@@ -76,7 +76,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
-                           initialValues: Values = {}) {
+                           initialValues: Values = {}, runInput?: { id: string; output: string }) {
   let stopMarket: (() => void) | undefined;
   let inputId: string | undefined;
   let revision = 0;
@@ -160,9 +160,11 @@ export function playground(container: HTMLElement, status: (value: Status, error
     };
     timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
     let src = frameSrc;
-    if (inputId && result.usedExports.includes("@models/data/selectedTable")) {
+    if ((inputId || runInput) && result.usedExports.includes("@models/data/selectedTable")) {
       try {
-        const response = await fetch("/api/v1/datasets/" + inputId + "/input", { method: "POST" });
+        const urlPath = runInput ? "/api/v1/runs?" + new URLSearchParams(runInput)
+          : "/api/v1/datasets/" + inputId + "/input";
+        const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();
         const url = new URL(frameSrc);
         const options = new URLSearchParams(url.hash.slice(1));
@@ -173,6 +175,11 @@ export function playground(container: HTMLElement, status: (value: Status, error
         return fail("Couldn’t open your dataset. Check access and select it again.");
       }
       if (revision !== requestId) return;
+    }
+    // A frame with a one-use input ticket needs the new fragment before it boots.
+    if (initial && src !== frameSrc) {
+      initial.remove();
+      initial = undefined;
     }
     const candidate = frame(container, src, message => {
       if (!message || message.v !== 1 || (candidate !== current && candidate !== pending)) return;

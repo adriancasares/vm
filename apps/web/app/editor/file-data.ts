@@ -1,6 +1,7 @@
 // The authenticated app's @models/data entry point. The standalone
 // playground has no private file access and still uses the regular SDK.
 export * from "@models/data";
+import { readArrowTable } from "@models/data";
 import { parseTable, type TableInput } from "../lib/table";
 
 export { parseTable };
@@ -11,6 +12,9 @@ async function load(id: string, ticket?: string) {
     credentials: "omit", method: ticket ? "POST" : "GET", body: ticket,
   }).catch(() => null);
   if (!response?.ok) throw Error("Dataset unavailable. Check access or select your file again.");
+  if (response.headers.get("X-Table-Format") === "arrow") {
+    return readArrowTable(new Uint8Array(await response.arrayBuffer()));
+  }
   return parseTable("table." + response.headers.get("X-Table-Format"), await response.arrayBuffer());
 }
 

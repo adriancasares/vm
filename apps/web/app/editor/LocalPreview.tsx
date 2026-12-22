@@ -14,10 +14,11 @@ function Loading() {
   return slow ? <p role="status">Loading preview…</p> : null;
 }
 
-export default function LocalPreview({ result: input, src, signedIn }: {
+export default function LocalPreview({ result: input, src, signedIn, runInput }: {
   result: CompileResult | string;
   src: string;
   signedIn: boolean;
+  runInput?: { id: string; output: string };
 }) {
   const [loaded, setLoaded] = useState<CompileResult>();
   const result = typeof input === "string" ? loaded : input;
@@ -67,7 +68,7 @@ export default function LocalPreview({ result: input, src, signedIn }: {
     }, (schema, next) => {
       setParams(schema);
       setValues(next);
-    }, src);
+    }, src, "model.tsx", {}, runInput);
     player.current = session;
     // A discarded Strict Mode effect must not claim the sandbox's one-shot port.
     queueMicrotask(() => {
@@ -80,7 +81,7 @@ export default function LocalPreview({ result: input, src, signedIn }: {
       player.current = null;
       session.destroy();
     };
-  }, [result, src]);
+  }, [result, src, runInput]);
 
   const loading = status !== "Live" && status !== "Error";
   return <>

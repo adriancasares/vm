@@ -140,7 +140,14 @@ export function runsApi(request: Request, s: Services) {
       if (!id || !await store.cancel(user.id, id)) throw notFound("No active run.");
       return ok();
     }
-    if (request.method !== "GET") return methodNotAllowed("GET, DELETE");
+    if (request.method === "POST") {
+      const name = params.get("output");
+      const key = id && name && await store.outputKey(user.id, id, name);
+      if (!key) throw notFound();
+      const ticket = await s.store.datasets.issueOutput(user.id, key);
+      return new Response(ticket, { headers });
+    }
+    if (request.method !== "GET") return methodNotAllowed("GET, POST, DELETE");
     if (!id) {
       const notebookId = params.get("notebookId");
       if (!notebookId) throw badRequest("Choose a notebook or run.");

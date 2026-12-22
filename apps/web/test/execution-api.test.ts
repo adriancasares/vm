@@ -1,5 +1,6 @@
 import type { Job, RunPlan, WorkerInfo } from "@models/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readInput } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
 import { devSignIn } from "../app/server/api/dev";
 import { createServices } from "../app/server/services";
@@ -88,6 +89,13 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     const winner = concurrent.findIndex(r => r.status === 204) + 1;
     const output = query + "&output=clusters.groups";
     expect((await runsApi(request(output, stranger), s)).status).toBe(404);
+    expect((await runsApi(request(output, stranger, {}), s)).status).toBe(404);
+    const ticket = await (await runsApi(request(output, { cookie }, {}), s)).text();
+    const consume = () => readInput(new Request(origin, { method: "POST", body: ticket }), s, "selected");
+    const granted = await consume();
+    expect(granted.headers.get("X-Table-Format")).toBe("arrow");
+    expect(Buffer.from(await granted.arrayBuffer())).toEqual(framed(winner));
+    expect((await consume()).status).toBe(404);
     const res = await runsApi(request(output, { cookie }), s);
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(Buffer.from(await res.arrayBuffer())).toEqual(framed(winner));

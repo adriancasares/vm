@@ -21,25 +21,35 @@ export function datasetStore(db: Kysely<Database>) {
     await db.deleteFrom("dataset").where("owner_id", "=", owner).where("id", "=", id).execute();
   }
 
+  async function issueTicket(owner: string, target: string) {
+    await db.deleteFrom("dataset_input").where("expires", "<=", Date.now()).execute();
+    const ticket = newId(32);
+    await db.insertInto("dataset_input").values({
+      ticket, owner_id: owner, dataset_id: target, expires: Date.now() + 30_000,
+    }).execute();
+    return ticket;
+  }
+
   return {
     usage, remove,
+    // Host-only, called with the authorized immutable R2 key. Upload IDs never contain slashes.
+    issueOutput(owner: string, key: string) {
+      if (!key.startsWith("runs/")) throw Error("Expected a run output");
+      return issueTicket(owner, key);
+    },
     // One read for a single chosen file. A sandbox never receives a session or a
     // permanent link to private storage, even across repeated preview runs.
     async issueInput(owner: string, id: string) {
       const file = await owned(owner).where("id", "=", id).where("status", "!=", "pending")
         .select("id").executeTakeFirst();
       if (!file) return;
-      await db.deleteFrom("dataset_input").where("expires", "<=", Date.now()).execute();
-      const ticket = newId(32);
-      await db.insertInto("dataset_input").values({
-        ticket, owner_id: owner, dataset_id: id, expires: Date.now() + 30_000,
-      }).execute();
-      return ticket;
+      return issueTicket(owner, id);
     },
     async consumeInput(ticket: string) {
       const grant = await db.deleteFrom("dataset_input").where("ticket", "=", ticket)
         .where("expires", ">", Date.now()).returningAll().executeTakeFirst();
       if (!grant) return;
+      if (grant.dataset_id.startsWith("runs/")) return { outputKey: grant.dataset_id };
       const file = await owned(grant.owner_id).where("id", "=", grant.dataset_id)
         .where("status", "!=", "pending").selectAll().executeTakeFirst();
       return file && metadata(file);
