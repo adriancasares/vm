@@ -175,7 +175,8 @@ test("a run reports its status without moving the page", async ({ page }) => {
     const params = new URL(route.request().url()).searchParams;
     if (!params.has("output")) return route.fulfill({ json: runs });
     if (params.get("id") === "r2") await held;
-    return route.fulfill({ body: Buffer.from(arrow({ n: Array.from({ length: 8 }, (_, i) => i + (params.get("id") === "r2" ? 100 : 0)) })) });
+    const n = Array.from({ length: 8 }, (_, i) => i + (params.get("id") === "r2" ? 100 : 0));
+    return route.fulfill({ body: Buffer.from(arrow({ n, label: n.map(i => "Row " + i) })) });
   });
   const show = (next: Run[]) => {
     runs = next;
@@ -184,7 +185,11 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await page.goto("/notebooks/" + id);
   await expect(page.locator(".nb-table")).toHaveCount(2);
 
-  const cell = page.locator(".nd-result tbody td").first();
+  const table = page.getByRole("table", { name: "first results" });
+  const cell = table.getByRole("cell").first();
+  await expect(cell).toHaveCSS("text-align", "right");
+  await expect(table.getByRole("columnheader", { name: "label" })).toHaveCSS("text-align", "right");
+  await expect(table.getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "right");
   const footer = page.locator(".nd-table-footer").first();
   await page.mouse.move(0, 0);
   const background = await cell.evaluate(el => getComputedStyle(el).backgroundColor);
@@ -225,7 +230,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
   await expect(first.locator(".nb-status")).toContainText("Running");
   const details = first.locator(".nd-table-footer .nd-stats");
-  await expect(details).toHaveText("1–5 of 8 rows1 col42 ms");
+  await expect(details).toHaveText("1–5 of 8 rows2 cols42 ms");
   show([run("r2", { progress: { steps: { first: 65_000 } } }), before]);
   await expect(pill).toContainText("Completed in");
   // The old table and its details, until the new one loads.
@@ -233,7 +238,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(details).toContainText("42 ms");
   release();
   await expect(first.locator("tbody td").first()).toHaveText("100");
-  await expect(details).toHaveText("1–5 of 8 rows1 col1 min 05 s");
+  await expect(details).toHaveText("1–5 of 8 rows2 cols1 min 05 s");
   await expect(details).toBeInViewport({ ratio: 1 });
   await expect(pill).toHaveCount(0);
   expect(await positions()).toHaveLength(1);
@@ -257,6 +262,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.getByText("Run failed · Docker is not running")).toBeVisible();
   await first.locator(".nd-table-footer").click();
   await expect(page.locator(".nb-preview table")).toBeVisible();
+  await expect(page.locator(".nb-preview").getByRole("cell", { name: "Row 0" })).toHaveCSS("text-align", "right");
   await reset.click();
   await expect(page.locator(".nb-preview, .nb-pill, .nb-table, [role=alert]")).toHaveCount(0);
   await expect(page.locator(".nd-empty .nd-run")).toHaveCount(2);
@@ -552,6 +558,10 @@ test("the notebook stays visible while files, links and previews share the viewe
   await expect(openFile.locator(".nd-identity")).toHaveText("view.tsx", { useInnerText: true });
   const inline = page.getByRole("region", { name: "inline", exact: true });
   await expect(inline.locator(".nd-eyebrow span")).toHaveText(["tsx", "inline"]);
+  for (const label of [openFile, inline.locator(".nd-eyebrow")]) {
+    const weight = await label.locator(".nd-identity").evaluate(el => getComputedStyle(el).fontWeight);
+    await expect(label.locator(".nd-language")).toHaveCSS("font-weight", weight);
+  }
   const openIcon = openFile.locator("svg");
   await expect(openIcon).toBeHidden();
   await snippet.hover();

@@ -35,12 +35,11 @@
 }
 .nd-source > :not(.nd-eyebrow, .nd-state, .nd-rail, .nd-settings) { grid-column: 1 / -1; }
 .nd-source .nd-eyebrow {
-  display: flex; align-items: center; justify-content: start; gap: .55rem; min-width: 0; padding: 0;
-  color: var(--muted); font: 500 .75rem/1.4 var(--models-font-sans);
+  display: flex; align-items: center; justify-content: start; gap: .25rem; min-width: 0; padding: 0;
+  color: var(--muted); font: 400 .75rem/1.4 var(--models-font-sans);
 }
-.nd-language { font-weight: 600; }
 .nd-identity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nd-eyebrow svg { flex: none; margin-left: -.32rem; visibility: hidden; }
+.nd-eyebrow svg { flex: none; visibility: hidden; }
 .nd-source:has(button.nd-eyebrow), .nd-source:has(button.nd-eyebrow) .cm-content { cursor: pointer; }
 .nd-source:has(button.nd-eyebrow):is(:hover, :focus-within) .nd-eyebrow {
   background: transparent; color: var(--accent);

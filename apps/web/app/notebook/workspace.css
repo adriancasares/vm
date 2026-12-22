@@ -171,11 +171,10 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-grid { min-width: 0; }
 .nb-table { overflow: auto; }
 .nb-table table {
-  border-collapse: separate; border-spacing: 0; text-align: left; width: 100%;
+  border-collapse: separate; border-spacing: 0; width: 100%;
   font: .85rem/1.45 var(--models-font-body); font-variant-numeric: tabular-nums;
 }
-.nb-table :is(th, td) { border-bottom: 1px solid var(--line); padding: .33rem .75rem; white-space: nowrap; }
-.nb-table [data-number] { text-align: right; }
+.nb-table :is(th, td) { border-bottom: 1px solid var(--line); padding: .33rem .75rem; white-space: nowrap; text-align: right; }
 .nb-table th { background: var(--bg); position: sticky; top: 0; color: var(--muted); }
 .nb-output .nb-table tr:hover td { background: var(--soft); }
 .nb .nb-footer { color: var(--muted); font-size: .76rem; gap: .25rem .6rem; overflow-wrap: anywhere; }

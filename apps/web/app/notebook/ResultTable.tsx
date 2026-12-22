@@ -12,21 +12,19 @@ const count = new Intl.NumberFormat("en-US");
 const decimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
 const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: string; full: boolean }) {
-  const fields = data.columns.map(key => {
-    const numeric = data.rows.some(row => typeof row[key] === "number");
-    const fractional = numeric && data.rows.some(row => typeof row[key] === "number" && !Number.isInteger(row[key]));
-    return { key, numeric, fractional };
-  });
+  const fields = data.columns.map(key => ({
+    key,
+    fractional: !full && data.rows.some(row => typeof row[key] === "number" && !Number.isInteger(row[key])),
+  }));
   return <div className="nb-table" tabIndex={0}>
     <table aria-label={name + " results"}>
-      <thead><tr>{fields.map(({ key, numeric }) =>
-        <th scope="col" key={key} data-number={numeric || undefined}>{key}</th>)}</tr></thead>
-      <tbody>{data.rows.map((row, i) => <tr key={i}>{fields.map(({ key, numeric, fractional }) => {
+      <thead><tr>{fields.map(({ key }) => <th scope="col" key={key}>{key}</th>)}</tr></thead>
+      <tbody>{data.rows.map((row, i) => <tr key={i}>{fields.map(({ key, fractional }) => {
         const value = row[key];
         const text = !full && typeof value === "number"
           ? (fractional ? decimal : count).format(value) : String(value ?? "—");
         const exact = String(value ?? "Missing value");
-        return <td key={key} data-number={numeric || undefined}
+        return <td key={key}
           title={full || exact !== text ? exact : undefined}
           onMouseEnter={full || exact !== text ? undefined : event => {
             const cell = event.currentTarget;
