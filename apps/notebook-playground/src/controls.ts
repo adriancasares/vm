@@ -4,6 +4,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Bold, ChevronDown, Code, CodeXml, Database, FileCode, Heading1, Heading2, Heading3,
   Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
 import { blocks, setupBlocks } from "./blocks";
+import { toolbarModes } from "./toolbar";
 import { button, closeMenu, element, icon, openMenu, type Item } from "./ui";
 
 const p = { type: "paragraph" };
@@ -52,7 +53,7 @@ export function controls(editor: Editor) {
     }
   });
 
-  const bar = document.querySelector("#toolbar")!;
+  const bar = document.querySelector<HTMLElement>("#toolbar")!;
   const undo = button(Undo2, "Undo", () => editor.chain().focus().undo().run());
   const redo = button(Redo2, "Redo", () => editor.chain().focus().redo().run());
   const separator = () => element("span", "separator");
@@ -67,7 +68,9 @@ export function controls(editor: Editor) {
   style.className = "style";
   const styleText = element("span");
   style.replaceChildren(styleText, icon(ChevronDown, 14));
-  bar.append(undo, redo, separator(), style, separator());
+  const history = element("div", "history");
+  history.append(undo, redo, separator());
+  bar.append(style, separator());
   const formats: [string, Item[1], string, () => void][] = [
     ["Bold", Bold, "bold", () => editor.chain().focus().toggleBold().run()],
     ["Italic", Italic, "italic", () => editor.chain().focus().toggleItalic().run()],
@@ -86,7 +89,7 @@ export function controls(editor: Editor) {
   const add = button(Plus, "Insert block", () => openMenu(add.getBoundingClientRect(), insert(current())), "Insert");
   add.append(icon(ChevronDown, 14));
   add.className = "insert";
-  bar.append(add);
+  toolbarModes(editor, bar, history, add);
   function update() {
     undo.disabled = !editor.can().undo();
     redo.disabled = !editor.can().redo();

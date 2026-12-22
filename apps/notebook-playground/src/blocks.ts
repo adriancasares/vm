@@ -106,7 +106,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[]) {
     }
     function scroll() {
       const edge = 65;
-      const top = document.querySelector("#toolbar")!.getBoundingClientRect().bottom;
+      const top = document.querySelector("header")!.getBoundingClientRect().bottom;
       const delta = y < top + edge ? y - top - edge : Math.max(0, y - innerHeight + edge);
       if (delta) {
         window.scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));

@@ -75,6 +75,8 @@ test("the selected output view travels with a block", async ({ page }) => {
 });
 
 test("insert with slash and plus, format in place and export the draft", async ({ page }) => {
+  await page.getByRole("button", { name: "Toolbar style" }).click();
+  await page.getByRole("menuitem", { name: "Sticky" }).click();
   await page.getByLabel("Notebook title").fill("Changes");
   await page.locator(".tiptap > p").first().click({ position: { x: 770, y: 12 } });
   await page.keyboard.press("Enter");
