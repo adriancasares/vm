@@ -81,6 +81,21 @@
 .nd-block-actions button:last-child { margin-left: auto; }
 .nd-block-actions button:last-child:hover { color: light-dark(#a43f36,#ff9d8e); background: var(--soft); }
 .nd-original .nd-link { font: inherit; text-decoration: underline; color: var(--accent); padding: 0; }
+.nd-result .nd-artifact {
+  display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem .9rem;
+  background: transparent; color: var(--muted); border: 0; border-radius: 0; text-align: left;
+  font: .82rem/1.4 var(--models-font-sans); cursor: pointer;
+}
+.nd-artifact span {
+  display: grid; place-items: center; flex: none; width: 1.8rem; height: 1.8rem;
+  color: var(--accent); background: var(--tint); border-radius: .5rem;
+}
+.nd-artifact strong {
+  flex: 1; font-weight: 550; color: var(--fg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.nd-artifact > svg { flex: none; }
+.nd-result .nd-artifact:is(:hover, :focus-visible) { color: var(--accent); background: var(--soft); }
+.nd-result .nd-artifact:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }

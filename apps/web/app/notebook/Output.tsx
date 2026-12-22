@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
+import { PanelRightOpen, PanelsTopLeft, PanelBottomClose, PanelBottomOpen } from "lucide";
+import { Icon } from "./Icon";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
 import { blockCode, computation, fileIds } from "./plan";
@@ -9,15 +11,13 @@ import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
 import { duration, failedStep, useClock } from "./RunStatus";
 
-function Preview({ frame, source, block, id, name, menu }: {
-  menu?: HTMLElement;
-  frame: string; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
+// Mount only after the reader opens the side panel or opts into this cell.
+function LivePreview({ frame, code, published, id, name }: {
+  frame: string; code: string; published: string; id?: string; name?: string;
 }) {
   const [error, setError] = useState("");
   const [compiled, setCompiled] = useState<CompileResult>();
   const binding = useMemo(() => id && name ? { id, output: name } : undefined, [id, name]);
-  const published = block.source.type === "published" ? block.source.reference : "";
-  const code = published ? "" : blockCode(source, block);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -36,14 +36,46 @@ function Preview({ frame, source, block, id, name, menu }: {
     const timer = setTimeout(() => load().catch(e => { if (active) setError(e.message); }), 250);
     return () => { active = false; clearTimeout(timer); };
   }, [code, published]);
-  const save = code && !error && <PromoteArtifact source={code} title={block.id}
-    input={id && name ? { runId: id, name } : undefined} />;
   return <>
     {error && <p role="alert">{error}</p>}
     {compiled && <div className="nb-frame">
       <LocalPreview src={frame} result={compiled} signedIn={false} runInput={binding} />
     </div>}
-    {save && (menu ? createPortal(save, menu) : <div className="nb-footer">{save}</div>)}
+  </>;
+}
+
+function Artifact({ frame, source, block, id, name, display, menu, inspect }: {
+  frame: string | null; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
+  display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
+}) {
+  const [showInline, setShowInline] = useState(false);
+  const published = block.source.type === "published" ? block.source.reference : "";
+  const code = published ? "" : blockCode(source, block);
+  const ready = !name || !!id;
+  const save = ready && code && <PromoteArtifact source={code} title={block.id}
+    input={id && name ? { runId: id, name } : undefined} />;
+
+  return <>
+    {display === "inline" && !showInline
+      ? <button type="button" className="nd-artifact" aria-label={"Open " + block.id + " in side panel"}
+          onClick={() => inspect?.(block.id)}>
+          <span><Icon shape={PanelsTopLeft} /></span>
+          <strong>{block.id}</strong>
+          <Icon shape={PanelRightOpen} />
+        </button>
+      : !frame ? <p className="muted">Configure the sandbox to preview.</p>
+      : ready ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} />
+      : display === "inline" && <p className="muted">Run the notebook to load the input table.</p>}
+    {menu ? createPortal(<>
+      {frame && <button type="button" onClick={() => {
+        menu.closest<HTMLElement>("[popover]")?.hidePopover();
+        setShowInline(!showInline);
+      }}>
+        <Icon shape={showInline ? PanelBottomClose : PanelBottomOpen} />
+        {showInline ? "Hide inline preview" : "Show inline preview"}
+      </button>}
+      {save}
+    </>, menu) : save && <div className="nb-footer">{save}</div>}
   </>;
 }
 
@@ -132,10 +164,8 @@ export function Output({ source, block, frame, runs, active, missing, display, m
       {status.error && " · " + status.error}
     </div>}
     {display !== "graph" && failure && <RunError text={failure} step={block.id} />}
-    {display !== "graph" && visual && (frame
-      ? (!names.length || run) && <Preview frame={frame} source={source} block={block} menu={menu}
-          id={run?.id} name={names[0]} />
-      : <p className="muted">Configure the sandbox to preview.</p>)}
+    {display !== "graph" && visual && <Artifact frame={frame} source={source} block={block} display={display}
+      menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
     {display !== "graph" && !visual && run && tables.map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu} inspect={tables.length > 1 ? inspect : undefined} />)}
     {display === "panel" && !run && names.length > 0 && !status.error &&

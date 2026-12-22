@@ -55,9 +55,13 @@ controls. These don't move the page, and the previous result stays until its
 replacement loads. An error appears in the cell that raised it until a later
 run settles. Errors from before the first step appear above the notebook.
 
-Inline results show the first five rows or a height-limited sandbox preview.
-Choose **Open results** or **Open preview** in the popover to inspect the
-full result. Tables in the preview panel show 100 rows per page. The
+Click the artifact icon beneath the code to open the preview in a side tab.
+The notebook only loads the sandbox when you open a preview. To see a
+height-limited preview inside one block, choose **… → Show inline preview**.
+Choose **Hide inline preview** or reload to return to the icon.
+
+Inline tables show the first five rows. Choose **Open results** or **Open
+preview** in the popover to inspect the full result. Tables in the preview panel show 100 rows per page. The
 popover and the preview panel both offer Arrow downloads and private
 copies of datasets or artifacts.
 

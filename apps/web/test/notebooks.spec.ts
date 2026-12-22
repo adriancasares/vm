@@ -92,7 +92,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const firstValue = sample.locator("tbody tr").first().locator("td").nth(1);
   await expect(firstValue).toHaveText(/^-?\d+\.\d{4}$/);
   const exact = await firstValue.getAttribute("title");
-  await expect(page.locator(".nd-result :is(button, a)")).toHaveCount(0);
+  await expect(page.locator(".nd-result .nb-grid :is(button, a)")).toHaveCount(0);
   const options = await blockOptions(page, "features");
   await expect(options.getByRole("link", { name: "Download Arrow" })).toBeVisible();
   await options.getByRole("button", { name: "Open results" }).click();
@@ -109,7 +109,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Notebook content")).toBeVisible();
   await results.getByRole("button", { name: "Close features" }).click();
-  await expect(page.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open map in side panel" }).click();
+  await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await results.getByRole("button", { name: "Close map" }).click();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Save private dataset" }).click();
   await expect(page.getByText(/Manage dataset/)).toBeVisible();
   page.once("dialog", d => d.accept());
@@ -138,7 +141,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.getByRole("alert")).toContainText("test failure");
-  await expect(page.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open map in side panel" }).click();
+  await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await results.getByRole("button", { name: "Close map" }).click();
 });
 
 test("a run reports its status without moving the page", async ({ page }) => {
@@ -178,7 +184,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
     Object.assign(window, { seen });
     const items = ".nb-head > :is(.nb-back, .nb-saved, .primary, .nb-more), .nb-title, .nb-page, .tiptap > *, .nd-result, .nd-rail";
     (function frame() {
-      seen.add(JSON.stringify([...document.querySelectorAll(items)].map(el => {
+      seen.add(JSON.stringify(Array.from(document.querySelectorAll(items), el => {
         const { x, y, height } = el.getBoundingClientRect();
         return [el.className, x, y, height];
       })));
@@ -233,14 +239,27 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await page.goto("/edit/" + id);
   await page.getByRole("button", { name: "Copy to notebook" }).click();
   await page.waitForURL("**/notebooks/*");
-  await expect(page.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
-  await expect(page.locator(".nd-cell")).toHaveCount(1);
   const cell = page.locator(".nd-cell");
-  await expect(cell.getByRole("button")).toHaveCount(1);
-  await cell.getByRole("button").click();
-  await cell.getByRole("button", { name: "Open preview" }).click();
-  await expect(page.getByRole("region", { name: "Results and previews" })
-    .frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  const open = cell.getByRole("button", { name: "Open main in side panel" });
+  const right = page.getByRole("region", { name: "Results and previews" });
+  await expect(open).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await open.press("Enter");
+  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await expect(cell.locator("iframe")).toHaveCount(0);
+  await right.getByRole("button", { name: "Close main" }).click();
+  const toggle = async (label: string) => (await blockOptions(page, "main")).getByRole("button", { name: label }).click();
+  await toggle("Show inline preview");
+  await expect(cell.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
+  await expect(right).toHaveCount(0);
+  await toggle("Hide inline preview");
+  await expect(open).toBeVisible();
+  await expect(cell.locator("iframe")).toHaveCount(0);
+  await toggle("Show inline preview");
+  await expect(cell.locator("iframe")).toHaveCount(1);
+  await page.reload();
+  await expect(open).toBeVisible();
+  await expect(cell.locator("iframe")).toHaveCount(0);
 });
 
 test("an unavailable file blocks its consumers before dispatch", async ({ page }) => {
