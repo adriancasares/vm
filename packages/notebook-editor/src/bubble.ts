@@ -75,7 +75,7 @@ export function bubble(editor: Editor, bar: HTMLElement, signal: AbortSignal, he
   observer.observe(editor.view.dom);
   signal.addEventListener("abort", () => { observer.disconnect(); cancelAnimationFrame(frame); });
   document.addEventListener("selectionchange", schedule, { signal });
-  window.addEventListener("scroll", schedule, { signal });
+  window.addEventListener("scroll", schedule, { capture: true, signal });
   window.addEventListener("resize", schedule, { signal });
   window.visualViewport?.addEventListener("scroll", schedule, { signal });
   window.visualViewport?.addEventListener("resize", schedule, { signal });

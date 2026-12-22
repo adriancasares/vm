@@ -58,6 +58,7 @@ export function createMenu(menu: HTMLElement, signal: AbortSignal) {
   document.addEventListener("pointerdown", e => { if (!menu.contains(e.target as Node)) closeMenu(); }, { signal });
   // A pending scroll event may have brought the trigger into view before the click.
   window.addEventListener("scroll", () => { if (window.scrollY !== origin) closeMenu(); }, { signal });
+  menu.closest("[data-notebook-scroll]")?.addEventListener("scroll", closeMenu, { signal });
   window.addEventListener("resize", closeMenu, { signal });
   document.addEventListener("keydown", event => {
     if (menu.hidden) return;

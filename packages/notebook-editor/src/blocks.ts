@@ -23,6 +23,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
   const handles: HTMLElement[] = [];
   let cancel: (() => void) | undefined;
   let visible: HTMLElement | undefined;
+  const shifts = new Set<Animation>();
 
   function reveal(row?: HTMLElement) {
     if (row === visible) return;
@@ -50,6 +51,9 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     const { state, view } = editor;
     const { from, to } = blocks(editor)[index];
     const node = state.doc.child(index);
+    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const before = animate && action === "move"
+      ? blocks(editor).map(({ el }) => el.getBoundingClientRect().top) : [];
     const tr = closeHistory(state.tr);
     const clearHeading = action === "delete" && node.type === state.schema.nodes.heading;
     if (clearHeading) tr.replaceWith(from, to, state.schema.nodes.paragraph.create());
@@ -69,11 +73,21 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     view.dispatch(tr);
     if (view.state.doc === state.doc) return;
     view.focus();
-    const target = blocks(editor)[action === "delete" ? index : destination]?.el;
-    if (target) {
-      target.scrollIntoView({ block: "nearest" });
-      target.animate([{ backgroundColor: "#d9f5e8" }, { backgroundColor: "transparent" }], 450);
+    const after = blocks(editor);
+    const target = after[action === "delete" ? index : destination]?.el;
+    target?.scrollIntoView({ block: "nearest" });
+    if (before.length) {
+      before.splice(destination, 0, ...before.splice(index, 1));
+      const offsets = after.map(({ el }, i) => before[i] - el.getBoundingClientRect().top);
+      after.forEach(({ el }, i) => {
+        if (i === destination || !offsets[i]) return;
+        const shift = el.animate([{ translate: "0 " + offsets[i] + "px" }, { translate: "0 0" }],
+          { duration: 165, easing: "ease-out" });
+        shifts.add(shift);
+        shift.onfinish = () => shifts.delete(shift);
+      });
     }
+    if (animate) target?.animate({ opacity: [.55, 1] }, 200);
     announce.textContent = clearHeading ? "Cleared heading" : action === "delete" ? "Deleted block" :
       (action === "move" ? "Moved" : "Copied") + " block to position " + (destination + 1);
   }
@@ -94,6 +108,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     handle.setPointerCapture(event.pointerId);
     const items = blocks(editor);
     const origin = items[index].el;
+    const pane = root.closest<HTMLElement>("[data-notebook-scroll]");
     let x = event.clientX, y = event.clientY;
     let slot = index;
     let frame: number;
@@ -105,19 +120,19 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
       if (slot === -1) slot = rects.length;
       const above = rects[slot - 1], below = rects[slot];
       const top = !above ? below.top - 7 : !below ? above.bottom + 7 : (above.bottom + below.top) / 2;
-      marker.style.top = top + "px";
+      marker.style.transform = `translateY(${top}px)`;
       marker.style.width = rects[0].width + "px";
       marker.style.left = rects[0].left + "px";
       ghost.style.transform = `translate(${Math.min(x + 14, innerWidth - ghost.offsetWidth - 6)}px, ${y + 12}px)`;
     }
     function scroll() {
       const edge = 65;
-      const top = header?.getBoundingClientRect().bottom ?? 0;
-      const delta = y < top + edge ? y - top - edge : Math.max(0, y - innerHeight + edge);
-      if (delta) {
-        window.scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));
-        draw();
-      }
+      const bounds = pane?.getBoundingClientRect();
+      const top = bounds?.top ?? header?.getBoundingClientRect().bottom ?? 0;
+      const bottom = bounds?.bottom ?? innerHeight;
+      const delta = y < top + edge ? y - top - edge : Math.max(0, y - bottom + edge);
+      if (delta) (pane ?? window).scrollBy(0, Math.max(-20, Math.min(20, delta / 4)));
+      draw();
       frame = requestAnimationFrame(scroll);
     }
     handle.onpointermove = e => {
@@ -128,12 +143,13 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         root.classList.add("dragging");
         // Avoid an attribute mutation that would make ProseMirror redraw the block mid-drag.
         fade = origin.animate({ opacity: [.35, .35] }, { duration: 1, fill: "forwards" });
-        ghost.textContent = origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
+        const preview = origin.querySelector("[data-drag-label]")?.getAttribute("data-drag-label")
+          || origin.querySelector("code")?.textContent || origin.textContent || "Empty block";
+        ghost.textContent = preview.slice(0, 120);
         root.appendChild(marker);
         root.appendChild(ghost);
         frame = requestAnimationFrame(scroll);
       }
-      draw();
     };
     cancel = () => {
       cancelAnimationFrame(frame);
@@ -148,6 +164,7 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     handle.onlostpointercapture = cancel;
     handle.onpointerup = () => {
       const dragged = ghost.isConnected;
+      if (dragged) draw();
       cancel?.();
       if (!dragged) openMenu(handle.getBoundingClientRect(), actions(index));
       else {
@@ -173,14 +190,20 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
         gutter.appendChild(row);
       }
       const rect = el.getBoundingClientRect();
-      handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
+      const shift = shifts.size ? parseFloat(getComputedStyle(el).translate.split(" ")[1]) || 0 : 0;
+      handles[i].style.top = rect.top - shift - top + Math.min(9, (rect.height - 26) / 2) + "px";
     });
   }
   const observer = new ResizeObserver(layout);
   observer.observe(editor.view.dom);
   signal.addEventListener("abort", () => { cancel?.(); observer.disconnect(); });
   editor.on("transaction", ({ transaction }) => {
-    if (transaction.docChanged) cancel?.();
+    if (transaction.docChanged) {
+      cancel?.();
+      // Undo can reuse a moving DOM node. Measure its settled position.
+      for (const shift of shifts) shift.cancel();
+      shifts.clear();
+    }
     if (transaction.docChanged || transaction.selectionSet) layout();
   });
   window.addEventListener("blur", () => cancel?.(), { signal });
