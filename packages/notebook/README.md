@@ -34,11 +34,16 @@ votes = "models/president-2024-county@medsl-v20"
 rows = "analysis.totals"
 +++
 
-```artifact id="chart" use="author/chart@2"
+```artifact id="chart" use="aBcDeFgH1234@0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 ```
 
 ```python id="analysis" inputs=["votes"] outputs=["totals"] src="./totals.py"
 ```
 ````
+
+The example artifact reference is illustrative. In the web app use the
+12-character artifact ID and the 64-character hash of its current public
+revision. A private or superseded revision cannot load. See the
+[notebook guide](../../docs/notebooks.md) for the editor and worker.
 
 Run `pnpm --filter @models/notebook typecheck` and `pnpm --filter @models/notebook test`.

@@ -53,6 +53,16 @@ code in the browser sandbox. Use the author's cover for link previews.
 User uploads remain files only. An official election release can follow
 independently once redistribution rights and coverage are verified.
 
+## Notebook development
+
+[Private notebooks](notebooks.md) can run the county clustering example
+on a personal worker. The current milestone covers explicit dependencies,
+GitHub and local imports, source ZIP export, agent grants, result previews and private copies
+that use the existing publication flows. Further work includes tracking
+multiple versions per upload, two-way Git integration and
+supporting larger published tables without embedding them in TSX.
+Live election feeds, replay and hosted compute remain separate projects.
+
 ## Next — make scenarios reproducible
 
 - Restore declared controls from a shared URL. Offer a pinned model and

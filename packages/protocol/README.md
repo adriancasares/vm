@@ -3,6 +3,11 @@
 Type-only workspace package. Import with `import type`. No runtime validators
 or message handlers exist yet.
 
+- [Notebook, RunPlan, Job and Run](src/notebook.ts) connect the
+  [parser](../notebook/README.md), web host and
+  [personal worker](../../workers/local/README.md). The worker receives
+  resolved inputs and executable steps. Only run metadata and output names
+  return in the history API.
 - [ArtifactMeta, Revision and Visibility](src/artifact.ts) are the existing
   web API and store types. The revision hash covers saved sources. Optional
   `presentation` describes the published card, for example

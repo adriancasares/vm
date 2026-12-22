@@ -7,7 +7,7 @@ of the authenticated app below. The host saves source drafts and compiles each r
 The trusted host on the main domain (`models.app`), **and** its API. One
 Cloudflare Worker: React Router v8 (framework mode) server-renders the host
 pages, `/api/*` lives in the same app, Better Auth handles sign-in. First-party
-code, so it imports the SDK directly where it needs it; user code only ever runs
+code, so it imports the SDK directly where it needs it; artifact code runs
 in the sandboxed iframe served by `workers/usercontent` (a separate Worker on a
 separate domain — never folded in here).
 
@@ -21,6 +21,27 @@ separate domain — never folded in here).
 | Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min), API-key plugin for agents |
 | Tests | vitest; `Store` contract suite runs on SQLite (better-sqlite3) **and** PGlite |
 
+## Notebook development
+
+See the [notebook guide](../../docs/notebooks.md) and
+[personal worker](../../workers/local/README.md). Migrate the local database
+before starting the host. The browser saves complete private source snapshots
+to `/api/v1/notebooks/:id`. A stale revision returns 409. A run request on
+`/api/v1/notebooks/:id/run` targets a saved revision and one registered
+worker. The host builds the plan and checks input visibility. Run history
+retains the resolved versions after the worker completes.
+
+A session can manage devices at `/api/v1/workers` and runs at `/api/v1/runs`.
+Each worker polls with its own credential. A device must hold a current lease
+to complete a run. Private Arrow outputs live in R2. A preview redeems a
+short-lived single-use ticket for the selected table. Notebook MCP tokens
+are issued and revoked under `/api/v1/notebooks/:id/access`. They expire
+after an hour and are independent of the worker credential.
+
+Run `pnpm --filter web local:test notebooks.spec.ts` from the repository root.
+Set `NOTEBOOK_DOCKER=1` with the Docker image built to include SQL, Python,
+the map, publication on the local test host and recovery from a failed run.
+
 ## Routes
 
 | Route | What |
@@ -30,8 +51,9 @@ separate domain — never folded in here).
 | `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
-| `/datasets` | Your files after sign-in, public files for visitors |
-| `/datasets?view=public` | Public files for everyone |
+| `/notebooks` and `/notebooks/:id` | Private library and editor with a county clustering example |
+| `/datasets` | Your files after sign-in, public catalog for visitors |
+| `/datasets?view=public` | Presidential county releases and public files for everyone |
 | `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
 | `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |

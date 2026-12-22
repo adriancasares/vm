@@ -7,11 +7,12 @@ as Markdown: append `.md` to its path.
 
 - [Data availability](data-availability.md) — which elections, offices and
   years have county returns today, and what comes next.
-- [Public datasets](/datasets.md) — uploaded tables you can load with
-  `publicTable("<id>")`.
+- [Public datasets](/datasets.md) — presidential county returns and public uploads.
 
 ## Building models
 
+- [Notebooks](notebooks.md) — run SQL and Python on your computer, then
+  publish a dataset or a standalone artifact.
 - [Edit a model with an agent](/docs/agents.md) — connect Models over MCP
   and edit a model from ChatGPT, Claude or another agent.
 - [Component gallery](/docs/component-gallery.md) — complete TSX examples for

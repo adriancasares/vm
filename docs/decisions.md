@@ -5,12 +5,23 @@ when something is settled; mark superseded entries rather than deleting them.
 
 ## Platform
 
+**The notebook is the working document.** Markdown orders blocks, explicit
+inputs connect them and TOML records dataset references. Authors own source,
+analysis and the choice to publish. Models manages revisions, validation,
+run coordination, result storage and sharing. Git remains optional. A
+notebook can live alongside others in one repository.
+
+**Compute runs on a paired device.** The initial implementation supports
+DuckDB SQL and Python in disposable containers. Visualization code runs in
+the browser sandbox. Promotion creates an independent snapshot. See the
+[notebook guide](notebooks.md) for the current limits.
+
 **Artifacts are React code, written by people or their coding agents.**
 A small typed SDK is what lets an agent build a forecast in minutes. Product
 features (swingometer, compare view) are artifacts, not built-ins. No
 drag-and-drop builder; Claude is the no-code layer.
 
-**User code runs in a full-power sandboxed iframe, not via remote-dom.**
+**Artifact code runs in a sandboxed iframe.**
 The iframe owns its `<canvas>`: user code computes colors and deck.gl uploads
 them to the GPU inside the frame. Nothing rendered crosses back to the host.
 Remote-dom (serialize the tree, render in the host) would mean shipping colors

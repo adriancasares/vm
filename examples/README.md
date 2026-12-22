@@ -1,5 +1,12 @@
 # examples
 
+## County swing clusters
+
+[Open the notebook source](notebooks/county-clusters/clusters.notebook.md)
+or choose **Try county clustering** in the notebook library. Follow the
+[guide](../docs/notebooks.md) to run the SQL and Python files on your
+device and preview the TSX map in the browser.
+
 ## Election swing
 
 Open **New artifact → Election swing** in the [app](../apps/web/README.md#editor-and-viewer).

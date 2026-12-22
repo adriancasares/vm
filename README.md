@@ -13,12 +13,18 @@ The [standalone swingometer](apps/web/playground/README.md#standalone-sample)
 shows a map before JavaScript runs, hydrates the SVG controls and optionally
 loads deck.gl for animated zoom and continuous updates.
 
+Open [local notebooks](http://localhost:2700/notebooks) on the web host
+and choose **Try county clustering** to run DuckDB and Python on your
+computer, map the result and save a standalone artifact. See the
+[notebook guide](docs/notebooks.md) for setup and examples.
+
 **Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
-See the [proposed release scope and roadmap](docs/roadmap.md) for what to build first across all three tracks.
+See the [proposed release scope and roadmap](docs/roadmap.md) for what to build first across the tracks.
 
 | Track | Working today | Next milestone |
 | --- | --- | --- |
+| [Notebooks](docs/notebooks.md) | Private revisions, monorepo import, explicit dependencies, personal workers and independent dataset and artifact snapshots. | Expand release history and compare local edits with the upstream revision. |
 | [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, file uploads, compiled releases and an editable state map starter. | Verify a deployed model with its isolated [sandbox Worker](workers/usercontent/README.md) and live Polymarket input. |
 | [US maps and UI](apps/components/README.md) | [Map layers](packages/map/README.md), focus, [controls, tooltips, legends and bars](packages/ui/README.md) with Ladle stories. | Expand model examples and geographic overlays. |
 | [Data and geography](pipeline/README.md) | Content-addressed Arrow releases, vintage checks, [data SDK](packages/data/README.md) and projections. Public MEDSL county returns for 2016–2024. The separate 2008–2024 archive stays local. | Verify redistribution rights and add upstream refresh adapters and crosswalks. |
