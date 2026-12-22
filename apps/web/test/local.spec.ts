@@ -1420,7 +1420,7 @@ test("Election swing loads local contests on reload and only compares matching u
   await expect(frame.getByText(/Presidential sample only/)).toBeVisible();
   await page.route("**/data/elections.csv", route => route.fulfill({ body: csv, headers }));
   await page.goto(editor.replace("/edit/", "/m/"));
-  const status = frame.getByRole("status");
+  const status = frame.getByRole("status").filter({ hasText: "units comparable" });
   await expect(status).toContainText("1 of 2 units comparable");
   await page.reload();
   await expect(frame.getByRole("heading", { name: "2022 House → 2024 House" })).toBeVisible();
@@ -1490,14 +1490,15 @@ test("Election swing renders state and district totals and skips redrawn seats",
   };
   const tab = (name: string) => frame.getByRole("tab", { name, exact: true }).click();
   await pick("Geography", "State");
-  await expect(frame.getByRole("status")).toContainText("2 of 2 units comparable");
+  const status = frame.getByRole("status").filter({ hasText: "units comparable" });
+  await expect(status).toContainText("2 of 2 units comparable");
   await frame.locator('path[data-id="48"]').first().click();
   const selected = frame.getByRole("region", { name: "Selected results" });
   await expect(selected).toContainText("Texas");
   await expect(selected).toContainText("D 170 · R 230");
   await selected.getByRole("button", { name: "Clear" }).click();
   await pick("Geography", "Congressional district");
-  await expect(frame.getByRole("status")).toContainText("1 of 3 units comparable");
+  await expect(status).toContainText("1 of 3 units comparable");
   await expect(frame.locator('path[data-id="0200"]').first()).toBeVisible();
   await tab("Districts");
   const alaska = frame.getByRole("row").filter({ hasText: "AK–AL" });
