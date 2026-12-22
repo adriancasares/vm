@@ -25,7 +25,14 @@ const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: 
         const value = row[key];
         const text = !full && typeof value === "number"
           ? (fractional ? decimal : count).format(value) : String(value ?? "—");
-        return <td key={key} data-number={numeric || undefined} title={String(value ?? "Missing value")}>
+        const exact = String(value ?? "Missing value");
+        return <td key={key} data-number={numeric || undefined}
+          title={full || exact !== text ? exact : undefined}
+          onMouseEnter={full || exact !== text ? undefined : event => {
+            const cell = event.currentTarget;
+            if (cell.scrollWidth > cell.clientWidth) cell.title = exact;
+            else cell.removeAttribute("title");
+          }}>
           {text}
         </td>;
       })}</tr>)}</tbody>

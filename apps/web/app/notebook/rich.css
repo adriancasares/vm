@@ -150,7 +150,7 @@
 .nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .nd-result .nb-grid + .nb-grid { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
-  .nd-cell:not(:hover, :focus-within, [data-running], :has(:popover-open)) .nd-rail,
+  .nd-cell:not([data-running]) .nd-source:not(:hover, :focus-within, :has(:popover-open)) .nd-rail,
   .nd-original:not(:hover, :focus-within) > button { opacity: 0; }
 }
 @container (max-width: 520px) {

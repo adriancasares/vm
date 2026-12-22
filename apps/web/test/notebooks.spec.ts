@@ -184,6 +184,19 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await page.goto("/notebooks/" + id);
   await expect(page.locator(".nb-table")).toHaveCount(2);
 
+  const cell = page.locator(".nd-result tbody td").first();
+  const footer = page.locator(".nd-table-footer").first();
+  await page.mouse.move(0, 0);
+  const background = await cell.evaluate(el => getComputedStyle(el).backgroundColor);
+  const resting = await footer.evaluate(el => getComputedStyle(el).backgroundColor);
+  await cell.hover();
+  await expect(cell).toHaveCSS("background-color", background);
+  await expect(cell).not.toHaveAttribute("title");
+  await expect(page.locator(".nd-rail").first()).toHaveCSS("opacity", "0");
+  await footer.hover();
+  await expect(footer).not.toHaveCSS("background-color", resting);
+  await page.mouse.move(0, 0);
+
   // Record positions on every frame, so a brief jump counts too.
   await page.evaluate(() => {
     const seen = new Set<string>();
@@ -337,7 +350,7 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   const details = sql.getByRole("button", { name: "Details for features" });
   await page.mouse.move(0, 0);
   await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "0");
-  await sql.hover();
+  await sql.locator(".nd-source").hover();
   await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "1");
   const before = await sql.boundingBox();
   const menu = await blockOptions(page, "features");
