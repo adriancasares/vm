@@ -27,7 +27,7 @@ def public_inputs(plan, directory, host=None, heartbeat=None):
     start = time.monotonic()
     next_check = start + 15
     # No cookie jar, bearer token, redirects or notebook-controlled URLs.
-    client = urllib.request.build_opener(NoRedirects())
+    client = opener()
     for alias, ref in plan["inputs"].items():
         upload = re.fullmatch(r"files/([a-zA-Z0-9]{12})@1", ref)
         if upload and host:
@@ -112,8 +112,16 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def serve(args, token):
+def opener():
+    """No redirects, and a named client: Cloudflare rejects urllib's default
+    User-Agent with error 1010 before the request reaches the host."""
     client = urllib.request.build_opener(NoRedirects())
+    client.addheaders = [("User-Agent", "models-notebook-worker/1")]
+    return client
+
+
+def serve(args, token):
+    client = opener()
 
     def post(action, **body):
         req = urllib.request.Request(args.host.rstrip("/") + "/api/v1/workers",

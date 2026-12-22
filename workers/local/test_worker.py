@@ -20,6 +20,7 @@ class WorkerTests(unittest.TestCase):
 
     def test_public_files(self):
         requests = []
+        agents = set()
 
         class Fixture(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -27,6 +28,7 @@ class WorkerTests(unittest.TestCase):
 
             def do_GET(self):
                 requests.append((self.path, self.headers.get("Authorization")))
+                agents.add(self.headers.get("User-Agent"))
                 if self.path.endswith("redirect0012"):
                     self.send_response(302)
                     self.send_header("Location", "/private")
@@ -63,6 +65,8 @@ output(inputs['a'])
                 with self.assertRaises(urllib.error.HTTPError):
                     public_inputs({"inputs": {"file": "files/redirect0012@1"}}, None, host)
                 self.assertEqual(requests[-1], ("/api/v1/inputs/redirect0012", None))
+                # Cloudflare rejects urllib's default User-Agent (error 1010).
+                self.assertEqual(agents, {"models-notebook-worker/1"})
             finally:
                 server.shutdown()
                 thread.join()
