@@ -1,4 +1,6 @@
 @import "../editor/panels.css";
+@import "@fontsource-variable/inter";
+
 .nb-library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 35%); gap: 2.5rem; margin-top: 1.5rem; }
 .nb-library aside, .nb-history { align-self: start; background: var(--chrome); border-radius: .85rem; padding: 1.35rem; }
 .nb-library aside h2 { margin: .4rem 0; line-height: 1.2; letter-spacing: -.025em; }
@@ -13,6 +15,7 @@
 .nb-label { text-transform: uppercase; letter-spacing: .08em; }
 main.nb-editor { max-width: none; padding: 0; }
 .nb-work {
+  --models-font-sans: "Inter Variable", Inter, system-ui, sans-serif;
   height: 100dvh; display: flex; flex-direction: column;
   --soft: color-mix(in srgb, var(--fg) 5%, transparent);
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));

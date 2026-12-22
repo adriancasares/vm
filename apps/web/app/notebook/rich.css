@@ -1,5 +1,3 @@
-@import "@fontsource-variable/inter";
-
 .nd .notebook-editor {
   --green: var(--accent);
   --tint: color-mix(in srgb, var(--accent) 10%, var(--bg));
@@ -38,7 +36,7 @@
 .nd-source > :not(.nd-eyebrow, .nd-state, .nd-rail, .nd-settings) { grid-column: 1 / -1; }
 .nd-source .nd-eyebrow {
   display: flex; align-items: center; justify-content: start; gap: .55rem; min-width: 0; padding: 0;
-  color: var(--muted); font: 500 .75rem/1.4 "Inter Variable", Inter, system-ui, sans-serif;
+  color: var(--muted); font: 500 .75rem/1.4 var(--models-font-sans);
 }
 .nd-language { font-weight: 600; }
 .nd-identity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
