@@ -15,7 +15,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Supersede stale PR runs, but let a main run (and its deploys) finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -47,9 +48,10 @@ jobs:
           pnpm --filter web exec wrangler deploy --config playground/wrangler.jsonc --env production
 
   # The authenticated host has its own bindings, secrets and database migrations.
+  # Deploys on every push to main, or manually with target models-web.
   deploy-web:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'models-web'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'models-web')
     runs-on: ubuntu-latest
     # Never cancel a deploy halfway; queue the next one instead.
     concurrency:

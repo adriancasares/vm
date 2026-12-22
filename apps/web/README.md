@@ -594,10 +594,10 @@ account ID and CI targets before enabling automatic deployment.
 
 ## Deploy
 
-Pushes to `main` target the [static playground](playground/README.md#deployment-targets).
-The authenticated host is a separate, manual deploy. Select `models-web`
-in the CI workflow on `main` to run remote D1 migrations, build with
-`CLOUDFLARE_ENV=production` and deploy the sandbox followed by the host with its production bindings
+Pushes to `main` deploy both the [static playground](playground/README.md#deployment-targets)
+and the authenticated host. To redeploy only the host, run the CI workflow on
+`main` with target `models-web`. The host deploy runs remote D1 migrations, builds with
+`CLOUDFLARE_ENV=production` and deploys the sandbox followed by the host with its production bindings
 to `https://models-web.adrianfcasares.workers.dev`.
 
 GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
