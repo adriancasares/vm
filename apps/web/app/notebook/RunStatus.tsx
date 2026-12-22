@@ -33,32 +33,17 @@ function phase(run: Run): string {
   }
 }
 
-/**
- * What an active run is doing and for how long, so waiting on an offline
- * worker or a queue reads differently from slow execution.
- */
-export function ActiveRun({ run, worker, online, ahead }: {
-  run: Run; worker?: WorkerInfo; online: boolean | undefined; ahead: number;
-}) {
-  const now = useClock(true);
-  const name = worker?.name ?? "the worker";
-  if (run.status === "queued") {
-    const waited = duration(now - run.createdAt);
-    let detail: string;
-    if (online === false) detail = `${name} is offline. The run starts when it connects.`;
-    else if (ahead) detail = `Waiting for ${ahead} earlier run${ahead === 1 ? "" : "s"} on ${name}.`;
-    else detail = `Waiting for ${name} to pick it up.`;
-    return <p role="status" className="nb-run" data-state="queued">
-      <b>Queued</b> {waited} <span className="muted">· {detail}</span>
-    </p>;
-  }
-  const started = run.startedAt ?? run.createdAt;
-  const at = run.progress?.at;
-  return <p role="status" className="nb-run" data-state="running">
-    <b>{phase(run)}</b>{at && run.progress?.phase === "step" && " " + duration(now - at)}
-    <span className="muted"> · {duration(now - started)} on {name}
-      {run.startedAt && " · queued " + duration(run.startedAt - run.createdAt)}</span>
-  </p>;
+/** Why a run is waiting, or where it is running. */
+function detail(run: Run, name: string, online: boolean | undefined, ahead: number): string {
+  if (run.status === "running") return `${phase(run)} on ${name}.`;
+  if (online === false) return `Queued. ${name} is offline. The run starts when it connects.`;
+  if (ahead) return `Queued. Waiting for ${ahead} earlier run${ahead === 1 ? "" : "s"} on ${name}.`;
+  return `Queued. Waiting for ${name} to pick it up.`;
+}
+
+/** The step a failed run stopped at, if it got that far. */
+export function failedStep(run: Run): string | undefined {
+  return run.status === "failed" && run.progress?.phase === "step" ? run.progress.step : undefined;
 }
 
 /** The finished run's total, wait and per-step times. */
@@ -78,24 +63,35 @@ export function Spinner() {
   return <span className="nb-spin" aria-hidden="true" />;
 }
 
-/** A short label for buttons and toasts: "Queued 3.1 s", "Running slow 2.4 s". */
-export function RunLabel({ run, worker, online }: { run: Run; worker?: WorkerInfo; online: boolean | undefined }) {
-  const now = useClock(true);
-  if (run.status === "queued") {
-    return <>{online === false ? `Waiting for ${worker?.name ?? "worker"}` : "Queued"}
-      <span className="nb-time">{duration(now - run.createdAt)}</span></>;
+/**
+ * What the current run is doing and for how long, then how it ended. It sits
+ * in the header's spare space, so it never moves the document or the buttons.
+ */
+export function RunPill({ run, worker, online, ahead, onCancel, disabled }: {
+  run: Run; worker?: WorkerInfo; online: boolean | undefined; ahead: number; onCancel: () => void; disabled?: boolean;
+}) {
+  const active = run.status === "queued" || run.status === "running";
+  const now = useClock(active);
+  const name = worker?.name ?? "the worker";
+  if (!active) {
+    const done = run.status === "completed";
+    return <span className="nb-pill" data-state={run.status} role="status">
+      <span className="nb-mark" aria-hidden="true">{done ? "✓" : "!"}</span>
+      <span className="nb-pill-label">{done
+        ? "Completed in " + duration((run.finishedAt ?? now) - run.createdAt)
+        : (failedStep(run) ?? "Run") + " failed"}</span>
+    </span>;
   }
-  const at = run.progress?.phase === "step" ? run.progress.at : undefined;
-  return <>{phase(run)}<span className="nb-time">{duration(now - (at ?? run.startedAt ?? run.createdAt))}</span></>;
-}
-
-/** Replaces Run all while a run is active: what it's doing, how long, and a way to stop it. */
-export function RunPill(props: { run: Run; worker?: WorkerInfo; online: boolean | undefined; onCancel: () => void;
-  disabled?: boolean; floating?: boolean }) {
-  return <span className="nb-pill" data-state={props.run.status}>
+  const text = detail(run, name, online, ahead);
+  const label = run.status === "running" ? phase(run) : online === false ? "Waiting for " + name : "Queued";
+  const since = run.status === "queued" ? run.createdAt
+    : (run.progress?.phase === "step" ? run.progress.at : undefined) ?? run.startedAt ?? run.createdAt;
+  return <span className="nb-pill" data-state={run.status} title={text}>
     <Spinner />
-    <span className="nb-pill-label"><RunLabel {...props} /></span>
-    <button type="button" className="nb-pill-cancel" disabled={props.disabled} onClick={props.onCancel}
+    <span className="nb-pill-label" aria-hidden="true">{label}</span>
+    <span className="nb-time" aria-hidden="true">{duration(now - since)}</span>
+    <span className="nd-announce" role="status">{text}</span>
+    <button type="button" className="nb-pill-cancel" disabled={disabled} onClick={onCancel}
       aria-label="Cancel run" title="Cancel run">×</button>
   </span>;
 }

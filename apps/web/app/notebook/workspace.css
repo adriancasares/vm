@@ -49,7 +49,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb .nb-head .primary:enabled:hover { color: white; background: #183f32; }
 .nb .nb-head .nb-save:enabled { color: var(--accent); background: var(--tint); padding-inline: .75rem; }
 .nb .nb-head .nb-more svg, .nb-back svg { width: 1.12rem; height: 1.12rem; }
-.nb-work > :is([role=alert], .nb-run, .nb-history), .nd-warning {
+.nb-work > :is([role=alert], .nb-history), .nd-warning {
   margin: 0; padding: .55rem 1rem; overflow: auto; max-height: 20vh; border-bottom: 1px solid var(--line);
 }
 .nb-strip {
@@ -123,8 +123,8 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-edit:has(.quick:empty) { display: none; }
 .nb-options .nb-tools { justify-content: space-between; }
 .nb-options > .muted { font-size: .78rem; }
-.nb-work .nb-pill { min-width: 0; max-width: 52vw; }
-.nb-work .nb-pill-label { overflow: hidden; }
+.nb-work .nb-pill { flex: 0 1 auto; min-width: 0; max-width: min(24rem, 38vw); }
+.nb-work .nb-pill-label { overflow: hidden; text-overflow: ellipsis; }
 .nb-work .nb-pill-cancel { flex: none; }
 .nb-options {
   margin: 0; inset: 3rem .8rem auto auto;
@@ -155,7 +155,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-status::before { content:""; width:.5rem; height:.5rem; border-radius:50%; background: var(--muted); }
 .nb-status[data-state=Current]::before { background:#258952; }
 .nb-status[data-state=Stale]::before { background:#e0a522; }
-.nb-status[data-state=Blocked]::before { background:#cd4646; }
+.nb-status:is([data-state=Blocked], [data-state=Failed])::before { background:#cd4646; }
 .nb-grid { min-width: 0; }
 .nb-table { overflow: auto; }
 .nb-table table {
@@ -182,26 +182,26 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-library { grid-template-columns:minmax(0,1fr); gap:1.5rem; }
   .nb-tools { gap: .45rem; }
 }
-.nb-status[data-state=Running]::before, .nb-run[data-state=running]::before { background:#2f6fd6; animation: nb-pulse 1.2s ease-in-out infinite; }
-.nb-run { display:flex; gap:.4rem; align-items:baseline; flex-wrap:wrap; font-size:.85rem; font-variant-numeric: tabular-nums; margin-block:.5rem; }
-.nb-run::before { content:""; width:.55rem; height:.55rem; border-radius:50%; background: var(--muted); align-self:center; }
-.nb-run[data-state=queued]::before { background:#e0a522; }
-.nb-run[data-state=completed]::before { background:#258952; }
+.nb-status[data-state=Running]::before { background:#2f6fd6; animation: nb-pulse 1.2s ease-in-out infinite; }
 .nb-times, .nb-status { font-variant-numeric: tabular-nums; }
 .nb-tools [data-online=true]::before, .nb-tools [data-online=false]::before { content:""; display:inline-block; width:.45rem; height:.45rem; border-radius:50%; margin-right:.3rem; background:#258952; }
 .nb-tools [data-online=false]::before { background: var(--muted); }
 @keyframes nb-pulse { 50% { opacity:.35; } }
-@media (prefers-reduced-motion: reduce) { .nb-status[data-state=Running]::before, .nb-run[data-state=running]::before { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .nb-status[data-state=Running]::before { animation:none; } }
 
-/* Run in progress: the Run all button becomes a status pill. */
-.nb-pill { --tone: var(--accent); display:inline-flex; align-items:center; gap:.5rem; height:2rem; box-sizing:border-box;
+/* Run status in the header. The title gives up the room, so nothing else moves. */
+.nb-pill { --tone: var(--accent); display:inline-flex; align-items:center; gap:.45rem; height:1.75rem; box-sizing:border-box;
   padding:0 .3rem 0 .75rem; border:1px solid color-mix(in srgb, var(--tone) 35%, var(--line)); border-radius:999px;
   background: color-mix(in srgb, var(--tone) 7%, var(--bg)); color: var(--fg);
   font: 600 .825rem/1 var(--models-font-sans); font-variant-numeric: tabular-nums; white-space:nowrap;
   animation: nb-in .18s ease-out; }
 .nb-pill[data-state=queued] { --tone: #c98d12; }
-.nb-pill-label { display:inline-flex; gap:.45rem; align-items:baseline; }
-.nb-time { color: var(--muted); font-weight:500; min-width: 3.2em; }
+.nb-pill:is([data-state=completed], [data-state=failed]) { padding-inline: .5rem .75rem; }
+.nb-pill[data-state=completed] { --tone: #258952; }
+.nb-pill[data-state=failed] { --tone: #cd4646; }
+.nb-mark { flex:none; display:grid; place-items:center; width:1rem; height:1rem; border-radius:50%; font-size:.65rem;
+  background: var(--tone); color:white; }
+.nb-time { flex:none; color: var(--muted); font-weight:500; min-width: 3.2em; }
 .nb .nb-work .nb-pill-cancel { display:grid; place-items:center; width:1.5rem; height:1.5rem; padding:0; border:0;
   border-radius:50%; background:none; color: var(--muted); font-size:1rem; line-height:1; }
 .nb .nb-work .nb-pill-cancel:is(:hover,:focus-visible):enabled {
@@ -212,19 +212,7 @@ main.nb-editor { max-width: none; padding: 0; }
   animation: nb-rotate .75s linear infinite; }
 .nb-pill[data-state=queued] .nb-spin { animation-duration: 1.8s; border-style: dotted solid solid; }
 
-.nb-toast { position:fixed; z-index:20; left:50%; bottom:1.25rem; transform:translateX(-50%);
-  display:flex; gap:.5rem; align-items:center; padding:.55rem 1rem; border-radius:999px;
-  background: var(--fg); color: var(--bg); font: 600 .825rem/1.2 var(--models-font-sans); font-variant-numeric: tabular-nums;
-  box-shadow: 0 .4rem 1.4rem rgb(0 0 0 / .18); animation: nb-toast 4.5s ease forwards; }
-.nb-toast span { display:grid; place-items:center; width:1.1rem; height:1.1rem; border-radius:50%; font-size:.7rem;
-  background:#258952; color:white; }
-.nb-toast[data-state=failed] span { background:#cd4646; }
-
 @keyframes nb-rotate { to { transform: rotate(1turn); } }
 @keyframes nb-in { from { opacity:0; transform: scale(.96); } }
-@keyframes nb-toast { 0% { opacity:0; translate: 0 .5rem; } 6%, 85% { opacity:1; translate: 0 0; } 100% { opacity:0; translate: 0 .25rem; } }
-@media (prefers-reduced-motion: reduce) {
-  .nb-toast { animation: none; }
-}
 .nb-work:has(.nb-file:not([hidden])) .nb-edit { display: none; }
-.nb-toast { pointer-events: none; }
+.nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

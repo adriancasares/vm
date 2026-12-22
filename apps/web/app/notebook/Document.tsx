@@ -110,8 +110,8 @@ export function Document({ source, onChange, onRun, running, runningBlock, resul
                     <CellCode name={block.id} language={block.language} busy={busy} running={running}
                       run={compute ? () => onRun(block.id) : undefined}
                       file={file} openFile={left.open} inspect={right.open} actions={actions}
-                      renderOutput={(menu, open) => <Output {...results} source={source} block={block}
-                        display="inline" menu={menu} inspect={open} />}
+                      renderOutput={(menu, status, open) => <Output {...results} source={source} block={block}
+                        display="inline" menu={menu} slot={status} inspect={open} />}
                       published={block.source.type === "published" ? block.source.reference : undefined}
                       code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                       change={code => replace({ ...block, source: { type: "inline", code } })}>

@@ -1,7 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { execFileSync } from "node:child_process";
+import type { Run } from "@models/protocol";
+import { arrow } from "../../../packages/data/test/fixture";
 
 async function openOptions(page: Page) {
   await page.getByRole("button", { name: "Notebook options" }).click();
@@ -137,6 +139,89 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.getByRole("alert")).toContainText("test failure");
   await expect(page.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+});
+
+test("a run reports its status without moving the page", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_shift" } });
+  const entry = "shift.notebook.md";
+  const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '# Shift\n\n```sql id="first"\nSELECT 1\n```\n\nBetween\n\n```sql id="second" inputs=["first"]\nSELECT * FROM first\n```\n\nAfter\n',
+  } } })).json();
+  const run = (name: string, more: Partial<Run>): Run => ({ id: name, notebookId: id, revision, workerId: "w",
+    status: "completed", createdAt: Date.now() - 1000, finishedAt: Date.now(), inputs: {}, outputs: ["first", "second"], ...more });
+  let runs = [run("r1", { createdAt: 1, finishedAt: 2 })];
+  const sockets = new Set<WebSocketRoute>(); // Strict Mode opens a second one
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.routeWebSocket(/\/api\/v1\/events/, ws => {
+    sockets.add(ws);
+    ws.onClose(() => { sockets.delete(ws); });
+    ws.send(JSON.stringify({ type: "presence", workers: ["w"] }));
+  });
+  await page.route("**/api/v1/workers", route => route.fulfill({ json: [{ id: "w", name: "Laptop", lastSeen: Date.now() }] }));
+  await page.route("**/api/v1/runs?*", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("output")) return route.fulfill({ json: runs });
+    if (params.get("id") === "r2") await held;
+    return route.fulfill({ body: Buffer.from(arrow({ n: Array.from({ length: 8 }, (_, i) => i + (params.get("id") === "r2" ? 100 : 0)) })) });
+  });
+  const show = (next: Run[]) => {
+    runs = next;
+    for (const ws of sockets) ws.send(JSON.stringify({ type: "runs" }));
+  };
+  await page.goto("/notebooks/" + id);
+  await expect(page.locator(".nb-table")).toHaveCount(2);
+
+  // Record positions on every frame, so a brief jump counts too.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const items = ".nb-head > :is(.nb-back, .nb-saved, .primary, .nb-more), .nb-title, .nb-page, .tiptap > *, .nd-result, .nd-rail";
+    (function frame() {
+      seen.add(JSON.stringify([...document.querySelectorAll(items)].map(el => {
+        const { x, y, height } = el.getBoundingClientRect();
+        return [el.className, x, y, height];
+      })));
+      requestAnimationFrame(frame);
+    })();
+  });
+  const positions = () => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+  const pill = page.locator(".nb-pill");
+  const first = page.getByRole("region", { name: "first", exact: true });
+  const [before] = runs;
+  const next = { finishedAt: undefined, outputs: [] };
+  show([run("r2", { ...next, status: "queued" }), before]);
+  await expect(pill).toContainText("Queued");
+  await expect(page.getByRole("button", { name: "Run all" })).toBeDisabled();
+  show([run("r2", { ...next, status: "running", progress: { phase: "container" } }), before]);
+  await expect(pill).toContainText("Starting container");
+  show([run("r2", { ...next, status: "running", progress: { phase: "step", step: "first", at: Date.now() } }), before]);
+  await expect(first.locator(".nb-status")).toContainText("Running");
+  show([run("r2", {}), before]);
+  await expect(pill).toContainText("Completed in");
+  await expect(first.locator("tbody td").first()).toHaveText("0"); // the old table, until the new one loads
+  release();
+  await expect(first.locator("tbody td").first()).toHaveText("100");
+  await expect(pill).toHaveCount(0);
+  expect(await positions()).toHaveLength(1);
+
+  // A failure appears in its own cell, and stays put when the next run starts.
+  const failed = run("r3", { status: "failed", outputs: [], progress: { phase: "step", step: "second" },
+    error: "Traceback (most recent call last):\n  somewhere\nValueError: second: no such column" });
+  show([failed, run("r2", {}), before]);
+  const alert = page.getByRole("region", { name: "second", exact: true }).getByRole("alert");
+  await expect(alert).toContainText("no such column");
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(pill).toHaveText(/second failed/);
+  await page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.clear());
+  show([run("r4", { ...next, status: "queued" }), failed, run("r2", {}), before]);
+  await expect(pill).toContainText("Queued");
+  await expect(alert).toBeVisible();
+  expect(await positions()).toHaveLength(1);
+
+  // With no step to blame, the error goes above the notebook.
+  show([run("r5", { status: "failed", outputs: [], progress: { phase: "container" }, error: "Docker is not running" }), before]);
+  await expect(page.getByText("Run failed · Docker is not running")).toBeVisible();
 });
 
 test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {

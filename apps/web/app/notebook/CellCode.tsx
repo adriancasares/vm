@@ -17,7 +17,7 @@ interface Props {
   openFile: (path: string) => void;
   inspect: (key: string) => void;
   actions: BlockAction[];
-  renderOutput: (menu: HTMLElement, open: (key: string) => void) => ReactNode;
+  renderOutput: (menu: HTMLElement, status: HTMLElement, open: (key: string) => void) => ReactNode;
   children: ReactNode;
 }
 
@@ -26,6 +26,7 @@ export default function CellCode({ code, file, published, change, name, language
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
   const [outputMenu, setOutputMenu] = useState<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<HTMLSpanElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const lang = language === "sql" ? "SQL" : language === "python" ? "Python" : "Artifact";
@@ -46,6 +47,7 @@ export default function CellCode({ code, file, published, change, name, language
 
   return <>
     <div className="nd-source" data-drag-label={lang + " · " + (file || name)}>
+      <span className="nd-state" ref={setStatus} />
       <div className="nd-rail">
         {run && <button type="button" disabled={running} aria-label={busy ? name + " is running" : "Run " + name}
           title="Run (⌘/Ctrl + Enter)" onClick={run}>
@@ -85,6 +87,6 @@ export default function CellCode({ code, file, published, change, name, language
           run={run} running={running} />
       </div>}
     </div>
-    <div className="nd-result">{outputMenu && renderOutput(outputMenu, open)}</div>
+    <div className="nd-result">{outputMenu && status && renderOutput(outputMenu, status, open)}</div>
   </>;
 }

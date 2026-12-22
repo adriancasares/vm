@@ -49,6 +49,12 @@ language and inputs. Open a linked file, copy the complete source, hide
 or show code, or use the bottom row to duplicate, move or delete the block.
 Duplicating a file-backed block keeps the same file reference.
 
+While a run is active, the header shows its phase and elapsed time and offers
+**Cancel**. Each cell shows **Running**, **Stale** or **Failed** beside its
+controls. These don't move the page, and the previous result stays until its
+replacement loads. An error appears in the cell that raised it until a later
+run settles. Errors from before the first step appear above the notebook.
+
 Inline results show the first five rows or a height-limited sandbox preview.
 Choose **Open results** or **Open preview** in the popover to inspect the
 full result. Tables in the preview panel show 100 rows per page. The

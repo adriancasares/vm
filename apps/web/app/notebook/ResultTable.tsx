@@ -36,29 +36,31 @@ export function ResultTable({ id, name, menu, inspect }: {
   id: string; name: string; menu?: HTMLElement; inspect?: (key: string) => void;
 }) {
   const full = !menu;
-  const [reader, setReader] = useState<Reader>();
+  // Keep showing the previous run's table until the next one has loaded.
+  const [shown, setShown] = useState<{ id: string; reader: Reader }>();
+  const reader = shown?.reader;
   const [error, setError] = useState("");
   const [start, setStart] = useState(0);
   const size = full ? 100 : 5;
-  const path = "/api/v1/runs?" + new URLSearchParams({ id, output: name });
+  const url = (run: string) => "/api/v1/runs?" + new URLSearchParams({ id: run, output: name });
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
-      const response = await fetch(path, { signal: abort.signal });
+      const response = await fetch(url(id), { signal: abort.signal });
       if (!response.ok) throw Error("Unable to load this table.");
       const { openArrowTable } = await import("@models/data");
       const result = openArrowTable(new Uint8Array(await response.arrayBuffer()));
-      if (!abort.signal.aborted) setReader(result);
+      if (!abort.signal.aborted) { setShown({ id, reader: result }); setStart(0); setError(""); }
     }
     load().catch(e => { if (!abort.signal.aborted) setError(e.message); });
     return () => abort.abort();
-  }, [path]);
+  }, [id, name]);
   const data = useMemo(() => {
     try { return reader?.read(start, size); }
     catch (e) { return (e as Error).message; }
   }, [reader, start, size]);
   if (error || typeof data === "string") return <p role="alert">{error || String(data)}</p>;
-  if (!data) return <p className="muted">Loading table…</p>;
+  if (!shown || !data) return <p className="muted nb-loading">Loading table…</p>;
   const last = Math.max(0, Math.ceil(data.total / size) - 1) * size;
   const range = data.total > size
     ? count.format(start + 1) + "–" + count.format(start + data.rows.length) + " of " : "";
@@ -67,8 +69,8 @@ export function ResultTable({ id, name, menu, inspect }: {
     {inspect && <button type="button" onClick={() => inspect(name)}>
       <Icon shape={PanelRightOpen} />Open {name}
     </button>}
-    <a href={path} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
-    <PromoteTable runId={id} name={name} />
+    <a href={url(shown.id)} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
+    <PromoteTable key={shown.id} runId={shown.id} name={name} />
   </>;
   return <div className="nb-grid">
     <Rows key={start} data={data} full={full} name={name} />

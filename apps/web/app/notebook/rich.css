@@ -23,7 +23,6 @@
 .nd .tiptap > :not(.cell, pre) code { font: .86em var(--models-font-mono); background: var(--chrome); padding: .1em .22em; }
 .nd .tiptap > hr { border: none; border-top: 1px solid var(--line); }
 .nd .tiptap ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
 .nd .nd-cell {
   min-width: 0; overflow: clip; border-radius: .65rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
@@ -31,10 +30,14 @@
 }
 .nd .nd-cell:is(:focus-within, [data-running]) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
 .nd-source {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .35rem;
   background: var(--chrome); padding: .6rem .6rem .6rem .9rem;
 }
-.nd-rail { grid-column: 2; grid-row: 1; display: flex; align-self: start; gap: .15rem; transition: opacity .14s; }
+.nd-source > :not(.nd-state, .nd-rail, .nd-settings) { grid-column: 1; grid-row: 1; }
+.nd-state { grid-column: 2; grid-row: 1; align-self: start; }
+.nd-state .nb-status { height: 1.65rem; align-items: center; white-space: nowrap; }
+.nd-rail .nb-spin { width: 15px; height: 15px; }
+.nd-rail { grid-column: 3; grid-row: 1; display: flex; align-self: start; gap: .15rem; transition: opacity .14s; }
 .nd-placeholder { align-self: center; color: var(--muted); font: 500 .8rem var(--models-font-sans); }
 .nd-source :is(button, a), .nd-original button {
   display: inline-flex; align-items: center; justify-content: center; gap: .55rem; font: 550 .8rem/1.4 var(--models-font-sans);
@@ -87,6 +90,11 @@
 .nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
 .nd-result .nb-frame { height: min(17rem, 34vh); }
 .nd-result :is(.nb-status, p) { padding: .6rem .9rem; font-size: .82rem; }
+.nb-error { padding: .6rem .9rem; font: .8rem/1.5 var(--models-font-mono); }
+.nb-error details { margin-top: .2rem; }
+.nb-error pre { margin: .3rem 0 0; font: inherit; white-space: pre-wrap; }
+/* About the size of the five-row table that replaces it. */
+.nd-result .nb-loading { box-sizing: border-box; height: calc(min(13rem, 30vh) + .5rem); }
 .nd-result .nb-footer { padding: .22rem .65rem; }
 .nd-result .nb-table { max-height: min(13rem, 30vh); }
 .nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }

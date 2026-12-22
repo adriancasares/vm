@@ -213,6 +213,7 @@ def compute(plan, directory, heartbeat, host=None, progress=None):
         markers.read(stderr)
         markers.end()  # a step that never reached "done" ends at exit
         if child.returncode:
+            progress.flush(force=True)  # tell the host which step failed
             size = os.fstat(stderr.fileno()).st_size
             stderr.seek(max(0, size - 4096))
             text = markers.strip(stderr.read(4096).decode(errors="replace"))

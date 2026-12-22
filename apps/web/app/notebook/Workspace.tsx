@@ -13,7 +13,7 @@ import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { useRunSocket } from "./events";
-import { ActiveRun, duration, RunPill, RunTimes, useFinished } from "./RunStatus";
+import { failedStep, RunPill, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
@@ -79,9 +79,17 @@ export function Workspace(props: Props) {
     return () => { current = false; clearInterval(timer); };
   }, [checks]);
 
-  const refreshRuns = useCallback(() => {
-    api<Run[]>("runs?notebookId=" + saved.id).then(setRuns, (e: Error) => setError(e.message));
+  // Events and polls overlap, so a slow response must not undo a newer one.
+  const requested = useRef(0);
+  const applied = useRef(0);
+  const loadRuns = useCallback(async () => {
+    const request = ++requested.current;
+    const list = await api<Run[]>("runs?notebookId=" + saved.id);
+    if (request < applied.current) return;
+    applied.current = request;
+    setRuns(list);
   }, [saved.id]);
+  const refreshRuns = useCallback(() => { loadRuns().catch((e: Error) => setError(e.message)); }, [loadRuns]);
   const socket = useRunSocket(saved.id, refreshRuns);
   // A polling-only worker never holds a socket, so a recent poll also counts as online.
   const isOnline = (w: WorkerInfo) => !!socket.online?.includes(w.id)
@@ -91,6 +99,10 @@ export function Workspace(props: Props) {
   const runner = active && workers.find(w => w.id === active.workerId);
   const runnerOnline = runner && known ? isOnline(runner) : undefined;
   const finished = useFinished(runs, active);
+  // Hold a failure until another run settles, so starting one doesn't move the page.
+  const settled = runs.find(r => r.status === "completed" || r.status === "failed");
+  const failure = settled?.status === "failed" ? settled : undefined;
+  const shown = active ?? failure ?? finished;
   const runningBlock = active?.status === "running" && active.progress?.phase === "step" ? active.progress.step : undefined;
 
   useEffect(() => {
@@ -99,14 +111,13 @@ export function Workspace(props: Props) {
     async function refresh() {
       try {
         const version = workerVersion.current;
-        const [list, devices, head] = await Promise.all([
-          api<Run[]>("runs?notebookId=" + saved.id), api<WorkerInfo[]>("workers"), api<string>(path + "?head"),
+        const [devices, head] = await Promise.all([
+          api<WorkerInfo[]>("workers"), api<string>(path + "?head"), loadRuns(),
         ]);
         if (!stopped) {
           setRemoteRevision(head);
           // An older poll can finish after registering or revoking a worker.
           if (version === workerVersion.current) setWorkers(devices);
-          setRuns(list);
           setNow(Date.now());
         }
       } catch (e) { if (!stopped) setError((e as Error).message); }
@@ -115,7 +126,7 @@ export function Workspace(props: Props) {
     }
     if (!busy) void refresh();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [active?.id, busy, saved.id, path, socket.live]);
+  }, [active?.id, busy, loadRuns, path, socket.live]);
 
   async function action(task: () => Promise<void>) {
     setBusy(true); setError("");
@@ -139,7 +150,8 @@ export function Workspace(props: Props) {
     void action(async () => {
       const snapshot = await save();
       const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
-      setRuns(current => [next, ...current]);
+      applied.current = ++requested.current;
+      setRuns(current => [next, ...current.filter(r => r.id !== next.id)]);
     });
   }
 
@@ -157,16 +169,17 @@ export function Workspace(props: Props) {
         placeholder="Untitled notebook" onChange={e => setTitle(e.target.value)}
         onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
         onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
+      {shown && <RunPill run={shown} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel}
+        ahead={pending.filter(r => r.workerId === shown.workerId && r !== shown).length} />}
       <GithubStatus source={source} />
       {dirty && draft.error && !conflict
         ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
           onClick={() => { save().catch(() => {}); }}>Save</button>
         : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
           {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
-      {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
-        : <button type="button" className="primary" disabled={busy} onClick={() => run()}>
-          <Icon shape={Play} /> Run all
-        </button>}
+      <button type="button" className="primary" disabled={busy || !!active} onClick={() => run()}>
+        <Icon shape={Play} /> Run all
+      </button>
       <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
         popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>
     </header>
@@ -219,14 +232,9 @@ export function Workspace(props: Props) {
       }}>Load revision {remoteRevision}</button>
     </p>}
     {(error || (draft.error && !conflict)) && <p role="alert">{error || draft.error}</p>}
-    {finished && <div className="nb-toast" role="status" data-state={finished.status}>
-      {finished.status === "completed"
-        ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
-        : <><span aria-hidden="true">!</span> Run failed</>}
-    </div>}
-    {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
-      ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
-    {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
+    {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
+    {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
+      <p role="alert">Run failed · {failure.error}</p>}
     <Document parsed={parsed} key={documentVersion} quick={quick}
       source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
       results={{ missing, frame: props.frame, runs, active }} />

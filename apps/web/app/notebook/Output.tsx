@@ -7,7 +7,7 @@ import { blockCode, computation, fileIds } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
-import { duration, useClock } from "./RunStatus";
+import { duration, failedStep, useClock } from "./RunStatus";
 
 function Preview({ frame, source, block, id, name, menu }: {
   menu?: HTMLElement;
@@ -78,6 +78,16 @@ function useFreshness(source: NotebookFiles, run: Run | undefined, target: strin
   }, [source, run, target, base, missing]);
 }
 
+/** The exception itself, with the worker's traceback one click away. */
+function RunError({ text, step }: { text: string; step: string }) {
+  const last = text.trim().split("\n").at(-1)!;
+  const prefix = "ValueError: " + step + ": ";
+  return <div className="nb-error" role="alert">
+    {last.startsWith(prefix) ? last.slice(prefix.length) : last}
+    {text.trim() !== last && <details><summary>Traceback</summary><pre>{text}</pre></details>}
+  </div>;
+}
+
 export interface Results {
   frame: string | null;
   runs: Run[];
@@ -85,10 +95,12 @@ export interface Results {
   missing: string[];
 }
 
-export function Output({ source, block, frame, runs, active, missing, display, menu, inspect, selection }: Results & {
+export function Output({ source, block, frame, runs, active, missing, display, menu, slot, inspect, selection }: Results & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
+  /** Beside an inline cell's controls. Status goes here so it never resizes the cell. */
+  slot?: HTMLElement;
   inspect?: (key: string) => void;
   selection?: string;
 }) {
@@ -96,28 +108,36 @@ export function Output({ source, block, frame, runs, active, missing, display, m
   const names = visual ? Object.values(block.inputs)
     : block.outputs.length ? block.outputs.map(o => block.id + "." + o) : [block.id];
   const run = names.length ? runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n))) : undefined;
+  const settled = runs.find(r => r === run || failedStep(r) === block.id);
+  const failure = settled !== run ? settled?.error : undefined;
   const status = useFreshness(source, run, block.id, missing);
   const progress = active?.status === "running" && active.progress?.phase === "step"
     && active.progress.step === block.id ? active.progress : undefined;
   const now = useClock(!!progress);
   const took = run?.progress?.steps?.[block.id];
-  const showStatus = display !== "inline" || status.label === "Blocked" || status.label === "Stale";
   const tables = selection && selection !== block.id ? names.filter(name => name === selection) : names;
   if (!visual && !tables.length) return <p className="muted">This output is no longer declared.</p>;
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
+  const inline = display === "inline";
+  const brief = progress ? "Running" : failure ? "Failed" : status.label === "Stale" ? "Stale" : undefined;
   return <>
-    {progress ? <div className="nb-status" data-state="Running">
+    {inline && slot && brief && createPortal(<span className="nb-status" data-state={brief}
+      title={brief === "Stale" ? "The code or inputs changed since revision " + run?.revision : undefined}>
+      {brief}{progress && <span className="nb-time">{duration(now - (progress.at ?? now))}</span>}
+    </span>, slot)}
+    {progress && !inline ? <div className="nb-status" data-state="Running">
       Running · {duration(now - (progress.at ?? now))}
-    </div> : showStatus && names.length > 0 && <div className="nb-status" data-state={status.label}>
+    </div> : (!inline || status.label === "Blocked") && names.length > 0 && <div className="nb-status" data-state={status.label}>
       {status.label}{run && " · Revision " + run.revision}{took != null && " · ran in " + duration(took)}
       {status.error && " · " + status.error}
     </div>}
+    {display !== "graph" && failure && <RunError text={failure} step={block.id} />}
     {display !== "graph" && visual && (frame
       ? (!names.length || run) && <Preview frame={frame} source={source} block={block} menu={menu}
           id={run?.id} name={names[0]} />
       : <p className="muted">Configure the sandbox to preview.</p>)}
     {display !== "graph" && !visual && run && tables.map(name =>
-      <ResultTable key={run.id + name} id={run.id} name={name} menu={menu} inspect={tables.length > 1 ? inspect : undefined} />)}
+      <ResultTable key={name} id={run.id} name={name} menu={menu} inspect={tables.length > 1 ? inspect : undefined} />)}
     {display === "panel" && !run && names.length > 0 && !status.error &&
       <p className="muted">{active ? "Waiting for results…" : visual
         ? "Run the notebook to load the input table." : "Run this block to see its output."}</p>}
