@@ -124,9 +124,7 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-work [data-split] .nb-viewer-frame { margin-bottom: 1rem; }
   .nb-work .editor-divider { grid-row: 2; width: 12px; margin-left: -6px; bottom: 1rem; outline: none; }
   .nb-work .editor-divider::before { display: none; }
-  .nb-work .editor-divider:is(:hover, :active, :focus-visible) + .nb-preview .nb-viewer-frame {
-    border-color: var(--accent);
-  }
+  .nb-work .editor-divider:focus-visible + .nb-preview .nb-viewer-frame { border-color: var(--accent); }
 }
 .nb-output { overflow: auto; padding: 1rem; gap: .7rem; }
 .nb-output:has(> .nb-frame) { padding: 0; }

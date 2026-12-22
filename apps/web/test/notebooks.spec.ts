@@ -320,9 +320,13 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   });
   await expect(right.getByRole("button", { name: "Save private artifact" })).toBeVisible();
   const middle = bounds.y + bounds.height / 2;
+  const border = await box.evaluate(el => getComputedStyle(el).borderColor);
   await page.mouse.move(bounds.x, middle);
+  await expect(edge).toHaveCSS("cursor", "col-resize");
+  await expect(box).toHaveCSS("border-color", border);
   await page.mouse.down();
   await page.mouse.move(bounds.x * .8, middle, { steps: 5 });
+  await expect(box).toHaveCSS("border-color", border);
   await page.mouse.up();
   expect((await box.boundingBox())!.width).toBeGreaterThan(bounds.width);
   const pane = (await page.locator(".nb-page").boundingBox())!;
@@ -330,6 +334,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   expect(content.x - pane.x).toBeCloseTo(pane.x + pane.width - content.x - content.width, 1);
   await edge.press("ArrowRight");
   await expect(edge).toHaveAttribute("aria-valuenow", "45");
+  await expect(box).not.toHaveCSS("border-color", border);
   await edge.dblclick();
   expect(await box.boundingBox()).toEqual(bounds);
   await right.getByRole("button", { name: "Full screen" }).click();
