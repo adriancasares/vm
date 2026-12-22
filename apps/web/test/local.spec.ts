@@ -437,7 +437,10 @@ test("main navigation and creation fit on a phone and reset after cancellation",
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, name);
   const main = page.getByRole("navigation", { name: "Main" });
-  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Datasets", "Components", "Docs"]);
+  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Notebooks", "Datasets", "Components", "Docs"]);
+  expect(await main.evaluate(nav => nav.scrollWidth - nav.clientWidth)).toBe(0);
+  await main.getByText("Notebooks").click();
+  await expect(page.getByRole("button", { name: "Try county clustering" })).toBeVisible();
   await main.getByText("Datasets").click();
   await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Public datasets" }).click();
