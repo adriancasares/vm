@@ -61,7 +61,7 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  return <main className="library nb">
+  return <main className={workspace ? "nb nb-editor" : "library nb"}>
     <title>{(workspace?.source.title || "Notebooks") + " · Models"}</title>
     {workspace ? <Workspace key={workspace.source.id} {...workspace} host={host} /> : <>
       <LibraryHeader {...account} />

@@ -1,15 +1,21 @@
 # Notebook editing
 
-The Document view edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
-Open **Notebook options** (… beside the title) and switch to **Graph**
-for dependency order or **Files** for the entry and its supporting sources,
-even if a draft has syntax errors. Duplicating a file-backed block
-keeps the same file reference.
+The pinned **Notebook** tab edits a [portable Markdown notebook](../../../../packages/notebook/README.md).
+Choose **Files** to open the entry or any supporting source in another
+tab, even if the draft has syntax errors. Closing a tab keeps edits in the
+draft. **Save** or Cmd/Ctrl + S creates a revision.
 
-The same menu contains editing commands, datasets, revision information,
-run history, worker setup, agent access and imports. If no worker is selected,
-**Run all** or a cell’s **Run** opens the connection controls. Use **Save**
-after editing to create a revision.
+The [editor panels](../editor/Panels.tsx) start with just the source.
+Open **Execution graph**, a result, an artifact or a web link to add a
+preview tab on the right. On phones, previews appear below the source.
+Drag the divider or focus it and use the arrow keys to resize the panels.
+Double-click to reset the split. **Full screen** expands the preview.
+Press Escape or choose **Restore panels** to return. Close the last
+preview tab to return to one panel.
+
+**Notebook options** (… in the header) contains editing commands, datasets,
+revision information, run history, worker setup, agent access and imports.
+If no worker is selected, **Run all** or a cell’s **Run** opens the connection controls.
 
 ## Document
 
@@ -20,16 +26,24 @@ block from the keyboard. Backspace at the start of a heading keeps its
 words as a paragraph. The [playground](../../../notebook-playground/README.md)
 shares these controls and lets you compare toolbar modes.
 
-SQL, Python and TSX use inline CodeMirror editors. Hover over or focus a
-block to reveal its margin controls. Choose **…** for the filename, inputs,
-copy and code visibility. Artifact source starts collapsed. Long lines
-scroll within the cell. Use **Run** or Cmd/Ctrl + Enter to run SQL or
-Python with a connected worker. The host renders
-artifacts inside its sandbox and keeps run outputs separate from the source.
+Inline SQL, Python and TSX are editable in full. A file-backed block
+shows up to four lines. Click its filename to edit the entire file.
+Duplicating a file-backed block keeps the same file reference. Hover or
+focus to see the language, dependencies and actions. Choose **…** for
+inputs, copy and code visibility. Use **Run** or Cmd/Ctrl + Enter to run
+SQL or Python with a connected worker.
 
-Document preserves raw HTML and Markdown it cannot round-trip as inert
-blocks. Use **Edit in Files** for those blocks. The editor checks the graph
-before accepting a change that would disconnect a required input.
+The notebook shows the first five rows or a height-limited sandbox preview.
+Click the row count or **Open preview** for the full result. Tables in the
+preview panel show up to 100 rows per page. You can also download Arrow
+or save a separate dataset or artifact.
+
+Raw HTML and image URLs stay inert. A Markdown file link opens the local
+source. A web link loads in a restricted frame only after a click. Use
+**Open in browser** when a site blocks framing or requires scripts.
+Choose **Edit in Files** for Markdown the editor cannot round-trip.
+The editor checks the graph before accepting a change that would disconnect
+a required input.
 
 ## Datasets
 

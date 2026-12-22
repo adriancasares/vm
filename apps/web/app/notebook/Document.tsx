@@ -1,20 +1,22 @@
-import { lazy, Suspense, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useState, type RefObject } from "react";
 import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
-import { attachInput, datasetReference, electionYears, blockFile, changeFile, type readDocument, uniqueName } from "./document-edit";
-import { sourceArchive } from "./repository";
+import { blockFile, changeFile, type readDocument } from "./document-edit";
+import { Files, FileEditor } from "./Files";
+import { Connections } from "./Inputs";
+import { Output, type Results } from "./Output";
 import { Prose } from "./Prose";
+import { Panels } from "../editor/Panels";
+import { FileCode, Maximize2, Minimize2, Network, NotebookPen, PanelsTopLeft, Table2, Link2 } from "lucide";
+import { Icon } from "./Icon";
+import { Tabs, useTabs } from "./Tabs";
 import "./document.css";
 
 const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
-export type NotebookView = "Document" | "Graph" | "Files";
-
 interface DocumentProps {
-  view: NotebookView;
   parsed: ReturnType<typeof readDocument>;
-  openFiles: () => void;
   quick: RefObject<HTMLDivElement | null>;
   source: NotebookFiles;
   onChange: (next: NotebookFiles) => void;
@@ -22,75 +24,20 @@ interface DocumentProps {
   running: boolean;
   /** The block the worker is executing now. */
   runningBlock?: string;
-  renderOutput: (block: ExecutableBlock, statusOnly?: boolean) => ReactNode;
+  results: Results;
 }
 
-function Files({ source, onChange }: Pick<DocumentProps, "source" | "onChange">) {
-  const [selected, select] = useState(source.entry);
-  const [error, setError] = useState("");
-  const path = Object.hasOwn(source.files, selected) ? selected : source.entry;
-
-  function add(path: string) {
-    try {
-      const file = resolveFile(source.entry, path);
-      if (file === "__proto__" || !/^[\w./@+-]{1,200}$/.test(file)) throw Error("Check the filename and remove spaces.");
-      if (Object.hasOwn(source.files, file)) throw Error("This file already exists.");
-      onChange(changeFile(source, file, ""));
-      select(file);
-      setError("");
-    } catch (e) { setError((e as Error).message); }
-  }
-
-  return <>
-    <div className="nd-bar">
-      <select aria-label="Source file" value={path} onChange={e => select(e.target.value)}>
-        {Object.keys(source.files).map(file => <option key={file}>{file}</option>)}
-      </select>
-      <button type="button" onClick={async () => {
-        try {
-          const link = document.createElement("a");
-          link.download = source.entry.split("/").at(-1)!.replace(/\.md$/, ".zip");
-          link.href = URL.createObjectURL(await sourceArchive(source));
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-          setError("");
-        } catch (e) { setError((e as Error).message); }
-      }}>Download source</button>
-      {path !== source.entry && <button type="button" onClick={() => {
-        if (!confirm("Delete " + path + " from this notebook?")) return;
-        const files = { ...source.files };
-        delete files[path];
-        onChange({ ...source, files });
-        select(source.entry);
-        setError("");
-      }}>Delete file</button>}
-      <form onSubmit={e => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        add(String(new FormData(form).get("file")).trim());
-        form.reset();
-      }}>
-        <input name="file" placeholder="./analysis.py" aria-label="New file path relative to notebook" required />
-        <button>Add file</button>
-      </form>
-    </div>
-    {error && <p className="error" role="alert">{error}</p>}
-    <textarea key={path} aria-label={path} value={source.files[path] ?? ""} rows={26}
-      onChange={e => onChange(changeFile(source, path, e.target.value))} spellCheck={false} />
-  </>;
-}
-
-function Graph({ doc, renderOutput }: { doc: Notebook } & Pick<DocumentProps, "renderOutput">) {
+function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps, "source" | "results">) {
   const ordered = executionOrder(doc);
   return <>
     <h2>Execution order</h2>
-    {!ordered.length && <p>Add a code block in Document to start a graph.</p>}
+    {!ordered.length && <p>Add a code block to see the execution order.</p>}
     <ol className="nd-graph">
       {ordered.map(block => <li key={block.id}>
         <div>{Object.entries(block.inputs).map(([local, input]) => <code key={local}>{input}</code>)}
           {!Object.keys(block.inputs).length && <span className="muted">No inputs</span>}</div>
         <span aria-hidden="true">→</span>
-        <div><strong>{block.id}</strong> <small>{block.language.toUpperCase()}</small>{renderOutput(block, true)}</div>
+        <div><strong>{block.id}</strong> <small>{block.language.toUpperCase()}</small><Output {...results} source={source} block={block} display="graph" /></div>
         <span aria-hidden="true">→</span>
         <div>{block.outputs.length ? block.outputs.map(out => <code key={out}>{block.id}.{out}</code>)
           : <code>{block.language === "tsx" || block.language === "artifact" ? "Preview" : block.id}</code>}</div>
@@ -99,129 +46,114 @@ function Graph({ doc, renderOutput }: { doc: Notebook } & Pick<DocumentProps, "r
   </>;
 }
 
-export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["inputs"]) => void }) {
-  const [choice, select] = useState(electionYears[0]);
-  const [message, setMessage] = useState("");
-  const entries = Object.entries(doc.inputs);
-  const isFile = choice === "file";
-  const suggested = uniqueName(doc, isFile ? "data" : "votes" + choice.slice(-2));
-  return <details className="nd-sources">
-    <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
-    {entries.map(([name, ref]) => {
-      const locked = doc.blocks.some(b => b.language !== "markdown" && Object.values(b.inputs).includes(name));
-      const election = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.exec(ref);
-      return <div key={name} className="nd-bar">
-        <code>{name}</code> {election ? <>
-          {election[1]} presidential results
-          <select aria-label={name + " version"} value={election[2]}
-            onChange={e => update({ ...doc.inputs, [name]: datasetReference(election[1], e.target.value) })}>
-            <option value="medsl-v20">Pinned · MEDSL v20</option>
-            <option value="latest">Follow latest</option>
-          </select>
-        </> : ref}
-        <button type="button" disabled={locked} aria-label={"Remove " + name}
-          title={locked ? "Disconnect this dataset from its blocks first" : "Remove dataset"}
-          onClick={() => {
-            const inputs = { ...doc.inputs };
-            delete inputs[name];
-            update(inputs);
-          }}>Remove</button>
+export function Document({ source, onChange, onRun, running, runningBlock, results, quick,
+  parsed: { doc, error } }: DocumentProps) {
+  const [issue, setIssue] = useState("");
+  const left = useTabs("");
+  const right = useTabs();
+  const [expanded, setExpanded] = useState(false);
+  // Keep the rich editor and its undo history alive across tab changes.
+  // Rebuild it from Markdown only after a raw edit, once the user returns.
+  const [editingEntry, setEditingEntry] = useState(false);
+  useEffect(() => {
+    if (!left.active) setEditingEntry(false);
+  }, [left.active]);
+  const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") ?? [];
+  const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
+  function write(next: NotebookFiles) { setIssue(""); onChange(next); }
+  function openEntry() { setIssue(""); left.open(source.entry); }
+  function follow(href: string) {
+    if (/^https?:\/\//i.test(href)) {
+      try { right.open(new URL(href).href); } catch { setIssue("Check the link address."); }
+      return;
+    }
+    try {
+      const file = resolveFile(source.entry, href);
+      if (Object.hasOwn(source.files, file)) { left.open(file); return; }
+    } catch { /* Only repository files and web links can be opened. */ }
+    setIssue("Could not find this file in the notebook.");
+  }
+  useEffect(() => {
+    if (!right.active) setExpanded(false);
+    if (!expanded) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") setExpanded(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [expanded, right.active]);
+
+  return <Panels expanded={expanded && !!right.active} source={
+    <section className="nb-source" aria-label="Notebook and source files">
+      <Tabs tabs={left} label="Source tabs" describe={key => key ? [key, FileCode] : ["Notebook", NotebookPen]}>
+        <Files source={source} onChange={write} tabs={left} />
+        <button type="button" onClick={() => right.open("#graph")} title="Execution graph" aria-label="Execution graph">
+          <Icon shape={Network} />
+        </button>
+      </Tabs>
+      {(error || issue) && <div className="nd-warning" role="alert">
+        {error || issue} {left.active !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
+      </div>}
+      <div className="nb-page" data-notebook-scroll="" hidden={!!left.active}>
+        <div className="nd" role="tabpanel" id={left.panelId("")} aria-label="Notebook">
+          {doc && !editingEntry && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
+            ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
+            <RichDocument doc={doc} source={source} write={write} report={setIssue}
+              files={openEntry} follow={follow} quick={quick}
+              renderCell={(block, replace) => {
+                const file = blockFile(source, block);
+                const busy = block.id === runningBlock;
+                const compute = block.language === "sql" || block.language === "python";
+                const open = () => right.open(block.id);
+                return <section className="nd-cell" aria-label={block.id}
+                  data-running={busy || undefined} aria-busy={busy || undefined}>
+                  <Suspense fallback={null}>
+                    <CellCode name={block.id} language={block.language} busy={busy} running={running}
+                      run={compute ? () => onRun(block.id) : undefined}
+                      file={file} openFile={left.open} openOutput={open} inputs={Object.values(block.inputs)}
+                      published={block.source.type === "published" ? block.source.reference : undefined}
+                      code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
+                      change={code => replace({ ...block, source: { type: "inline", code } })}>
+                      <Connections block={block} doc={doc} onChange={replace} />
+                    </CellCode>
+                  </Suspense>
+                  <div className="nd-result">
+                    <Output {...results} source={source} block={block} display="inline" inspect={right.open} />
+                  </div>
+                </section>;
+              }} />
+          </Suspense>}
+        </div>
+      </div>
+      {left.keys.filter(Boolean).map(file => <div role="tabpanel" aria-label={file} id={left.panelId(file)}
+        className="nb-file" key={file} hidden={left.active !== file}>
+        <FileEditor file={file} source={source} block={blocks.find(b => blockFile(source, b) === file)}
+          running={running} onRun={onRun} inspect={right.open} change={code => {
+            if (file === source.entry) setEditingEntry(true);
+            write(changeFile(source, file, code));
+          }} />
+      </div>)}
+    </section>
+  } preview={right.active && <section className="nb-preview" aria-label="Results and previews">
+    <Tabs tabs={right} label="Preview tabs" describe={key => {
+      if (key === "#graph") return ["Graph", Network];
+      if (key.includes("://")) return [new URL(key).host, Link2];
+      const lang = find(key)?.language;
+      return [key, lang === "tsx" || lang === "artifact" ? PanelsTopLeft : Table2];
+    }}>
+      <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"} title={expanded ? "Restore panels (Esc)" : "Full screen"}
+        onClick={() => setExpanded(!expanded)}><Icon shape={expanded ? Minimize2 : Maximize2} /></button>
+    </Tabs>
+    {right.keys.map(key => {
+      const block = find(key);
+      return <div className="nb-output" role="tabpanel" id={right.panelId(key)} aria-label={key} key={key} hidden={right.active !== key}>
+        {key.includes("://") ? <>
+          <a href={key} target="_blank" rel="noopener noreferrer">Open {new URL(key).host} in browser ↗</a>
+          <iframe src={key} sandbox="" referrerPolicy="no-referrer" title={key} />
+        </> : key === "#graph" && doc ? <div className="nd"><Graph doc={doc} source={source} results={results} /></div>
+          : block ? <Output {...results} source={source} block={block} display="panel" selection={key} />
+          : <p className="muted">{error || "This block is no longer in the notebook."}</p>}
       </div>;
     })}
-    <div className="nd-bar">
-      <form onSubmit={e => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const values = new FormData(form);
-        try {
-          const ref = datasetReference(isFile ? String(values.get("file")) : choice, String(values.get("version")));
-          const alias = String(values.get("alias")).trim() || suggested;
-          update(attachInput(doc, alias, ref));
-          setMessage("");
-          form.reset();
-          select(electionYears[0]);
-        } catch (e) { setMessage((e as Error).message); }
-      }}>
-        <select aria-label="Dataset to attach" value={choice} onChange={e => { select(e.target.value); setMessage(""); }}>
-          {electionYears.map(year => <option value={year} key={year}>{year} presidential results</option>)}
-          <option value="file">Public upload</option>
-        </select>
-        {isFile ? <input name="file" placeholder="Public file ID" aria-label="Public file ID" required />
-          : <select name="version" aria-label="Version policy">
-            <option value="medsl-v20">Pinned · MEDSL v20</option>
-            <option value="latest">Follow latest</option>
-          </select>}
-        <input name="alias" placeholder={suggested} size={12} aria-label="Dataset alias" />
-        <button>Attach</button>
-      </form>
-    </div>
-    {message && <p role="alert" className="error">{message}</p>}
-    <div className="muted">Select the dataset under Inputs in each block that needs it.</div>
-  </details>;
-}
-
-function Connections({ doc, block, onChange }: {
-  doc: Notebook; block: ExecutableBlock; onChange: (block: ExecutableBlock) => void;
-}) {
-  const visual = block.language === "tsx" || block.language === "artifact";
-  const options = [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
-    b.language === "markdown" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
-      ? [] : b.outputs.length ? b.outputs.map(o => b.id + "." + o) : [b.id])];
-
-  return <div className="nd-inputs nd-bar">
-    <b>Inputs</b>
-    {!options.length && <span>Attach a dataset in Notebook options or create a SQL or Python block.</span>}
-    {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
-    {options.map(ref => {
-      const name = ref.split(".").at(-1)!;
-      const bound = Object.values(block.inputs).includes(ref);
-      return <label key={ref}><input type="checkbox" checked={bound}
-        disabled={!bound && (Object.hasOwn(block.inputs, name) || (visual && !!Object.keys(block.inputs).length))}
-        onChange={() => {
-          const inputs = bound
-            ? Object.fromEntries(Object.entries(block.inputs).filter(([, value]) => value !== ref))
-            : { ...block.inputs, [name]: ref };
-          onChange({ ...block, inputs });
-        }} />{ref}</label>;
-    })}
-  </div>;
-}
-
-export function Document({ source, onChange, onRun, running, runningBlock, renderOutput,
-  view, openFiles, quick, parsed: { doc, error } }: DocumentProps) {
-  const [issue, setIssue] = useState("");
-  function write(next: NotebookFiles) { setIssue(""); onChange(next); }
-  return <section className="nd" aria-label="Notebook">
-    {(error || issue) && <div className="nd-warning" role="alert">
-      {error || issue} {view !== "Files" && <button type="button" onClick={() => { setIssue(""); openFiles(); }}>
-        Edit source</button>}
-    </div>}
-    {view === "Files" && <Files source={source} onChange={write} />}
-    {doc && view !== "Files" && <>
-      {view === "Graph" ? <Graph doc={doc} renderOutput={renderOutput} /> :
-        <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
-          ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
-          <RichDocument doc={doc} source={source} write={write} report={setIssue} files={openFiles} quick={quick}
-            renderCell={(block, replace) => {
-              const file = blockFile(source, block);
-              const busy = block.id === runningBlock;
-              const compute = block.language === "sql" || block.language === "python";
-              return <section className="nd-cell" aria-label={block.id}
-                data-running={busy || undefined} aria-busy={busy || undefined}>
-                <Suspense fallback={null}>
-                  <CellCode name={block.id} language={block.language} busy={busy} running={running}
-                    run={compute ? () => onRun(block.id) : undefined}
-                    file={block.source.type === "published" ? block.source.reference : file}
-                    code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
-                    change={code => file ? write(changeFile(source, file, code))
-                      : replace({ ...block, source: { type: "inline", code } })}>
-                    <Connections block={block} doc={doc} onChange={replace} />
-                  </CellCode>
-                </Suspense>
-                <div className="nd-result">{renderOutput(block)}</div>
-              </section>;
-            }} />
-        </Suspense>}
-    </>}
-  </section>;
+  </section>} />;
 }

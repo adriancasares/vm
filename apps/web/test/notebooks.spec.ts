@@ -7,9 +7,9 @@ async function openOptions(page: Page) {
   await page.getByRole("button", { name: "Notebook options" }).click();
 }
 
-async function switchView(page: Page, view: string) {
-  await openOptions(page);
-  await page.getByLabel("Notebook view", { exact: true }).selectOption(view);
+async function openFile(page: Page, file: string) {
+  await page.getByRole("button", { name: "Notebook files" }).click();
+  await page.getByRole("button", { name: file, exact: true }).click();
 }
 
 test("save a private notebook, edit a source and reopen its graph", async ({ page }) => {
@@ -18,7 +18,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run all" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
   await expect(page.getByText("Datasets · 3")).toBeHidden();
   await expect(page.getByText("Worker setup", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Notebook options" }).click();
@@ -27,12 +27,14 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.getByText("Datasets · 3").click();
   await expect(page.getByLabel("votes16 version")).toBeVisible();
   await page.keyboard.press("Escape");
-  await switchView(page, "Graph");
+  await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(page.locator(".nd-graph strong")).toHaveText(["features", "clusters", "map"]);
-  await switchView(page, "Files");
-  await page.getByLabel("Source file").selectOption("cluster.py");
-  const code = page.getByLabel("cluster.py", { exact: true });
-  await code.fill((await code.inputValue()).replace("n_clusters=6", "n_clusters=7"));
+  await openFile(page, "cluster.py");
+  const code = page.getByRole("textbox", { name: "cluster.py", exact: true });
+  await expect(code).toContainText("n_clusters=6");
+  const lines = await code.locator(".cm-line").allTextContents();
+  await code.fill(lines.join("\n").replace("n_clusters=6", "n_clusters=7"));
+  await page.getByRole("button", { name: "Notebook files" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download source" }).click();
   const archived = unzipSync(readFileSync(await (await download).path()));
@@ -61,18 +63,29 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  await page.getByLabel("features code", { exact: true }).press("ControlOrMeta+Enter");
+  await page.getByRole("button", { name: "Run features" }).click();
   await page.getByRole("button", { name: "Register worker" }).click();
   const token = await page.getByLabel("Access token").inputValue();
   const id = page.url().split("/").at(-1)!;
   await expect(page.getByLabel("Active worker")).not.toHaveValue("");
   await page.keyboard.press("Escape");
-  await openOptions(page);
   await page.getByRole("button", { name: "Run all" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nb-table")).toHaveCount(2);
+  await page.getByRole("button", { name: "Open features output" }).click();
+  const results = page.getByRole("region", { name: "Results and previews" });
+  await expect(results.locator("tbody tr")).toHaveCount(100);
+  await results.getByTitle("Next page").click();
+  await expect(results.getByText(/101–200 of 3,104/)).toBeVisible();
+  await results.getByRole("button", { name: "Full screen" }).click();
+  await expect(page.getByLabel("Notebook content")).toBeHidden();
+  await results.getByTitle("Last page").click();
+  await expect(results.locator("tbody tr")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Notebook content")).toBeVisible();
+  await results.getByRole("button", { name: "Close features" }).click();
   await expect(page.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await page.getByRole("button", { name: "Save private dataset" }).last().click();
   await expect(page.getByText(/Manage dataset/)).toBeVisible();
@@ -90,11 +103,13 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await groups.first().click();
   await expect(groups.first()).toHaveAttribute("aria-pressed", "true");
   await visitor.close();
-  await page.getByLabel("clusters code").fill("raise ValueError('test failure')");
+  await page.getByRole("button", { name: "Open cluster.py" }).click();
+  await page.getByRole("textbox", { name: "cluster.py" }).fill("raise ValueError('test failure')");
+  await page.getByRole("tab", { name: "Notebook", exact: true }).click();
   await expect(page.locator(".nb-status")).toHaveText([/Stale/, /Stale/]);
-  await switchView(page, "Graph");
-  await expect(page.locator(".nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
-  await switchView(page, "Document");
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  await expect(page.locator(".nd-graph .nb-status")).toHaveText([/Current/, /Stale/, /Stale/]);
+  await page.getByRole("tab", { name: "Notebook", exact: true }).click();
   await page.getByRole("button", { name: "Run clusters" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Queued/ })).toBeVisible();
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
@@ -144,8 +159,8 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   const grip = page.getByRole("button", { name: "Drag or open block 3 menu" });
   const sql = page.getByRole("region", { name: "features", exact: true });
   await expect(page.locator(".nd-cell .nb-status")).toHaveCount(0);
-  await expect(page.getByLabel("map code", { exact: true })).toBeHidden();
-  await expect(sql.getByText("features.sql")).toHaveCount(0);
+  await expect(page.getByLabel("map code", { exact: true })).toHaveAttribute("aria-readonly", "true");
+  await expect(sql.getByText("features.sql")).toBeVisible();
   const details = sql.getByRole("button", { name: "Details for features" });
   await page.mouse.move(0, 0);
   await expect(sql.locator(".nd-rail")).toHaveCSS("opacity", "0");
@@ -171,10 +186,10 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await page.reload();
   await expect(heading.locator("em")).toHaveText("Which");
   await expect(sql.locator(".cm-line").first()).toContainText("SELECT");
-  await switchView(page, "Graph");
+  await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(page.locator(".nd-graph strong")).toHaveText(["features", "features2", "clusters", "map"]);
-  await switchView(page, "Files");
-  const text = await page.getByLabel("clusters.notebook.md", { exact: true }).inputValue();
+  await openFile(page, "clusters.notebook.md");
+  const text = await page.getByRole("textbox", { name: "clusters.notebook.md" }).inputValue();
   expect(text).toContain('id="features2" src="./features.sql" inputs=["votes16","votes20","votes24"]');
   expect(text).toContain('id="clusters" src="./cluster.py" inputs=["features"]');
   expect(text).toContain('id="map" src="./map.tsx" inputs=["clusters"]');
@@ -224,10 +239,10 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
     return route.abort();
   });
   const raw = '<img src="https://example.invalid/example.png">\n\n[Read more](https://example.invalid/link)';
-  await switchView(page, "Files");
-  const file = page.getByLabel("index.notebook.md", { exact: true });
+  await openFile(page, "index.notebook.md");
+  const file = page.getByRole("textbox", { name: "index.notebook.md" });
   await file.fill(raw + '\n\n```sql id="example"\nSELECT 1\n```\n\n# Notes\n');
-  await switchView(page, "Document");
+  await page.getByRole("tab", { name: "Notebook", exact: true }).click();
   await expect(page.locator(".nd-original")).toContainText("Read more");
   await expect(page.locator(".nd-original img, .nd-original a")).toHaveCount(0);
   await page.locator(".tiptap > h1").click();
@@ -242,7 +257,8 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_python" } });
   await page.goto("/notebooks");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  const python = page.getByRole("textbox", { name: "clusters code", exact: true });
+  await page.getByRole("button", { name: "Open cluster.py" }).click();
+  const python = page.getByRole("textbox", { name: "cluster.py", exact: true });
   await python.fill("def example():");
   await page.keyboard.press("Enter");
   const line = 'return "' + "x".repeat(110) + '"';
@@ -256,15 +272,88 @@ test("Python keeps its indentation, highlighting and file through collapse and r
   await expect(lines.first().locator("span").first()).toHaveText("def");
   await expect(lines.first()).toHaveCSS("white-space", "pre");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("tab", { name: "Notebook", exact: true }).click();
+  const snippet = page.getByLabel("clusters code", { exact: true });
+  await expect(snippet).toContainText(line);
   await page.getByRole("button", { name: "Details for clusters" }).click();
   await page.getByRole("button", { name: "Hide code for clusters" }).click();
-  await expect(python).toBeHidden();
+  await expect(snippet).toBeHidden();
   await page.getByRole("button", { name: "Show code for clusters" }).click();
-  await expect(python).toBeVisible();
+  await expect(snippet).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Private · Revision 2", { exact: true })).toHaveCount(1);
   await page.reload();
-  await switchView(page, "Files");
-  await page.getByLabel("Source file").selectOption("cluster.py");
-  await expect(page.getByLabel("cluster.py", { exact: true })).toHaveValue("def example():\n    " + line);
+  await openFile(page, "cluster.py");
+  await expect(python.locator(".cm-line")).toHaveText(["def example():", "    " + line]);
+});
+
+test("source tabs share the draft and preview tabs keep independent live results", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_panels" } });
+  const entry = "demo.notebook.md";
+  const lines = Array.from({ length: 25 }, (_, i) => "// Line " + i).join("\n");
+  const view = 'export default function View(){return <p>First version</p>}';
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '[Source](./view.tsx) · [Reference](https://example.invalid/manual)\n\n' +
+      '```tsx id="chart" src="./view.tsx"\n```\n\n' +
+      '```tsx id="inline"\n' + lines + '\n' + view + '\n```\n',
+    "view.tsx": lines + "\n" + view,
+  } } });
+  const { id } = await response.json();
+  let requests = 0;
+  await page.route("https://example.invalid/**", route => {
+    requests++;
+    return route.fulfill({ contentType: "text/html", body: "<p>Reference page</p>" });
+  });
+  await page.goto("/notebooks/" + id);
+  const right = page.getByRole("region", { name: "Results and previews" });
+  const notebook = page.getByRole("tab", { name: "Notebook", exact: true });
+  await expect(page.getByLabel("chart code").locator(".cm-line")).toHaveCount(4);
+  await expect(page.getByRole("textbox", { name: "inline code" })).toContainText("First version");
+  await expect(right).toHaveCount(0);
+  expect(requests).toBe(0);
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  await expect(right.frameLocator("iframe").getByText("Reference page")).toBeVisible();
+  await page.getByRole("button", { name: "Source", exact: true }).click();
+  const file = page.getByRole("textbox", { name: "view.tsx" });
+  await file.fill(view.replace("First", "Second"));
+  await page.getByRole("button", { name: "Open chart in side panel" }).click();
+  const chart = right.getByRole("tabpanel", { name: "chart" });
+  await expect(chart.frameLocator("iframe").getByText("Second version")).toBeVisible();
+  await notebook.click();
+  await expect(page.getByLabel("chart code")).toContainText("Second version");
+  await page.getByRole("button", { name: "Open view.tsx" }).click();
+  await expect(page.getByRole("tab", { name: "view.tsx" })).toHaveCount(1);
+  await expect(file).toContainText("Second version");
+  await page.getByRole("button", { name: "Close view.tsx" }).click();
+  await expect(notebook).toHaveAttribute("aria-selected", "true");
+  await right.getByRole("tab", { name: "chart" }).press("ArrowLeft");
+  await expect(right.getByRole("tab", { name: "example.invalid" })).toHaveAttribute("aria-selected", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(right).toBeInViewport();
+  await expect(notebook).toBeInViewport();
+  await right.getByRole("button", { name: "Close example.invalid" }).click();
+  await expect(chart).toBeVisible();
+  await right.getByRole("button", { name: "Close chart" }).click();
+  await expect(right).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
+  await page.setViewportSize({ width: 1050, height: 520 });
+  await page.goto("/notebooks");
+  await page.getByRole("button", { name: "Try county clustering" }).click();
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  const pane = page.locator("[data-notebook-scroll]");
+  const grip = page.getByRole("button", { name: "Drag or open block 1 menu" });
+  await grip.hover();
+  await page.mouse.down();
+  await page.mouse.move(220, 510, { steps: 6 });
+  await expect(page.locator(".marker")).toBeVisible();
+  await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".marker")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(page.locator(".tiptap > :first-child")).toHaveText("Which counties moved together?");
 });

@@ -33,55 +33,59 @@
 .nd .notebook-editor footer span { display: none; }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .nd .tiptap .cell { white-space: normal; font-size: 1rem; caret-color: auto; }
-.nd .nd-cell { position: relative; min-height: 1.75rem; }
-.nd .nd-rail {
-  position: absolute; top: 0; left: 100%; display: flex; padding-left: .35rem;
+.nd .nd-cell {
+  min-width: 0; overflow: clip; border-radius: .65rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  transition: border-color .12s;
 }
-.nd .nd-cell :is(.nd-rail button, .nd-fold) {
-  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
-  background: transparent; border: none; color: var(--muted); padding: .35rem; min-height: 1.8rem;
-  font: 500 .8rem var(--models-font-sans);
+.nd .nd-cell:is(:focus-within, [data-running]) { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.nd-source { background: var(--chrome); padding: .35rem .9rem .7rem; }
+.nd-meta, .nd-rail { display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.nd-meta { justify-content: space-between; color: var(--muted); font: 550 .76rem/1.4 var(--models-font-sans); }
+.nd-rail { gap: .15rem; flex: 1; justify-content: flex-end; transition: opacity .14s; }
+.nd-rail span:not(.nd-deps) { margin-right: .3rem; }
+.nd-deps, .nd-name, .nd-filename span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.nd-deps { margin-right: .5rem; font-weight: 450; }
+.nd-deps:not(:empty)::before { content: "← "; }
+.nd-source button, .nd-original button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .22rem; font: 550 .76rem/1.4 var(--models-font-sans);
+  border: none; color: var(--muted); background: transparent; padding: .32rem; min-height: 1.65rem;
 }
-.nd .nd-cell .nd-fold { padding-left: 0; }
-.nd .nd-cell :is(.nd-rail button, .nd-fold):hover,
-.nd .nd-rail [aria-expanded=true] { color: var(--accent); background: var(--tint); }
-.nd .nd-cell:has(.nb-frame) .nd-fold { display: none; }
-.nd-settings { background: var(--chrome); padding: .75rem 1rem; border-radius: .5rem; margin-bottom: .7rem; }
+.nd-source button:hover, .nd-original button:hover, .nd-rail [aria-expanded=true] { background: var(--tint); color: var(--accent); }
+.nd-source .nd-filename { max-width: 48%; margin-left: -.32rem; color: var(--accent); }
+.nd-filename small { font: inherit; font-size: .69rem; margin-left: .35rem; color: var(--muted); }
+.nd-filename svg { width: .84rem; height: .84rem; }
+.nd-source .nd-fold { padding-left: 0; }
+.nd-settings { padding: .45rem 0 .85rem; }
 .nd-settings button:first-of-type { margin-left: auto; }
-.nd-settings button svg { display: block; }
-.nd .nd-cell .nd-inputs { margin-top: .6rem; font-size: .8rem; gap: .8rem; }
+.nd .nd-cell .nd-inputs { margin-top: .5rem; font-size: .8rem; gap: .6rem; }
 .nd .nd-inputs b { color: var(--muted); }
-.nd-result:not(:empty) { margin-top: .65rem; }
-.nd-result .nb-table { margin-top: 0; }
-.nd-result .nb-footer { font-size: .78rem; color: var(--muted); }
-.nd .nd-result .nb-footer button { background: transparent; border: none; padding: .2rem; color: var(--accent); }
-@media (hover: hover) {
-  .nd-cell:not(:hover, :focus-within, [data-running], :has(.nd-settings)) .nd-rail,
-  .nd-cell:not(:hover, :focus-within) .nb-footer :is(button:enabled, a[download]) { opacity: 0; }
-}
-@media (hover: none) {
-  .nd-cell:has(.nd-code:not([hidden])):not(:focus-within, [data-running], :has(.nd-settings)) .nd-rail { opacity: 0; }
-}
-.nd-code { border-left: 2px solid var(--line); }
-.nd-code:focus-within, .nd-cell[data-running] .nd-code { border-color: var(--accent); }
-.nd-code .cm-editor {
-  color: light-dark(#223349, var(--fg)); font: .875rem/1.7 var(--models-font-mono);
-}
+.nd-original .nd-link { font: inherit; text-decoration: underline; color: var(--accent); padding: 0; }
+.nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
-.nd-code .cm-editor .cm-scroller { font: inherit; max-height: min(20rem, 50vh); overflow: auto; }
-/* Keep the outer ProseMirror white-space rule out of the code editor. */
-.nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .16rem 0; caret-color: var(--accent); }
-.nd-code .cm-editor .cm-line { padding: 0 .5rem 0 1.15rem; overflow-wrap: normal; }
-@media (max-width: 980px) {
-  .nd .nd-rail { left: auto; right: 0; flex-direction: column; padding: 0; }
-  .nd .nd-cell { padding-right: 2rem; }
-  .nd .nd-cell:has(.nd-rail button + button) { min-height: 3.6rem; }
+.nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
+.nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .15rem 0 0; caret-color: var(--accent); }
+.nd-code .cm-editor .cm-line { padding: 0; overflow-wrap: normal; }
+.nd-snippet .cm-scroller { scrollbar-width: thin; }
+.nd-result:not(:empty) { max-height: min(21rem, 42vh); overflow: auto; border-top: 1px solid var(--line); }
+.nd-result .nb-frame { height: min(17rem, 34vh); }
+.nd-result :is(.nb-status, p) { padding: .6rem .9rem; font-size: .82rem; }
+.nd-result .nb-footer { padding: .22rem .65rem; }
+.nd-result .nb-table { max-height: min(13rem, 30vh); }
+.nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
+.nd-result .nb-grid + .nb-grid { border-top: 1px solid var(--line); }
+@media (hover: hover) and (pointer: fine) {
+  .nd-cell:not(:hover, :focus-within, [data-running], :has(.nd-settings)) .nd-rail,
+  .nd-cell:not(:hover, :focus-within) .nb-footer :is(button:enabled:not(.nb-range), a[download]),
+  .nd-original:not(:hover, :focus-within) > button { opacity: 0; }
 }
-@media (max-width: 640px) {
-  .nd-code .cm-editor .cm-line { padding-left: .7rem; }
-  .nd-code .cm-editor { font-size: .76rem; }
+@container (max-width: 650px) {
+  .nd-source { padding-inline: .65rem; }
+  .nd-code .cm-editor { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }
   .nd .notebook-editor .handle button:first-child { display: none; }
   .nd .notebook-editor .handle button:last-child { width: 32px; }
   .nd .tiptap { font-size: 1rem; }
+  .nd-deps, .nd-filename small { display: none; }
+  .nd-rail { flex: none; }
+  .nd-source .nd-filename { flex-shrink: 1; }
 }

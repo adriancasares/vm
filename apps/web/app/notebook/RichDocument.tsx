@@ -18,6 +18,7 @@ interface Props {
   write: (next: NotebookFiles) => void;
   report: (message: string) => void;
   files: () => void;
+  follow: (href: string) => void;
   quick: RefObject<HTMLDivElement | null>;
   renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void) => ReactNode;
 }
@@ -139,6 +140,7 @@ export default function RichDocument(props: Props) {
     const quick = latest.current.quick.current!;
     controls(editor, {
       root: shell,
+      header: shell.closest(".nb-source")?.querySelector<HTMLElement>(".nb-strip") ?? undefined,
       toolbar(_bar, history, add, setMode) {
         quick.replaceChildren(history, add);
         setMode("bubble");
@@ -171,7 +173,7 @@ export default function RichDocument(props: Props) {
     <div id="menu" role="menu" hidden />
     <div id="announce" role="status" className="nd-announce" />
     {slots.map(({ dom, pos, block }) => createPortal(block.language === "markdown"
-      ? <div className="nd-original"><Prose content={block.content} />
+      ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
           <button type="button" onClick={props.files}>Edit in Files</button></div>
       : props.renderCell(block, next => {
           const editor = editorRef.current!;

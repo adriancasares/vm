@@ -12,13 +12,13 @@ on its own. You can start with any of the three.
    Choose **Register worker** and copy the token. Run the command shown
    for your notebook and paste the token at the terminal prompt. Keep the
    terminal open. See [personal worker setup](../workers/local/README.md).
-3. Choose **Run all** in **Notebook options**. DuckDB joins the 2016, 2020 and 2024 presidential
+3. Choose **Run all** in the header. DuckDB joins the 2016, 2020 and 2024 presidential
    returns by reporting unit ID. Python groups the 3,104 shared units into
    six clusters using the two changes in margin. The map colors the groups.
    Every included unit has the same weight. The sample has
    [partial coverage](data-availability.md) and cannot give national totals.
 4. In **Files**, change `n_clusters=6` to `n_clusters=7` in `cluster.py`.
-   Check **Graph**. Only the clusters and map should turn yellow. Run
+   Open **Execution graph**. Only the clusters and map should turn yellow. Run
    **clusters** again. A failed run leaves the last successful result visible.
 
 Only pair a notebook you trust. The worker accepts future requests for that
@@ -29,12 +29,20 @@ and private Arrow results. A shared artifact can work when the worker is off.
 
 ## Write a notebook
 
-Use **Notebook options** to switch between **Document**, **Graph** and **Files**.
-In **Document**, select text to format it, type `/` to insert a block or
-drag its grip to reorder it. Hover over or focus a block and open **…**
-to show or hide code and see inputs and the source filename. Use Cmd/Ctrl +
-Enter to run the SQL or Python block you’re editing. **Files** shows the
-underlying `*.notebook.md` and any source files. Markdown determines reading
+Start in the **Notebook** tab. Select text to format it, type `/` to insert
+a block or drag its grip to reorder it. Inline code is editable in place.
+For a file preview, click its filename to edit the full source in another
+tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
+keeps your draft. **Save** or Cmd/Ctrl + S saves all files together.
+
+Hover over or focus a block to see its language, inputs and actions.
+Open **…** to change inputs or hide code. Use Cmd/Ctrl + Enter to run
+the SQL or Python block you’re editing. Click a table’s row count or
+**Open preview** on an artifact to inspect it beside the notebook.
+**Full screen** expands the result and Escape restores the panels.
+Web links and the execution graph also open in preview tabs.
+
+Markdown determines reading
 order. Block IDs and input names determine execution order. Moving a block
 doesn't change its dependencies. Cycles are errors.
 
@@ -79,7 +87,7 @@ from [Datasets](/datasets?view=public). Give it an alias and select it under
 tables from the demo build and downloads public files without credentials.
 CSV values start as strings. Use SQL casts when calculating with them.
 
-Open **Graph** to see the status of every block. Document highlights stale and blocked results.
+Open **Execution graph** to see the status of every block. The notebook highlights stale and blocked results.
 
 - **Uncomputed** means the block has no successful output yet.
 - **Current** means the last result matches the upstream code and input versions.

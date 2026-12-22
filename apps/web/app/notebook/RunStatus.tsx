@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Run, WorkerInfo } from "@models/protocol";
 
 /** 850 ms, 4.2 s, 12 s, 3 min 05 s. */
@@ -92,7 +92,7 @@ export function RunLabel({ run, worker, online }: { run: Run; worker?: WorkerInf
 /** Replaces Run all while a run is active: what it's doing, how long, and a way to stop it. */
 export function RunPill(props: { run: Run; worker?: WorkerInfo; online: boolean | undefined; onCancel: () => void;
   disabled?: boolean; floating?: boolean }) {
-  return <span className={"nb-pill" + (props.floating ? " nb-floating" : "")} data-state={props.run.status}>
+  return <span className="nb-pill" data-state={props.run.status}>
     <Spinner />
     <span className="nb-pill-label"><RunLabel {...props} /></span>
     <button type="button" className="nb-pill-cancel" disabled={props.disabled} onClick={props.onCancel}
@@ -119,16 +119,4 @@ export function useFinished(runs: Run[], active: Run | undefined, ms = 4500): Ru
   }, [shown, ms]);
   // A new run replaces the toast.
   return active ? undefined : shown;
-}
-
-/** Whether an element is on screen; true until measured so nothing flashes on load. */
-export function useVisible(ref: RefObject<Element | null>): boolean {
-  const [visible, setVisible] = useState(true);
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry!.isIntersecting));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [ref]);
-  return visible;
 }

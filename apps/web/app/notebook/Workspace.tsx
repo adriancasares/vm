@@ -6,12 +6,12 @@ import { editBlocks, readDocument } from "./document-edit";
 import { fileIds } from "./plan";
 import { ArrowLeft, Ellipsis, Play } from "lucide";
 import { Icon } from "./Icon";
-import { Datasets, Document, type NotebookView } from "./Document";
+import { Datasets } from "./Inputs";
+import { Document } from "./Document";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
-import { Output } from "./Output";
 import { useRunSocket } from "./events";
-import { ActiveRun, duration, RunPill, RunTimes, useFinished, useVisible } from "./RunStatus";
+import { ActiveRun, duration, RunPill, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
@@ -32,7 +32,6 @@ export function Workspace(props: Props) {
   const [runs, setRuns] = useState(props.runs);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<NotebookView>("Document");
   const quick = useRef<HTMLDivElement>(null);
   const options = useRef<HTMLDivElement>(null);
   const dirty = saved.files !== source.files || saved.title !== title || saved.entry !== source.entry;
@@ -85,8 +84,6 @@ export function Workspace(props: Props) {
   const online = worker && known ? isOnline(worker) : undefined;
   const runner = active && workers.find(w => w.id === active.workerId);
   const runnerOnline = runner && known ? isOnline(runner) : undefined;
-  const toolbar = useRef<HTMLDivElement>(null);
-  const toolbarVisible = useVisible(toolbar);
   const finished = useFinished(runs, active);
   const runningBlock = active?.status === "running" && active.progress?.phase === "step" ? active.progress.step : undefined;
 
@@ -152,32 +149,33 @@ export function Workspace(props: Props) {
     });
   }
 
-  return <article className="nb-work">
-    <div className="nb-head nb-tools" ref={toolbar}>
+  function saveDraft() {
+    if (dirty && !busy) void action(async () => { await save(); });
+  }
+
+  return <article className="nb-work" onKeyDown={event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      saveDraft();
+    }
+  }}>
+    <header className="nb-head nb-tools">
       <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
         <Icon shape={ArrowLeft} />
       </Link>
-      <textarea rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
-        placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/\n/g, " "))}
+      <input className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
+        placeholder="Untitled notebook" onChange={e => setTitle(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }} />
-      {dirty && <button className="nb-save" type="button" disabled={busy} onClick={() => void action(async () => { await save(); })}>Save</button>}
+      {dirty ? <button className="nb-save" type="button" disabled={busy} title="Save (⌘/Ctrl + S)" onClick={saveDraft}>Save</button>
+        : <span className="muted nb-saved">Saved</span>}
+      {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
+        : <button type="button" className="primary" disabled={busy} onClick={() => run()}>
+          <Icon shape={Play} /> Run all
+        </button>}
       <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
         popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>
-    </div>
+    </header>
     <div className="nb-options" ref={options} id="notebook-options" popover="auto">
-      <div className="nb-tools">
-        <select aria-label="Notebook view" value={view} onChange={e => {
-          setView(e.target.value as NotebookView);
-          options.current?.hidePopover();
-        }}>
-          <option>Document</option>
-          <option>Graph</option>
-          <option>Files</option>
-        </select>
-        <button type="button" className="primary" disabled={busy || !!active} onClick={() => run()}>
-          <Icon shape={Play} /> Run all
-        </button>
-      </div>
       <div className="notebook-editor nb-edit">
         <div className="quick" ref={quick} onClick={e => {
           if ((e.target as Element).closest("button")) options.current?.hidePopover();
@@ -209,27 +207,22 @@ export function Workspace(props: Props) {
       }} />
       <RepositoryImport source={source} onImport={(next, label) => {
         if (confirm("Replace the working files with this import? Save to create a new revision.")) {
-          options.current?.hidePopover(); setView("Document");
+          options.current?.hidePopover();
           setSource(next); setTitle(label); resetDocument(v => v + 1);
         }
       }} />
       <span className="muted">Private · Revision {saved.revision}</span>
     </div>
-    {view !== "Document" && <button type="button" className="nb-return" onClick={() => setView("Document")}>
-      ← Document
-    </button>}
     {Number(remoteRevision) > Number(saved.revision) && <p className="nb-history">
       A newer revision is available. {dirty && "Loading it will discard your unsaved edits."}{" "}
       <button disabled={busy} onClick={() => {
         if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
           const latest = await api<NotebookRevision>(path);
-          setView("Document"); setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+          setSaved(latest); setSource(latest); resetDocument(v => v + 1); setTitle(latest.title); setError("");
         });
       }}>Load revision {remoteRevision}</button>
     </p>}
     {error && <p role="alert">{error}</p>}
-    {active && <RunPill floating={!toolbarVisible} run={active} worker={runner} online={runnerOnline}
-      disabled={busy} onCancel={cancel} />}
     {finished && <div className="nb-toast" role="status" data-state={finished.status}>
       {finished.status === "completed"
         ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
@@ -238,9 +231,8 @@ export function Workspace(props: Props) {
     {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
       ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
     {runs[0]?.error && <p role="alert">Run failed · {runs[0].error}</p>}
-    <Document parsed={parsed} key={documentVersion + view} view={view} quick={quick} openFiles={() => setView("Files")}
+    <Document parsed={parsed} key={documentVersion} quick={quick}
       source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
-      renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
-        frame={props.frame} runs={runs} active={active} />} />
+      results={{ missing, frame: props.frame, runs, active }} />
   </article>;
 }
