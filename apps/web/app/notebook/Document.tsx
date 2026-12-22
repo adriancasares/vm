@@ -11,6 +11,8 @@ interface DocumentProps {
   onChange: (next: NotebookFiles) => void;
   onRun: (id: string) => void;
   running: boolean;
+  /** The block the worker is executing now. */
+  runningBlock?: string;
   renderOutput: (block: ExecutableBlock, statusOnly?: boolean) => ReactNode;
 }
 
@@ -195,7 +197,7 @@ const views = ["Document", "Graph", "Files"] as const;
 const kinds = ["markdown", "sql", "python", "tsx"] as const;
 const labels = { markdown: "Text", sql: "SQL", python: "Python", tsx: "Artifact" };
 
-export function Document({ source, onChange, onRun, running, renderOutput }: DocumentProps) {
+export function Document({ source, onChange, onRun, running, runningBlock, renderOutput }: DocumentProps) {
   const [view, setView] = useState<typeof views[number]>("Document");
   const [issue, setIssue] = useState("");
   const { doc, error } = useMemo(() => readDocument(source), [source]);
@@ -243,7 +245,9 @@ export function Document({ source, onChange, onRun, running, renderOutput }: Doc
               if (confirm("Remove this block from the document?")) edit(doc.blocks.filter((_, j) => i !== j));
             }}>Delete</button>
           </div>;
-          return <section className={prose ? "nd-text" : "nd-cell"} key={prose ? i : block.id} aria-label={name}>
+          const busy = !prose && block.id === runningBlock;
+          return <section className={prose ? "nd-text" : "nd-cell"} key={prose ? i : block.id} aria-label={name}
+            data-running={busy || undefined} aria-busy={busy || undefined}>
             {prose ? <>
               <Markdown content={block.content} update={content => replace({ ...block, content })} />
               {controls}
@@ -252,7 +256,8 @@ export function Document({ source, onChange, onRun, running, renderOutput }: Doc
                 <small>{block.language.toUpperCase()}</small>
                 <strong>{name}</strong>
                 {compute && <button className="nd-run" type="button" disabled={running}
-                  aria-label={`Run ${name}`} onClick={() => onRun(name)}>▶ Run</button>}
+                  aria-label={busy ? `${name} is running` : `Run ${name}`} onClick={() => onRun(name)}>
+                  {busy ? <><span className="nb-spin" aria-hidden="true" /> Running</> : "▶ Run"}</button>}
                 {controls}
               </div>
               <Connections block={block} doc={doc} onChange={replace} />

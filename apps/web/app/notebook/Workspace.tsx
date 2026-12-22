@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
@@ -9,7 +9,7 @@ import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
 import { Output } from "./Output";
 import { useRunSocket } from "./events";
-import { ActiveRun, RunTimes } from "./RunStatus";
+import { ActiveRun, duration, RunPill, RunTimes, useFinished, useVisible } from "./RunStatus";
 
 interface Props {
   source: NotebookRevision;
@@ -80,6 +80,11 @@ export function Workspace(props: Props) {
   const known = !!socket.online || !!now;
   const online = worker && known ? isOnline(worker) : undefined;
   const runner = active && workers.find(w => w.id === active.workerId);
+  const runnerOnline = runner && known ? isOnline(runner) : undefined;
+  const toolbar = useRef<HTMLDivElement>(null);
+  const toolbarVisible = useVisible(toolbar);
+  const finished = useFinished(runs, active);
+  const runningBlock = active?.status === "running" && active.progress?.phase === "step" ? active.progress.step : undefined;
 
   useEffect(() => {
     let stopped = false;
@@ -122,6 +127,10 @@ export function Workspace(props: Props) {
     return next;
   }
 
+  function cancel() {
+    if (active) void action(async () => { await api("runs?id=" + active.id, "DELETE"); });
+  }
+
   function run(target?: string) {
     void action(async () => {
       if (!worker) throw Error("Choose a worker or register one under Worker setup.");
@@ -139,16 +148,15 @@ export function Workspace(props: Props) {
     </div>
     <input className="nb-title" value={title} onChange={e => setTitle(e.target.value)}
       aria-label="Notebook title" maxLength={200} placeholder="Untitled notebook" />
-    <div className="nb-tools">
+    <div className="nb-tools" ref={toolbar}>
       <select value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
         <option value="">Select a worker</option>
         {workers.map(w => <option value={w.id} key={w.id}>{w.name}</option>)}
       </select>
       {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
       <button aria-expanded={history} onClick={() => setHistory(!history)}>Runs ({runs.length})</button>
-      {active ? <button disabled={busy} onClick={() => void action(async () => {
-        await api("runs?id=" + active.id, "DELETE");
-      })}>Cancel run</button> : <button className="primary" disabled={busy} onClick={() => run()}>Run all</button>}
+      {active ? <RunPill run={active} worker={runner} online={runnerOnline} disabled={busy} onCancel={cancel} />
+        : <button className="primary" disabled={busy} onClick={() => run()}>Run all</button>}
     </div>
     <div className="nb-options">
       <Access id={saved.id} host={props.host} workerId={selected} onWorker={device => {
@@ -171,7 +179,14 @@ export function Workspace(props: Props) {
       }}>Load revision {remoteRevision}</button>
     </p>}
     {error && <p role="alert">{error}</p>}
-    {active && <ActiveRun run={active} worker={runner} online={runner && known ? isOnline(runner) : undefined}
+    {active && !toolbarVisible && <RunPill floating run={active} worker={runner} online={runnerOnline}
+      disabled={busy} onCancel={cancel} />}
+    {finished && <div className="nb-toast" role="status" data-state={finished.status}>
+      {finished.status === "completed"
+        ? <><span aria-hidden="true">✓</span> Completed in {duration((finished.finishedAt ?? Date.now()) - finished.createdAt)}</>
+        : <><span aria-hidden="true">!</span> Run failed</>}
+    </div>}
+    {active && <ActiveRun run={active} worker={runner} online={runnerOnline}
       ahead={pending.filter(r => r.workerId === active.workerId && r !== active).length} />}
     {!active && runs[0]?.status === "completed" && <p className="nb-run" data-state="completed">
       <b>Completed</b> in <RunTimes run={runs[0]} />
@@ -187,7 +202,7 @@ export function Workspace(props: Props) {
           download={name + ".arrow"}>{name} ↓</a>)}
       </div>)}
     </section>}
-    <Document source={source} onChange={setSource} onRun={run} running={busy || !!active}
+    <Document source={source} onChange={setSource} onRun={run} running={busy || !!active} runningBlock={runningBlock}
       renderOutput={(block, statusOnly) => <Output missing={missing} statusOnly={statusOnly} source={source} block={block}
         frame={props.frame} runs={runs} active={active} />} />
   </article>;
