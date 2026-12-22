@@ -111,12 +111,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(results.locator("tbody tr").first().locator("td").nth(1)).toHaveText(exact!);
   await results.getByTitle("Next page").click();
   await expect(results.getByText(/101–200 of 3,104/)).toBeVisible();
-  await results.getByRole("button", { name: "Full screen" }).click();
-  await expect(page.getByLabel("Notebook content")).toBeHidden();
+  await expect(page.getByLabel("Notebook content")).toBeVisible();
+  expect((await results.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .33, 1);
   await results.getByTitle("Last page").click();
   await expect(results.locator("tbody tr")).toHaveCount(4);
-  await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Notebook content")).toBeVisible();
   await results.getByRole("button", { name: "Close features" }).click();
   await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
   await page.getByRole("button", { name: "Show map" }).click();
@@ -471,10 +469,8 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   await expect(right).not.toHaveCSS("border-left-color", border);
   await edge.dblclick();
   expect(await box.boundingBox()).toEqual(bounds);
-  await right.getByRole("button", { name: "Full screen" }).click();
-  await expect(edge).toHaveCount(0);
-  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(right.getByRole("button", { name: "Full screen" })).toHaveCount(0);
+  await expect(cell).toBeVisible();
   await expect(edge).toHaveAttribute("aria-valuenow", "40");
   await page.keyboard.press("Escape");
   await expect(edge).toHaveAttribute("aria-valuenow", "67");

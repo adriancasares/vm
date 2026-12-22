@@ -35,10 +35,9 @@ and artifacts at 60%. On phones, the viewer appears below the notebook.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
 Opening another item can widen the viewer but never shrinks it. Double-click
 the edge to reset the split for the current item. Switch between **Results**
-and **Data** when a preview has a table input. Escape leaves **Full screen**
-first. At exactly 60% viewer width, Escape steps down to 33%.
-At 33% or a custom width it closes the viewer. On phones, Escape closes
-the stacked viewer directly.
+and **Data** when a preview has a table input. At exactly 60% viewer width,
+Escape steps down to 33%. At 33% or a custom width it closes the viewer.
+On phones, Escape closes the stacked viewer directly.
 
 The viewer shows one item at a time. While it is open, focusing a different
 block shows its results once available. A file or result highlights the corresponding

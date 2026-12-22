@@ -182,8 +182,6 @@ main.nb-editor { max-width: none; padding: 0; }
 }
 .nb-output > a { font: 500 .85rem var(--models-font-sans); }
 .nb-output > iframe { flex: 1; width: 100%; border: none; }
-.nb-work .editor-panels[data-expanded] { position: fixed; inset: 0; z-index: 10; }
-.nb-work:has([data-expanded]) > :not(.editor-panels) { visibility: hidden; }
 @media (max-width: 800px) {
   .nb-source > .nb-strip { margin: .45rem .65rem; }
   .nb-source > .nb-viewer-frame { margin: 0 .65rem .65rem; }

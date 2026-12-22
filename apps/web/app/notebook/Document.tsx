@@ -8,8 +8,7 @@ import { isArtifact, resultNames } from "./plan";
 import { Output, type Results } from "./Output";
 import { Prose } from "./Prose";
 import { Panels } from "../editor/Panels";
-import { FileCode, NotebookText, Maximize2, Minimize2, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
-import { Icon } from "./Icon";
+import { FileCode, NotebookText, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
 import { DropZone, Tabs, type Side, type Tab, type Viewer } from "./Tabs";
 import "./document.css";
 
@@ -56,7 +55,6 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
-  const [expanded, setExpanded] = useState(false);
   const [leftTools, setLeftTools] = useState<HTMLDivElement | null>(null);
   const [rightTools, setRightTools] = useState<HTMLDivElement | null>(null);
   const { left, right, dragging, dismiss } = viewer;
@@ -108,8 +106,8 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   const current = blockFor(right.active);
   // Opening a file can reveal its cell. Receiving results must keep the reading position.
   const reveal = useCallback((cell: HTMLElement | null) => {
-    if (cell && showingNotebook && !expanded && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
-  }, [expanded, showingNotebook]);
+    if (cell && showingNotebook && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
+  }, [showingNotebook]);
   function focusCell(block: ExecutableBlock) {
     if (!right.active || current?.id === block.id) return;
     // Focusing a cell must never hide the notebook behind a pinned left tab.
@@ -138,18 +136,16 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   }, [right.active, initial]);
 
   useEffect(() => {
-    if (!right.active) { setExpanded(false); return; }
-    if (dragging) return;
+    if (!right.active || dragging) return;
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
         document.querySelector(":popover-open, dialog[open], .notebook-editor.dragging")) return;
-      if (expanded) setExpanded(false);
-      else if (width === artifactWidth && window.matchMedia("(width > 800px)").matches) resize(tableWidth);
+      if (width === artifactWidth && window.matchMedia("(width > 800px)").matches) resize(tableWidth);
       else dismiss();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [expanded, right.active, dragging, dismiss, width]);
+  }, [right.active, dragging, dismiss, width]);
 
   function content(tab: Tab, side: Side) {
     const tools = side === "left" ? leftTools : rightTools;
@@ -174,7 +170,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
   }
 
   function strip(side: Side) {
-    return <Tabs viewer={viewer} side={side} expanded={expanded} describe={({ kind, value }) => {
+    return <Tabs viewer={viewer} side={side} describe={({ kind, value }) => {
       if (kind === "notebook") return [value, NotebookText];
       if (kind === "file") return [value, FileCode];
       if (kind === "graph") return [value, Network];
@@ -183,10 +179,6 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
       return [value, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
     }}>
       <div className="nb-viewer-tools" ref={side === "left" ? setLeftTools : setRightTools} />
-      {side === "right" && <button type="button" aria-label={expanded ? "Restore panels" : "Full screen"}
-        title={expanded ? "Restore panels (Esc)" : "Full screen"} onClick={() => setExpanded(!expanded)}>
-        <Icon shape={expanded ? Minimize2 : Maximize2} />
-      </button>}
     </Tabs>;
   }
 
@@ -203,7 +195,7 @@ export function Document({ header, heading, source, onChange, runningBlock, resu
 
   // Panels measures the source column.
   const size = { width: 100 - width, resize: (value: number) => resize(100 - value) };
-  return <Panels initial={100 - initial} size={size} max={80} expanded={expanded && !!right.active} source={
+  return <Panels initial={100 - initial} size={size} max={80} source={
     <section className="nb-source" aria-label="Notebook">
       {header}
       {tabbed && strip("left")}

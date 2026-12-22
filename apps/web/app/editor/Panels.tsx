@@ -1,16 +1,16 @@
 import { useState, type ReactNode, type CSSProperties } from "react";
 
-/** Both editors keep their source mounted while the preview opens or expands. */
-export function Panels({ source, preview, expanded, initial = 50, max = 70, size }: {
-  source: ReactNode; preview?: ReactNode; expanded?: boolean; initial?: number; max?: number;
+/** Both editors keep their source mounted while the preview opens or resizes. */
+export function Panels({ source, preview, initial = 50, max = 70, size }: {
+  source: ReactNode; preview?: ReactNode; initial?: number; max?: number;
   size?: { width: number; resize: (width: number) => void };
 }) {
   const [localWidth, setWidth] = useState(initial);
   const width = size?.width ?? localWidth;
-  const split = !!preview && !expanded;
+  const split = !!preview;
   const resize = (value: number) => (size?.resize ?? setWidth)(Math.max(30, Math.min(max, Math.round(value))));
   return <div className="workspace editor-panels" data-split={split || undefined}
-    data-expanded={expanded || undefined} style={{ "--source-width": width + "%" } as CSSProperties}>
+    style={{ "--source-width": width + "%" } as CSSProperties}>
     {source}
     {split && <div className="editor-divider" role="separator" tabIndex={0}
       aria-label="Resize panels" aria-orientation="vertical" aria-valuenow={width} aria-valuemin={30} aria-valuemax={max}

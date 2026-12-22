@@ -97,8 +97,8 @@ export function DropZone({ viewer, edge }: { viewer: Viewer; edge?: boolean }) {
   </div>;
 }
 
-export function Tabs({ viewer, side, describe, children, expanded }: {
-  viewer: Viewer; side: Side; describe: (tab: Tab) => [string, IconNode]; children: ReactNode; expanded?: boolean;
+export function Tabs({ viewer, side, describe, children }: {
+  viewer: Viewer; side: Side; describe: (tab: Tab) => [string, IconNode]; children: ReactNode;
 }) {
   const { tabs, active } = viewer[side];
   const list = useRef<HTMLDivElement>(null);
@@ -117,7 +117,7 @@ export function Tabs({ viewer, side, describe, children, expanded }: {
   }, [active]);
   function drag(tab: Tab) {
     return {
-      draggable: tab !== notebook && !expanded,
+      draggable: tab !== notebook,
       onDragStart(event: DragEvent) {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("application/x-models-tab", tab.kind);
