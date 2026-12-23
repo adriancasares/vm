@@ -1,8 +1,10 @@
 import { Buffer } from "node:buffer";
 import type { Run, RunPhase, RunPlan } from "@models/protocol";
 import { MiB } from "../../lib/datasets";
+import { hostedInput } from "../../notebook/plan";
 import { bearerToken } from "../auth";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes, unauthorized } from "../http";
+import { resolveDataset } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { executionStore } from "../store/execution";
@@ -74,11 +76,38 @@ function decode(plan: RunPlan, outputs: unknown) {
   });
 }
 
+/** Only the active lease can read a table, by its alias in the saved plan.
+ * Recheck access even when the job was queued before an input was withdrawn. */
+async function workerInput(s: Services, owner: string, plan: RunPlan, alias: unknown) {
+  if (typeof alias !== "string" || !Object.hasOwn(plan.inputs, alias)) throw notFound();
+  const input = hostedInput(plan.inputs[alias]);
+  if (!input || input.version === "latest") throw notFound();
+  const { kind, id, version } = input;
+  let key: string;
+  let format: string;
+  if (kind === "files") {
+    const item = await s.store.datasets.get(id, owner);
+    if (!item) throw notFound();
+    key = "datasets/" + id;
+    format = /\.csv$/i.test(item.file.name) ? "csv" : "json";
+  } else {
+    const found = await resolveDataset(s, owner, id, version, kind === "frozen" ? "frozen" : undefined);
+    if (!found || String(found.version) !== version) throw notFound();
+    key = found.key;
+    format = "arrow";
+  }
+  const object = await s.artifacts.get(key);
+  if (!object) throw notFound();
+  return new Response(await object.arrayBuffer(), { headers: {
+    ...headers, "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff", "X-Table-Format": format,
+  } });
+}
+
 async function dispatch(request: Request, s: Services, token: string) {
   const store = executionStore(s.db);
   const device = await store.authenticate(token);
   if (!device) throw unauthorized("Invalid worker credential.");
-  const { action, id, lease, outputs, error, phase, step, steps } = await body(request, 14 * MiB);
+  const { action, id, lease, outputs, error, phase, step, steps, alias } = await body(request, 14 * MiB);
   const changed = (notebook: string) => s.events?.publish(device.owner_id, { notebook });
   if (action === "claim") {
     const job = await store.claim(device);
@@ -103,10 +132,11 @@ async function dispatch(request: Request, s: Services, token: string) {
     changed(notebook);
     return ok();
   }
-  if (action !== "complete" && action !== "heartbeat") throw badRequest("Unknown worker action.");
+  if (action !== "complete" && action !== "heartbeat" && action !== "input") throw badRequest("Unknown worker action.");
   const plan = await store.renew(device, id, lease);
   if (!plan) throw stale();
   if (action === "heartbeat") return ok();
+  if (action === "input") return workerInput(s, device.owner_id, plan, alias);
 
   // A duplicate completion cannot overwrite the winner's bytes. Publish only
   // the winning prefix and only after the entire set of uploads succeeds.
