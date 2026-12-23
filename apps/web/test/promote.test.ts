@@ -269,6 +269,24 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     expect((await publish({ ...update, revision: replaced.revision, version: 3 }, artifact.id)).status).toBe(400);
   });
 
+  it("renames the frozen table with the projection when a chart becomes result", async () => {
+    const { source } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const chart = { ...submit(source, runId), kind: "artifact", name: "chart" };
+    const { id } = await json<Listing>(await publish(chart), 201);
+    await owner.store.save({
+      title: source.title, entry, files: { ...source.files,
+        [entry]: source.files[entry].replaceAll('"result"', '"total"').replace('id="chart"', 'id="result"') },
+    }, source);
+    const focused = await publishArtifact(request(owner.cookie, { visibility: "public", reviewedVersion: 1 }), s, id);
+    expect(focused.status).toBe(200);
+    const release = await view(id);
+    expect(release.primary).toBe("data");
+    expect(Object.keys(parseNotebook(release.source.files[release.source.entry]).inputs)).toEqual(release.tables);
+    expect(new Uint8Array(await (await download(id, 2, "data")).arrayBuffer())).toEqual(totals());
+    expect((await fork(id, 2)).status).toBe(201);
+  });
+
   it("keeps unlisted datasets out of search and resolves their exact links", async () => {
     const { source } = await book();
     const runId = await run(source, { rows: raw(), result: totals() });

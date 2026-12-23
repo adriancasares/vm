@@ -5,7 +5,7 @@ import { exposedTables, targets, type Listing, type OwnedPublication } from "../
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
 import { badRequest, handle, methodNotAllowed, notFound, readJson } from "../http";
-import { advance, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
+import { advance, frozenAlias, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { checkCsrf, getCaller, requireUser } from "../session";
 import { executionStore } from "../store/execution";
@@ -133,7 +133,7 @@ async function publish(s: Services, owner: string, body: Record<string, unknown>
     validateFiles(projection.files, projection.entry);
   } catch (e) { throw badRequest((e as Error).message); }
   const frozen = await freeze(s, owner, source, body.runId, names,
-    full ? undefined : table?.split(".")[0], visual?.id === "result" ? "data" : "result");
+    full ? undefined : table?.split(".")[0], frozenAlias(visual));
   const artifact = visual && await materializeArtifact(s, source, visual, existing?.id, title, owner);
   const hash = artifact?.draftHash ?? undefined;
   if (artifact && hash) {

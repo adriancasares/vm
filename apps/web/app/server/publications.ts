@@ -65,6 +65,10 @@ export async function artifactBinding(s: Services, id: string) {
     hasInput: !!release?.primary };
 }
 
+export function frozenAlias(block?: ExecutableBlock) {
+  return block?.id === "result" ? "data" : "result";
+}
+
 // A release is a projection, never another editable notebook. Only referenced
 // files cross this boundary. Replace live input identities with local placeholders.
 export function project(source: NotebookFiles, full: boolean, block?: ExecutableBlock, table?: string): NotebookFiles {
@@ -84,7 +88,7 @@ export function project(source: NotebookFiles, full: boolean, block?: Executable
   } else {
     entry = "index.notebook.md";
     doc = { blocks: [], inputs: {} };
-    const alias = block?.id === "result" ? "data" : "result";
+    const alias = frozenAlias(block);
     if (table) {
       doc.inputs[alias] = "frozen/" + newId() + "@1";
       doc.blocks.push({ language: "input", id: alias });
@@ -134,9 +138,11 @@ export async function publishBoundArtifact(s: Services, artifact: ArtifactMeta, 
   if (last?.primary && reviewedVersion !== p.version) throw conflict();
   const { source, block } = await artifactSource(s, artifact, hash);
   if (!!last?.primary !== !!Object.keys(block.inputs).length) throw badRequest("Review changed inputs in the notebook.");
+  const primary = last?.primary ? frozenAlias(block) : undefined;
   const snapshot: Snapshot = {
-    source: project(source, false, block, last?.primary), tables: last?.tables ?? {},
-    primary: last?.primary, runId: last?.runId, hash, visibility, sharing: "final",
+    source: project(source, false, block, primary),
+    tables: primary && last?.primary ? { [primary]: last.tables[last.primary] } : {},
+    primary, runId: last?.runId, hash, visibility, sharing: "final",
   };
   await advance(s, { ...p, title: changes.title ?? artifact.title,
     description: (changes.presentation ?? artifact.presentation)?.description ?? "" }, source.revision, snapshot);
