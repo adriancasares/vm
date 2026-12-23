@@ -55,6 +55,17 @@ export function checkTotals(year: number, expected: number, states: Votes[], cou
   }
 }
 
+// Preserve suspect Senate counts only in the local audit input. Never pass
+// unchecked rows to the map release writer.
+export function* archiveVotes() {
+  const manifest = JSON.parse(read("manifest.json").toString());
+  for (const { office, year, source, levels } of manifest.results) {
+    for (const level of ["state", "county"]) {
+      for (const row of votes(levels[level].table)) yield { office, year, level, source, ...row };
+    }
+  }
+}
+
 export function historicalTables(): TableFragment[] {
   const manifest = JSON.parse(read("manifest.json").toString());
   const tables: TableFragment[] = [];

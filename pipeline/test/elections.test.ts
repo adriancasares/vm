@@ -1,7 +1,8 @@
+import { csvRow } from "../publish/csv.ts";
 import { existsSync } from "node:fs";
 import { expect, it } from "vitest";
 import { cache } from "../sources/backfill/index.ts";
-import { csvRow, electionFile, historicalUnit } from "../publish/elections.ts";
+import { electionFile, historicalUnit } from "../publish/elections.ts";
 
 it("preserves strings, missing counts and historical reporting units", () => {
   expect(csvRow(["01001", 'Smith, "Pat"', null, 0])).toBe('01001,"Smith, ""Pat""",,0');

@@ -1,3 +1,4 @@
+import { csvRow } from "./csv.ts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -14,13 +15,6 @@ const ct = ["Fairfield", "Hartford", "Litchfield", "Middlesex", "New Haven", "Ne
 const columns = ["contest", "office", "year", "state", "seat", "unit", "name", "kind",
   "dem", "rep", "other", "total", "status", "difference", "winner"];
 const states = new Map(STATES.map(s => [s.fips, s.abbr]));
-
-export function csvRow(values: (string | number | null)[]) {
-  return values.map(value => {
-    const s = String(value ?? "");
-    return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
-  }).join(",");
-}
 
 // Only historic reporting units with matching boundaries can be paired.
 // Normalize both presidential and down-ballot forms of the old Alaska IDs.

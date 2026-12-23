@@ -39,6 +39,13 @@ shape order. Partial tables omit unavailable IDs. Each vote table contains
 `id`, `dem`, `rep`, `other`, `total` and `margin` (Democratic minus Republican,
 divided by total, null for zero total).
 
+## Notebook inputs
+
+The [dataset notebooks](../datasets/README.md) turn the general elections
+CSV, the Minnesota build's `minnesota.csv` and the historical build's
+`archive.csv` into private tables. The archive CSV includes the uncorrected
+Senate series for auditing. The historical map manifest still excludes it.
+
 ## General elections CSV
 
 Run `pnpm --filter @models/pipeline fetch:backfill` once, then
