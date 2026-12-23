@@ -86,5 +86,6 @@ export interface RunProgress {
   phase?: RunPhase;
   step?: string; // the step running now, with phase "step"
   at?: number; // when the phase began
+  schemas?: Record<string, { rows: number; columns: string[] }>; // bounded table descriptions, no rows
   steps?: Record<string, number>; // milliseconds per finished step, sent on completion
 }

@@ -101,17 +101,27 @@ def run(payload):
     marker = payload.get("marker")
     tables = {key: decode(value) for key, value in payload["data"].items()}
     outputs = {}
+    schemas = {}
+    remaining = 32768
     omit = set(payload.get("omit", []))
     for step in payload["steps"]:
         mark(marker, "step", step["id"])
         try:
             computed = evaluate(step, tables)
             tables.update(computed)
-            outputs.update({key: encode(table) for key, table in computed.items() if key not in omit})
+            for key, table in computed.items():
+                if key not in omit:
+                    outputs[key] = encode(table)
+                if payload.get("describe") and remaining and table.num_columns <= 256:
+                    info = {"rows": len(table), "columns": [f"{f.name} ({f.type})" for f in table.schema]}
+                    size = len(json.dumps({key: info}))
+                    if size <= remaining:
+                        schemas[key] = info
+                        remaining -= size
         except Exception as error:
             raise ValueError(f'{step["id"]}: {error}') from error
     mark(marker, "done")
-    return outputs
+    return {"outputs": outputs, "schemas": schemas} if payload.get("describe") else outputs
 
 
 if __name__ == "__main__":

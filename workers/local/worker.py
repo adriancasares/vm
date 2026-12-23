@@ -168,12 +168,12 @@ def load_inputs(plan, directory, read_input=None, heartbeat=None):
 
 
 def compute(plan, directory, heartbeat, read_input=None, progress=None):
-    """Run the plan in a fresh container. Returns (outputs, steps): base64
-    Arrow tables by name, and each step's duration in milliseconds."""
+    """Run the plan in a fresh container. Returns Arrow tables,
+    step durations and optional column descriptions."""
     progress = progress or Progress()
     progress("inputs")
     nonce = uuid.uuid4().hex
-    payload = {"steps": plan["steps"], "marker": nonce, "omit": plan.get("omit", []),
+    payload = {"steps": plan["steps"], "marker": nonce, "omit": plan.get("omit", []), "describe": True,
                "data": load_inputs(plan, directory, read_input, heartbeat)}
     markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
     name = "models-" + uuid.uuid4().hex
@@ -220,9 +220,13 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
         if os.fstat(stdout.fileno()).st_size > MAX_REPLY:
             raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block.")
         result = json.loads(stdout.read(MAX_REPLY))
+        schemas = {}
+        if isinstance(result, dict) and isinstance(result.get("outputs"), dict):
+            schemas = result.get("schemas", {})
+            result = result["outputs"]
         if not isinstance(result, dict) or not all(isinstance(x, str) for x in result.values()):
             raise ValueError("Expected named Arrow tables")
-        return result, markers.steps
+        return result, markers.steps, schemas
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -396,10 +400,10 @@ def serve(args, token, wake=None, sleep=time.sleep):
                 if args.notebook and plan["notebookId"] != args.notebook:
                     raise ValueError("This worker was started with --notebook for a different notebook")
                 started = time.monotonic()
-                result, steps = compute(plan, args.data, lambda: heartbeat(**key),
-                                        lambda alias: post("input", alias=alias, **key), progress)
+                result, steps, schemas = compute(plan, args.data, lambda: heartbeat(**key),
+                                                 lambda alias: post("input", alias=alias, **key), progress)
                 progress("uploading", force=True)
-                report("complete", **key, outputs=result, steps=steps)
+                report("complete", **key, outputs=result, steps=steps, schemas=schemas)
                 print(f"Finished in {time.monotonic() - started:.1f}s", flush=True)
             except StaleRun:
                 print("Run cancelled or reassigned by the host", file=sys.stderr)

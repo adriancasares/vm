@@ -162,7 +162,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   const now = useClock(!!progress && display !== "inline");
   const took = run?.progress?.steps?.[block.id];
   const tables = selection && selection !== block.id ? names.filter(name => name === selection) : names;
-  const cleared = !visual && tables.filter(name => !run?.outputs.includes(name)
+  const cleared = visual ? [] : tables.filter(name => !run?.outputs.includes(name)
     && runs.some(r => r.cleared?.includes(name)));
   if (!visual && !tables.length) return <p className="muted">This output is no longer declared.</p>;
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
@@ -170,7 +170,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   const needsRun = !run && names.length > 0;
   const firstShow = visual && inline && !shown;
   const state = progress ? "Running" : failure ? "Failed" : status.error ? "Blocked"
-    : !run && cleared && cleared.length ? "Cleared"
+    : !run && cleared.length ? "Cleared"
     : firstShow || needsRun ? (visual ? "Not shown" : "Not run")
     : status.label === "Stale" ? "Stale" : "Current";
   const indicator: ResultStatusProps = { state, detail: state === "Stale"
@@ -200,9 +200,14 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     {visual && !needsRun && !firstShow && <Artifact frame={frame} source={source} block={block} display={display}
       toolbar={toolbar} details={inToolbar && details} status={indicator} activity={activity} preview={preview} onPreview={onPreview}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
-    {cleared && !!cleared.length && (run || !inline) && <p className="muted">
-      Cleared · {cleared.join(", ")}. Run this cell to restore its results.
-    </p>}
+    {cleared.map(name => {
+      const schema = runs.find(r => r.cleared?.includes(name))?.progress?.schemas?.[name];
+      return schema ? <details className="nd-schema" key={name}>
+        <summary>{name} · {schema.rows.toLocaleString("en-US")} {schema.rows === 1 ? "row" : "rows"}
+          {" · "}{schema.columns.length} {schema.columns.length === 1 ? "column" : "columns"}</summary>
+        <code>{schema.columns.join(", ")}</code>
+      </details> : (run || !inline) && <p key={name} className="muted">Cleared · {name}. Run this cell to restore its result.</p>;
+    })}
     {!visual && run && tables.filter(name => run.outputs.includes(name)).map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu} status={indicator}
         activity={name === tables[0] ? activity : undefined}

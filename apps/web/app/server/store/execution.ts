@@ -113,14 +113,14 @@ export function executionStore(db: Kysely<Database>) {
     },
 
     async finish(device: Device, id: string, lease: string,
-                 result: { error: string } | { outputs: string[]; prefix: string; steps?: Record<string, number>;
+                 result: { error: string } | { outputs: string[]; prefix: string; steps?: Record<string, number>; schemas?: RunProgress["schemas"];
                    storage?: { previous: Inventory; tables: SavedTable[] } }) {
       const update = active(device, id, lease).set({ ...release, finished_at: Date.now() });
       const storage = "storage" in result && result.storage;
       const final = "error" in result ? update.set({ status: "failed", error: result.error })
         : update.set({ status: "completed", outputs: JSON.stringify(result.outputs), output_prefix: result.prefix,
           ...(storage && storageUpdate(storage.previous, storage.tables)),
-          progress: result.steps ? JSON.stringify({ steps: result.steps }) : null });
+          progress: result.steps || result.schemas ? JSON.stringify({ steps: result.steps, schemas: result.schemas }) : null });
       // Check the generation read during quota calculation. The unique index
       // also arbitrates simultaneous writes on separate database connections.
       const guarded = storage ? final.where(eb => eb.not(eb.exists(eb.selectFrom("notebook_run as newer")

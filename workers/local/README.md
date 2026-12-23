@@ -81,3 +81,7 @@ Large completion requests use `application/octet-stream` with a four-byte
 big-endian JSON header length, UTF-8 completion metadata (including `sizes`
 in file order) and the corresponding Arrow files concatenated in that order.
 The host validates each length and the combined retained size before commit.
+
+For cleared results the worker includes row counts and column names and types
+when available. Descriptions are limited to 256 columns per table and 32 KiB
+across each run. They remain in the private run history.

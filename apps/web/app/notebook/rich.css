@@ -196,3 +196,18 @@
 .nd-reference .nd-apply { width: 100%; }
 .nd .nd-apply button:hover { background: var(--tint); color: var(--accent); }
 .nd .nd-apply button[type=submit] { background: var(--accent); color: var(--bg); padding: .45rem .8rem; }
+
+.nd-clear {
+  padding: .75rem .95rem; background: var(--chrome); border-radius: .65rem;
+  border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.nd-clear > .nd-bar button { margin-left: auto; }
+.nd-clear .nd-bar svg { color: var(--accent); }
+.nd-clear-info {
+  color: var(--muted); margin-top: .25rem; font: .825rem/1.55 var(--models-font-sans);
+}
+.nd-clear-info b { font: 500 .79rem var(--models-font-mono); color: var(--fg); }
+.nd-clear-info .nd-bar { margin-top: .6rem; }
+.nd .nd-clear-info .nd-bar button:first-child { color: var(--bg); background: var(--accent); }
+.nd-schema { padding: .45rem .8rem; font: .8rem/1.55 var(--models-font-sans); }
+.nd-schema code { font: .76rem/1.55 var(--models-font-mono); }

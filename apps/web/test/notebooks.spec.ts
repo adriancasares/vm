@@ -1341,6 +1341,7 @@ test("review and clear a saved intermediate without running a worker", async ({ 
   const table = Buffer.from(arrow({ votes: [1] })).toString("base64");
   expect((await page.request.post("/api/v1/workers", { headers, data: {
     action: "complete", id: job.id, lease: job.lease, outputs: { raw: table, total: table },
+    schemas: { raw: { rows: 1, columns: ["votes (int64)"] } },
   } })).status()).toBe(204);
   await page.goto("/notebooks/" + id);
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
@@ -1360,6 +1361,8 @@ test("review and clear a saved intermediate without running a worker", async ({ 
   await expect(cell.getByRole("status")).toContainText("Cleared");
   await page.reload();
   await expect(page.locator(".nd-result-status[data-state=Cleared]")).toHaveCount(1);
+  await page.locator(".nd-schema summary").click();
+  await expect(page.locator(".nd-schema code")).toHaveText("votes (int64)");
   await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(1);
   await expect(page.getByRole("table", { name: "total results" })).toBeVisible();
   await expect(page.locator(".nb-head .nb-storage")).toContainText("25 MiB");

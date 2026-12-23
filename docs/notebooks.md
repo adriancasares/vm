@@ -141,6 +141,8 @@ It can clear the precinct snapshot and keep the county totals.
 - **Run all** automatically skips saving the listed intermediates. A table
   qualifies when its producer and every direct consumer are above the
   block. Final tables and direct inputs to any artifact are kept.
+- Expand a cleared result to see its last row count, column names and
+  types when the worker supplied them. Very wide schemas may be omitted.
 - Run a cleared cell individually to save its output again. This requires
   access to its inputs. A recomputed result can differ from the old one.
 - For a complete publication, choose **Run all and keep intermediates once**

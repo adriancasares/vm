@@ -45,7 +45,9 @@ output(pa.table({"v": [3]}), "small")
             dict(id="summary", language="sql", inputs={"rows": "data.large"}, outputs=[],
                  code="select sum(v) from rows"),
         ]}
-        self.assertEqual(set(compute(plan, None, lambda: None)[0]), {"data.small", "summary"})
+        outputs, _, schemas = compute(plan, None, lambda: None)
+        self.assertEqual(set(outputs), {"data.small", "summary"})
+        self.assertEqual(schemas["data.large"], {"rows": 2, "columns": ["v (int64)"]})
 
     def test_hosted_inputs(self):
         def read_input(alias):
@@ -132,7 +134,7 @@ assert len(inputs['c']) == 3104
 assert len(set(inputs['c']['cluster'].to_pylist())) == 6
 output(inputs['c'], 'verified')
 """)]}
-        result, steps = compute(plan, DATA, lambda: None)
+        result, steps, _ = compute(plan, DATA, lambda: None)
         self.assertEqual(set(result), {"features", "clusters", "checks.verified"})
         self.assertEqual(list(steps), ["features", "clusters", "checks"])
         for value in result.values():
@@ -353,9 +355,9 @@ output(pandas.DataFrame({"a": [1]}))
     def test_runs_every_notebook(self):
         ok = {}
         posts, _ = self.serve([self.job("a"), {"x": 1}, {"x": 1}, self.job("b"), {"x": 1}, {"x": 1}],
-                              lambda *_: (ok, ok))
+                              lambda *_: (ok, ok, {}))
         self.assertEqual([p["id"] for p in posts if p["action"] == "complete"], ["run-a", "run-b"])
-        posts, _ = self.serve([self.job("b"), {"x": 1}], lambda *_: (ok, ok), notebook="a")
+        posts, _ = self.serve([self.job("b"), {"x": 1}], lambda *_: (ok, ok, {}), notebook="a")
         self.assertEqual([p["action"] for p in posts][:2], ["claim", "fail"])
 
     def test_waits_out_host_outages(self):
@@ -363,7 +365,7 @@ output(pandas.DataFrame({"a": [1]}))
         posts, delays = self.serve(
             [down, self.http_error(503), down, down, down, down,
              self.job("a"), {"x": 1}, down, {"x": 1}, {"job": None}, down, {"job": None}],
-            lambda *_: ({}, {}))
+            lambda *_: ({}, {}, {}))
         # Back off while claiming, retry the finished result, then start over.
         self.assertEqual(delays, [1, 2, 4, 8, 10, 10, 1, 1])
         self.assertEqual([p["action"] for p in posts if p["action"] != "claim"], ["progress", "complete", "complete"])
@@ -383,7 +385,7 @@ output(pandas.DataFrame({"a": [1]}))
             for _ in range(2):
                 heartbeat()
                 beats.append(1)
-            return {}, {}
+            return {}, {}, {}
         posts, _ = self.serve([self.job("a"), urllib.error.URLError("down"), self.http_error(409), {"job": None}], compute)
         self.assertEqual(len(beats), 1)
         self.assertEqual([p["action"] for p in posts], ["claim", "heartbeat", "heartbeat", "claim", "claim"])

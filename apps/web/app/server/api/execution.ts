@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import type { Run, RunPhase, RunPlan } from "@models/protocol";
+import type { Run, RunPhase, RunPlan, RunProgress } from "@models/protocol";
 import { MiB, notebookLimit } from "../../lib/datasets";
 import { hostedInput } from "../../notebook/plan";
 import { bearerToken } from "../auth";
@@ -61,6 +61,23 @@ function stepTimes(plan: RunPlan, value: unknown): Record<string, number> | unde
   const entries = Object.entries(value).filter(([id, ms]) =>
     ids.has(id) && typeof ms === "number" && Number.isFinite(ms) && ms >= 0 && ms < 86_400_000);
   return entries.length ? Object.fromEntries(entries.map(([id, ms]) => [id, Math.round(ms as number)])) : undefined;
+}
+
+// Only bounded, descriptive metadata survives removal of the Arrow file.
+function schemasFor(names: Set<string>, value: unknown): RunProgress["schemas"] {
+  if (!object(value)) return;
+  const schemas: NonNullable<RunProgress["schemas"]> = Object.create(null);
+  let remaining = 32 * 1024;
+  for (const name of names) {
+    const info = value[name];
+    if (!object(info) || typeof info.rows !== "number" || !Number.isSafeInteger(info.rows) || info.rows < 0
+      || !Array.isArray(info.columns) || info.columns.length > 256 || !info.columns.every(c => typeof c === "string")) continue;
+    const schema = { rows: info.rows, columns: info.columns };
+    remaining -= Buffer.byteLength(JSON.stringify({ [name]: schema }));
+    if (remaining < 0) break;
+    schemas[name] = schema;
+  }
+  if (Object.keys(schemas).length) return schemas;
 }
 
 function names(plan: RunPlan) {
@@ -134,7 +151,7 @@ async function dispatch(request: Request, s: Services, token: string) {
   const store = executionStore(s.db);
   const device = await store.authenticate(token);
   if (!device) throw unauthorized("Invalid worker credential.");
-  const { action, id, lease, outputs, error, phase, step, steps, alias } = await body(request, 34 * MiB);
+  const { action, id, lease, outputs, error, phase, step, steps, schemas, alias } = await body(request, 34 * MiB);
   const changed = (notebook: string) => s.events?.publish(device.owner_id, { notebook });
   if (action === "claim") {
     const job = await store.claim(device);
@@ -184,7 +201,7 @@ async function dispatch(request: Request, s: Services, token: string) {
       await s.artifacts.put(key, new Uint8Array(file.bytes).buffer);
     }
     const notebook = await store.finish(device, id, lease, { prefix, outputs: [...replacing],
-      steps: stepTimes(plan, steps), storage: { previous, tables } });
+      steps: stepTimes(plan, steps), schemas: schemasFor(replacing, schemas), storage: { previous, tables } });
     if (!notebook) throw stale();
   } catch (error) {
     await discard();
