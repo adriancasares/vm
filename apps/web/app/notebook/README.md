@@ -98,8 +98,8 @@ previews and run errors. The browser remembers the reset for this notebook.
 Source files, prose, undo history and downloads in **Run history** stay intact.
 New runs show their results as usual.
 
-Type `/clear` to insert **Clear intermediates**. **Review** lists the
-server snapshots eligible for removal. **Run all** automatically skips
+Type `/clear` to insert a **Clear intermediates** button. Click it to review
+the saved tables eligible for removal. **Run all** automatically skips
 saving those tables. See [result storage](../../../../docs/notebooks.md#clear-intermediates)
 for the 25 MiB limit and how to keep a full publication snapshot.
 

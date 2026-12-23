@@ -197,15 +197,17 @@
 .nd .nd-apply button:hover { background: var(--tint); color: var(--accent); }
 .nd .nd-apply button[type=submit] { background: var(--accent); color: var(--bg); padding: .45rem .8rem; }
 
-.nd-clear {
-  padding: .75rem .95rem; background: var(--chrome); border-radius: .65rem;
-  border: 1px solid var(--line); overflow-wrap: anywhere;
+.nd-clear { display: flex; }
+.nd-clear > button {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .6rem;
+  font: 500 .8rem/1.4 var(--models-font-sans); color: var(--muted);
+  border: 1px solid var(--line); border-radius: .45rem; background: var(--bg);
 }
-.nd-clear > .nd-bar button { margin-left: auto; }
-.nd-clear .nd-bar svg { color: var(--accent); }
-.nd-clear-info {
-  color: var(--muted); margin-top: .25rem; font: .825rem/1.55 var(--models-font-sans);
+.nd-clear > button:enabled:hover, .nd-clear:has(:popover-open) > button {
+  color: var(--accent); background: var(--tint);
 }
+.nd-clear-info { position-area: bottom span-right; padding: .85rem; font-weight: 400; color: var(--muted); }
+.nd-clear-info > div { margin-top: .5rem; }
 .nd-clear-info b { font: 500 .79rem var(--models-font-mono); color: var(--fg); }
 .nd-clear-info .nd-bar { margin-top: .6rem; }
 .nd .nd-clear-info .nd-bar button:first-child { color: var(--bg); background: var(--accent); }

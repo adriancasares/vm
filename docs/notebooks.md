@@ -162,7 +162,7 @@ block after the last use of a large table. For example, if a SQL cell
 aggregates precincts into counties, insert the block after that cell.
 It can clear the precinct snapshot and keep the county totals.
 
-- Choose **Review** to see which saved tables would be removed and how
+- Click **Clear intermediates** to see which saved tables would be removed and how
   much space they use. Confirm to clear those copies without a worker.
 - **Run all** automatically skips saving the listed intermediates. A table
   qualifies when its producer and every direct consumer are above the
