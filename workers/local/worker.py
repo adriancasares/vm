@@ -242,7 +242,7 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None, native=F
             raise ValueError(text[-1600:])
         stdout.seek(0)
         if os.fstat(stdout.fileno()).st_size > MAX_REPLY:
-            raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block.")
+            raise ValueError("Notebook results exceed 25 MiB. Use /clear.")
         result = json.loads(stdout.read(MAX_REPLY))
         schemas = {}
         if isinstance(result, dict) and isinstance(result.get("outputs"), dict):
@@ -349,7 +349,7 @@ def request_body(action, body):
     if action == "complete" and sum(map(len, body["outputs"].values())) > 8 * 1024**2:
         tables = {key: base64.b64decode(data, validate=True) for key, data in body["outputs"].items()}
         if sum(map(len, tables.values())) > MAX_ARROW:
-            raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block.")
+            raise ValueError("Notebook results exceed 25 MiB. Use /clear.")
         meta = {key: value for key, value in body.items() if key != "outputs"}
         header = json.dumps(dict(action=action, sizes={key: len(data) for key, data in tables.items()}, **meta)).encode()
         return b"".join([len(header).to_bytes(4, "big"), header, *tables.values()]), "application/octet-stream"
@@ -380,7 +380,7 @@ def serve(args, token, wake=None, sleep=time.sleep):
                 return post(action, **body)
             except Exception as error:
                 if isinstance(error, urllib.error.HTTPError) and error.code == 413 and action == "complete":
-                    raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block or return fewer rows.") from error
+                    raise ValueError("Notebook results exceed 25 MiB. Use /clear or return fewer rows.") from error
                 if delay is None or not transient(error):
                     raise
                 print(f"Could not send results ({error}). Retrying in {delay}s.", file=sys.stderr)

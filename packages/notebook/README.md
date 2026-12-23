@@ -77,7 +77,7 @@ runs. An input with no reference or domain is an unconfigured placeholder.
 fences when saving. Keep the uid when renaming a block and use a fresh uid
 when duplicating one. Only the readable `id` is used in dependency expressions.
 
-## Clear intermediates
+## Free up space
 
 A `clear` fence sets a storage boundary in reading order. It has an ID and
 optional UID, contains no code and cannot be a dependency. For example,

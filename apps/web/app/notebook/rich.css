@@ -206,10 +206,19 @@
 .nd-clear > button:enabled:hover, .nd-clear:has(:popover-open) > button {
   color: var(--accent); background: var(--tint);
 }
-.nd-clear-info { position-area: bottom span-right; padding: .85rem; font-weight: 400; color: var(--muted); }
-.nd-clear-info > div { margin-top: .5rem; }
-.nd-clear-info b { font: 500 .79rem var(--models-font-mono); color: var(--fg); }
-.nd-clear-info .nd-bar { margin-top: .6rem; }
-.nd .nd-clear-info .nd-bar button:first-child { color: var(--bg); background: var(--accent); }
+.nd-clear-info {
+  position-area: bottom span-right; width: min(21rem, 100vw - 1rem);
+  padding: 1rem; font-weight: 400; color: var(--muted);
+}
+.nd-clear-info strong { color: var(--fg); font-weight: 600; }
+.nd-clear-info p { margin: .25rem 0 0; }
+.nd-clear-info ul { margin: .65rem 0 .85rem; padding: 0; max-height: 7rem; overflow: auto; }
+.nd-clear-info li { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
+.nd-clear-info li span { flex: none; font-size: .75rem; }
+.nd-clear-info b { font: 500 .79rem/1.4 var(--models-font-mono); color: var(--fg); }
+.nd .nd-clear-info .nd-bar { margin-top: .85rem; justify-content: flex-end; font-size: .775rem; }
+.nd-clear-info [role=status] { margin-right: auto; font-weight: 400; }
+.nd-clear-info .nd-bar button:hover { background: var(--tint); }
+.nd .nd-clear-info .nd-bar .nd-delete { color: var(--bg); background: var(--accent); }
 .nd-schema { padding: .45rem .8rem; font: .8rem/1.55 var(--models-font-sans); }
 .nd-schema code { font: .76rem/1.55 var(--models-font-mono); }

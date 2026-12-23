@@ -16,7 +16,7 @@ import { newId } from "../store/id";
 const headers = { "Cache-Control": "private, no-store" };
 const ok = () => new Response(null, { status: 204, headers });
 const stale = () => new ApiError(409, "lost_lease", "This worker no longer holds the run.");
-const tooLarge = () => new ApiError(413, "output_limit", "Notebook results exceed 25 MiB. Add a Clear intermediates block or return fewer rows.");
+const tooLarge = () => new ApiError(413, "output_limit", "Notebook results exceed 25 MiB. Use /clear or return fewer rows.");
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
 
 function object(value: unknown): value is Record<string, unknown> {

@@ -168,13 +168,13 @@ export function Workspace(props: Props) {
   }
 
   async function clear(target: string, review?: string) {
-    setBusy(true);
+    if (review) setBusy(true);
     try {
-      const { revision } = await save();
+      const { revision } = await save(!review);
       const preview = await api<Review | undefined>(path + "/run", "POST", { action: "clear", revision, target, review });
       if (review) await loadRuns();
       return preview;
-    } finally { setBusy(false); }
+    } finally { if (review) setBusy(false); }
   }
 
   function run(target?: string, keepAll = false) {

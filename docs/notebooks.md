@@ -135,7 +135,7 @@ Open the consumer’s block menu and check the name under **Inputs**.
   access and has no effect on freshness.
 
 By default, **Run all** freezes each input and computed table. You can
-[clear intermediate tables](#clear-intermediates) to save space. A targeted
+[clear intermediate tables](#free-up-space) to save space. A targeted
 run can skip unrelated branches. The worker downloads only the tables authorized
 for the running job. If a publisher withdraws a dataset, other accounts lose
 access on future runs, even if they pinned that version.
@@ -155,7 +155,7 @@ and Arrow downloads. Choosing
 `@latest` resolves the release when a run is requested. Today the available
 county release is `medsl-v20` and each upload has one version.
 
-## Clear intermediates
+## Free up space
 
 Each notebook can keep **25 MiB** of Arrow results on the server, including
 snapshots of inputs. Check usage in the header or **Notebook options**.
@@ -165,12 +165,12 @@ leave existing results in place. Run history keeps timings and input versions
 after downloads are cleared. Original uploads and published versions have
 separate storage.
 
-Type `/clear` on an empty line to add **Clear intermediates**. Place the
-block after the last use of a large table. For example, if a SQL cell
+Type `/clear` on an empty line to add **Free up space**. Place the
+button after the last use of a large table. For example, if a SQL cell
 aggregates precincts into counties, insert the block after that cell.
 It can clear the precinct snapshot and keep the county totals.
 
-- Click **Clear intermediates** to see which saved tables would be removed and how
+- Click **Free up space** to see which saved tables would be removed and how
   much space they use. Confirm to clear those copies without a worker.
 - **Run all** automatically skips saving the listed intermediates. A table
   qualifies when its producer and every direct consumer are above the

@@ -84,7 +84,7 @@ export function controls(editor: Editor, options: Options) {
   editor.on("destroy", () => listeners.abort());
   const available = [...kinds];
   if (options.createInput) available.push(["Input", Inbox, { type: "input" }]);
-  if (options.createClear) available.push(["Clear intermediates", Eraser, { type: "clear" }]);
+  if (options.createClear) available.push(["Free up space", Eraser, { type: "clear" }]);
   function insert(index: number, replace = false): Item[] {
     return available.map(([name, shape, json]) => [name, shape, () => {
       const { from, to } = blocks(editor)[index];
@@ -111,7 +111,9 @@ export function controls(editor: Editor, options: Options) {
         $head.parentOffset !== $head.parent.content.size) return;
     const match = /^\/([\w ]*)$/.exec($head.parent.textContent);
     if (!match) return;
-    const options = insert(current(), true).filter(([name]) => name.toLowerCase().includes(match[1].toLowerCase()));
+    const query = match[1].toLowerCase();
+    const options = insert(current(), true).filter(([name]) =>
+      name.toLowerCase().includes(query) || (name === "Free up space" && "clear".startsWith(query)));
     if (options.length) {
       slash = true;
       openMenu(() => editor.view.coordsAtPos($head.pos), options, true);

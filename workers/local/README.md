@@ -104,7 +104,7 @@ each and total inputs to 32 MiB per run.
 A plan can include `omit`, a list of intermediate table names such as
 `["prepare.rows"]`. Steps still read those tables. The container skips
 encoding and returning them. Rebuild the image and restart the client after
-upgrading to support **Clear intermediates**.
+upgrading to support **Free up space**.
 
 Large completion requests use `application/octet-stream` with a four-byte
 big-endian JSON header length, UTF-8 completion metadata (including `sizes`

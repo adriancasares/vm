@@ -116,7 +116,7 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
       {error && <p role="alert">{error}</p>}
       {doc.blocks.map((b, i) => {
         if (b.language === "markdown") return <Prose key={i} content={b.content} />;
-        if (b.language === "clear") return <p key={b.id}>Clear intermediates</p>;
+        if (b.language === "clear") return <p key={b.id}>Free up space</p>;
         if (b.language === "input") return <article key={b.id}>
           {b.domain ? <p>Declared domain · {b.domain}</p> : doc.inputs[b.id] ? table(b.id) : b.id}
         </article>;
