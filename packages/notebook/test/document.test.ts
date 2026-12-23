@@ -159,3 +159,13 @@ describe("notebook inputs and identities", () => {
     expect(() => parseNotebook(source)).toThrow();
   });
 });
+
+it("round trips clear boundaries without making them computation dependencies", () => {
+  const source = quote('sql id="a"', "select 1") + quote('clear id="cut" uid="one"');
+  const doc = parseNotebook(source);
+  expect(doc.blocks[1]).toEqual({ language: "clear", id: "cut", uid: "one" });
+  expect(executionOrder(doc).map(b => b.id)).toEqual(["a"]);
+  expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
+  expect(() => parseNotebook(source + quote('sql id="b" inputs=["cut"]'))).toThrow(/unknown input/);
+  expect(() => parseNotebook(quote('clear id="c"', "select 1"))).toThrow(/cannot contain/);
+});

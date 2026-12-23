@@ -172,7 +172,7 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
     progress = progress or Progress()
     progress("inputs")
     nonce = uuid.uuid4().hex
-    payload = {"steps": plan["steps"], "marker": nonce,
+    payload = {"steps": plan["steps"], "marker": nonce, "omit": plan.get("omit", []),
                "data": load_inputs(plan, directory, read_input, heartbeat)}
     markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
     name = "models-" + uuid.uuid4().hex

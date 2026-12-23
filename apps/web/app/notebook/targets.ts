@@ -29,7 +29,7 @@ export interface OwnedPublication extends Listing {
 export function targets(doc: Notebook) {
   const options: Target[] = [{ kind: "notebook", name: "Entire notebook" }];
   for (const block of doc.blocks) {
-    if (block.language === "markdown") continue;
+    if (block.language === "markdown" || block.language === "clear") continue;
     const { id, uid } = block;
     if (block.language === "input") {
       if (doc.inputs[id]) options.push({ kind: "dataset", name: id, uid, table: id });
@@ -53,7 +53,7 @@ export function matches(p: OwnedPublication, t: Target) {
 export function exposedTables(doc: Notebook, target: Target, sharing: Sharing) {
   if (sharing === "final") return target.table ? [target.table] : [];
   return [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
-    b.language !== "markdown" && b.language !== "input" && !isArtifact(b) ? resultNames(b) : [])];
+    "source" in b && !isArtifact(b) ? resultNames(b) : [])];
 }
 
 export function selectedRun(runs: Run[], tables: string[]) {

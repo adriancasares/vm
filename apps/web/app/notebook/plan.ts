@@ -1,5 +1,5 @@
 import { executionOrder, parseNotebook, resolveFile } from "@models/notebook";
-import type { ExecutableBlock, NotebookFiles, Run, RunPlan } from "@models/protocol";
+import type { ExecutableBlock, Notebook, NotebookFiles, Run, RunPlan } from "@models/protocol";
 
 export function isArtifact(block: ExecutableBlock) {
   return block.language === "tsx" || block.language === "artifact";
@@ -48,8 +48,30 @@ export function inputRefs(inputs: RunPlan["inputs"]) {
   return [...new Set(Object.values(inputs).filter(hostedInput).map(normalize))];
 }
 
+/**
+ * A boundary can drop a table produced and consumed above it once its last
+ * direct reader is above it too. Leaves and all artifact inputs stay visible.
+ * Reading order sets the boundary, never the order the worker runs steps in.
+ */
+export function intermediates(doc: Notebook, boundary?: string): string[] {
+  const produced = new Map<string, number>();
+  const lastRead = new Map<string, number>();
+  let cut = -1;
+  doc.blocks.forEach((block, index) => {
+    if (block.language === "clear" && (!boundary || block.id === boundary)) cut = index;
+    if (block.language === "input" && doc.inputs[block.id]) produced.set(block.id, index);
+    if (!("source" in block)) return;
+    const visual = isArtifact(block);
+    if (!visual) for (const name of resultNames(block)) produced.set(name, index);
+    for (const name of Object.values(block.inputs)) {
+      lastRead.set(name, visual ? Infinity : Math.max(index, lastRead.get(name) ?? -1));
+    }
+  });
+  return [...produced.keys()].filter(name => produced.get(name)! < cut && (lastRead.get(name) ?? Infinity) < cut);
+}
+
 /** A targeted run includes its dependencies, never its consumers or unrelated steps. */
-export function computation(source: NotebookFiles, target?: string): Pick<RunPlan, "inputs" | "steps"> {
+export function computation(source: NotebookFiles, target?: string): Pick<RunPlan, "inputs" | "steps" | "omit"> {
   const doc = parseNotebook(source.files[source.entry]);
   const order = executionOrder(doc);
   const required = new Set(target ? [target] : []);
@@ -91,7 +113,9 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
     steps.push({ id, language: "python", code: 'output(inputs["source_table"])', inputs: { source_table: id }, outputs: [] });
   }
   if (Object.keys(inputs).length > 64) throw Error("Use at most 64 inputs per run.");
-  return { steps, inputs };
+  const omit = intermediates(doc).filter(name => steps.some(step => step.id === name.split(".")[0])
+    && name.split(".")[0] !== target);
+  return omit.length ? { steps, inputs, omit } : { steps, inputs };
 }
 
 /** The newest run holding every table a block shows. Expects runs newest first. */
@@ -122,7 +146,7 @@ export function freshness(source: NotebookFiles, run: Run | undefined, base: Not
     // A visualization consumes one table. Its own name can change or be
     // introduced after the run without invalidating the underlying data.
     const cell = parseNotebook(source.files[source.entry]).blocks.find(b => b.language !== "markdown" && b.id === target);
-    const upstream = cell && cell.language !== "markdown" && cell.language !== "input" && isArtifact(cell)
+    const upstream = cell && "source" in cell && isArtifact(cell)
       ? resultNames(cell)[0]?.split(".")[0] : target;
     if (base && sameVersions && upstream && JSON.stringify(computation(base, upstream)) === JSON.stringify(now)) {
       return { label: "Current" };

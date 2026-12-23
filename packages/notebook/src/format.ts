@@ -75,6 +75,11 @@ function readFence(language: Fence["language"], info: string, code: string,
   }
   const all = { ...properties, ...config };
   const identity = all.uid === undefined ? {} : { uid: text(all.uid, "uid") };
+  if (language === "clear") {
+    only(all, ["id", "uid"]);
+    if (code.trim()) throw Error(id + ": clear fences cannot contain code");
+    return { language, id, ...identity };
+  }
   if (language === "input") {
     only(all, ["id", "uid", "domain", "ref"]);
     if (code.trim()) throw Error(id + ": input fences cannot contain code");
@@ -136,7 +141,7 @@ function parseDocument(source: string, onFence?: (block: Fence, position: number
       continue;
     }
     // Only annotated top-level fences are executable. Code examples stay prose.
-    const match = token.type === "code" && /^ {0,3}(`{3,}|~{3,})[ \t]*(sql|python|tsx|artifact|input)[ \t]+([^\n]+)\n/.exec(token.raw);
+    const match = token.type === "code" && /^ {0,3}(`{3,}|~{3,})[ \t]*(sql|python|tsx|artifact|input|clear)[ \t]+([^\n]+)\n/.exec(token.raw);
     if (!match) {
       prose += token.raw;
       continue;
@@ -173,6 +178,10 @@ function usesAliases(inputs: InputBinding) {
 function renderBlock(block: Block, references: Notebook["inputs"]) {
   if (block.language === "markdown") return block.content;
   const props = [`id=${JSON.stringify(block.id)}`];
+  if (block.language === "clear") {
+    if (block.uid) props.push("uid=" + JSON.stringify(block.uid));
+    return "```clear " + props.join(" ") + "\n```";
+  }
   if (block.language === "input") {
     if (block.domain) props.push("domain=" + JSON.stringify(block.domain));
     if (Object.hasOwn(references, block.id)) props.push("ref=" + JSON.stringify(references[block.id]));
@@ -199,7 +208,7 @@ export function serializeNotebook(doc: Notebook): string {
   executionOrder(doc);
   const blocks: Record<string, { inputs: InputBinding }> = {};
   for (const block of doc.blocks) {
-    if (block.language !== "input" && block.language !== "markdown" && usesAliases(block.inputs)) {
+    if ("inputs" in block && usesAliases(block.inputs)) {
       blocks[block.id] = { inputs: block.inputs };
     }
   }

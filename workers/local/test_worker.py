@@ -24,6 +24,18 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
             load_inputs({"inputs": {"file": "../../private"}}, DATA)
 
+    def test_omitted_table_still_feeds_its_consumer(self):
+        plan = {"inputs": {}, "omit": ["data.large"], "steps": [
+            dict(id="data", language="python", inputs={}, outputs=["large", "small"], code="""
+import pyarrow as pa
+output(pa.table({"v": [1, 2]}), "large")
+output(pa.table({"v": [3]}), "small")
+"""),
+            dict(id="summary", language="sql", inputs={"rows": "data.large"}, outputs=[],
+                 code="select sum(v) from rows"),
+        ]}
+        self.assertEqual(set(compute(plan, None, lambda: None)[0]), {"data.small", "summary"})
+
     def test_hosted_inputs(self):
         def read_input(alias):
             return {

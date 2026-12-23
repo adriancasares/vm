@@ -77,7 +77,7 @@ export function Document({ header, heading, source, onChange, runningBlock, acti
     const pane = before.element.closest<HTMLElement>(".nb-page");
     if (pane && !pane.hidden) pane.scrollTop += before.element.getBoundingClientRect().top - before.top;
   }, [activeCode]);
-  const blocks = doc?.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown" && b.language !== "input") ?? [];
+  const blocks = doc?.blocks.filter((b): b is ExecutableBlock => "source" in b) ?? [];
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
   // The worker only names a cell during a step. Keep queue and setup progress
   // on the requested cell, or the first executable cell for Run all.

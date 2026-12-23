@@ -22,7 +22,8 @@ export interface ExecutableBlock {
   outputs: string[]; // empty for a single default output (addressed by block ID)
   execution: "manual" | "auto";
 }
-export type Block = { language: "markdown"; content: string } | InputBlock | ExecutableBlock;
+export type Block = { language: "markdown"; content: string } | InputBlock | ExecutableBlock
+  | { language: "clear"; id: string; uid?: string };
 export interface Notebook {
   title?: string;
   inputs: Record<string, string>; // alias -> owner/dataset@version or @latest
@@ -45,6 +46,8 @@ export interface RunPlan {
   notebookId: string;
   revision: string;
   inputs: Record<string, string>; // aliases -> immutable references
+  /** Compute these intermediates but omit their snapshots from the reply. */
+  omit?: string[];
   steps: {
     id: string;
     language: "python" | "sql";

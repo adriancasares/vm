@@ -70,3 +70,8 @@ The container preserves CSV values as strings, including leading zeroes.
 Cast numeric columns explicitly in SQL. JSON must be a nonempty array of
 flat records with matching keys and compatible types within each column.
 Each input is limited to 10 MiB and the total to 32 MiB per run.
+
+A plan can include `omit`, a list of intermediate table names such as
+`["prepare.rows"]`. Steps still read those tables. The container skips
+encoding and returning them. Rebuild the image and restart the client after
+upgrading to support **Clear intermediates**.

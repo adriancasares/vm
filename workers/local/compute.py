@@ -101,12 +101,13 @@ def run(payload):
     marker = payload.get("marker")
     tables = {key: decode(value) for key, value in payload["data"].items()}
     outputs = {}
+    omit = set(payload.get("omit", []))
     for step in payload["steps"]:
         mark(marker, "step", step["id"])
         try:
             computed = evaluate(step, tables)
             tables.update(computed)
-            outputs.update({key: encode(table) for key, table in computed.items()})
+            outputs.update({key: encode(table) for key, table in computed.items() if key not in omit})
         except Exception as error:
             raise ValueError(f'{step["id"]}: {error}') from error
     mark(marker, "done")

@@ -77,3 +77,19 @@ it("checks only the target's resolved version and blocks a withdrawn dataset", (
       .toThrow("Unavailable dataset");
   }
 });
+
+it("omits consumed tables at a boundary while protecting leaves, views and later direct readers", () => {
+  const source = { entry, files: { [entry]: [
+    'input id="votes" ref="models/president-2024-county@medsl-v20"',
+    'python id="parts" inputs=["votes"] outputs=["a","b","c","d"]',
+    'tsx id="view" inputs=["parts.c"]',
+    'sql id="above" inputs=["parts.a","parts.b","parts.c"]',
+    'clear id="first"',
+    'sql id="below" inputs=["parts.b","above"]',
+  ].map(info => "```" + info + "\n" + (/^(input|clear)/.test(info) ? "" : "code\n") + "```").join("\n\n") } };
+  expect(computation(source).omit).toEqual(["votes", "parts.a"]);
+  expect(computation(source, "parts").omit).toBeUndefined();
+  expect(computation(source, "below").omit).toEqual(["parts.a"]);
+  source.files[entry] += '\n\n```clear id="second"\n```';
+  expect(computation(source).omit).toEqual(["votes", "parts.a", "parts.b", "above"]);
+});

@@ -33,7 +33,7 @@ const isActive = (run: Run) => run.status === "queued" || run.status === "runnin
 
 function codeCells(source: NotebookFiles) {
   const { doc } = readDocument(source);
-  return doc ? doc.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown" && b.language !== "input") : [];
+  return doc ? doc.blocks.filter((b): b is ExecutableBlock => "source" in b) : [];
 }
 
 function file(source: NotebookFiles, path: string) {

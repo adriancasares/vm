@@ -23,6 +23,7 @@ export function executionOrder(doc: Notebook): ExecutableBlock[] {
       throw Error(`Duplicate notebook identifier "${block.id}"`);
     }
     ids.add(block.id);
+    if (block.language === "clear") continue;
     if (block.language === "input") {
       if (block.domain !== undefined) {
         if (Object.hasOwn(doc.inputs, block.id)) throw Error(block.id + ": choose a table or a domain");

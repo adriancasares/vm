@@ -9,7 +9,7 @@ export function Connections({ doc, block, onChange }: {
 }) {
   const visual = block.language === "tsx" || block.language === "artifact";
   const options = [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
-    b.language === "markdown" || b.language === "input" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
+    !("source" in b) || b.id === block.id || b.language === "tsx" || b.language === "artifact"
       ? [] : b.outputs.length ? b.outputs.map(o => b.id + "." + o) : [b.id])];
 
   return <div className="nd-inputs nd-bar">

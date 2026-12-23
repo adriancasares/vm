@@ -41,7 +41,9 @@ function stepTimes(plan: RunPlan, value: unknown): Record<string, number> | unde
 }
 
 function names(plan: RunPlan) {
-  return plan.steps.flatMap(step => step.outputs.length ? step.outputs.map(o => step.id + "." + o) : [step.id]);
+  const omit = new Set(plan.omit);
+  return plan.steps.flatMap(step => step.outputs.length ? step.outputs.map(o => step.id + "." + o) : [step.id])
+    .filter(name => !omit.has(name));
 }
 
 // Only the notebook service submits a plan, after authorizing and resolving its revision.

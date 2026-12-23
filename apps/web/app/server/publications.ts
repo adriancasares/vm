@@ -80,7 +80,7 @@ export function project(source: NotebookFiles, full: boolean, block?: Executable
     doc = parseNotebook(source.files[entry]);
     for (const alias of Object.keys(doc.inputs)) doc.inputs[alias] = "frozen/" + newId() + "@1";
     for (const cell of doc.blocks) {
-      if (cell.language === "markdown" || cell.language === "input" || cell.source.type !== "file") continue;
+      if (!("source" in cell) || cell.source.type !== "file") continue;
       const path = resolveFile(entry, cell.source.path);
       if (path === entry || path.endsWith(".models-origin.json")) throw badRequest("Choose a separate source file.");
       files[path] = blockCode(source, cell);
