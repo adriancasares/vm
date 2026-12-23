@@ -11,6 +11,13 @@ import { useCover } from "./useCover";
 import "./publish.css";
 
 export type Publication = Pick<ArtifactMeta, "id" | "title" | "draftHash" | "publishedHash" | "visibility" | "presentation">;
+interface Release {
+  notebookId: string;
+  version: number;
+  sharing: "final" | "full";
+  hasInput: boolean;
+}
+
 interface Props {
   artifact: Publication;
   author: string;
@@ -39,6 +46,8 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
   const [error, setError] = useState("");
   const [done, setDone] = useState<ArtifactMeta>();
   const [copied, setCopied] = useState(false);
+  const [release, setRelease] = useState<Release | null>();
+  const [approved, setApproved] = useState(false);
   const cover = useCover();
   const stored = presentation?.thumbnail && thumbnailPath(id, presentation.thumbnail);
   const image = cover.thumbnail === undefined ? stored : cover.thumbnail ?? undefined;
@@ -50,6 +59,24 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
     node.showModal();
     return () => node.close();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const response = await fetch("/api/v1/artifacts/" + id, { signal: controller.signal });
+      if (!response.ok) throw Error();
+      const body = await response.json() as { release?: Release };
+      if (!controller.signal.aborted) setRelease(body.release ?? null);
+    }
+    void load().catch(() => {
+      if (!controller.signal.aborted) setError("Couldn’t check the publication. Reopen the dialog to try again.");
+    });
+    return () => controller.abort();
+  }, [id]);
+
+  const withdraw = visibility === "private" && hash === publishedHash;
+  const reviewNotebook = release?.sharing === "full" && !withdraw;
+  const reviewInput = release?.hasInput && !withdraw && !reviewNotebook;
 
   async function receive(source: () => Promise<Blob>) {
     if (busy || done) return;
@@ -72,6 +99,7 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
       const res = await fetch(`/api/v1/artifacts/${encodeURIComponent(id)}/publish`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hash, title: title.trim(), visibility, description: description.trim(),
+          reviewedVersion: reviewInput && approved ? release?.version : undefined,
           icon: active ? icon : null, thumbnail: cover.thumbnail }),
       });
       if (!res.ok) {
@@ -142,6 +170,14 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
           </select>
           <small>{access[visibility]}</small>
         </label>
+        {reviewNotebook && release && <p>This publication includes the entire notebook.
+          {" "}<Link to={"/notebooks/" + release.notebookId}>Review and publish from the notebook</Link>.
+        </p>}
+        {reviewInput && release && <label>
+          <span><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />
+            {" "}Include every row and column of the frozen table from version {release.version}.</span>
+          <small>Viewers can download the table. <Link to={"/p/" + id} target="_blank">Review the released data ↗</Link></small>
+        </label>}
         <AvatarPicker icon={icon} active={active} toggle={toggle} change={setIcon} />
       </div>
       <div className="publish-preview">
@@ -187,7 +223,7 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
       <div>{error && <span className="error" role="alert">{error}</span>}</div>
       {done ? <button className="commit" onClick={() => onClose(done)}>Done</button> : <>
         <button className="plain" disabled={!!busy} onClick={() => onClose()}>Cancel</button>
-        <button className="commit" disabled={!!busy || !title.trim() || !hash} onClick={publish}>
+        <button className="commit" disabled={!!busy || !title.trim() || !hash || release === undefined || reviewNotebook || (reviewInput && !approved)} onClick={publish}>
           {busy === "publish" ? "Publishing…" : hash === publishedHash ? "Update publication" : "Publish"}
         </button>
       </>}
