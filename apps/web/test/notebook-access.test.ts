@@ -67,7 +67,7 @@ it.each(Object.entries(dialects))("limits notebook MCP tools by scope, worker an
     expect(await call("read_notebook")).toEqual(first);
     const files = { "helper.py": "print(1)" };
     expect(await call("save_notebook", { revision: "1", files })).toEqual({ id: first.id, revision: "2" });
-    expect((await store.read(first.id)).files).toEqual({ ...source.files, ...files });
+    expect((await store.read(first.id)).files).toEqual({ ...first.files, ...files });
     expect(await call("save_notebook", { revision: "1", files })).toMatchObject({ code: "draft_conflict" });
     const run = await call("request_run", { revision: "2", target: "results" });
     expect(run.status).toBe("queued");

@@ -42,7 +42,7 @@ it("materializes a directly bound dataset once for two views", () => {
       ['one', 'two'].map(id => '```tsx id="' + id + '" inputs=["rows"]\nexport default () => null\n```').join("\n\n"),
   } };
   const plan = computation(source);
-  expect(plan.steps).toEqual([{ id: "rows", language: "sql", code: "SELECT * FROM source_table",
+  expect(plan.steps).toEqual([{ id: "rows", language: "python", code: 'output(inputs["source_table"])',
     inputs: { source_table: "rows" }, outputs: [] }]);
   expect(computation(source, "two")).toEqual(plan);
 });
