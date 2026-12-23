@@ -18,3 +18,6 @@ a trigger use the shared menu.
 
 Run `pnpm --filter @models/notebook-editor typecheck` and
 `pnpm --filter @models/notebook-playground playground:test`.
+
+Pass `createInput` to add **Input** to the insertion menu and enable
+`/input`. Its JSON node belongs to the host just like a code cell.
