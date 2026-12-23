@@ -74,3 +74,52 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.screenshot({ path: info.outputPath("find.png") });
   });
 }
+
+test("input blocks import a release, pin or follow updates, upload and declare a domain", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "inputs_" + Date.now() } });
+  const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: { [entry]: "\n" } } });
+  const { id } = await response.json();
+  const dataset = { id: "Abcdef123456", kind: "dataset", title: "County counts", version: 3 };
+  await page.route("**/api/v1/publications?q=*", route => route.fulfill({ json: [dataset] }));
+  await page.goto("/notebooks/" + id);
+  await page.getByRole("textbox", { name: "Notebook content" }).click();
+  await page.keyboard.type("/input");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Search published datasets").fill(new URL("/p/" + dataset.id, page.url()).href);
+  await page.getByRole("button", { name: /County counts/ }).click();
+  await expect(page.getByLabel("Version policy", { exact: true }).filter({ visible: true })).toHaveValue("3");
+  await page.getByLabel("Input name").fill("counts");
+  const apply = page.getByRole("button", { name: "Apply input" });
+  await apply.click();
+  const counts = page.getByRole("region", { name: "Input counts" });
+  await expect(counts).toContainText("Pinned v3");
+  const change = counts.getByRole("button", { name: "Change" });
+  await change.click();
+  await page.getByRole("combobox", { name: "Version policy" }).selectOption("latest");
+  await apply.click();
+  await expect(counts).toContainText("Follow latest");
+  async function insert(kind: string) {
+    await counts.hover();
+    await page.getByRole("button", { name: "Insert after block 1" }).click();
+    await page.getByRole("menuitem", { name: "Input", exact: true }).click();
+    await page.getByLabel("Input type").selectOption(kind);
+  }
+  await insert("files");
+  await page.getByLabel("Input name").fill("mine");
+  await page.getByLabel("Upload CSV or JSON to Files").setInputFiles({
+    name: "mine.csv", mimeType: "text/csv", buffer: Buffer.from("year,value\n2024,5\n"),
+  });
+  await expect(page.getByLabel("Private file")).toHaveValue(/^files\//);
+  await apply.click();
+  await insert("domain");
+  await page.getByLabel("Domain", { exact: true }).fill("api.census.gov");
+  await apply.click();
+  await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
+  await page.reload();
+  await expect(counts).toContainText("Follow latest");
+  await expect(page.getByRole("region", { name: "Input mine" })).toContainText("Private file");
+  await expect(page.getByText("api.census.gov · Documentation only")).toBeVisible();
+  const { files } = await (await page.request.get("/api/v1/notebooks/" + id)).json();
+  expect(files[entry]).toContain('ref="datasets/Abcdef123456@latest"');
+  expect(files[entry].match(/uid="/g)).toHaveLength(3);
+});

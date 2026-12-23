@@ -33,9 +33,10 @@ it("resolves a public ref once, then fetches selected files by SHA and retains p
   expect(title).toBe("Forecast");
   expect(source.files["shared/baseline.py"]).toBe("pass");
   expect(githubOrigin(source)).toMatchObject({ repo: "team/research", ref: "work/test", sha });
+  expect(source.files[entry]).toContain('uid="');
   expect(await githubChanges(source)).toEqual([]);
   const { "shared/baseline.py": _, ...rest } = source.files;
-  expect(await githubChanges({ entry, files: { ...rest, [entry]: notebook.replaceAll("\n", "\r\n"), "new.sql": "" } }))
+  expect(await githubChanges({ entry, files: { ...rest, [entry]: source.files[entry].replaceAll("\n", "\r\n"), "new.sql": "" } }))
     .toEqual([{ path: "new.sql", status: "Added" }, { path: "shared/baseline.py", status: "Removed" }]);
   expect(await githubChanges({ entry, files: { ...source.files, "shared/baseline.py": "print(1)" } }))
     .toEqual([{ path: "shared/baseline.py", status: "Edited" }]);

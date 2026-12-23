@@ -169,3 +169,17 @@
   .nd .notebook-editor .handle button:last-child { width: 32px; }
   .nd .tiptap { font-size: 1rem; }
 }
+
+.nd-binding { padding: .7rem .9rem; background: var(--chrome); }
+.nd-binding strong { font: 550 .85rem var(--models-font-mono); }
+.nd-binding .nd-bar > span, .nd-matches small { color: var(--muted); }
+.nd-binding > div > button { margin-left: auto; }
+.nd-binding form { margin-top: .7rem; }
+.nd-binding :is(.nd-search, .nd-matches, .nd-apply) { width: 100%; }
+.nd-binding label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-width: 0; }
+.nd-binding .nd-matches { max-height: 11rem; overflow-y: auto; }
+.nd .nd-binding .nd-matches button {
+  display: flex; justify-content: space-between; gap: 1rem; padding: .5rem; width: 100%; text-align: left; border: none;
+}
+.nd .nd-binding button:is(:hover, [aria-pressed=true]) { background: var(--tint); color: var(--accent); }
+.nd .nd-binding .nd-apply button:first-child { background: var(--accent); color: var(--bg); padding: .45rem .8rem; }

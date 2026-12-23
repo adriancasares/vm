@@ -73,7 +73,7 @@ export function RepositoryImport({ source, onImport }: {
           </select>
         </label>
         <button type="button" disabled={!entry} onClick={() => load(async () => {
-          setReview(await readNotebook(repo, entry));
+          setReview(await readNotebook(repo, entry, source));
         })}>Review files</button>
       </>}
       {review && <>

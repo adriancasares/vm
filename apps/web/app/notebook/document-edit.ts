@@ -9,15 +9,17 @@ export function uniqueName(doc: Notebook, base: string) {
   return name;
 }
 
-export function newBlock(doc: Notebook, language: "markdown" | "sql" | "python" | "tsx"): Block {
+export function newBlock(doc: Notebook, language: "input" | "markdown" | "sql" | "python" | "tsx"): Block {
   if (language === "markdown") return { language, content: "Write in Markdown" };
+  const uid = crypto.randomUUID();
+  if (language === "input") return { language, uid, id: uniqueName(doc, "data") };
   const code = {
     python: 'import pyarrow as pa\noutput(pa.table({"value": [1]}))',
     sql: "SELECT 1 AS value",
     tsx: 'export default function Model() {\n  return <p>Hello, Models</p>\n}',
   }[language];
   return {
-    id: uniqueName(doc, language === "tsx" ? "view" : language === "sql" ? "query" : "analysis"),
+    uid, id: uniqueName(doc, language === "tsx" ? "view" : language === "sql" ? "query" : "analysis"),
     source: { type: "inline", code }, inputs: {}, outputs: [], language,
     execution: language === "tsx" ? "auto" : "manual",
   };

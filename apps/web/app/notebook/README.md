@@ -122,19 +122,24 @@ setting. Source tabs add line numbers, folding and find. In a cell,
 Cmd/Ctrl + F searches the page. SQL highlighting uses a short
 [DuckDB word list](code-language.ts), so common column names stay plain.
 
-## Datasets
+## Input blocks
 
-1. In **Notebook options**, expand **Datasets** or **Attach a dataset**. Choose a
-   presidential year or **Public upload**. For an upload, paste its 12-character
-   file ID or a reference such as `files/abc123xyzABC@1`.
-2. Choose a unique alias or accept the suggested name. For presidential
-   results, choose **Pinned · MEDSL v20** or **Follow latest**. Change that
-   choice next to the alias any time.
-3. Choose **Attach** to record the reference in front matter. This action
-   neither runs the notebook nor downloads data.
-4. Open **…** on a SQL or Python block and check the alias under **Inputs** to make
-   it a dependency. Use that name as a table in SQL or as a key in Python's
-   `inputs`. Disconnect a dataset from all blocks before removing it.
+Type `/input` on an empty line or choose **+ → Input**. Select the
+source, give it a unique name and choose **Apply input**.
 
-Use Files to rename inputs, bind individual named outputs and edit advanced
-TOML settings.
+- **Published dataset** searches by title and accepts a `/p/…` link from this
+  site. Selecting a dataset pins the displayed version. Choose **Follow latest**
+  to resolve its current release on each new run. Use **Change** to switch back
+  to a pin or upgrade to the current release.
+- **Private file** lets you select a file from your account or upload CSV or
+  JSON. Uploads go straight into your file library and can be used again in
+  other notebooks. Deleting a block leaves the file in your library.
+- **Election results** offers the three built-in presidential releases.
+- **Allowed domain** records a source such as `api.census.gov`. It grants no
+  network access and has no effect on freshness.
+
+Open **…** on a SQL, Python or TSX block and check the table under **Inputs**.
+Use that name as a table in SQL or a key in Python's `inputs`. A TSX view reads
+one table through `selectedTable()`. Disconnect consumers before deleting a
+table input. Existing front matter bindings still appear under **Notebook
+options → Datasets**. Use **Files** for named outputs and TOML settings.

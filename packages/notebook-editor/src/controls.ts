@@ -4,7 +4,7 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Bold, ChevronDown, Code, CodeXml, Database, FileCode, Heading1, Heading2, Heading3,
-  Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
+  Inbox, Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
 import { blocks, setupBlocks } from "./blocks";
 import { bubble } from "./bubble";
 import { button, element, icon, type Menu, type Item } from "./ui";
@@ -28,6 +28,7 @@ interface Options {
   root: HTMLElement;
   menu: Menu;
   header?: HTMLElement;
+  createInput?: () => JSONContent;
   createCell?: (language: "sql" | "python" | "tsx") => JSONContent;
   copy?: (node: ProseMirrorNode) => ProseMirrorNode;
   toolbar?: (bar: HTMLElement, history: HTMLElement, add: HTMLElement, setMode: (mode: string) => void) => void;
@@ -80,10 +81,13 @@ export function controls(editor: Editor, options: Options) {
   const { openMenu, closeMenu } = menu;
   const listeners = new AbortController();
   editor.on("destroy", () => listeners.abort());
+  const available = [...kinds];
+  if (options.createInput) available.push(["Input", Inbox, { type: "input" }]);
   function insert(index: number, replace = false): Item[] {
-    return kinds.map(([name, shape, json]) => [name, shape, () => {
+    return available.map(([name, shape, json]) => [name, shape, () => {
       const { from, to } = blocks(editor)[index];
-      const node = editor.schema.nodeFromJSON(json.type === "codeBlock" && options.createCell
+      const node = editor.schema.nodeFromJSON(json.type === "input" && options.createInput ? options.createInput()
+        : json.type === "codeBlock" && options.createCell
         ? options.createCell(json.attrs!.language) : json);
       const start = replace ? from : to;
       const tr = closeHistory(editor.state.tr).replaceWith(start, to, node);
