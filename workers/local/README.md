@@ -74,6 +74,10 @@ tables and calls `output(dataframe)`, or `output(table, "name")` once for
 each named output. The worker sends all resulting Arrow files (25 MiB of retained results per notebook)
 to private run storage.
 
+[run_local.py](run_local.py) reuses the same block execution for the
+[models CLI](../../packages/cli/README.md) and can read local paths. The
+worker never starts it, so a plan from the host can't name a file.
+
 ## Inputs
 
 For each input, the worker sends the run ID, lease and alias to the configured
