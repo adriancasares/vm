@@ -30,7 +30,7 @@ export function DatasetPicker({ onSelect }: { onSelect: (id?: string) => void })
       {files.map(file => <option key={file.id} value={file.id}>{file.name} · {file.rows} rows</option>)}
     </select></label>
     {more && <button type="button" onClick={() => { setMore(false); setPage(p => p + 1); }}>More files</button>}
-    <a href="/datasets" target="_blank" rel="noopener">Manage files ↗</a>
+    <a href="/files" target="_blank" rel="noopener">Manage files ↗</a>
     {failed && <span role="alert">Sign in and reload to see your files.</span>}
     {chosen && <span>Session only</span>}
   </div>;

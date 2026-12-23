@@ -1,3 +1,5 @@
+import { catalog } from "../server/api/publications";
+import { api } from "../notebook/client";
 import { LibraryHeader } from "../LibraryHeader";
 import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
@@ -16,15 +18,21 @@ const pageSize = 20;
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const mine = !!caller && url.searchParams.get("view") !== "public";
   const { page, options } = paging(url.searchParams.get("page"), pageSize);
-  const [items, used] = await Promise.all([
-    s.store.datasets.list(mine ? caller.user.id : null, options.offset, options.limit),
-    caller ? s.store.datasets.usage(caller.user.id) : 0,
-  ]);
   const frame = sandboxFrameUrl(s);
-  return { account: libraryAccount(s.env, caller), editor: !!caller && !!frame,
-    base: frame && new URL("/data/", frame).href, items: items.slice(0, pageSize), more: items.length > pageSize, used, mine, page };
+  const common = { account: libraryAccount(s.env, caller), editor: !!caller && !!frame, page };
+  if (url.pathname.replace(/\/$/, "") === "/files") {
+    const [items, used] = caller ? await Promise.all([
+      s.store.datasets.list(caller.user.id, options.offset, options.limit),
+      s.store.datasets.usage(caller.user.id),
+    ]) : [[], 0] as const;
+    return { ...common, files: true as const, items: items.slice(0, pageSize), more: items.length > pageSize, used };
+  }
+  const mine = !!caller && url.searchParams.get("view") === "mine";
+  const query = url.searchParams.get("q")?.trim().slice(0, 200) ?? "";
+  const items = await catalog(s, mine ? caller.user.id : undefined, query, mine, options.offset);
+  return { ...common, files: false as const, mine, query, base: frame && new URL("/data/", frame).href,
+    items: items.slice(0, pageSize), more: items.length > pageSize };
 }
 
 function size(bytes: number) {
@@ -114,15 +122,97 @@ function FilePreview({ file }: { file: DatasetFile }) {
   </details>;
 }
 
-export default function Datasets({ loaderData }: Route.ComponentProps) {
-  const { items, mine, account, used, page, more } = loaderData;
-  const signedIn = !!account.user;
+function NewNotebook({ title, reference }: { title: string; reference: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  async function create() {
+    setBusy(true);
+    setError("");
+    try {
+      const { serializeNotebook } = await import("@models/notebook");
+      const entry = "index.notebook.md";
+      const source = serializeNotebook({ inputs: { data: reference }, blocks: [{ language: "input", id: "data" }] });
+      const notebook = await api<{ id: string }>("notebooks", "POST", { title, entry, files: { [entry]: source } });
+      await navigate("/notebooks/" + notebook.id);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <button type="button" disabled={busy} onClick={create}>{busy ? "Creating…" : "Use in new notebook"}</button>
+    {error && <span role="alert" className="error">{error}</span>}
+  </>;
+}
+
+type Library = Route.ComponentProps["loaderData"];
+
+function Pagination({ page, more, path }: { page: number; more: boolean; path: (page: number) => string }) {
+  if (!more && page === 1) return null;
+  return <nav className="pagination" aria-label="Library pages">
+    {page > 1 && <Link to={path(page - 1)}>← Previous</Link>}
+    Page {page}
+    {more && <Link to={path(page + 1)}>Next →</Link>}
+  </nav>;
+}
+
+function Catalog({ items, mine, account, page, more, query, base, editor }: Extract<Library, { files: false }>) {
+  const path = (p: number) => {
+    const params = new URLSearchParams({ page: String(p) });
+    if (mine) params.set("view", "mine");
+    if (query) params.set("q", query);
+    return "/datasets?" + params;
+  };
+  return <>
+    <title>Datasets · Models</title>
+    <link rel="alternate" type="text/markdown" href={listingPath("/datasets", mine ? 1 : page)} />
+    <div className="dataset-heading">
+      <div className="section-heading">
+        <h1>{mine ? "Your datasets" : "Public datasets"}</h1>
+        {account.user && <Link to={mine ? "/datasets" : "/datasets?view=mine"}>
+          {mine ? "Public datasets" : "Your datasets"} →
+        </Link>}
+      </div>
+      <p className="muted">{mine ? <>Publish a table from a <Link to="/notebooks">notebook</Link> to list it here.
+        {" "}Manage private uploads in <Link to="/files">Files</Link>.</>
+        : "Explore data from Models and tables published by the community."}</p>
+      <Form method="get" role="search" className="row dataset-search">
+        {mine && <input type="hidden" name="view" value="mine" />}
+        <input type="search" name="q" key={query} defaultValue={query} maxLength={200}
+          aria-label="Search datasets" placeholder="Search datasets by title or ID" />
+        <button type="submit">Search</button>
+        {query && <Link to={mine ? "/datasets?view=mine" : "/datasets"}>Clear</Link>}
+      </Form>
+    </div>
+    <section aria-label="Dataset releases">
+      {!mine && page === 1 && (!query || /president|county|election|2016|2020|2024|medsl/i.test(query)) &&
+        <PresidentialResults base={base} editor={editor} />}
+      {items.map(item => <article key={item.id}>
+        <div className="row">
+          <h2><Link to={"/p/" + item.id}>{item.title}</Link></h2>
+          <span className="badge">v{item.version}</span>
+          {mine && <span className="badge">{item.visibility}</span>}
+        </div>
+        {item.description && <p className="muted">{item.description}</p>}
+        <div className="row">
+          <Link to={"/p/" + item.id}>View release →</Link>
+          {account.user && <NewNotebook title={item.title} reference={"datasets/" + item.id + "@" + item.version} />}
+        </div>
+      </article>)}
+      {!items.length && (mine || query || page > 1) && <div className="empty-list">
+        <h2>{page > 1 ? "No more datasets" : query ? "No matching publications" : "No published datasets yet"}</h2>
+      </div>}
+      <Pagination page={page} more={more} path={path} />
+    </section>
+  </>;
+}
+
+function Files({ items, account, used, page, more, editor }: Extract<Library, { files: true }>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const { revalidate } = useRevalidator();
   const navigate = useNavigate();
-  const pageLink = (p: number) => "/datasets?" + (mine ? "" : "view=public&") + "page=" + p;
+  const pageLink = (p: number) => "/files?page=" + p;
 
   async function write(path: string, init: RequestInit) {
     setBusy(true);
@@ -135,7 +225,7 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
         return;
       }
       if (init.method === "POST" && input.current) input.current.value = "";
-      if (init.method === "POST" && (!mine || page > 1)) await navigate("/datasets");
+      if (init.method === "POST" && page > 1) await navigate("/files");
       else if (init.method === "DELETE" && page > 1 && items.length === 1) await navigate(pageLink(page - 1));
       else await revalidate();
     } catch { setError("Couldn’t update your library. Please try again."); }
@@ -150,75 +240,62 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
     void write("?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
   }
 
-  function toggle(file: DatasetFile) {
-    const publish = file.status === "private";
-    if (!confirm(publish ? "Publish " + file.name + "? Anyone can download and reuse the entire file."
-      : "Make " + file.name + " private? Others will lose access, but can keep existing copies.")) return;
-    void write("/" + file.id, { method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: publish ? "public" : "private" }) });
-  }
-
-  return <main className="library datasets">
-    <title>Datasets · Models</title>
-    <link rel="alternate" type="text/markdown" href={listingPath("/datasets", mine ? 1 : page)} />
-    <LibraryHeader {...account} />
+  if (!account.user) return <>
+    <title>Files · Models</title>
+    <h1>Files</h1><p>Sign in to upload and reuse private files across your notebooks.</p>
+  </>;
+  return <>
+    <title>Files · Models</title>
     <div className="dataset-heading">
-      <div className="section-heading">
-        <h1>{mine ? "Your datasets" : "Public datasets"}</h1>
-        {signedIn && <Link to={mine ? "/datasets?view=public" : "/datasets"}>
-          {mine ? "Public datasets" : "Your datasets"} →
-        </Link>}
-      </div>
-      <p className="muted">{mine ? "Files start private. You decide which ones to share."
-        : "Explore data from Models and tables published by the community."}</p>
+      <div className="section-heading"><h1>Your files</h1></div>
+      <p className="muted">Uploads stay private. Use a file in any notebook and publish a selected result as a dataset.</p>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    <div className={signedIn ? "library-workspace" : undefined}>
-      <section aria-label="Dataset files">
-        {!mine && page === 1 && <PresidentialResults base={loaderData.base} editor={loaderData.editor} />}
+    <div className="library-workspace">
+      <section aria-label="Your files">
         {items.map(file => <article key={file.id}>
           <div className="row">
             <h2>{file.name}</h2>
-            {mine && <span className="badge">{file.status}</span>}
+            <span className="badge">{file.status}</span>
           </div>
           <p className="muted">{file.rows.toLocaleString("en-US")} rows · {file.columns} columns · {size(file.bytes)}</p>
           <FilePreview file={file} />
-          {loaderData.editor && <p className="muted">From <code>@models/data</code> use <code>{file.status === "public"
+          {editor && <p className="muted">From <code>@models/data</code> use <code>{file.status === "public"
             ? 'await publicTable("' + file.id + '")' : "await selectedTable()"}</code></p>}
           <div className="row">
             <a href={"/api/v1/datasets/" + file.id} download>Download</a>
-            {loaderData.editor && <Form className="row" method="post" action="/?index">
+            <NewNotebook title={file.name} reference={"files/" + file.id + "@1"} />
+            {editor && <Form className="row" method="post" action="/?index">
               <input type="hidden" name="intent" value="table" />
               <input type="hidden" name="id" value={file.id} />
               <button type="submit">Use in new model</button>
               {file.columns >= 2 && <button type="submit" name="starter" value="state-map">Map by state</button>}
             </Form>}
-            {loaderData.editor && file.columns >= 3 &&
+            {editor && file.columns >= 3 &&
               <Link to={file.status === "public" ? "/markets?dataset=" + file.id : "/markets"}>Blend with Polymarket</Link>}
-            {mine && <>
-              <button disabled={busy} onClick={() => toggle(file)}>{file.status === "private" ? "Publish" : "Make private"}</button>
-              <button disabled={busy} onClick={() => {
-                if (confirm("Permanently delete " + file.name + " and free " + size(file.bytes) + "?")) {
-                  void write("/" + file.id, { method: "DELETE" });
-                }
-              }}>Delete</button>
-            </>}
+            {file.status === "public" && <button disabled={busy} onClick={() => {
+              if (confirm("Make " + file.name + " private? Existing copies will still work.")) {
+                void write("/" + file.id, { method: "PATCH", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ status: "private" }) });
+              }
+            }}>Make private</button>}
+            <button disabled={busy} onClick={() => {
+              if (confirm("Permanently delete " + file.name + "? Notebooks using this file will need a replacement.")) {
+                void write("/" + file.id, { method: "DELETE" });
+              }
+            }}>Delete</button>
           </div>
         </article>)}
-        {!items.length && (mine || page > 1) && <div className="empty-list">
-          <h2>{page > 1 ? "No more files" : "No datasets yet"}</h2>
-          {mine && page === 1 && <p className="muted">Upload a table to preview its first five rows.</p>}
+        {!items.length && <div className="empty-list">
+          <h2>{page > 1 ? "No more files" : "No files yet"}</h2>
+          {page === 1 && <p className="muted">Upload a table to preview its first five rows.</p>}
         </div>}
-        {(page > 1 || more) && <nav className="pagination" aria-label="Dataset pages">
-          {page > 1 && <Link to={pageLink(page - 1)}>← Previous</Link>}
-          Page {page}
-          {more && <Link to={pageLink(page + 1)}>Next →</Link>}
-        </nav>}
+        <Pagination page={page} more={more} path={pageLink} />
       </section>
-      {signedIn && <aside>
-        <h2>Upload a dataset</h2>
+      <aside>
+        <h2>Upload a file</h2>
         <form className="create" onSubmit={event => { event.preventDefault(); upload(); }}>
-          <label>Dataset file<input ref={input} required disabled={busy} type="file" accept=".csv,.json" /></label>
+          <label>File<input ref={input} required disabled={busy} type="file" accept=".csv,.json" /></label>
           <p className="muted">Use a CSV with column headers or a JSON array of flat records. Up to 10 MiB per file.</p>
           <button type="submit" disabled={busy} className="primary">Upload privately</button>
         </form>
@@ -226,7 +303,14 @@ export default function Datasets({ loaderData }: Route.ComponentProps) {
           <span>{size(used)} of 100 MiB used</span>
           <progress value={used} max={storageLimit} />
         </label>
-      </aside>}
+      </aside>
     </div>
+  </>;
+}
+
+export default function Datasets({ loaderData }: Route.ComponentProps) {
+  return <main className="library datasets">
+    <LibraryHeader {...loaderData.account} />
+    {loaderData.files ? <Files {...loaderData} /> : <Catalog {...loaderData} />}
   </main>;
 }
