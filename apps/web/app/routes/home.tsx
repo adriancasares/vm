@@ -243,6 +243,8 @@ function Gallery({ collection, library, onPublish }: {
   library: Library;
   onPublish: (artifact: Publication) => void;
 }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [creating, setCreating] = useState(false);
   const [minHeight, setMinHeight] = useState<string>();
   const section = useRef<HTMLElement>(null);
@@ -282,7 +284,7 @@ function Gallery({ collection, library, onPublish }: {
             <StarIcon />Starred
           </Link>
         </nav>}
-        {personal && <button className="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+        {personal && <button className="primary" disabled={!ready} aria-haspopup="dialog" onClick={() => setCreating(true)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
