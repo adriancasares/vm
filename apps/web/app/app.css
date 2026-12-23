@@ -308,7 +308,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
 @media (max-width: 680px) {
   .masthead { gap: .25rem .5rem; flex-wrap: wrap; padding-top: .75rem; }
   .wordmark { margin-right: auto; }
-  .masthead nav { order: 1; width: 100%; min-height: 2.75rem; gap: .5rem; justify-content: space-between; font-size: clamp(.75rem, 3.4vw, .9rem); }
+  .masthead nav { order: 1; width: 100%; min-height: 2.75rem; gap: .25rem; justify-content: space-between; font-size: clamp(.72rem, 3.15vw, .9rem); }
   .masthead > .muted, .masthead > form:not([popover]) { text-align: end; font-size: .75rem; }
   .library .masthead button, .library .section-heading button { padding: .5rem .65rem; font-size: .8rem; }
   .section-heading { font-size: .8rem; }

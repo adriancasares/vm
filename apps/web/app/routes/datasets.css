@@ -25,3 +25,7 @@
 .datasets .county-returns details[open] { padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .datasets .county-returns details[open] summary { margin-bottom: .5rem; }
 .datasets .county-returns .table-scroll { margin-bottom: .75rem; }
+.datasets .dataset-search { margin-top: 1rem; }
+.datasets .dataset-search input { flex: 1; min-width: 8rem; max-width: 28rem; }
+.datasets article h2 a { font: inherit; }
+.datasets article p { overflow-wrap: anywhere; }

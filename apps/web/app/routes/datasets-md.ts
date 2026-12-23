@@ -1,3 +1,4 @@
+import { catalog } from "../server/api/publications";
 import { listingPath, paging } from "../lib/paging";
 import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
@@ -8,9 +9,9 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const { page, size, options } = paging(url.searchParams.get("page"), 20);
   const services = getServices(context);
   const frame = sandboxFrameUrl(services);
-  const datasets = await services.store.datasets.list(null, options.offset, options.limit);
-  const links = datasets.slice(0, size).map(file =>
-    `- [${plain(file.name)}](/api/v1/datasets/${file.id}) — ${file.rows} rows, ${file.columns} columns, \`${file.id}\``);
+  const datasets = await catalog(services, undefined, "", false, options.offset);
+  const links = datasets.slice(0, size).map(item =>
+    `- [${plain(item.title)}](/p/${item.id}) · \`datasets/${item.id}@${item.version}\``);
   return markdown(request, [
     "# Public datasets",
     ...(page === 1 ? [
@@ -24,9 +25,9 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
       '```ts\nimport { Dataset, httpSource } from "@models/data";\nconst ds = await Dataset.open(httpSource("/data/"));\n' +
         'const table = await ds.table("president-2024-county");\n```',
     ] : []),
-    "## Community uploads",
-    'Use `await publicTable("<id>")` from `@models/data` in a model. Sign in to upload datasets.',
-    links.join("\n") || "No public uploads on this page.",
+    "## Community datasets",
+    "Use a dataset link in a notebook input block to pin the published version.",
+    links.join("\n") || "No public datasets on this page.",
     ...(datasets.length > size ? [`[Next page](${listingPath("/datasets", page + 1)})`] : []),
   ].join("\n\n") + "\n");
 }
