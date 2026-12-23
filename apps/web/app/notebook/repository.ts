@@ -124,7 +124,7 @@ export async function readNotebook(repo: Repository, entry: string) {
   const doc = parseNotebook(text);
   const files = new Map([[entry, text]]);
   for (const block of doc.blocks) {
-    if (block.language === "markdown" || block.source.type !== "file") continue;
+    if (block.language === "markdown" || block.language === "input" || block.source.type !== "file") continue;
     const path = resolveFile(entry, block.source.path);
     if (!isSourcePath(path) || !/\.(?:py|sql|[jt]sx?)$/.test(path)) throw Error(`Unsupported source path: ${path}`);
     if (files.has(path)) continue;

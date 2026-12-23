@@ -59,3 +59,8 @@ uses versioned public tables. A job contains resolved SQL and Python steps only.
 A worker claims work for its own account and returns Arrow files keyed by block
 or named output. The TSX view reads a selected table inside the preview sandbox.
 Run plans and results stay private. Publishing is a separate operation.
+
+An [input fence](../notebook/README.md#input-blocks-and-stable-ids) occupies a
+position in `Notebook.blocks` and binds its table at `Notebook.inputs[block.id]`.
+Domain declarations have no binding. Execution plans exclude input blocks.
+Block `uid` survives renaming the human-readable `id`.

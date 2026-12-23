@@ -176,7 +176,7 @@ export default function RichDocument(props: Props) {
     {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
       ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
           <button type="button" onClick={props.files}>Edit in Files</button></div>
-      : props.renderCell(block, next => {
+      : block.language === "input" ? <p>{block.id}</p> : props.renderCell(block, next => {
           const editor = editorRef.current!;
           editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { block: next }));
         }, actions), dom, block.language === "markdown" ? "original-" + pos : block.id))}

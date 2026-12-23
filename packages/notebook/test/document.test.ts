@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { discoverNotebooks, executionOrder, parseNotebook, resolveFile, serializeNotebook } from "../src/index.ts";
+import { discoverNotebooks, ensureBlockIds, executionOrder, parseNotebook, resolveFile, serializeNotebook } from "../src/index.ts";
 
 const example = new URL("../../../examples/notebooks/county-clusters/clusters.notebook.md", import.meta.url);
 const quote = (info: string, body = "") => ["```" + info, body, "```", ""].join("\n");
@@ -83,5 +83,52 @@ describe("monorepo", () => {
   });
   it.each(["../../secret", "/etc/hosts", "C:/foo", "\\root", "https://example.test"])("rejects %s", path => {
     expect(() => resolveFile("n/x.notebook.md", path)).toThrow();
+  });
+});
+
+describe("notebook inputs and identities", () => {
+  it("round trips inline input references separately from provenance and execution", () => {
+    const doc = parseNotebook('+++\n[inputs]\nold="models/data@1"\n+++\n' +
+      quote('sql id="totals" inputs=["votes","old"]', "select * from votes") +
+      quote('input id="votes" ref="datasets/abCDEF123456@2"') +
+      quote('input id="census" domain="api.census.gov"') +
+      quote('input id="new_input"'));
+    expect(doc.inputs).toEqual({ old: "models/data@1", votes: "datasets/abCDEF123456@2" });
+    expect(executionOrder(doc).map(b => b.id)).toEqual(["totals"]);
+    expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
+    doc.inputs.votes = "datasets/abCDEF123456@latest";
+    expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
+  });
+
+  it("preserves source formatting, nested examples and block identity across changes", () => {
+    const entry = "demo.notebook.md";
+    const original = ("\uFEFF+++\n# comment\n+++\n\nIntro\n\n````md\n" + quote('sql id="ex"') + "````\n\n" +
+      quote('input id="rows" ref="files/abc123xyzABC@1"') +
+      quote('sql id="pick" inputs=["rows"]', 'select * from rows')).replaceAll("\n", "\r\n");
+    const source = { entry, files: { [entry]: original } };
+    const saved = ensureBlockIds(source);
+    const text = saved.files[entry];
+    expect(text.replace(/uid="[^"]+" /g, "")).toEqual(original);
+    expect(text.match(/uid="/g)).toHaveLength(2);
+    expect(ensureBlockIds(saved)).toBe(saved);
+    expect(ensureBlockIds(source, saved)).toEqual(saved);
+    const doc = parseNotebook(text.replace('id="pick"', 'id="selection"'));
+    doc.blocks.reverse();
+    const edited = parseNotebook(serializeNotebook(doc));
+    expect(executionOrder(edited)[0].uid).toEqual(executionOrder(parseNotebook(text))[0].uid);
+    const broken = { entry, files: { [entry]: "+++" } };
+    expect(ensureBlockIds(broken)).toBe(broken);
+  });
+
+  it.each([
+    quote('input id="host" domain="example.com"') + quote('sql id="q" inputs=["host"]'),
+    quote('input id="host" domain="example.com" ref="files/abc123xyzABC@1"'),
+    quote('input id="host" domain="https://example.com"'),
+    quote('input id="host" domain="example.com"', 'print(1)'),
+    quote('input id="rows"') + quote('sql id="rows"'),
+    quote('input id="rows" uid="123"') + quote('sql id="other" uid="123"'),
+    '+++\n[inputs]\nrows="models/a@latest"\n+++\n' + quote('input id="rows"'),
+  ])("rejects invalid input or identity %s", source => {
+    expect(() => parseNotebook(source)).toThrow();
   });
 });

@@ -48,7 +48,7 @@ export function readDocument(source: NotebookFiles) {
   try {
     if (!Object.hasOwn(source.files, source.entry)) throw Error("Missing notebook entry");
     const doc = parseNotebook(source.files[source.entry]);
-    for (const b of doc.blocks) if (b.language !== "markdown") blockFile(source, b);
+    for (const b of doc.blocks) if (b.language !== "markdown" && b.language !== "input") blockFile(source, b);
     return { doc };
   } catch (e) {
     return { error: (e as Error).message };

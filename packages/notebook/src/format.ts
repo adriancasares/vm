@@ -1,4 +1,4 @@
-import type { Block, ExecutableBlock, InputBinding, Notebook } from "@models/protocol";
+import type { Block, ExecutableBlock, InputBinding, Notebook, NotebookFiles } from "@models/protocol";
 import { Lexer } from "marked";
 import { parse, stringify } from "smol-toml";
 import { executionOrder } from "./graph.ts";
@@ -59,7 +59,10 @@ function defaultExecution(language: ExecutableBlock["language"]) {
   return language === "tsx" || language === "artifact" ? "auto" : "manual";
 }
 
-function executable(language: ExecutableBlock["language"], info: string, code: string, options: Fields): ExecutableBlock {
+type Fence = Exclude<Block, { language: "markdown" }>;
+
+function readFence(language: Fence["language"], info: string, code: string,
+  options: Fields, inputs: Notebook["inputs"]): Fence {
   // TOML assignments on the fence are separated by spaces. Keep quoted values intact.
   const toml = info.replace(/"(?:[^"\\]|\\.)*"|'[^']*'|[ \t]+(?=[\w-]+\s*=)/g, match =>
     match.startsWith('"') || match.startsWith("'") ? match : "\n");
@@ -71,7 +74,17 @@ function executable(language: ExecutableBlock["language"], info: string, code: s
     if (Object.hasOwn(properties, key)) throw Error(`${id}: duplicate property "${key}"`);
   }
   const all = { ...properties, ...config };
-  only(all, ["id", "inputs", "outputs", "execution", "src", "use"]);
+  const identity = all.uid === undefined ? {} : { uid: text(all.uid, "uid") };
+  if (language === "input") {
+    only(all, ["id", "uid", "domain", "ref"]);
+    if (code.trim()) throw Error(id + ": input fences cannot contain code");
+    if (Object.hasOwn(inputs, id)) throw Error("Duplicate input " + id);
+    if (all.ref !== undefined) {
+      Object.defineProperty(inputs, id, { value: text(all.ref, "ref"), enumerable: true, configurable: true, writable: true });
+    }
+    return { language, id, ...identity, ...(all.domain === undefined ? {} : { domain: text(all.domain, "domain") }) };
+  }
+  only(all, ["id", "uid", "inputs", "outputs", "execution", "src", "use"]);
   if (Number(all.src !== undefined) + Number(all.use !== undefined) + Number(!!code.trim()) > 1) {
     throw Error(`${id}: choose one of src, use or inline code`);
   }
@@ -79,7 +92,7 @@ function executable(language: ExecutableBlock["language"], info: string, code: s
   const execution = all.execution ?? defaultExecution(language);
   if (execution !== "manual" && execution !== "auto") throw Error(`${id}: expected auto or manual execution`);
   return {
-    language, id, execution,
+    language, id, execution, ...identity,
     source: all.src !== undefined ? { type: "file", path: text(all.src, "src") }
       : all.use !== undefined ? { type: "published", reference: text(all.use, "use") }
         : { type: "inline", code },
@@ -89,6 +102,10 @@ function executable(language: ExecutableBlock["language"], info: string, code: s
 }
 
 export function parseNotebook(source: string): Notebook {
+  return parseDocument(source);
+}
+
+function parseDocument(source: string, onFence?: (block: Fence, position: number) => void): Notebook {
   const body = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   let offset = 0;
   let meta: Fields = {};
@@ -102,6 +119,7 @@ export function parseNotebook(source: string): Notebook {
     offset = end.lastIndex;
   }
   const options = fields(meta.blocks, "blocks");
+  const inputs = datasets(meta.inputs);
   const blocks: Block[] = [];
   let prose = "";
   function flush() {
@@ -110,12 +128,14 @@ export function parseNotebook(source: string): Notebook {
     prose = "";
   }
   for (const token of Lexer.lex(body.slice(offset))) {
+    const start = offset;
+    offset += token.raw.length;
     if (token.type === "html" && token.raw.trim() === proseBoundary) {
       flush();
       continue;
     }
     // Only annotated top-level fences are executable. Code examples stay prose.
-    const match = token.type === "code" && /^ {0,3}(`{3,}|~{3,})[ \t]*(sql|python|tsx|artifact)[ \t]+([^\n]+)\n/.exec(token.raw);
+    const match = token.type === "code" && /^ {0,3}(`{3,}|~{3,})[ \t]*(sql|python|tsx|artifact|input)[ \t]+([^\n]+)\n/.exec(token.raw);
     if (!match) {
       prose += token.raw;
       continue;
@@ -125,13 +145,15 @@ export function parseNotebook(source: string): Notebook {
     if (!close) throw Error(`Unclosed ${lang} fence`);
     flush();
     const code = token.raw.slice(match[0].length, close.index);
-    blocks.push(executable(lang as ExecutableBlock["language"], info, code, options));
+    const block = readFence(lang as Fence["language"], info, code, options, inputs);
+    blocks.push(block);
+    onFence?.(block, start + match[0].length - info.length - 1);
   }
   flush();
   for (const key of Object.keys(options)) throw Error(`Unknown block "${key}" in front matter`);
   const doc: Notebook = {
     ...(meta.title === undefined ? {} : { title: text(meta.title, "title") }),
-    inputs: datasets(meta.inputs), blocks,
+    inputs, blocks,
   };
   executionOrder(doc);
   return doc;
@@ -141,10 +163,16 @@ function usesAliases(inputs: InputBinding) {
   return Object.entries(inputs).some(([key, ref]) => key !== ref.split(".").at(-1));
 }
 
-function renderBlock(block: Block) {
+function renderBlock(block: Block, references: Notebook["inputs"]) {
   if (block.language === "markdown") return block.content;
-  const { language, id, source, inputs, outputs, execution } = block;
-  const props = [`id=${JSON.stringify(id)}`];
+  const props = [`id=${JSON.stringify(block.id)}`];
+  if (block.language === "input") {
+    if (block.domain) props.push("domain=" + JSON.stringify(block.domain));
+    if (Object.hasOwn(references, block.id)) props.push("ref=" + JSON.stringify(references[block.id]));
+    if (block.uid) props.push("uid=" + JSON.stringify(block.uid));
+    return "```input " + props.join(" ") + "\n```";
+  }
+  const { language, source, inputs, outputs, execution } = block;
   if (source.type === "file") props.push(`src=${JSON.stringify(source.path)}`);
   if (source.type === "published") props.push(`use=${JSON.stringify(source.reference)}`);
   if (Object.keys(inputs).length && !usesAliases(inputs)) {
@@ -152,6 +180,7 @@ function renderBlock(block: Block) {
   }
   if (outputs.length) props.push(`outputs=${JSON.stringify(outputs)}`);
   if (execution !== defaultExecution(language)) props.push(`execution="${execution}"`);
+  if (block.uid) props.push("uid=" + JSON.stringify(block.uid));
   const code = source.type === "inline" && source.code ? source.code + "\n" : "";
   let fence = "```";
   for (const match of code.matchAll(/^ {0,3}(`+)/gm)) if (match[1].length >= fence.length) fence = match[1] + "`";
@@ -162,19 +191,64 @@ function renderBlock(block: Block) {
 export function serializeNotebook(doc: Notebook): string {
   executionOrder(doc);
   const blocks: Record<string, { inputs: InputBinding }> = {};
+  const inputs = { ...doc.inputs };
   for (const block of doc.blocks) {
-    if (block.language !== "markdown" && usesAliases(block.inputs)) {
+    if (block.language === "input") delete inputs[block.id];
+    else if (block.language !== "markdown" && usesAliases(block.inputs)) {
       blocks[block.id] = { inputs: block.inputs };
     }
   }
   const meta = stringify({
     ...(doc.title === undefined ? {} : { title: doc.title }),
-    ...(Object.keys(doc.inputs).length ? { inputs: doc.inputs } : {}),
+    ...(Object.keys(inputs).length ? { inputs } : {}),
     ...(Object.keys(blocks).length ? { blocks } : {}),
   }).trimEnd();
   const body = doc.blocks.map((block, index) => {
     const adjacent = block.language === "markdown" && doc.blocks[index - 1]?.language === "markdown";
-    return (adjacent ? proseBoundary + "\n\n" : "") + renderBlock(block);
+    return (adjacent ? proseBoundary + "\n\n" : "") + renderBlock(block, doc.inputs);
   });
   return (meta ? "+++\n" + meta + "\n+++\n\n" : "") + body.join("\n\n") + "\n";
+}
+
+/** Add identities to annotated fences only. Preserve comments, spacing, examples
+ * and invalid drafts. Older clients may still submit source without identities. */
+export function ensureBlockIds<T extends NotebookFiles>(source: T, previous?: NotebookFiles): T {
+  const text = source.files[source.entry];
+  if (!text) return source;
+  const known = new Map<string, string>();
+  if (previous) {
+    try {
+      for (const block of parseNotebook(previous.files[previous.entry]).blocks) {
+        if (block.language !== "markdown" && block.uid) known.set(block.id, block.uid);
+      }
+    } catch { /* A broken previous draft has no reliable block mapping. */ }
+  }
+  const positions: { id: string; position: number }[] = [];
+  try {
+    const doc = parseDocument(text, (block, position) => {
+      if (!block.uid) positions.push({ id: block.id, position });
+    });
+    if (!positions.length) return source;
+    const used = new Set(doc.blocks.flatMap(b => b.language !== "markdown" && b.uid ? [b.uid] : []));
+    // Map normalized Markdown positions back to the source, including BOM and CRLF.
+    let start = 0;
+    let cursor = text.startsWith("\uFEFF") ? 1 : 0;
+    let normalized = 0;
+    let entry = "";
+    for (const { id, position } of positions) {
+      while (normalized < position) {
+        if (text[cursor] === "\r" && text[cursor + 1] === "\n") cursor++;
+        cursor++;
+        normalized++;
+      }
+      const old = known.get(id);
+      const uid = old && !used.has(old) ? old : crypto.randomUUID();
+      used.add(uid);
+      entry += text.slice(start, cursor) + 'uid="' + uid + '" ';
+      start = cursor;
+    }
+    entry += text.slice(start);
+    parseNotebook(entry);
+    return { ...source, files: { ...source.files, [source.entry]: entry } };
+  } catch { return source; }
 }
