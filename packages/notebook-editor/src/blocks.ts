@@ -194,8 +194,16 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
     };
   }
 
+  // Cells can remount after a move, once the transaction has already laid
+  // out empty shells. The whole editor can end up exactly the same height.
+  const observer = new ResizeObserver(layout);
+  let observed = new Set<HTMLElement>();
   function layout() {
     const items = blocks(editor);
+    const current = new Set(items.map(item => item.el));
+    for (const el of observed) if (!current.has(el)) observer.unobserve(el);
+    for (const el of current) if (!observed.has(el)) observer.observe(el);
+    observed = current;
     const top = gutter.getBoundingClientRect().top;
     while (handles.length > items.length) handles.pop()!.remove();
     items.forEach(({ el }, i) => {
@@ -216,7 +224,6 @@ export function setupBlocks(editor: Editor, insert: (index: number) => Item[],
       handles[i].style.top = rect.top - top + Math.min(9, (rect.height - 26) / 2) + "px";
     });
   }
-  const observer = new ResizeObserver(layout);
   observer.observe(editor.view.dom);
   signal.addEventListener("abort", () => { cancel?.(); observer.disconnect(); });
   editor.on("transaction", ({ transaction }) => {

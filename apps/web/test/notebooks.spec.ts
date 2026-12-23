@@ -1072,6 +1072,31 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
   await expect(page.getByText("Execution order")).toBeVisible();
 });
 
+test("consecutive drags grab the input beside the grip after cells remount", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_grips" } });
+  await page.goto("/notebooks");
+  await page.getByRole("button", { name: "Try county clustering" }).click();
+  const inputs = page.locator(".nd-binding");
+  const names = inputs.locator(".nd-identity");
+  await expect(names).toHaveText(["votes16", "votes20", "votes24"]);
+  const grip = (n: number) => page.getByRole("button", { name: "Drag or open block " + n + " menu" });
+  await grip(5).dragTo(inputs.first(), { targetPosition: { x: 24, y: 2 }, steps: 6 });
+  await expect(names).toHaveText(["votes24", "votes16", "votes20"]);
+
+  // Use the visible block's position, so a displaced grip can't mask a bad hit target.
+  const input = inputs.nth(1);
+  await input.hover();
+  const handle = (await grip(4).boundingBox())!;
+  const source = (await input.boundingBox())!;
+  const target = (await inputs.last().boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, source.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 24, target.y + target.height - 2, { steps: 6 });
+  await expect(page.locator(".ghost")).toHaveText("Input · votes16");
+  await page.mouse.up();
+  await expect(names).toHaveText(["votes24", "votes20", "votes16"]);
+});
+
 test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
   await page.setViewportSize({ width: 1050, height: 520 });
