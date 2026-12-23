@@ -18,8 +18,9 @@ interface PreviewProps {
 }
 
 // Live artifacts only mount inside the viewer.
-function LivePreview({ frame, code, published, id, name, onPreview }: PreviewProps & {
+export function LivePreview({ frame, code, published, id, name, onPreview, release }: PreviewProps & {
   frame: string; code: string; published: string; id?: string; name?: string;
+  release?: { publication: string; version: number; table?: string };
 }) {
   const [error, setError] = useState("");
   const source = published || code;
@@ -49,7 +50,7 @@ function LivePreview({ frame, code, published, id, name, onPreview }: PreviewPro
     return () => { active = false; clearTimeout(timer); };
   }, [code, published]);
   const preview = compiled && <div className="nb-frame">
-    <LocalPreview src={frame} result={compiled.result} signedIn={false} runInput={binding}
+    <LocalPreview src={frame} result={compiled.result} signedIn={false} runInput={release ?? binding}
       onStatus={state => {
         // A previous preview can still be live while its replacement compiles.
         if (compiled.source !== source || error) return;

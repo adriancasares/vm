@@ -74,7 +74,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
   };
 }
 
-export type PreviewInput = { id: string; output: string } | { publication: string; version: number };
+export type PreviewInput = { id: string; output: string } | { publication: string; version: number; table?: string };
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
@@ -168,6 +168,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
         const urlPath = inputId ? "/api/v1/datasets/" + inputId + "/input"
           : runInput && "publication" in runInput
             ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
+              + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "")
             : "/api/v1/runs?" + new URLSearchParams(runInput);
         const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();

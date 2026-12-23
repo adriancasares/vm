@@ -33,6 +33,8 @@ export default [
   route("api/health", "routes/api.health.ts"),
   route("api/auth/*", "routes/api.auth.ts"),
   route("api/dev/sign-in", "routes/api.dev.sign-in.ts"),
+  route("files", "routes/datasets.tsx", { id: "files" }),
+  route("p/:id", "routes/publication.tsx"),
   route("notebooks/:id?", "routes/notebooks.tsx"),
   route("api/v1/publications/:id?/:operation?", "routes/api.v1.publications.ts"),
   route("api/v1/notebooks/:id/access", "routes/api.v1.notebooks.$id.access.ts"),

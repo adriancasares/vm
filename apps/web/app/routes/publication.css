@@ -1,0 +1,8 @@
+.release-body { max-width: 52rem; margin: 2rem auto; overflow-wrap: anywhere; }
+.library .release-body :is(p, h1, h2, details) { margin-block: .75rem; }
+.release-body > .row { margin-bottom: 1rem; }
+.release-body pre { padding: 1rem; background: var(--chrome); border-radius: .6rem; overflow: auto; }
+.release-body .nb-frame { height: min(60vh, 34rem); display: flex; flex-direction: column; }
+.release-body .nb-frame .controls { display: flex; flex-wrap: wrap; gap: .75rem; }
+.release-table { padding-block: .5rem; }
+.release-table caption { text-align: left; white-space: nowrap; margin-bottom: .4rem; color: var(--muted); }
