@@ -203,6 +203,11 @@ the formatted label or underlying value, ignoring case. Arrow keys move
 between matches. Enter or a click commits the original option. Escape or
 leaving the control restores the selection without writing the search text.
 
+For a remote catalog, pass `onSearch={setQuery}` and supply the matching
+options yourself. The query is `null` while closed and starts at `""` on
+open. Use `emptyMessage` to show loading or error text while there are no
+options. Keep the selected value's label available to `format` during search.
+
 At 100 options, `Select` automatically virtualizes the list. It mounts the
 visible rows, a few nearby rows and the highlighted option. The popup fits
 above or below the field and scrolls independently. Use `virtualize={false}`

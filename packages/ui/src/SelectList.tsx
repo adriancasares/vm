@@ -17,6 +17,7 @@ interface SelectListProps {
   highlight(index: number): void;
   choose(option: string): void;
   close(): void;
+  emptyMessage?: string;
 }
 
 // Keep the popup in the same theme but above clipping ancestors, even in small frames.
@@ -54,7 +55,7 @@ function positionList(button: HTMLElement, list: HTMLDivElement) {
 }
 
 export function SelectList({ id, anchor, matches, index, value, virtualize, format, content,
-  highlight, choose, close }: SelectListProps) {
+  highlight, choose, close, emptyMessage = 'No matches' }: SelectListProps) {
   const list = useRef<HTMLDivElement>(null);
   const active = useRef<HTMLDivElement>(null);
   const [first, setFirst] = useState(0);
@@ -105,7 +106,7 @@ export function SelectList({ id, anchor, matches, index, value, virtualize, form
       style={{ position: 'fixed', inset: 'auto', zIndex: 1000, margin: 0, padding, maxWidth: '100vw',
         boxSizing: 'border-box', overflowY: 'auto', overscrollBehavior: 'contain', background: 'Canvas',
         color: 'CanvasText', border: '1px solid #8b909955', borderRadius: 10, boxShadow: '0 6px 22px #132a2126' }}>
-      {!matches.length && <div role="status" style={{ padding: '8px 10px' }}>No matches</div>}
+      {!matches.length && <div role="status" style={{ padding: '8px 10px' }}>{emptyMessage}</div>}
       <div style={{ position: 'relative', height: virtualize ? matches.length * rowHeight : undefined }}>
         {rows.map(i => {
           const option = matches[i];

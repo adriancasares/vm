@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { SelectList } from './SelectList.tsx';
 import type { ChoiceProps } from './controls.tsx';
 import { colors, typography } from './theme.ts';
@@ -6,16 +6,20 @@ import { colors, typography } from './theme.ts';
 export interface SelectProps extends ChoiceProps {
   /** Filter by label or value as you type. Defaults to true for 12 or more options. */
   searchable?: boolean;
+  /** Supply prefiltered options for this query. An empty string opens the list, null closes it. */
+  onSearch?: (query: string | null) => void;
+  emptyMessage?: string;
   /** Window 44px rows. Defaults to true for lists of 100 or more. */
   virtualize?: boolean;
   /** Render noninteractive content in the trigger and list. format supplies the text label. */
   renderOption?: (option: string, label: string) => ReactNode;
 }
 
-export function Select({ param, format = String, renderOption, searchable, virtualize, disabled, className, style }: SelectProps) {
+export function Select({ param, format = String, renderOption, searchable, onSearch, emptyMessage,
+  virtualize, disabled, className, style }: SelectProps) {
   const { schema, value, setValue } = param;
   const { options } = schema;
-  const editable = searchable ?? options.length >= 12;
+  const editable = searchable ?? (!!onSearch || options.length >= 12);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLDivElement>(null);
@@ -24,12 +28,15 @@ export function Select({ param, format = String, renderOption, searchable, virtu
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<number | null>(null);
   const open = !disabled && cursor !== null;
+  useEffect(() => {
+    if (editable) onSearch?.(open ? query : null);
+  }, [editable, onSearch, open, query]);
   const matches = useMemo(() => {
     const term = query.trim().toLocaleLowerCase();
-    if (!editable || !term) return options;
+    if (!editable || !term || onSearch) return options;
     return options.filter(option => option.toLocaleLowerCase().includes(term)
       || format(option).toLocaleLowerCase().includes(term));
-  }, [editable, query, options, format]);
+  }, [editable, query, options, format, onSearch]);
   const index = Math.min(cursor ?? -1, matches.length - 1);
 
   const close = useCallback(() => {
@@ -38,7 +45,7 @@ export function Select({ param, format = String, renderOption, searchable, virtu
     typeahead.current.text = '';
   }, []);
   function show() {
-    if (!open && !disabled) setCursor(options.indexOf(value));
+    if (!open && !disabled) setCursor(Math.max(0, options.indexOf(value)));
   }
   function choose(option: string) {
     close();
@@ -172,7 +179,7 @@ export function Select({ param, format = String, renderOption, searchable, virtu
       </div>
       {open && <SelectList id={id} anchor={trigger} matches={matches} index={index} value={value}
         virtualize={virtualize ?? options.length >= 100} format={format} content={content}
-        highlight={setCursor} choose={choose} close={close} />}
+        highlight={setCursor} choose={choose} close={close} emptyMessage={emptyMessage} />}
     </div>
   );
 }

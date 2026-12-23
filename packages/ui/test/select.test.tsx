@@ -66,6 +66,20 @@ it('filters rich labels and codes, keeping queries separate from the committed v
   unmount();
 });
 
+it('uses host-filtered results and keeps the selection when search is dismissed', () => {
+  const onSearch = vi.fn();
+  const { combo, element, search, press, unmount } = mount(['County totals', 'Population'], { onSearch });
+  act(() => combo.focus());
+  expect(onSearch).toHaveBeenLastCalledWith('');
+  search('/p/Abcdef123456');
+  expect(onSearch).toHaveBeenLastCalledWith('/p/Abcdef123456');
+  expect(element.querySelectorAll('[role=option]')).toHaveLength(2);
+  press('Escape');
+  expect(onSearch).toHaveBeenLastCalledWith(null);
+  expect(combo.value).toBe('County totals');
+  unmount();
+});
+
 it('offers search automatically on longer lists unless explicitly turned off', () => {
   const options = Array.from({ length: 12 }, (_, i) => String(i));
   const auto = mount(options);
