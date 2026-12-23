@@ -21,6 +21,7 @@ interface Props {
   files: () => void;
   follow: (href: string) => void;
   quick: RefObject<HTMLDivElement | null>;
+  renderClear: (id: string) => ReactNode;
   renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void, actions: BlockAction[]) => ReactNode;
 }
 
@@ -156,6 +157,7 @@ export default function RichDocument(props: Props) {
         setMode("bubble");
       },
       menu: createMenu(shell.querySelector("#menu")!, listeners.signal),
+      createClear: () => entry(newBlock(latest.current.doc, "clear")),
       createInput: () => entry(newBlock(latest.current.doc, "input")),
       createCell: language => entry(newBlock(latest.current.doc, language)),
       copy(node) {
@@ -194,7 +196,7 @@ export default function RichDocument(props: Props) {
     {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
       ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
           <button type="button" onClick={props.files}>Edit in Files</button></div>
-      : block.language === "clear" ? <p>Clear intermediates</p>
+      : block.language === "clear" ? props.renderClear(block.id)
       : block.language === "input" ? <InputCell block={block} reference={props.doc.inputs[block.id]}
           replace={(next, reference) => replace(pos, next, reference)} />
       : props.renderCell(block, next => replace(pos, next), actions),

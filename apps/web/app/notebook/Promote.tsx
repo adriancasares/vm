@@ -208,7 +208,9 @@ function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refre
           <strong>{full ? "All blocks, notes and referenced code" : target.kind === "artifact" ? "Visualization source" : "Frozen result"}</strong>
           {!!tables.length && <p>Every row and column in {tables.join(", ")}. {run && "Run from revision " + run.revision + " · " + new Date(run.createdAt).toLocaleString()}</p>}
           {full && <p>Includes frozen copies of inputs, even private files. Original files stay private.</p>}
-          {missing && <p role="alert">Run {full ? "all blocks" : "this block"} first to freeze the results.</p>}
+          {missing && <p role="alert">{full && doc.blocks.some(b => b.language === "clear")
+            ? "In Notebook options, choose Run all and keep intermediates once to freeze every table."
+            : "Run " + (full ? "all blocks" : "this block") + " first to freeze the results."}</p>}
           {visibility !== "private" && <label className="row"><input type="checkbox" required checked={confirmed}
             onChange={e => setConfirmed(e.target.checked)} />I approve sharing this source and data with readers.</label>}
         </section>

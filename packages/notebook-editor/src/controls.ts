@@ -4,7 +4,7 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { Bold, ChevronDown, Code, CodeXml, Database, FileCode, Heading1, Heading2, Heading3,
-  Inbox, Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
+  Eraser, Inbox, Italic, List, ListOrdered, Minus, Plus, Quote, Redo2, Strikethrough, Type, Undo2 } from "lucide";
 import { blocks, setupBlocks } from "./blocks";
 import { bubble } from "./bubble";
 import { button, element, icon, type Menu, type Item } from "./ui";
@@ -28,6 +28,7 @@ interface Options {
   root: HTMLElement;
   menu: Menu;
   header?: HTMLElement;
+  createClear?: () => JSONContent;
   createInput?: () => JSONContent;
   createCell?: (language: "sql" | "python" | "tsx") => JSONContent;
   copy?: (node: ProseMirrorNode) => ProseMirrorNode;
@@ -83,10 +84,12 @@ export function controls(editor: Editor, options: Options) {
   editor.on("destroy", () => listeners.abort());
   const available = [...kinds];
   if (options.createInput) available.push(["Input", Inbox, { type: "input" }]);
+  if (options.createClear) available.push(["Clear intermediates", Eraser, { type: "clear" }]);
   function insert(index: number, replace = false): Item[] {
     return available.map(([name, shape, json]) => [name, shape, () => {
       const { from, to } = blocks(editor)[index];
       const node = editor.schema.nodeFromJSON(json.type === "input" && options.createInput ? options.createInput()
+        : json.type === "clear" && options.createClear ? options.createClear()
         : json.type === "codeBlock" && options.createCell
         ? options.createCell(json.attrs!.language) : json);
       const start = replace ? from : to;
@@ -111,7 +114,7 @@ export function controls(editor: Editor, options: Options) {
     const options = insert(current(), true).filter(([name]) => name.toLowerCase().includes(match[1].toLowerCase()));
     if (options.length) {
       slash = true;
-      openMenu(editor.view.coordsAtPos($head.pos), options, true);
+      openMenu(() => editor.view.coordsAtPos($head.pos), options, true);
     }
   });
 

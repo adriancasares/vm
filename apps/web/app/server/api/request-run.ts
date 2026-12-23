@@ -39,13 +39,14 @@ export async function checkInputs(s: Services, owner: string | undefined, refs: 
 }
 
 export async function requestRun(s: Services, owner: string, notebookId: string,
-  { revision, workerId, target }: { revision: string; workerId: string; target?: string }) {
+  { revision, workerId, target, keepAll }: { revision: string; workerId: string; target?: string; keepAll?: boolean }) {
   const source = await notebooks(s.db, owner).read(notebookId);
   if (source.revision !== revision) throw new DraftConflict();
   let plan;
   try {
     plan = computation(source, target);
   } catch (error) { throw badRequest(error instanceof Error ? error.message : "Invalid notebook."); }
+  if (keepAll && !target) delete plan.omit;
   if (!plan.steps.length) throw badRequest("Add a table input, SQL or Python block to run on your worker.");
   const status = await checkInputs(s, owner, inputRefs(plan.inputs));
   for (const [alias, ref] of Object.entries(plan.inputs)) {
@@ -88,12 +89,12 @@ export function runApi(request: Request, s: Services, id: string) {
   return handle(async () => {
     if (request.method !== "POST") return methodNotAllowed("POST");
     const { user } = await requireUser(request, s, { sessionOnly: true });
-    const { revision, workerId, target, action, review } = await readJson(request);
+    const { revision, workerId, target, action, review, keepAll } = await readJson(request);
     if (action === "clear" && typeof revision === "string" && typeof target === "string") {
       return clear(s, user.id, id, revision, target, review);
     }
     if (typeof revision !== "string" || typeof workerId !== "string" ||
         (target !== undefined && (typeof target !== "string" || !target))) throw badRequest("Invalid run request.");
-    return Response.json(await requestRun(s, user.id, id, { revision, workerId, target }), { status: 202 });
+    return Response.json(await requestRun(s, user.id, id, { revision, workerId, target, keepAll: keepAll === true }), { status: 202 });
   });
 }

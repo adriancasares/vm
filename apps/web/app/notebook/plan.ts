@@ -118,10 +118,15 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   return omit.length ? { steps, inputs, omit } : { steps, inputs };
 }
 
-/** The newest run holding every table a block shows. Expects runs newest first. */
+/** The newest run with a retained result. Named siblings can be cleared separately. Expects runs newest first. */
 export function resultRun(runs: Run[], block: ExecutableBlock) {
   const names = resultNames(block);
-  if (names.length) return runs.find(r => r.status === "completed" && names.every(n => r.outputs.includes(n)));
+  if (names.length) return runs.find(r => r.status === "completed" && names.some(n => r.outputs.includes(n)));
+}
+
+// A storage boundary changes which results survive, never their values.
+export function sameComputation(a: ReturnType<typeof computation>, b: ReturnType<typeof computation>) {
+  return JSON.stringify(a.steps) === JSON.stringify(b.steps) && JSON.stringify(a.inputs) === JSON.stringify(b.inputs);
 }
 
 export interface Freshness { label: "Blocked" | "Uncomputed" | "Current" | "Stale"; error?: string }
@@ -148,7 +153,7 @@ export function freshness(source: NotebookFiles, run: Run | undefined, base: Not
     const cell = parseNotebook(source.files[source.entry]).blocks.find(b => b.language !== "markdown" && b.id === target);
     const upstream = cell && "source" in cell && isArtifact(cell)
       ? resultNames(cell)[0]?.split(".")[0] : target;
-    if (base && sameVersions && upstream && JSON.stringify(computation(base, upstream)) === JSON.stringify(now)) {
+    if (base && sameVersions && upstream && sameComputation(computation(base, upstream), now)) {
       return { label: "Current" };
     }
   } catch { /* A new block can reuse the name of an older output. */ }

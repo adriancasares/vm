@@ -2,7 +2,7 @@ import { Check, Circle, CircleAlert, Clock } from "lucide";
 import { Icon } from "./Icon";
 import { duration, RunProgress, Spinner, type RunActivity } from "./RunStatus";
 
-export type ResultState = "Current" | "Stale" | "Running" | "Failed" | "Blocked" | "Not run" | "Not shown" | "Loading";
+export type ResultState = "Current" | "Stale" | "Running" | "Failed" | "Blocked" | "Cleared" | "Not run" | "Not shown" | "Loading";
 
 export interface ResultStatusProps { state: ResultState; detail?: string }
 

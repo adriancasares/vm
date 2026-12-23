@@ -100,8 +100,8 @@ Open the consumer’s block menu and check the name under **Inputs**.
 - **Allowed domain** records a source for readers. It grants no network
   access and has no effect on freshness.
 
-Use **Run all** to freeze every input, including unused tables, along with
-computed results. Together these must fit the 10 MiB limit per run. A targeted
+By default, **Run all** freezes each input and computed table. You can
+[clear intermediate tables](#clear-intermediates) to save space. A targeted
 run can skip unrelated branches. The worker downloads only the tables authorized
 for the running job. If a publisher withdraws a dataset, other accounts lose
 access on future runs, even if they pinned that version.
@@ -120,6 +120,31 @@ Open **Execution graph** to see the status of every block. The notebook highligh
 and Arrow downloads. Choosing
 `@latest` resolves the release when a run is requested. Today the available
 county release is `medsl-v20` and each upload has one version.
+
+## Clear intermediates
+
+Each notebook can keep **25 MiB** of Arrow results on the server, including
+snapshots of inputs. Check usage in the header or **Notebook options**.
+A successful **Run all** replaces the previous results. Running one cell
+replaces its recomputed tables and keeps unrelated results. Failed runs
+leave existing results in place. Run history keeps timings and input versions
+after downloads are cleared. Original uploads and published versions have
+separate storage.
+
+Type `/clear` on an empty line to add **Clear intermediates**. Place the
+block after the last use of a large table. For example, if a SQL cell
+aggregates precincts into counties, insert the block after that cell.
+It can clear the precinct snapshot and keep the county totals.
+
+- Choose **Review** to see which saved tables would be removed and how
+  much space they use. Confirm to clear those copies without a worker.
+- **Run all** automatically skips saving the listed intermediates. A table
+  qualifies when its producer and every direct consumer are above the
+  block. Final tables and direct inputs to any artifact are kept.
+- Run a cleared cell individually to save its output again. This requires
+  access to its inputs. A recomputed result can differ from the old one.
+- For a complete publication, choose **Run all and keep intermediates once**
+  in **Notebook options**. All the tables together must still fit in 25 MiB.
 
 ## Share a result
 

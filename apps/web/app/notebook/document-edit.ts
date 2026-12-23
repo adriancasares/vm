@@ -8,9 +8,10 @@ export function uniqueName(doc: Notebook, base: string) {
   return name;
 }
 
-export function newBlock(doc: Notebook, language: "input" | "markdown" | "sql" | "python" | "tsx"): Block {
+export function newBlock(doc: Notebook, language: "clear" | "input" | "markdown" | "sql" | "python" | "tsx"): Block {
   if (language === "markdown") return { language, content: "Write in Markdown" };
   const uid = crypto.randomUUID();
+  if (language === "clear") return { language, uid, id: uniqueName(doc, "clear") };
   if (language === "input") return { language, uid, id: uniqueName(doc, "data") };
   const code = {
     python: 'import pyarrow as pa\noutput(pa.table({"value": [1]}))',

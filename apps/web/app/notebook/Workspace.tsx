@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
+import { ClearCell, StorageMeter, type Review } from "./Storage";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { readDocument } from "./document-edit";
@@ -165,7 +166,17 @@ export function Workspace(props: Props) {
     if (active) void action(async () => { await api("runs?id=" + active.id, "DELETE"); });
   }
 
-  function run(target?: string) {
+  async function clear(target: string, review?: string) {
+    setBusy(true);
+    try {
+      const { revision } = await save();
+      const preview = await api<Review | undefined>(path + "/run", "POST", { action: "clear", revision, target, review });
+      if (review) await loadRuns();
+      return preview;
+    } finally { setBusy(false); }
+  }
+
+  function run(target?: string, keepAll = false) {
     if (!worker) {
       if (!options.current?.matches(":popover-open")) options.current?.showPopover();
       if (!workers.length) options.current!.querySelector<HTMLDetailsElement>(".nb-worker")!.open = true;
@@ -175,7 +186,7 @@ export function Workspace(props: Props) {
     options.current?.hidePopover();
     void action(async () => {
       const snapshot = await save();
-      const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target });
+      const next = await api<Run>(path + "/run", "POST", { workerId: worker.id, revision: snapshot.revision, target, keepAll });
       viewer.pendingResult.current = { id: next.id, target };
       applied.current = ++requested.current;
       setRunHistory(current => [next, ...current.filter(r => r.id !== next.id)]);
@@ -197,6 +208,7 @@ export function Workspace(props: Props) {
           onClick={() => { save().catch(() => {}); }}>Save</button>
         : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
           {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
+      <StorageMeter runs={runHistory} />
       <Publications />
       <Files source={source} onChange={setSource} viewer={viewer} />
       <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
@@ -225,6 +237,11 @@ export function Workspace(props: Props) {
         </select>
         {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
       </div>
+      <StorageMeter runs={runHistory} />
+      {doc?.blocks.some(block => block.language === "clear") &&
+        <button type="button" disabled={busy || !!active} onClick={() => run(undefined, true)}>
+          Run all and keep intermediates once
+        </button>}
       <details className="nb-history">
         <summary>Run history · {runHistory.length}</summary>
         {!runHistory.length && <p>No runs yet.</p>}
@@ -232,6 +249,7 @@ export function Workspace(props: Props) {
           <b>{run.status}</b> · Revision {run.revision} · {new Date(run.createdAt).toISOString()}
           {run.finishedAt && <> · <RunTimes run={run} /></>}
           {Object.entries(run.inputs ?? {}).map(([alias, ref]) => <code key={alias}>{alias} = {ref}</code>)}
+          {!!run.cleared?.length && <span className="muted">Cleared · {run.cleared.join(", ")}</span>}
           {run.outputs.map(name => <a key={name} href={"/api/v1/runs?" + new URLSearchParams({id:run.id, output:name})}
             download={name + ".arrow"}>{name} ↓</a>)}
         </div>)}
@@ -274,6 +292,8 @@ export function Workspace(props: Props) {
     <title>{(title.trim() || saved.title) + " · Models"}</title>
     <InputLookup value={inputs}><PublicationProvider save={save} runs={runs}>
       <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
+        renderClear={id => doc && <ClearCell id={id} doc={doc} disabled={busy || !!active || conflict}
+          submit={review => clear(id, review)} />}
         heading={<header className="nb-heading">
           <EditNotebookAvatar id={saved.id} icon={props.icon} />
           <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>

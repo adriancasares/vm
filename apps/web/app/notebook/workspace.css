@@ -297,3 +297,12 @@ main.nb-editor { max-width: none; padding: 0; }
 
 .nb-group summary { cursor: pointer; padding: .75rem 0; color: var(--accent); }
 .nb-publications :is(.nb-release, .row) { flex-wrap: wrap; }
+
+.nb-storage {
+  display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
+  color: var(--muted); font: .75rem var(--models-font-sans); font-variant-numeric: tabular-nums;
+}
+.nb-storage meter { width: 3.25rem; height: .7rem; accent-color: var(--accent); }
+@container notebook (max-width: 960px) {
+  .nb-head .nb-storage { display: none; }
+}

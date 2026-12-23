@@ -1326,3 +1326,41 @@ test("a grouped update keeps each publication's audience", async ({ page, browse
     });
   } finally { await visitor.close(); }
 });
+
+test("review and clear a saved intermediate without running a worker", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "clear_intermediates" } });
+  const entry = "counts.notebook.md";
+  const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '```sql id="raw"\nselect 1 as votes\n```\n\n```sql id="total" inputs=["raw"]\nselect sum(votes) from raw\n```\n\nEnd',
+  } } })).json();
+  const { worker, token } = await (await page.request.post("/api/v1/workers", { data: { name: "Test" } })).json();
+  const path = "/api/v1/notebooks/" + id + "/run";
+  const headers = { authorization: "Bearer " + token };
+  await page.request.post(path, { data: { workerId: worker.id, revision } });
+  const job = await (await page.request.post("/api/v1/workers", { headers, data: { action: "claim" } })).json();
+  const table = Buffer.from(arrow({ votes: [1] })).toString("base64");
+  expect((await page.request.post("/api/v1/workers", { headers, data: {
+    action: "complete", id: job.id, lease: job.lease, outputs: { raw: table, total: table },
+  } })).status()).toBe(204);
+  await page.goto("/notebooks/" + id);
+  await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
+  await page.locator(".tiptap > p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/clear");
+  await page.getByRole("menuitem", { name: "Clear intermediates" }).click();
+  const cell = page.getByRole("region", { name: "Clear intermediates clear" });
+  await expect(cell).toContainText("raw");
+  await cell.getByRole("button", { name: "Review" }).click();
+  await expect(cell).toContainText("Remove saved copies of raw");
+  await cell.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
+  await cell.getByRole("button", { name: "Review" }).click();
+  await cell.getByRole("button", { name: /^Clear / }).click();
+  await expect(cell.getByRole("status")).toContainText("Cleared");
+  await page.reload();
+  await expect(page.locator(".nd-result-status[data-state=Cleared]")).toHaveCount(1);
+  await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "total results" })).toBeVisible();
+  await expect(page.locator(".nb-head .nb-storage")).toContainText("25 MiB");
+});

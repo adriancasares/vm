@@ -19,6 +19,7 @@ const RichDocument = lazy(() => import("./RichDocument"));
 
 interface DocumentProps {
   header: ReactNode;
+  renderClear: (id: string) => ReactNode;
   heading: ReactNode;
   parsed: ReturnType<typeof readDocument>;
   quick: RefObject<HTMLDivElement | null>;
@@ -51,7 +52,7 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ header, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
+export function Document({ header, renderClear, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
@@ -111,7 +112,7 @@ export function Document({ header, heading, source, onChange, runningBlock, acti
       if (request.target && request.target !== block.id) return false;
       if (isArtifact(block) && !requested(block)) return false;
       const names = resultNames(block);
-      return names.length && names.every(name => run.outputs.includes(name));
+      return names.length && names.some(name => run.outputs.includes(name));
     });
     if (!block || left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
     viewer.inspect(block.id);
@@ -230,7 +231,7 @@ export function Document({ header, heading, source, onChange, runningBlock, acti
           {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
             ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
             <RichDocument key={entryVersion} doc={doc} source={source} write={write} report={setIssue}
-              files={openEntry} follow={follow} quick={quick}
+              files={openEntry} follow={follow} quick={quick} renderClear={renderClear}
               renderCell={(block, replace, actions) => {
                 const file = blockFile(source, block);
                 const busy = block.id === runningBlock;

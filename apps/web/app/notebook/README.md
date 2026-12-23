@@ -96,6 +96,11 @@ previews and run errors. The browser remembers the reset for this notebook.
 Source files, prose, undo history and downloads in **Run history** stay intact.
 New runs show their results as usual.
 
+Type `/clear` to insert **Clear intermediates**. **Review** lists the
+server snapshots eligible for removal. **Run all** automatically skips
+saving those tables. See [result storage](../../../../docs/notebooks.md#clear-intermediates)
+for the 25 MiB limit and how to keep a full publication snapshot.
+
 The first preview needs an explicit **Show** each time you open the notebook
 or reset results. After that, a new run can refresh the artifact in the
 viewer. The notebook shows only its result footer. The live preview stays

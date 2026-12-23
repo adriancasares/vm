@@ -1,6 +1,6 @@
 import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { NotebookRevision } from "@models/protocol";
-import { computation, hostedInput, inputRefs } from "../../notebook/plan";
+import { computation, hostedInput, inputRefs, sameComputation } from "../../notebook/plan";
 import { exposedTables, targets, type Listing, type OwnedPublication } from "../../notebook/targets";
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
@@ -83,7 +83,7 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
   try { previous = computation(base, target); }
   catch { throw badRequest("Run again to compute this new output."); }
   const status = await checkInputs(s, owner, inputRefs(plan.inputs));
-  if (JSON.stringify(plan) !== JSON.stringify(previous) ||
+  if (!sameComputation(plan, previous) ||
       Object.entries(plan.inputs).some(([alias, ref]) => (hostedInput(ref) ? status[ref] : ref) !== run.inputs?.[alias])) {
     throw badRequest("The results are stale. Run again and review the new tables.");
   }

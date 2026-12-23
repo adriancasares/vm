@@ -162,12 +162,15 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   const now = useClock(!!progress && display !== "inline");
   const took = run?.progress?.steps?.[block.id];
   const tables = selection && selection !== block.id ? names.filter(name => name === selection) : names;
+  const cleared = !visual && tables.filter(name => !run?.outputs.includes(name)
+    && runs.some(r => r.cleared?.includes(name)));
   if (!visual && !tables.length) return <p className="muted">This output is no longer declared.</p>;
   if (visual && names.length > 1) return <p role="alert">Bind one result table to this preview.</p>;
   const inline = display === "inline";
   const needsRun = !run && names.length > 0;
   const firstShow = visual && inline && !shown;
   const state = progress ? "Running" : failure ? "Failed" : status.error ? "Blocked"
+    : !run && cleared && cleared.length ? "Cleared"
     : firstShow || needsRun ? (visual ? "Not shown" : "Not run")
     : status.label === "Stale" ? "Stale" : "Current";
   const indicator: ResultStatusProps = { state, detail: state === "Stale"
@@ -197,7 +200,10 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
     {visual && !needsRun && !firstShow && <Artifact frame={frame} source={source} block={block} display={display}
       toolbar={toolbar} details={inToolbar && details} status={indicator} activity={activity} preview={preview} onPreview={onPreview}
       menu={menu} inspect={inspect} id={run?.id} name={names[0]} />}
-    {!visual && run && tables.map(name =>
+    {cleared && !!cleared.length && (run || !inline) && <p className="muted">
+      Cleared · {cleared.join(", ")}. Run this cell to restore its results.
+    </p>}
+    {!visual && run && tables.filter(name => run.outputs.includes(name)).map(name =>
       <ResultTable key={name} id={run.id} name={name} menu={menu} status={indicator}
         activity={name === tables[0] ? activity : undefined}
         took={name === tables[0] ? took : undefined} multiple={tables.length > 1} inspect={inspect} />)}
