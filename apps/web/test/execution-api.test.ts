@@ -3,8 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readInput, uploadDataset } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
 import { devSignIn } from "../app/server/api/dev";
-import { requestRun } from "../app/server/api/request-run";
+import { checkInputs, requestRun } from "../app/server/api/request-run";
 import { notebooks } from "../app/server/store/notebooks";
+import { advance, withdraw } from "../app/server/publications";
 import { createServices } from "../app/server/services";
 import { migrateToLatest } from "../app/server/store/migrations";
 import { dialects } from "./dialects";
@@ -142,6 +143,43 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     expect((await submit(grant)).status).toBe(404);
     expect((await submit({ ...grant, action: "fail", error: "withdrawn" })).status).toBe(204);
     expect((await submit(grant)).status).toBe(409);
+  });
+
+  it("pins latest before claiming a job and denies new reads after withdrawal", async () => {
+    const { worker, submit } = await register();
+    const id = "dataset00001";
+    const entry = "input.notebook.md";
+    const publication = await db.insertInto("publication").values({
+      id, owner_id: other.id, notebook_id: "upstream", uid: "table", output: null, kind: "dataset",
+      sharing: "final", visibility: "private", version: 0, title: "Upstream", description: "", updated_at: 1,
+    }).returningAll().executeTakeFirstOrThrow();
+    const key = "releases/test/one";
+    files.set(key, new Uint8Array(framed(1)).buffer);
+    const first = await advance(s, publication, "1", {
+      source: { entry, files: { [entry]: "" } }, primary: "rows", tables: { rows: key },
+      visibility: "public", sharing: "final",
+    });
+    const latest = "datasets/" + id + "@latest";
+    const pinned = "datasets/" + id + "@1";
+    const notebook = await notebooks(db, owner.id).save({ title: "Test", entry,
+      files: { [entry]: '```input id="rows" ref="' + latest + '"\n```' } });
+    const run = () => requestRun(s, owner.id, notebook.id, { revision: notebook.revision, workerId: worker.id });
+    expect((await run()).inputs).toEqual({ rows: pinned });
+    const second = await advance(s, first, "2", {
+      source: { entry, files: { [entry]: "" } }, primary: "rows", tables: { rows: "releases/test/two" },
+      visibility: "public", sharing: "final",
+    });
+    expect(await checkInputs(s, owner.id, [latest, pinned])).toEqual({ [latest]: "datasets/" + id + "@2", [pinned]: pinned });
+    const job = await (await submit({ action: "claim" })).json() as Job;
+    expect(job.plan.inputs).toEqual({ rows: pinned });
+    const grant = { action: "input", alias: "rows", id: job.id, lease: job.lease };
+    const result = await submit(grant);
+    expect(result.headers.get("X-Table-Format")).toBe("arrow");
+    expect(Buffer.from(await result.arrayBuffer())).toEqual(framed(1));
+    await withdraw(s, second);
+    expect((await submit(grant)).status).toBe(404);
+    expect(await checkInputs(s, owner.id, [latest, pinned])).toEqual({ [latest]: null, [pinned]: null });
+    await expect(run()).rejects.toMatchObject({ status: 400 });
   });
 
   it("records progress and timing, and notifies the owner's sockets", async () => {
