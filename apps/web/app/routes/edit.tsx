@@ -1,7 +1,7 @@
-import { api } from "../notebook/client";
+import { artifactBinding } from "../server/publications";
 import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
-import { data, Link, useBlocker, useNavigate } from "react-router";
+import { data, Link, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
 import { getServices } from "../server/context";
@@ -25,12 +25,15 @@ export async function loader({ request, params, context, url }: Route.LoaderArgs
   if (!artifact || artifact.ownerId !== caller.user.id) throw data("Not found", { status: 404 });
 
   const { id, title, entry, visibility, draftHash, publishedHash } = artifact;
+  const binding = await artifactBinding(services, id);
   const files = draftHash ? await services.store.getRevisionFiles(id, draftHash) : {};
   // PUT replaces the complete file set. Never discard supporting files.
   if (draftHash && (Object.keys(files).length !== 1 || !Object.hasOwn(files, entry))) {
-    return { id, title, lite, unsupported: true as const };
+    return { id, title, lite, notebook: binding?.notebookId, unsupported: true as const };
   }
   return {
+    notebook: binding?.notebookId,
+    runInput: binding?.hasInput ? { publication: id, version: binding.version } : undefined,
     unsupported: false as const, id, title, entry, visibility, lite, frameSrc: previewFrameUrl(frameSrc, lite),
     source: files[entry] ?? "", publishedHash, draftHash, presentation: artifact.presentation, author: caller.user.name,
   };
@@ -41,6 +44,7 @@ export default function Edit({ loaderData }: Route.ComponentProps) {
     return <main>
       <h1>This editor supports single-file models</h1>
       <p>Use the files API to edit a model with multiple files.</p>
+      {loaderData.notebook && <p><Link to={"/notebooks/" + loaderData.notebook}>Open notebook</Link></p>}
       <Link to={viewerPath(loaderData, loaderData.lite)}>Back to viewer</Link>
     </main>;
   }
@@ -77,17 +81,13 @@ function FollowDraft({ id, hash, paused, update }: {
   return null;
 }
 
-function Draft({ entry, source, frameSrc, author, lite, ...initial }:
+function Draft({ entry, source, frameSrc, author, lite, notebook, runInput, ...initial }:
   Extract<Route.ComponentProps["loaderData"], { unsupported: false }>) {
   const [artifact, setArtifact] = useState<Publication>(initial);
   const { id, title, publishedHash } = artifact;
   const [panel, setPanel] = useState<{ capture: () => Promise<Blob> }>();
   const [text, setText] = useState(source);
   const [saved, setSaved] = useState(source);
-  const navigate = useNavigate();
-  const [copying, setCopying] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dirty = text !== saved;
@@ -146,7 +146,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
 
   return <>
     <title>{`Edit ${title} · models`}</title>
-    <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
+    <Editor runInput={runInput} allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
       brand={logo => <Link className="brand" to="/" aria-label="My artifacts" title="My artifacts">{logo}</Link>}
       heading={<>
         <span className="page" title={title}>{title}</span>
@@ -165,18 +165,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
             setSaved(source);
             setArtifact(prev => ({ ...prev, draftHash }));
           }} />
-        <button className="to-notebook" disabled={!ready || copying || dirty || saving} title="Copy the saved TSX into a new private notebook"
-          onClick={async () => {
-            setCopying(true);
-            try {
-              const notebook = await api<{ id: string }>("notebooks", "POST", {
-                entry: "index.notebook.md", title,
-                files: { "index.notebook.md": '```tsx id="main" src="./model.tsx"\n```\n', "model.tsx": text },
-              });
-              await navigate("/notebooks/" + notebook.id);
-            } catch (e) { setError((e as Error).message); }
-            finally { setCopying(false); }
-          }}>Copy to notebook</button>
+        {notebook && <Link className="to-notebook" to={"/notebooks/" + notebook}>Open notebook</Link>}
         <ChatPrompt id={id} dirty={dirty} />
         <button onClick={save} disabled={!dirty || saving} title="Save draft (⌘/Ctrl + S)">
           {saving ? "Saving…" : "Save draft"}

@@ -3,7 +3,7 @@ import { DatasetPicker } from "./DatasetPicker";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { sourceView } from "./sourceView";
 import type { ParamSchema, ParamValue } from "@models/protocol";
-import { playground, type Status } from "./preview.ts";
+import { playground, type PreviewInput, type Status } from "./preview.ts";
 import { Controls } from "./Controls";
 
 export interface EditorPane {
@@ -18,6 +18,7 @@ export interface EditorPane {
 interface EditorProps {
   initialSource: string;
   allowInput?: boolean;
+  runInput?: PreviewInput;
   entry?: string;
   frameSrc?: string;
   onChange: (source: string) => void;
@@ -36,7 +37,7 @@ const logo = <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
   <path fill="#a6d3b4" d="m10 3 8 5v17l-8-5z"/>
 </svg>;
 
-export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, brand, actions,
+export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, brand, actions,
                          sourceStatus, previewLink, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -65,7 +66,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
     }, (schema, next) => {
       setParams(schema);
       setValues(next);
-    }, frameSrc, entry);
+    }, frameSrc, entry, {}, runInput);
     player.current = session;
     const view = sourceView(code.current!, initial.current, source => {
       onChange(source);
@@ -87,7 +88,7 @@ export function Editor({ allowInput, initialSource, entry = "model.tsx", frameSr
       view.destroy();
       session.destroy();
     };
-  }, [frameSrc, entry, onChange]);
+  }, [frameSrc, entry, onChange, runInput]);
 
   function reset() {
     if (resetSource === undefined) return;

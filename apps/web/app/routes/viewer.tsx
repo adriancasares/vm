@@ -1,3 +1,4 @@
+import { artifactBinding } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarLabel, avatarPath } from "../publish/options";
@@ -62,10 +63,13 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
         : await compileRevision(s, artifact, hash);
     }
   }
+  const release = artifact.publishedHash && await artifactBinding(s, artifact.id);
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
   return data({
     id: artifact.id,
+    version: release ? release.version : 0,
+    runInput: release && release.hasInput ? { publication: artifact.id, version: release.version } : undefined,
     title: artifact.title,
     visibility: artifact.visibility,
     hash,
@@ -119,6 +123,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           {loaderData.icon && <img className="state-avatar" width={38} height={38}
             src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
           <h1>{title}</h1>
+          {!!loaderData.version && <Link to={"/p/" + loaderData.id}>View notebook</Link>}
           {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit code</Link>}
           {editing && <span className="agent-link">
             <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
@@ -135,7 +140,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
         <span className="label-model">Model, not results</span>
       </header>
       {preview && frameSrc ? (
-        <Preview key={loaderData.id + loaderData.hash + frameSrc} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
+        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
       ) : (
         <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}
