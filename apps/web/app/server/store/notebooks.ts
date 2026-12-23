@@ -20,6 +20,16 @@ export function notebooks(db: Kysely<Database>, owner: string) {
     return { id, revision: String(row.version), entry: row.entry, title: row.title, files: JSON.parse(row.files) };
   }
 
+  async function listWithDates() {
+    const heads = owned().select(["id", db.fn.max("version").as("latest")]).groupBy("id").as("heads");
+    const rows = await owned().innerJoin(heads, join => join.onRef("heads.id", "=", "notebook_revision.id")
+      .onRef("heads.latest", "=", "version"))
+      .leftJoin(avatars().as("avatars"), "avatars.notebook_id", "notebook_revision.id")
+      .select(["notebook_revision.id", "title", "entry", "version", "avatars.icon", "created_at"])
+      .orderBy("created_at", "desc").execute();
+    return rows.map(({ icon, created_at, ...item }) => ({ ...item, date: Number(created_at), icon: icon ? JSON.parse(icon) as StateIcon : undefined }));
+  }
+
   return {
     read,
     async icon(id: string): Promise<StateIcon | undefined> {
@@ -38,14 +48,9 @@ export function notebooks(db: Kysely<Database>, owner: string) {
       if (!row) throw new NotFoundError();
       return String(row.version);
     },
+    listWithDates,
     async list() {
-      const heads = owned().select(["id", db.fn.max("version").as("latest")]).groupBy("id").as("heads");
-      const rows = await owned().innerJoin(heads, join => join.onRef("heads.id", "=", "notebook_revision.id")
-        .onRef("heads.latest", "=", "version"))
-        .leftJoin(avatars().as("avatars"), "avatars.notebook_id", "notebook_revision.id")
-        .select(["notebook_revision.id", "title", "entry", "version", "avatars.icon"])
-        .orderBy("created_at", "desc").execute();
-      return rows.map(({ icon, ...item }) => ({ ...item, icon: icon ? JSON.parse(icon) as StateIcon : undefined }));
+      return (await listWithDates()).map(({ date, ...item }) => item);
     },
     async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean; skipArtifact?: string }) {
       const current = base && await read(base.id);
