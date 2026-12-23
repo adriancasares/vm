@@ -81,10 +81,10 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
     if (!code.trim()) throw Error("Empty source for " + id);
     steps.push({ id, language, code, inputs: block.inputs, outputs });
   }
-  // A view can consume a dataset directly. Save a single Arrow snapshot per
-  // alias after the user's steps so other readers see the original input.
+  // Pass the PyArrow input through directly. A SQL round trip may rename
+  // columns, drop schema metadata or coerce unsupported types.
   for (const id of materialize) {
-    steps.push({ id, language: "sql", code: "SELECT * FROM source_table", inputs: { source_table: id }, outputs: [] });
+    steps.push({ id, language: "python", code: 'output(inputs["source_table"])', inputs: { source_table: id }, outputs: [] });
   }
   if (Object.keys(inputs).length > 64) throw Error("Use at most 64 inputs per run.");
   return { steps, inputs };
