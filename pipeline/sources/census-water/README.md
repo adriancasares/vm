@@ -1,8 +1,8 @@
 # Census water
 
-Rivers, bays and lakes the map draws over a state when zoomed to it, in the
-page background color, so the East River reads as water even though the land
-shapes cover it. The national view draws none.
+Focused state and metro maps use this layer to refine the coastline in the
+page background color. Inland lakes, reservoirs and rivers stay the color of
+the surrounding districts. The national view uses only the base shapes.
 
 Source: Census Bureau TIGER/Line 2024 area water, one file per county
 (public domain). `inputs.json` pins every file by SHA-256; a state with no pins
@@ -19,17 +19,19 @@ Downloads go to `raw/census-water` (about 1.1 GB for every county) and output
 to `dist/census-water/state/<fips>.topojson`: one object, `water`, whose
 features carry `state`.
 
-What each state file keeps:
+## How the shoreline is built
 
-- Water is merged by Census feature class and split into connected bodies, so
-  a lake split by county lines is measured whole.
-- Lakes and reservoirs over 100 km² (`--max-lake`) are dropped: Lake
-  Okeechobee or the Great Salt Lake stays part of the districts around it.
-  Rivers, bays and estuaries are kept at any size.
-- Water under 0.5 km² (`--min`) is dropped.
-- Simplified at 100 m (`--interval`), like the state shapes, then clipped to
-  the state's own land from `geo/shapes/state`. Water never covers a neighbor,
-  the sea or the Great Lakes, and the map draws state lines above it.
+1. Join bays and estuaries (`H2051`) with ocean and sea areas (`H2053`) across
+   county lines. Include the New York Harbor tidal channels listed by TIGER
+   `HYDROID` in [build.ts](build.ts). TIGER groups these with rivers, but they
+   define the island shorelines around Manhattan and Brooklyn.
+2. Split the result into connected bodies, project to Albers USA and simplify
+   at 100 m (`--interval`). Clip to the state's own land from `geo/shapes/state`.
+3. Keep bodies with more than 0.5 km² outside the land outline, then keep
+   individual clipped parts over 0.5 km² inside it. The first check removes
+   bays on inland lakes. The second removes tiny shoreline fragments.
+   `--min` sets both thresholds in km².
 
-Water is not a geography: it has no ids or vintage. Rebuild it after the land
-shapes change.
+States without qualifying shoreline detail have an empty `water` collection
+so the same file pattern works for every state. Rebuild after changes to the
+land shapes and review the harbor IDs when changing the TIGER vintage.

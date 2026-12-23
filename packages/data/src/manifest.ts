@@ -53,7 +53,7 @@ export interface Manifest {
   }>;
   shapes: {
     national: Record<Level, ShapeFile>;
-    /** `water` is optional: each state's rivers, bays and lakes, drawn over the map when zoomed to it. */
+    /** `water` is optional: each state's coastal water, drawn over the map when zoomed to it. */
     detail: Partial<Record<Level | "water", ShapeFile>>;
   };
   tables: TableInfo[];

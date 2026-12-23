@@ -52,7 +52,7 @@ export interface MapProps {
   /** Pixels kept clear around the fitted shapes. */
   padding?: number;
   /**
-   * When zoomed to a state or metro, draw its rivers, bays and lakes over the
+   * When zoomed to a state or metro, draw coastal water over the
    * map in the page's background color. Default true.
    */
   water?: boolean;
