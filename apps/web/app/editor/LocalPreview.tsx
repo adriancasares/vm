@@ -26,7 +26,9 @@ export default function LocalPreview({ result: input, src, signedIn, runInput, o
   const result = typeof input === "string" ? loaded : input;
   const stage = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLIFrameElement>(null);
-  const [initial, setInitial] = useState(result?.ok ?? true);
+  // A bound table needs a one-use ticket in the frame URL before boot.
+  // Wait for that URL instead of preloading a second, unticketed frame.
+  const [initial, setInitial] = useState(!runInput && (result?.ok ?? true));
   const player = useRef<ReturnType<typeof playground>>(null);
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();

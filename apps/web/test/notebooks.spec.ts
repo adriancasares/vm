@@ -135,8 +135,13 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const artifactId = draft!.split("/").at(-1);
   await dialog.getByRole("button", { name: "Close" }).click();
   const visitor = await browser.newPage();
+  let boots = 0;
+  visitor.on("request", req => {
+    if (req.isNavigationRequest() && new URL(req.url()).pathname.endsWith("/frame")) boots++;
+  });
   await visitor.goto("/m/" + artifactId);
   await expect(visitor.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  expect(boots).toBe(1);
   const groups = visitor.frameLocator("iframe").getByRole("button", { name: /^Group / });
   await expect(groups).toHaveCount(6);
   await groups.first().click();
