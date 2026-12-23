@@ -1,24 +1,54 @@
 # Personal notebook worker
 
-From the repository root with Docker and Python 3.10+ (or uv), build the
-public election release and the isolated compute image once.
+Choose native Python for trusted notebooks that fetch URLs or Docker for
+offline execution. Run these commands from the repository root. For the
+built-in presidential tables, run `pnpm --filter @models/pipeline build:demo`
+once in either mode.
+
+## Native Python
+
+Only use this mode for code and notebook editors you trust. **Code runs as
+your OS user** and can read local files and credentials, change files and
+access the network. This includes runs requested by authorized agents.
+The worker accepts every notebook in your account unless you pass
+`--notebook ID`. Repeat that option to select several notebooks. Stop
+the worker with Ctrl+C when finished.
 
 ```sh
-pnpm --filter @models/pipeline build:demo
+uv run --python 3.12 --with-requirements workers/local/requirements.txt workers/local/worker.py --native --host http://localhost:2700
+```
+
+Each run starts a separate Python process with a temporary working directory,
+a minimal environment and a five-minute timeout. Native runs have no Docker
+resource limits or network restrictions. A Python cell can use
+`urllib.request.urlopen` or `pandas.read_csv` directly. The worker does
+not forward the worker token in the child environment. The temporary
+directory and environment are conveniences and provide no isolation.
+
+To run the worker tests without Docker, build the demo data and run
+`uv run --python 3.12 --with-requirements workers/local/requirements.txt workers/local/test_worker.py --native`.
+
+## Docker
+
+Build the image and run the tests with Docker and Python 3.10+ (or uv).
+
+```sh
 docker build -t models-notebook:local workers/local
 uv run --python 3.12 workers/local/test_worker.py
 ```
-
-Register a personal worker from any notebook and copy its one-time credential.
-Run this command in a terminal and paste the credential at the hidden prompt.
-For automation use MODELS_WORKER_TOKEN. One worker serves every notebook in
-your account on that host.
 
 ```sh
 uv run --python 3.12 workers/local/worker.py --host http://localhost:2700
 ```
 
-`uv run` installs the worker's one dependency, `websockets`. The worker keeps
+## Connect either worker
+
+Register a personal worker from any notebook, copy its one-time credential
+and paste it at the command's hidden prompt. For automation use
+`MODELS_WORKER_TOKEN`. Only the launch command selects native execution.
+Notebook code and run requests cannot switch a Docker worker to native mode.
+
+`uv run` installs `websockets`. The worker keeps
 a WebSocket open to `/api/v1/events` and claims a run as soon as the host
 announces it. Claims, progress and results still use HTTP. If the socket is
 unavailable it polls every two seconds and reconnects in the background. It
@@ -31,15 +61,12 @@ seconds. If the run's one-minute lease expires first, the host offers the run
 again. The worker exits only if you stop it with Ctrl+C or the host rejects
 its credential, for example after you revoke it in the browser.
 
-The worker accepts runs you or your authorized agents request for any notebook
-in your account, so only run notebooks you trust. To limit it to one, add
-`--notebook ID`; runs for other notebooks then fail. Localhost and the deployed
-site have separate accounts, so each needs its own worker. The host verifies
+Localhost and the deployed site have separate accounts. The host verifies
 the owner and worker before issuing a job. The credential stays in the polling
-process. Notebook code runs in a fresh, non-root Docker container with no
+process. In Docker mode, code runs in a fresh, non-root container with no
 network, host mounts or credentials, two CPUs, 1 GiB of memory, temporary
 scratch space and a five-minute timeout. Rebuild after changing compute.py.
-The client needs the Docker daemon, and anyone controlling it is trusted.
+The Docker worker requires access to the Docker daemon.
 
 Each run starts clean. SQL aliases point to the declared Arrow inputs.
 A SQL block returns one table. Python gets an `inputs` dictionary of PyArrow
@@ -50,11 +77,11 @@ to private run storage.
 ## Inputs
 
 The three public MEDSL presidential tables come from the local demo release.
-Notebook code cannot select a directory. For all other inputs the worker
+The worker chooses the directory for these tables. For other input blocks it
 sends the run ID, lease and alias to the configured host. The host checks
 that the lease is current and that the owner still has access to that
 specific input. The client never follows redirects. Only table bytes enter
-the container, even when the file is private.
+the compute process, even when the file is private.
 
 - `files/abc123xyzABC@1` reads an uploaded CSV or JSON file.
 - `datasets/abc123xyzABC@3` reads version 3 of a published Arrow dataset.
@@ -66,7 +93,7 @@ full notebook releases can include snapshots. Retained tables count toward
 the 25 MiB notebook limit. Running one block uses only the inputs
 it depends on. Declared domains are documentation only.
 
-The container preserves CSV values as strings, including leading zeroes.
+The worker preserves CSV values as strings, including leading zeroes.
 Cast numeric columns explicitly in SQL. JSON must be a nonempty array of
 flat records with matching keys and compatible types within each column.
 CSV and JSON inputs are limited to 10 MiB each, Arrow tables to 25 MiB

@@ -4,6 +4,8 @@ import builtins
 import io
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import os
+import sys
 import tempfile
 from threading import Thread
 import urllib.error
@@ -12,7 +14,16 @@ import unittest
 from unittest.mock import patch
 
 import worker
-from worker import Markers, Progress, StaleRun, Wake, compute, load_inputs
+from worker import Markers, Progress, StaleRun, Wake, load_inputs
+
+NATIVE = "--native" in sys.argv
+if NATIVE:
+    sys.argv.remove("--native")
+
+
+def compute(*args):
+    return worker.compute(*args, native=NATIVE)
+
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "pipeline/dist/demo"
@@ -20,6 +31,43 @@ EXAMPLE = ROOT / "examples/notebooks/county-clusters"
 
 
 class WorkerTests(unittest.TestCase):
+    @unittest.skipUnless(NATIVE, "run with --native to test host networking")
+    def test_native_fetch_and_fresh_working_directory(self):
+        class CSV(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"id,votes\n01001,42\n")
+
+        with HTTPServer(("127.0.0.1", 0), CSV) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                plan = {"inputs": {}, "steps": [
+                    dict(id="votes", language="python", inputs={}, outputs=[], code=f"""
+import os, pandas as pd
+assert "MODELS_WORKER_TOKEN" not in os.environ
+assert "TEST_SECRET" not in os.environ
+assert not os.path.exists("previous")
+open("previous", "w").close()
+df = pd.read_csv("http://127.0.0.1:{server.server_port}/votes.csv", dtype=str)
+assert df.id.tolist() == ["01001"]
+output(df)
+"""),
+                    dict(id="total", language="sql", inputs={"v": "votes"}, outputs=[],
+                         code="select sum(votes::integer) from v")]}
+                with patch.dict(os.environ, MODELS_WORKER_TOKEN="secret", TEST_SECRET="secret"):
+                    for _ in range(2):
+                        outputs, _, schemas = compute(plan, None, lambda: None)
+                        self.assertEqual(set(outputs), {"votes", "total"})
+                        self.assertEqual(schemas["total"]["rows"], 1)
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_rejects_unlisted_input(self):
         with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
             load_inputs({"inputs": {"file": "../../private"}}, DATA)
@@ -110,7 +158,7 @@ output(inputs['a'])
             thread.start()
             try:
                 args = argparse.Namespace(host="http://127.0.0.1:" + str(server.server_port),
-                                          notebook=None, data=DATA, once=True)
+                                          notebook=None, data=DATA, once=True, native=NATIVE)
                 with patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
                     worker.serve(args, "tok")
             finally:
@@ -295,7 +343,7 @@ output(pandas.DataFrame({"a": [1]}))
             thread.start()
             try:
                 args = argparse.Namespace(host="http://127.0.0.1:" + str(server.server_port),
-                                          notebook="nb", data=DATA, once=True)
+                                          notebook=["nb"], data=DATA, once=True, native=NATIVE)
                 with patch("sys.stdout", io.StringIO()):
                     worker.serve(args, "tok")
             finally:
@@ -333,7 +381,7 @@ output(pandas.DataFrame({"a": [1]}))
                 response.status = 200 if "job" in reply else 204
                 return response
 
-        args = argparse.Namespace(**{"host": "http://h", "notebook": None, "data": DATA, "once": False, **options})
+        args = argparse.Namespace(**{"host": "http://h", "notebook": None, "data": DATA, "once": False, "native": NATIVE, **options})
         wake = type("Idle", (), {"wait": lambda self: None})()
         with patch("worker.opener", Client), patch("worker.compute", compute), \
                 patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
@@ -357,7 +405,7 @@ output(pandas.DataFrame({"a": [1]}))
         posts, _ = self.serve([self.job("a"), {"x": 1}, {"x": 1}, self.job("b"), {"x": 1}, {"x": 1}],
                               lambda *_: (ok, ok, {}))
         self.assertEqual([p["id"] for p in posts if p["action"] == "complete"], ["run-a", "run-b"])
-        posts, _ = self.serve([self.job("b"), {"x": 1}], lambda *_: (ok, ok, {}), notebook="a")
+        posts, _ = self.serve([self.job("b"), {"x": 1}], lambda *_: (ok, ok, {}), notebook=["a"])
         self.assertEqual([p["action"] for p in posts][:2], ["claim", "fail"])
 
     def test_waits_out_host_outages(self):
@@ -381,7 +429,7 @@ output(pandas.DataFrame({"a": [1]}))
     def test_heartbeat_tolerates_outages_but_not_a_lost_lease(self):
         beats = []
 
-        def compute(plan, data, heartbeat, host, progress):
+        def compute(plan, data, heartbeat, host, progress, native):
             for _ in range(2):
                 heartbeat()
                 beats.append(1)

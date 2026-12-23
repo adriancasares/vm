@@ -21,8 +21,8 @@ export function Access({ id, host, workerId, onWorker }: {
   }
   return <>
     <details className="nb-worker"><summary>Worker setup</summary>
-      <p>One worker runs every notebook in your account. Build its Docker image once from the Models repository. Only run notebooks you trust.</p>
-      <pre>pnpm --filter @models/pipeline build:demo{"\n"}docker build -t models-notebook:local workers/local</pre>
+      <p>Run the worker from the Models repository. For built-in election results, build the demo tables once.</p>
+      <pre>pnpm --filter @models/pipeline build:demo</pre>
       <form className="row" onSubmit={e => {
         e.preventDefault();
         const name = new FormData(e.currentTarget).get("name");
@@ -37,7 +37,13 @@ export function Access({ id, host, workerId, onWorker }: {
       </form>
       {device && <Secret token={device} />}
       <p>Run in a terminal and enter the worker token when prompted. Leave it running. It reconnects on its own after an interruption.</p>
-      <pre>uv run --python 3.12 workers/local/worker.py --host {host}</pre>
+      <p><strong>Docker</strong> runs offline. Build the image once.</p>
+      <pre>docker build -t models-notebook:local workers/local{"\n"}uv run --python 3.12 workers/local/worker.py --host {host}</pre>
+      <details><summary>Native Python with network access</summary>
+        <p>Only run trusted notebooks. Code runs as your user and can access your files, credentials and network.
+          This command limits execution to this notebook, including runs requested by authorized agents.</p>
+        <pre>uv run --python 3.12 --with-requirements workers/local/requirements.txt workers/local/worker.py --native --host {host} --notebook {id}</pre>
+      </details>
       {workerId && <button onClick={() => {
         if (confirm("Revoke the selected worker and cancel its active runs?")) void submit(async () => {
           await api("workers?id=" + workerId, "DELETE");

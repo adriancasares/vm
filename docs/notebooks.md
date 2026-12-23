@@ -8,7 +8,7 @@ on its own. You can start with any of the three.
 
 1. Open [Notebooks](/notebooks), sign in and choose **Try county clustering**.
 2. Open **Notebook options** (… beside the title), then **Worker setup**.
-   Follow the build instructions from the Models repository root.
+   Choose Docker or native Python and follow the setup instructions from the repository root.
    Choose **Register worker** and copy the token. Run the command shown
    and paste the token at the terminal prompt. Keep the terminal open. One
    worker serves all your notebooks and reconnects after interruptions.
@@ -24,9 +24,35 @@ on its own. You can start with any of the three.
 
 Only run notebooks you trust. The worker accepts requests for any notebook
 in your account while running, including requests by agents you've authorized.
-Stop it with Ctrl+C or revoke it in **Worker setup**. SQL and Python run
-in a fresh Docker container on your device. The host stores saved source
-and private Arrow results. A shared artifact can work when the worker is off.
+Stop it with Ctrl+C or revoke it in **Worker setup**. The host stores saved
+source and private Arrow results. A shared artifact can work when the worker is off.
+
+## Fetch data with native Python
+
+Launch your [personal worker](../workers/local/README.md#native-python)
+with `--native` to run Python directly on your computer. **This gives
+notebook code your access to files, credentials and the network.** Only
+run trusted code. Add `--notebook ID` to limit the worker to a particular
+notebook. Docker remains the default and runs offline.
+
+A native Python cell can call `pandas.read_csv(url)` or use
+`urllib.request`. For example, this reads the original MEDSL file
+and keeps 2024 rows with reporting IDs as text.
+
+```python
+from urllib.request import Request, urlopen
+import pandas as pd
+
+url = "https://api.electiondata.dev/v1/county-president@2026-10-26.a942e8daa5/download/county-president.csv"
+request = Request(url, headers={"User-Agent": "models-notebook/1"})
+with urlopen(request, timeout=30) as response:
+    votes = pd.read_csv(response, dtype=str)
+output(votes[votes.year == "2024"])
+```
+
+Run the cell again to refresh the download. Upstream URL changes do not
+automatically mark results stale. Publish a new private dataset version
+to update notebooks that follow the latest release.
 
 ## Write a notebook
 

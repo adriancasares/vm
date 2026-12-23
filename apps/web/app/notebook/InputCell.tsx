@@ -247,7 +247,7 @@ function InputEditor({ block, reference, replace, original, label, resolved, clo
       {policy && <Choice name="Version policy"
         value={policy} options={pin ? [pin, "latest"] : ["latest"]} setValue={next => change(value.replace(/@[^@]+$/, "@" + next))}
         format={v => v === "latest" ? "Follow latest" : v === "medsl-v20" ? "Pinned · MEDSL v20" : "Pinned · v" + v} />}
-      {kind === "domain" && <span className="muted">Records the source only. Network access stays disabled.</span>}
+      {kind === "domain" && <span className="muted">Records the source only. Network access depends on the worker.</span>}
       <button type="submit" disabled={!value.trim()}>Apply input</button>
       {original.value && <button type="button" onClick={close}>Cancel</button>}
     </div>

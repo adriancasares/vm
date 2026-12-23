@@ -1,4 +1,4 @@
-"""Run inside the disposable container. No credentials or host mounts."""
+"""Execute one plan in the selected Python environment."""
 import base64
 import contextlib
 import csv
@@ -88,7 +88,7 @@ def decode(source):
 
 def mark(marker, *fields):
     """Progress for the parent: "<nonce> step <ms> <id>" or "<nonce> done <ms>"
-    on its own line of the real stderr. Times are this container's monotonic
+    on its own line of the real stderr. Times are this process's monotonic
     clock, so only differences mean anything. Notebook prints also reach
     stderr; the leading newline keeps a marker off a partial printed line."""
     if marker:

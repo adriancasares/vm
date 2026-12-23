@@ -2,9 +2,10 @@
 # requires-python = ">=3.10"
 # dependencies = ["websockets>=13"]
 # ///
-"""Personal notebook worker. Only the parent process handles credentials."""
+"""Personal notebook worker. Use Docker by default or opt into native Python for trusted notebooks."""
 import argparse
 import base64
+import contextlib
 import getpass
 import hashlib
 import http.client
@@ -12,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -167,8 +169,42 @@ def load_inputs(plan, directory, read_input=None, heartbeat=None):
     return values
 
 
-def compute(plan, directory, heartbeat, read_input=None, progress=None):
-    """Run the plan in a fresh container. Returns Arrow tables,
+@contextlib.contextmanager
+def runner(native, **streams):
+    with contextlib.ExitStack() as stack:
+        if native:
+            # Minimize accidental inheritance. This process still runs as the user.
+            scratch = stack.enter_context(tempfile.TemporaryDirectory(prefix="models-"))
+            env = dict(PATH=os.defpath, HOME=scratch, TMPDIR=scratch,
+                       OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+            command = [sys.executable, "-I", "-B", str(Path(__file__).resolve().with_name("compute.py"))]
+            child = subprocess.Popen(command, cwd=scratch, env=env, start_new_session=True, **streams)
+        else:
+            name = "models-" + uuid.uuid4().hex
+            child = subprocess.Popen([
+                "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
+                "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                "--pids-limit=64", "--memory=1g", "--cpus=2", "--log-driver=none",
+                "--tmpfs", "/tmp:rw,size=128m", IMAGE,
+            ], **streams)
+        try:
+            yield child
+        finally:
+            if native and os.name == "posix":
+                # Clean up subprocesses even after the cell itself has exited.
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(child.pid, signal.SIGKILL)
+            if child.poll() is None:
+                try:
+                    if not native:
+                        subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
+                finally:
+                    child.kill()
+                    child.wait()
+
+
+def compute(plan, directory, heartbeat, read_input=None, progress=None, native=False):
+    """Run the plan in a fresh process. Returns Arrow tables,
     step durations and optional column descriptions."""
     progress = progress or Progress()
     progress("inputs")
@@ -176,21 +212,14 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
     payload = {"steps": plan["steps"], "marker": nonce, "omit": plan.get("omit", []), "describe": True,
                "data": load_inputs(plan, directory, read_input, heartbeat)}
     markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
-    name = "models-" + uuid.uuid4().hex
-    command = [
-        "docker", "run", "--rm", "-i", "--name", name, "--pull=never",
-        "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-        "--pids-limit=64", "--memory=1g", "--cpus=2", "--log-driver=none",
-        "--tmpfs", "/tmp:rw,size=128m", IMAGE,
-    ]
-    progress("container")
+    if not native:
+        progress("container")
     with tempfile.TemporaryFile() as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         stdin.write(json.dumps(payload).encode())
         stdin.seek(0)
         start = time.monotonic()
         next_check = start + 15
-        child = subprocess.Popen(command, stdin=stdin, stdout=stdout, stderr=stderr)
-        try:
+        with runner(native, stdin=stdin, stdout=stdout, stderr=stderr) as child:
             while child.poll() is None:
                 now = time.monotonic()
                 if now > start + 300:
@@ -203,11 +232,6 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
                 markers.read(stderr)
                 progress.flush()
                 time.sleep(0.2)
-        finally:
-            if child.poll() is None:
-                subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
-                child.kill()
-                child.wait()
         markers.read(stderr)
         markers.end()  # a step that never reached "done" ends at exit
         if child.returncode:
@@ -397,11 +421,12 @@ def serve(args, token, wake=None, sleep=time.sleep):
             print(f'Run {job["id"]}, notebook {plan["notebookId"]}, revision {plan["revision"]}', flush=True)
             progress = Progress(lambda **body: post("progress", **key, **body))
             try:
-                if args.notebook and plan["notebookId"] != args.notebook:
+                if args.notebook and plan["notebookId"] not in args.notebook:
                     raise ValueError("This worker was started with --notebook for a different notebook")
                 started = time.monotonic()
                 result, steps, schemas = compute(plan, args.data, lambda: heartbeat(**key),
-                                                 lambda alias: post("input", alias=alias, **key), progress)
+                                                 lambda alias: post("input", alias=alias, **key), progress,
+                                                 args.native)
                 progress("uploading", force=True)
                 report("complete", **key, outputs=result, steps=steps, schemas=schemas)
                 print(f"Finished in {time.monotonic() - started:.1f}s", flush=True)
@@ -424,7 +449,9 @@ def serve(args, token, wake=None, sleep=time.sleep):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="http://localhost:2700")
-    parser.add_argument("--notebook", help="Only execute this notebook ID (default: every notebook in the account)")
+    parser.add_argument("--notebook", action="append", help="Restrict to a notebook ID. Repeat for multiple notebooks.")
+    parser.add_argument("--native", action="store_true",
+                        help="Run trusted notebooks as your OS user with network and file access, without Docker")
     parser.add_argument("--data", type=Path, default=Path("pipeline/dist/demo"))
     parser.add_argument("--once", action="store_true", help="Poll once and exit")
     args = parser.parse_args()
@@ -432,6 +459,13 @@ def main():
     local = url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1")
     if not (url.scheme == "https" or local) or url.path.strip("/") or url.query or url.fragment or url.username:
         parser.error("Use an HTTPS origin or a local development host")
+    if args.native:
+        import importlib.util
+        if any(importlib.util.find_spec(pkg) is None for pkg in ("duckdb", "pyarrow", "pandas", "sklearn")):
+            parser.error("Use uv run --python 3.12 --with-requirements workers/local/requirements.txt "
+                         "workers/local/worker.py --native")
+        print("Native Python runs notebook code with your user account's access to files and the network. "
+              "Only run trusted notebooks.", file=sys.stderr)
     token = os.environ.pop("MODELS_WORKER_TOKEN", "") or getpass.getpass("Worker token: ")
     try:
         serve(args, token)
