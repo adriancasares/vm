@@ -118,8 +118,12 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     expect((await publish(chart, undefined, reader)).status).toBe(404);
     expect((await publish({ ...chart, runId: "unknown" })).status).toBe(400);
 
+    const frozenCount = () => [...objects.keys()].filter(key => key.startsWith("releases/")).length;
+    const before = frozenCount();
     const minimal = await json<Listing>(await publish(chart), 201);
+    expect(frozenCount()).toBe(before + 1);
     const entire = await json<Listing>(await publish(full), 201);
+    expect(frozenCount()).toBe(before + 2); // Only the raw rows need a second copy.
     const visible = await view(minimal.id);
     const analysis = await view(entire.id);
     for (const release of [visible, analysis]) {

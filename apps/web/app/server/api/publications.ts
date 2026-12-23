@@ -87,14 +87,18 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
       Object.entries(plan.inputs).some(([alias, ref]) => (hostedInput(ref) ? status[ref] : ref) !== run.inputs?.[alias])) {
     throw badRequest("The results are stale. Run again and review the new tables.");
   }
-  const prefix = "releases/" + newId(24) + "/";
+  // Each completed upload has its own immutable prefix. Keep one independent
+  // release copy across edits, aliases and publications using the same output.
   for (const name of names) {
     const key = await queue.outputKey(owner, run.id, name);
-    const file = key && await s.artifacts.get(key);
-    if (!file) throw badRequest("Missing result " + name + ". Run again.");
-    const alias = target ? aliasName : name;
-    tables[alias] = prefix + alias;
-    await s.artifacts.put(tables[alias], await file.arrayBuffer());
+    if (!key) throw badRequest("Missing result " + name + ". Run again.");
+    const copy = "releases/" + key;
+    if (!await s.artifacts.head(copy)) {
+      const file = await s.artifacts.get(key);
+      if (!file) throw badRequest("Missing result " + name + ". Run again.");
+      await s.artifacts.put(copy, await file.arrayBuffer());
+    }
+    tables[target ? aliasName : name] = copy;
   }
   return { tables, runId: run.id };
 }
