@@ -269,6 +269,44 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     expect((await publish({ ...update, revision: replaced.revision, version: 3 }, artifact.id)).status).toBe(400);
   });
 
+  it("keeps unlisted datasets out of search and resolves their exact links", async () => {
+    const { source } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const title = "Precinct aggregate";
+    const body = { ...submit(source, runId), visibility: "unlisted", title };
+    const publication = await json<Listing>(await publish(body), 201);
+    const search = async (q: string, cookie = "") =>
+      json<Listing[]>(await publicationApi(request(cookie, undefined, "?q=" + encodeURIComponent(q)), s));
+    expect(await search("PRECINCT")).toEqual([]);
+    expect(await search("precinct", owner.cookie)).toEqual([publication]);
+    expect(await search(publication.id)).toEqual([publication]);
+    expect((await read(publication.id)).status).toBe(200);
+    const updated = await json<Listing>(await publish({ ...body, visibility: "public", version: 1 }, publication.id));
+    expect(await search("PRECINCT")).toEqual([updated]);
+    const listings = (cookie: string) =>
+      publicationApi(request(cookie, undefined, "?notebook=" + source.id), s);
+    expect((await listings("")).status).toBe(401);
+    expect(await json(await listings(reader.cookie))).toEqual([]);
+    expect(await json(await listings(owner.cookie))).toMatchObject([{ ...updated, revision: source.revision, runId }]);
+  });
+
+  it("publishes an input-free artifact without a worker and retains the released draft on autosave", async () => {
+    const single = await owner.store.save({ title: "No worker", entry, files: {
+      [entry]: '```tsx id="plain"\nexport default function Plain() { return <div>Hello</div> }\n```',
+    } });
+    const release = await json<Listing>(await publish({
+      notebookId: single.id, revision: single.revision, kind: "artifact", name: "plain",
+      title: "Hello", visibility: "public", sharing: "final", confirmed: true, tables: [],
+    }), 201);
+    const first = await view(release.id);
+    expect(first.tables).toEqual([]);
+    expect((await download(release.id, 1)).status).toBe(404);
+    const changed = single.files[entry].replace("Hello", "Goodbye");
+    await owner.store.save({ title: single.title, entry, files: { [entry]: changed } }, { ...single, replace: true });
+    expect(await owner.store.read(single.id, single.revision)).toEqual(single);
+    expect(await view(release.id)).toEqual(first);
+  });
+
   it("refuses a stale computation or another notebook's successful run", async () => {
     const { source } = await book();
     const runId = await run(source, { rows: raw(), result: totals() });
