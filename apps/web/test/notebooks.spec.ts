@@ -1199,3 +1199,51 @@ test("an imported notebook lists files that differ from GitHub", async ({ page }
   await expect(status).toHaveCount(0);
   expect(requests).toBe(imported);
 });
+
+test("notebook links pin a release, fork the visible source and restore without changing the draft", async ({ page, browser }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "history_" + Date.now() } });
+  const entry = "story.notebook.md";
+  const path = "/api/v1/notebooks";
+  const create = await page.request.post(path, { data: {
+    entry, title: "Report", files: { [entry]: "# Published story", "unrelated.md": "Never shared" },
+  } });
+  const first = await create.json();
+  const editor = "/notebooks/" + first.id;
+  const publish = async (label: string) => {
+    await page.goto(editor);
+    await page.getByRole("button", { name: "Publications" }).click();
+    const dialog = page.getByRole("dialog", { name: "Publications" });
+    await dialog.getByLabel("Visibility").selectOption("unlisted");
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: label, exact: true }).click();
+    return (await dialog.getByRole("link", { name: /View release/ }).getAttribute("href"))!;
+  };
+  const url = await publish("Publish");
+  const next = await page.request.put(path + "/" + first.id, { data: { ...first, files: {
+    ...first.files, [entry]: "# New working draft",
+  } } });
+  expect(next.ok()).toBeTruthy();
+  const visitor = await browser.newPage();
+  try {
+    await visitor.goto(url);
+    await expect(visitor.getByRole("heading", { name: "Published story" })).toBeVisible();
+    await expect(visitor.getByText("New working draft")).toHaveCount(0);
+    await visitor.request.post("/api/dev/sign-in", { data: { userId: "reader_" + Date.now() } });
+    await visitor.reload();
+    await visitor.getByRole("button", { name: "Fork notebook" }).click();
+    await visitor.waitForURL("**/notebooks/*");
+    const copy = await (await visitor.request.get(path + "/" + visitor.url().split("/").at(-1))).json();
+    expect(Object.keys(copy.files)).toEqual([entry]);
+    expect(copy.files[entry]).toContain("# Published story");
+    expect(await publish("Update published version")).toBe(url);
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: "New working draft" })).toBeVisible();
+    await page.getByRole("link", { name: /Previous version/ }).click();
+    page.once("dialog", d => d.accept());
+    await page.getByRole("button", { name: "Restore v1" }).click();
+    await expect(page.getByText("notebook · v3")).toBeVisible();
+    await visitor.goto(url);
+    await expect(visitor.getByRole("heading", { name: "Published story" })).toBeVisible();
+    expect((await (await page.request.get(path + "/" + first.id)).json()).files[entry]).toBe("# New working draft");
+  } finally { await visitor.close(); }
+});
