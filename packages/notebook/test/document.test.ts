@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { discoverNotebooks, ensureBlockIds, executionOrder, parseNotebook, resolveFile, serializeNotebook } from "../src/index.ts";
+import { discoverNotebooks, ensureBlockIds, executionOrder, parseNotebook, rawName, resolveFile, serializeNotebook } from "../src/index.ts";
 
 const example = new URL("../../../examples/notebooks/county-clusters/clusters.notebook.md", import.meta.url);
 const quote = (info: string, body = "") => ["```" + info, body, "```", ""].join("\n");
@@ -168,4 +168,19 @@ it("round trips clear boundaries without making them computation dependencies", 
   expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
   expect(() => parseNotebook(source + quote('sql id="b" inputs=["cut"]'))).toThrow(/unknown input/);
   expect(() => parseNotebook(quote('clear id="c"', "select 1"))).toThrow(/cannot contain/);
+});
+
+it("round trips a local notebook and limits raw files to its Python cells", () => {
+  const input = quote('input id="source" ref="raw/votes-2024.csv"');
+  const python = quote('python id="counts" inputs=["source"]', "output(1)");
+  const local = '+++\ntitle = "Clean"\nrun = "local"\n+++\n';
+  const doc = parseNotebook(local + input + python);
+  expect(doc.run).toBe("local");
+  expect(rawName(doc.inputs.source)).toBe("votes-2024.csv");
+  expect(parseNotebook(serializeNotebook(doc))).toEqual(doc);
+  expect(parseNotebook(python.replace(' inputs=["source"]', "")).run).toBeUndefined();
+  expect(() => parseNotebook(local.replace('"local"', '"docker"'))).toThrow('Expected run = "local"');
+  expect(() => parseNotebook(input + python)).toThrow("raw inputs need run");
+  expect(() => parseNotebook(local + input + quote('sql id="q" inputs=["source"]', "SELECT 1"))).toThrow("only Python");
+  expect(() => parseNotebook(local + input.replace("votes", "../votes"))).toThrow("invalid raw input");
 });
