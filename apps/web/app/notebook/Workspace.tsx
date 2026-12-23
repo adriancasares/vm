@@ -5,7 +5,7 @@ import { api } from "./client";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { editBlocks, readDocument } from "./document-edit";
-import { fileIds } from "./plan";
+import { inputRefs, type InputStatus } from "./plan";
 import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { Datasets } from "./Inputs";
@@ -77,16 +77,16 @@ export function Workspace(props: Props) {
   const active = pending.at(-1);
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
-  const [missing, setMissing] = useState<string[]>([]);
+  const [missing, setMissing] = useState<InputStatus>({});
   const parsed = useMemo(() => readDocument(source), [source]);
   const { doc } = parsed;
-  const checks = doc ? fileIds(doc.inputs).map(id => "check=" + id).join("&") : "";
+  const checks = doc ? inputRefs(doc.inputs).map(ref => "input=" + encodeURIComponent(ref)).join("&") : "";
   useEffect(() => {
-    if (!checks) { setMissing([]); return; }
+    if (!checks) { setMissing({}); return; }
     let current = true;
     async function check() {
       try {
-        const ids = await api<string[]>("notebooks?" + checks);
+        const ids = await api<InputStatus>("notebooks?" + checks);
         if (current) setMissing(ids);
       } catch (e) { if (current) setError((e as Error).message); }
     }

@@ -5,7 +5,7 @@ import { PlayButton } from "./PlayButton";
 import { ResultFooter, ResultStatus, type ResultStatusProps } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
 import type { CompileResult } from "@models/compile";
-import { blockCode, freshness, isArtifact, resultNames, resultRun } from "./plan";
+import { type InputStatus, blockCode, freshness, isArtifact, resultNames, resultRun } from "./plan";
 import { api } from "./client";
 import LocalPreview from "../editor/LocalPreview";
 import { PromoteArtifact } from "./Promote";
@@ -106,7 +106,7 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   </>;
 }
 
-function useFreshness(source: NotebookFiles, run: Run | undefined, target: string, missing: string[]) {
+function useFreshness(source: NotebookFiles, run: Run | undefined, target: string, missing: InputStatus) {
   const [base, setBase] = useState<NotebookFiles>();
   const notebook = run?.notebookId, version = run?.revision;
   useEffect(() => {
@@ -135,7 +135,7 @@ export interface Results {
   frame: string | null;
   runs: Run[];
   active?: Run;
-  missing: string[];
+  missing: InputStatus;
   onRun: (target: string) => void;
   running: boolean;
 }
