@@ -57,3 +57,12 @@ test("the frame stays sandboxed when opened directly", async ({ page }) => {
   expect(policy).not.toContain("'self'");
   expect(await page.evaluate(() => origin)).toBe("null");
 });
+
+test("a forwarded IPv4 browser address reaches the configured local sign-in origin", async ({ page }) => {
+  await page.goto("http://127.0.0.1:2700/notebooks?forwarded=1");
+  await expect(page).toHaveURL("http://localhost:2700/notebooks?forwarded=1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Local user ID").fill("forwarded");
+  await page.getByRole("button", { name: "Sign in locally" }).click();
+  await expect(page.getByRole("button", { name: "forwarded", exact: true })).toBeVisible();
+});

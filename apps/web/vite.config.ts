@@ -15,7 +15,19 @@ export default defineConfig(({ command }) => {
   // Claude desktop's browser blocks local frames on another host or port.
   const sameOrigin = command === "serve" && process.env.SAME_ORIGIN_PREVIEW === "1";
   return {
-    plugins: [cloudflare({
+    plugins: [{
+      name: "local-auth-origin",
+      configureServer(server) {
+        // Forwarded ports are often opened by IP. Auth, the frame parent and
+        // session cookies all expect localhost. Only redirect browser pages.
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== "GET" || req.headers.host !== "127.0.0.1:2700" ||
+              !req.headers.accept?.includes("text/html") || !req.url?.startsWith("/")) return next();
+          res.writeHead(302, { Location: "http://localhost:2700" + req.url });
+          res.end();
+        });
+      },
+    }, cloudflare({
       viteEnvironment: { name: "ssr" },
       config: sameOrigin ? { vars: { USERCONTENT_ORIGIN: "http://localhost:2700/__preview" } } : undefined,
     }), reactRouter()],
@@ -23,6 +35,7 @@ export default defineConfig(({ command }) => {
     // so fail instead of drifting to another port.
     server: {
       port: 2700, strictPort: true,
+      host: sameOrigin ? "127.0.0.1" : undefined,
       proxy: sameOrigin ? {
         "^/__preview/": { ...forward, rewrite: path => path.slice("/__preview".length) },
         "^/data/": forward,
