@@ -176,6 +176,22 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     }
   });
 
+  it("keeps released tables and forks when Run all clears a working input", async () => {
+    const { source, file } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const release = await json<Listing>(await publish({ ...submit(source, runId), kind: "notebook",
+      name: "Entire notebook", sharing: "full", tables: ["rows", "result"] }), 201);
+    const next = await owner.store.save({ ...source, files: { ...source.files,
+      [entry]: source.files[entry] + '\n\n```clear id="cut"\n```' } }, source);
+    await run(next, { result: totals() });
+    expect(objects.has("datasets/" + file)).toBe(true);
+    expect([...objects.keys()].some(k => k.startsWith("runs/" + runId + "/"))).toBe(false);
+    expect(new Uint8Array(await (await download(release.id, 1, "rows")).arrayBuffer())).toEqual(raw());
+    const copy = await json<NotebookRevision>(await fork(release.id, 1), 201);
+    const ref = parseNotebook(copy.files[copy.entry]).inputs.rows;
+    expect(await checkInputs(s, reader.id, [ref])).toEqual({ [ref]: ref });
+  });
+
   it("keeps private history private and preserves downstream releases when an input is withdrawn", async () => {
     const { source } = await book();
     const firstRun = await run(source, { rows: raw(), result: totals() });

@@ -24,6 +24,17 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
             load_inputs({"inputs": {"file": "../../private"}}, DATA)
 
+    def test_binary_result_upload(self):
+        raw = b"a" * (7 * 1024**2)
+        body = dict(id="job", outputs={"one": base64.b64encode(raw).decode(), "two": "Yg=="})
+        data, mime = worker.request_body("complete", body)
+        self.assertEqual(mime, "application/octet-stream")
+        offset = 4 + int.from_bytes(data[:4], "big")
+        self.assertEqual(json.loads(data[4:offset]), dict(action="complete", id="job", sizes={"one": len(raw), "two": 1}))
+        self.assertEqual(data[offset:], raw + b"b")
+        with patch("worker.MAX_ARROW", 10), self.assertRaisesRegex(ValueError, "25 MiB"):
+            worker.request_body("complete", body)
+
     def test_omitted_table_still_feeds_its_consumer(self):
         plan = {"inputs": {}, "omit": ["data.large"], "steps": [
             dict(id="data", language="python", inputs={}, outputs=["large", "small"], code="""

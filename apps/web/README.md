@@ -850,3 +850,19 @@ on GET. POST accepts `{title, entry, files}` with a repository-relative
 that snapshot and its revision. PUT by ID requires the revision being edited.
 A competing save returns 409. Add `?revision=1` to read an older version.
 Drafts may contain syntax errors. Saving alone never executes notebook code.
+
+### Notebook result storage
+
+Apply migration 0019 before starting the web host. Each notebook has 25 MiB
+for retained Arrow tables across runs. A successful full run replaces its
+working set. A targeted run replaces recomputed names and retains unrelated
+tables. The latest storage version in `notebook_run` records the live keys
+and sizes. A unique index guards competing completions. Old run records keep
+timings and names. Superseded downloads disappear. Before the first change
+on a legacy notebook, old downloads remain available.
+
+A manual clear requests a preview and submits its fingerprint to the same
+session-only run route. The host computes eligibility from the saved revision.
+Deletion of private `runs/` objects follows the database commit, with retries
+on the next write. Uploaded files and independent release objects, including
+those referenced by forks, are outside this quota.

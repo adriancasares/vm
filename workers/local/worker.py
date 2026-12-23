@@ -22,7 +22,8 @@ import urllib.request
 import uuid
 from urllib.parse import urlsplit
 
-MAX_REPLY = 15 * 1024**2
+MAX_REPLY = 34 * 1024**2
+MAX_ARROW = 25 * 1024**2
 MAX_INPUT = 10 * 1024**2
 IMAGE = "models-notebook:local"
 USER_AGENT = "models-notebook-worker/1"
@@ -159,8 +160,8 @@ def load_inputs(plan, directory, read_input=None, heartbeat=None):
         else:
             raise ValueError(f"Unknown notebook input {ref}")
         remaining -= len(content)
-        if len(content) > MAX_INPUT or remaining < 0:
-            raise ValueError("Notebook inputs exceed 10 MiB per file or 32 MiB in total")
+        if len(content) > (MAX_ARROW if fmt == "arrow" else MAX_INPUT) or remaining < 0:
+            raise ValueError("Inputs exceed 10 MiB per file, 25 MiB per Arrow table or 32 MiB in total")
         encoded = base64.b64encode(content).decode("ascii")
         values[alias] = encoded if fmt == "arrow" else {"format": fmt, "data": encoded}
     return values
@@ -198,7 +199,7 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
                     heartbeat()
                     next_check = now + 15
                 if os.fstat(stdout.fileno()).st_size > MAX_REPLY or os.fstat(stderr.fileno()).st_size > 1024**2:
-                    raise ValueError("Run exceeded output limit")
+                    raise ValueError("Run exceeded the 25 MiB result or 1 MiB log limit")
                 markers.read(stderr)
                 progress.flush()
                 time.sleep(0.2)
@@ -216,6 +217,8 @@ def compute(plan, directory, heartbeat, read_input=None, progress=None):
             text = markers.strip(stderr.read(4096).decode(errors="replace"))
             raise ValueError(text[-1600:])
         stdout.seek(0)
+        if os.fstat(stdout.fileno()).st_size > MAX_REPLY:
+            raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block.")
         result = json.loads(stdout.read(MAX_REPLY))
         if not isinstance(result, dict) or not all(isinstance(x, str) for x in result.values()):
             raise ValueError("Expected named Arrow tables")
@@ -313,18 +316,31 @@ class Wake:
                 self.event.set()
 
 
+def request_body(action, body):
+    """Use binary framing for large Arrow uploads to bound host memory."""
+    if action == "complete" and sum(map(len, body["outputs"].values())) > 8 * 1024**2:
+        tables = {key: base64.b64decode(data, validate=True) for key, data in body["outputs"].items()}
+        if sum(map(len, tables.values())) > MAX_ARROW:
+            raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block.")
+        meta = {key: value for key, value in body.items() if key != "outputs"}
+        header = json.dumps(dict(action=action, sizes={key: len(data) for key, data in tables.items()}, **meta)).encode()
+        return b"".join([len(header).to_bytes(4, "big"), header, *tables.values()]), "application/octet-stream"
+    return json.dumps(dict(action=action, **body)).encode(), "application/json"
+
+
 def serve(args, token, wake=None, sleep=time.sleep):
     """Claim and execute runs until stopped. Host outages are waited out; only
     a rejected credential ends the loop."""
     client = opener()
 
     def post(action, **body):
-        req = urllib.request.Request(args.host.rstrip("/") + "/api/v1/workers",
-            json.dumps(dict(action=action, **body)).encode(),
-            {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        data, content_type = request_body(action, body)
+        req = urllib.request.Request(args.host.rstrip("/") + "/api/v1/workers", data,
+            {"Authorization": "Bearer " + token, "Content-Type": content_type})
         with client.open(req, timeout=20) as response:
             if action == "input":
-                return response.headers.get("X-Table-Format"), response.read(MAX_INPUT + 1)
+                fmt = response.headers.get("X-Table-Format")
+                return fmt, response.read((MAX_ARROW if fmt == "arrow" else MAX_INPUT) + 1)
             if response.status != 204:
                 return json.load(response)
 
@@ -335,6 +351,8 @@ def serve(args, token, wake=None, sleep=time.sleep):
             try:
                 return post(action, **body)
             except Exception as error:
+                if isinstance(error, urllib.error.HTTPError) and error.code == 413 and action == "complete":
+                    raise ValueError("Notebook results exceed 25 MiB. Add a Clear intermediates block or return fewer rows.") from error
                 if delay is None or not transient(error):
                     raise
                 print(f"Could not send results ({error}). Retrying in {delay}s.", file=sys.stderr)

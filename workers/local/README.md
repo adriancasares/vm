@@ -44,7 +44,7 @@ The client needs the Docker daemon, and anyone controlling it is trusted.
 Each run starts clean. SQL aliases point to the declared Arrow inputs.
 A SQL block returns one table. Python gets an `inputs` dictionary of PyArrow
 tables and calls `output(dataframe)`, or `output(table, "name")` once for
-each named output. The worker sends all resulting Arrow files (10 MiB total)
+each named output. The worker sends all resulting Arrow files (25 MiB of retained results per notebook)
 to private run storage.
 
 ## Inputs
@@ -62,16 +62,22 @@ the container, even when the file is private.
 - `frozen/abc123xyzABC@1` reads a private Arrow snapshot from a fork.
 
 **Run all** materializes every table input alongside computed outputs, so
-full notebook releases can include snapshots. These tables count toward
-the 10 MiB total output limit. Running one block uses only the inputs
+full notebook releases can include snapshots. Retained tables count toward
+the 25 MiB notebook limit. Running one block uses only the inputs
 it depends on. Declared domains are documentation only.
 
 The container preserves CSV values as strings, including leading zeroes.
 Cast numeric columns explicitly in SQL. JSON must be a nonempty array of
 flat records with matching keys and compatible types within each column.
-Each input is limited to 10 MiB and the total to 32 MiB per run.
+CSV and JSON inputs are limited to 10 MiB each, Arrow tables to 25 MiB
+each and total inputs to 32 MiB per run.
 
 A plan can include `omit`, a list of intermediate table names such as
 `["prepare.rows"]`. Steps still read those tables. The container skips
 encoding and returning them. Rebuild the image and restart the client after
 upgrading to support **Clear intermediates**.
+
+Large completion requests use `application/octet-stream` with a four-byte
+big-endian JSON header length, UTF-8 completion metadata (including `sizes`
+in file order) and the corresponding Arrow files concatenated in that order.
+The host validates each length and the combined retained size before commit.

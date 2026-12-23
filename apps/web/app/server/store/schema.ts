@@ -171,6 +171,9 @@ export interface Database {
     error: string | null;
     outputs: string | null;
     output_prefix: string | null;
+    storage_version: number | null;
+    retained: string | null;
+    pending_delete: string | null;
     started_at: Millis | null;
     finished_at: Millis | null;
     progress: string | null;

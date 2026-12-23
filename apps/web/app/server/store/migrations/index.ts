@@ -1,3 +1,4 @@
+import { m0019_notebook_storage } from "./0019_notebook_storage";
 import { m0018_publications } from "./0018_publications";
 import { m0017_notebook_avatar } from "./0017_notebook_avatar";
 import { m0016_run_progress } from "./0016_run_progress";
@@ -50,6 +51,7 @@ export const migrations: Record<string, Migration> = {
   "0016_run_progress": m0016_run_progress,
   "0017_notebook_avatar": m0017_notebook_avatar,
   "0018_publications": m0018_publications,
+  "0019_notebook_storage": m0019_notebook_storage,
 };
 
 /**

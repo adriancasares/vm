@@ -48,6 +48,8 @@ export interface RunPlan {
   inputs: Record<string, string>; // aliases -> immutable references
   /** Compute these intermediates but omit their snapshots from the reply. */
   omit?: string[];
+  /** A complete run replaces the working set, including results from deleted cells. */
+  replaceAll?: boolean;
   steps: {
     id: string;
     language: "python" | "sql";
@@ -71,6 +73,8 @@ export interface Run {
   error?: string;
   inputs?: RunPlan["inputs"]; // resolved at enqueue, absent on legacy runs
   outputs: string[]; // block or block.output, Arrow IPC files
+  sizes?: Record<string, number>; // retained Arrow bytes by output
+  cleared?: string[]; // unavailable for download, still in run history
   startedAt?: number; // claimed by the worker; absent while queued and on legacy runs
   finishedAt?: number; // completed, failed or cancelled
   progress?: RunProgress;

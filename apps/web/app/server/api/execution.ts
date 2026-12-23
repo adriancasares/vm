@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import type { Run, RunPhase, RunPlan } from "@models/protocol";
-import { MiB } from "../../lib/datasets";
+import { MiB, notebookLimit } from "../../lib/datasets";
 import { hostedInput } from "../../notebook/plan";
 import { bearerToken } from "../auth";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes, unauthorized } from "../http";
@@ -8,20 +8,43 @@ import { resolveDataset } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { executionStore } from "../store/execution";
+import { sweep, workingSet } from "../store/retained";
 import { newId } from "../store/id";
 
 const headers = { "Cache-Control": "private, no-store" };
 const ok = () => new Response(null, { status: 204, headers });
 const stale = () => new ApiError(409, "lost_lease", "This worker no longer holds the run.");
-const tooLarge = () => new ApiError(413, "output_limit", "Keep run outputs under 10 MiB in total.");
+const tooLarge = () => new ApiError(413, "output_limit", "Notebook results exceed 25 MiB. Add a Clear intermediates block or return fewer rows.");
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
 
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-async function body(request: Request, limit: number) {
-  const bytes = await readBytes(request, limit, tooLarge);
+async function body(request: Request, limit: number): Promise<Record<string, unknown>> {
+  const binary = request.headers.get("content-type") === "application/octet-stream";
+  const bytes = await readBytes(request, binary ? Math.min(limit, notebookLimit + MiB) : limit, tooLarge);
+  // Large replies have a length-prefixed JSON header followed by Arrow files.
+  // Avoid holding the entire payload as base64, JSON text and decoded bytes.
+  if (binary) {
+    if (bytes.byteLength < 4) throw badRequest("Missing result header.");
+    let offset = 4 + new DataView(bytes).getUint32(0);
+    if (offset > MiB || offset > bytes.byteLength) throw badRequest("Invalid result header.");
+    let header;
+    try { header = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, offset - 4))); }
+    catch { throw badRequest("Invalid result header."); }
+    if (!object(header) || header.action !== "complete" || !object(header.sizes)) throw badRequest("Expected results.");
+    const outputs: Record<string, Buffer> = Object.create(null);
+    for (const [name, size] of Object.entries(header.sizes)) {
+      if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0 || offset + size > bytes.byteLength) {
+        throw badRequest("Invalid result length.");
+      }
+      outputs[name] = Buffer.from(bytes, offset, size);
+      offset += size;
+    }
+    if (offset !== bytes.byteLength) throw badRequest("Unexpected result bytes.");
+    return { ...header, outputs };
+  }
   let value: unknown;
   try { value = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw badRequest("Invalid JSON."); }
@@ -64,12 +87,14 @@ function decode(plan: RunPlan, outputs: unknown) {
   let size = 0;
   return expected.map(name => {
     const value = outputs[name];
-    if (typeof value !== "string" || !Object.hasOwn(outputs, name)) throw badRequest("Missing output " + name);
-    const bytes = Buffer.from(value, "base64");
+    if (!Object.hasOwn(outputs, name) || (typeof value !== "string" && !Buffer.isBuffer(value))) {
+      throw badRequest("Missing output " + name);
+    }
+    const bytes = typeof value === "string" ? Buffer.from(value, "base64") : value;
     size += bytes.length;
-    if (size > 10 * MiB) throw tooLarge();
+    if (size > notebookLimit) throw tooLarge();
     // Keep worker data opaque in the host. Check IPC file framing before storing it.
-    if (bytes.length < 20 || bytes.toString("base64") !== value ||
+    if (bytes.length < 20 || (typeof value === "string" && bytes.toString("base64") !== value) ||
         bytes.toString("utf8", 0, 6) !== "ARROW1" || bytes.toString("utf8", bytes.length - 6) !== "ARROW1" ||
         bytes.readUInt32LE(bytes.length - 10) > bytes.length - 18) {
       throw badRequest("Expected a base64 Arrow IPC file for " + name);
@@ -109,7 +134,7 @@ async function dispatch(request: Request, s: Services, token: string) {
   const store = executionStore(s.db);
   const device = await store.authenticate(token);
   if (!device) throw unauthorized("Invalid worker credential.");
-  const { action, id, lease, outputs, error, phase, step, steps, alias } = await body(request, 14 * MiB);
+  const { action, id, lease, outputs, error, phase, step, steps, alias } = await body(request, 34 * MiB);
   const changed = (notebook: string) => s.events?.publish(device.owner_id, { notebook });
   if (action === "claim") {
     const job = await store.claim(device);
@@ -143,7 +168,13 @@ async function dispatch(request: Request, s: Services, token: string) {
   // A duplicate completion cannot overwrite the winner's bytes. Publish only
   // the winning prefix and only after the entire set of uploads succeeds.
   const files = decode(plan, outputs);
+  const owner = device.owner_id;
+  const previous = await workingSet(s.db, s.artifacts, owner, plan.notebookId, plan.replaceAll);
+  const replacing = new Set([...files.map(f => f.name), ...(plan.omit ?? [])]);
+  const keep = plan.replaceAll ? [] : previous.tables.filter(t => !replacing.has(t.name));
   const prefix = "runs/" + id + "/" + newId() + "/";
+  const tables = keep.concat(files.map(f => ({ run: id, name: f.name, key: prefix + f.name, bytes: f.bytes.length })));
+  if (tables.reduce((n, t) => n + t.bytes, 0) > notebookLimit) throw tooLarge();
   const uploaded: string[] = [];
   const discard = () => Promise.all(uploaded.map(key => s.artifacts.delete(key)));
   try {
@@ -152,17 +183,23 @@ async function dispatch(request: Request, s: Services, token: string) {
       uploaded.push(key);
       await s.artifacts.put(key, new Uint8Array(file.bytes).buffer);
     }
+    const notebook = await store.finish(device, id, lease, { prefix, outputs: [...replacing],
+      steps: stepTimes(plan, steps), storage: { previous, tables } });
+    if (!notebook) throw stale();
   } catch (error) {
     await discard();
+    if (String(error).includes("notebook_storage_version")) throw stale();
     throw error;
   }
-  const notebook = await store.finish(device, id, lease,
-    { prefix, outputs: files.map(f => f.name), steps: stepTimes(plan, steps) });
-  if (!notebook) {
-    await discard();
-    throw stale();
+  changed(plan.notebookId);
+  try {
+    // Keep only the latest manifest. Older runs still record outputs and timings.
+    if (previous.version) await s.db.updateTable("notebook_run").set({ retained: null })
+      .where("id", "=", previous.id).where("storage_version", "=", previous.version).execute();
+    await sweep(s.db, s.artifacts, owner, plan.notebookId);
+  } catch (error) {
+    console.error("Deferred result cleanup until the next write", error);
   }
-  changed(notebook);
   return ok();
 }
 

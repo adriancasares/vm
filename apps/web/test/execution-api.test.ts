@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readInput, uploadDataset } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
 import { devSignIn } from "../app/server/api/dev";
-import { checkInputs, requestRun } from "../app/server/api/request-run";
+import { checkInputs, requestRun, runApi } from "../app/server/api/request-run";
 import { notebookApi } from "../app/server/api/notebooks";
 import { notebooks } from "../app/server/store/notebooks";
 import { advance, withdraw } from "../app/server/publications";
@@ -111,7 +111,7 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(Buffer.from(await res.arrayBuffer())).toEqual(framed(winner));
     expect(await (await runsApi(request(query, { cookie }), s)).json()).toEqual({
-      ...run, status: "completed", outputs: ["clusters.groups"],
+      ...run, status: "completed", outputs: ["clusters.groups"], sizes: { "clusters.groups": framed(1).length },
       startedAt: expect.any(Number), finishedAt: expect.any(Number),
     });
     expect((await workersApi(request("?id=" + worker.id, { cookie }, undefined, "DELETE"), s)).status).toBe(204);
@@ -264,4 +264,75 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     expect((await runsApi(request("?id=" + cancelled.id, headers, undefined, "DELETE"), s)).status).toBe(204);
     expect((await submit({ ...cancelled, action: "heartbeat" })).status).toBe(409);
   });
+  it("previews and clears only eligible snapshots and checks owner, revision and reviewed run", async () => {
+    const { worker, submit } = await register();
+    const store = notebooks(db, owner.id);
+    const entry = "clear.notebook.md";
+    const code = ['```sql id="raw"\nselect 1\n```', '```sql id="counts" inputs=["raw"]\nselect * from raw\n```',
+      '```tsx id="chart" inputs=["counts"]\nchart\n```'].join("\n\n");
+    const book = await store.save({ title: "Clear", entry, files: { [entry]: code } });
+    const start = async (revision: string, target?: string) => {
+      await requestRun(s, owner.id, book.id, { revision, workerId: worker.id, target });
+      return await (await submit({ action: "claim" })).json() as Job;
+    };
+    const complete = ({ id, lease }: Job, names: string[]) => submit({ action: "complete", id, lease,
+      outputs: Object.fromEntries(names.map(name => [name, framed(1).toString("base64")])) });
+    const first = await start(book.revision);
+    expect((await complete(first, ["raw", "counts"])).status).toBe(204);
+    const next = await store.save({ title: book.title, entry,
+      files: { [entry]: code + '\n\n```clear id="cut"\n```' } }, book);
+    const clear = (review?: string, cookie = owner.cookie, revision = next.revision) =>
+      runApi(request("/", { cookie }, { action: "clear", target: "cut", review, revision }), s, book.id);
+    expect((await clear(undefined, other.cookie)).status).toBe(404);
+    expect((await clear(undefined, owner.cookie, book.revision)).status).toBe(409);
+    const preview = await (await clear()).json() as { review: string };
+    expect(preview).toMatchObject({ names: ["raw"], bytes: framed(1).length });
+    const raw = await start(next.revision, "raw");
+    expect((await complete(raw, ["raw"])).status).toBe(204);
+    expect((await clear(preview.review)).status).toBe(409);
+    const fresh = await (await clear()).json() as { review: string };
+    expect((await clear(fresh.review)).status).toBe(204);
+    const read = (id: string, output: string) => runsApi(request("?id=" + id + "&output=" + output, { cookie: owner.cookie }), s);
+    expect((await read(first.id, "counts")).status).toBe(200);
+    expect((await read(first.id, "raw")).status).toBe(404);
+    expect((await read(raw.id, "raw")).status).toBe(404);
+    expect([...files.keys()].filter(k => k.startsWith("runs/" + raw.id + "/"))).toHaveLength(0);
+    const all = await start(next.revision);
+    expect(all.plan.omit).toEqual(["raw"]);
+    expect((await complete(all, ["counts"])).status).toBe(204);
+    expect((await read(first.id, "counts")).status).toBe(404);
+    expect((await read(all.id, "counts")).status).toBe(200);
+    expect(await (await runsApi(request("?id=" + all.id, { cookie: owner.cookie }), s)).json())
+      .toMatchObject({ outputs: ["counts"], cleared: ["raw"] });
+    expect(await (await clear()).json()).toMatchObject({ names: [], bytes: 0 });
+  });
+
+  it("counts bytes across targeted runs, credits replacements and leaves old results intact on overflow", async () => {
+    const { worker, submit, token } = await register();
+    const notebookId = "limits";
+    const send = async (name: string, size: number) => {
+      await enqueue(s, owner.id, worker.id, { ...plan, notebookId, steps: [{ ...plan.steps[0], id: name, outputs: [] }] });
+      const { id, lease } = await (await submit({ action: "claim" })).json() as Job;
+      const meta = Buffer.from(JSON.stringify({ action: "complete", id, lease, sizes: { [name]: size } }));
+      const data = Buffer.alloc(4 + meta.length + size);
+      data.writeUInt32BE(meta.length);
+      meta.copy(data, 4);
+      data.write("ARROW1", 4 + meta.length);
+      data.write("ARROW1", data.length - 6);
+      const response = await workersApi(new Request(origin, { method: "POST", body: data, headers: {
+        authorization: "Bearer " + token, "content-type": "application/octet-stream",
+      } }), s);
+      return { id, status: response.status };
+    };
+    const limit = 25 * 1024 ** 2;
+    const first = await send("one", limit - 32);
+    expect(first.status).toBe(204);
+    expect((await send("two", 32)).status).toBe(204);
+    expect((await send("two", 33)).status).toBe(413);
+    expect((await runsApi(request("?id=" + first.id + "&output=one", { cookie: owner.cookie }), s)).status).toBe(200);
+    expect((await send("one", 32)).status).toBe(204);
+    expect((await send("two", 33)).status).toBe(204);
+    expect([...files.keys()].some(key => key.startsWith("runs/" + first.id + "/"))).toBe(false);
+  });
+
 });

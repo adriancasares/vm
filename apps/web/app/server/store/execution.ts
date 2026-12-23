@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Job, Run, RunPhase, RunPlan, RunProgress, WorkerInfo } from "@models/protocol";
 import type { Kysely, Selectable } from "kysely";
+import { available, inventory, storageUpdate, type Inventory, type SavedTable } from "./retained";
 import { newId } from "./id";
 import { type Database, toMs } from "./schema";
 
@@ -112,30 +113,49 @@ export function executionStore(db: Kysely<Database>) {
     },
 
     async finish(device: Device, id: string, lease: string,
-                 result: { error: string } | { outputs: string[]; prefix: string; steps?: Record<string, number> }) {
+                 result: { error: string } | { outputs: string[]; prefix: string; steps?: Record<string, number>;
+                   storage?: { previous: Inventory; tables: SavedTable[] } }) {
       const update = active(device, id, lease).set({ ...release, finished_at: Date.now() });
+      const storage = "storage" in result && result.storage;
       const final = "error" in result ? update.set({ status: "failed", error: result.error })
         : update.set({ status: "completed", outputs: JSON.stringify(result.outputs), output_prefix: result.prefix,
+          ...(storage && storageUpdate(storage.previous, storage.tables)),
           progress: result.steps ? JSON.stringify({ steps: result.steps }) : null });
-      const row = await final.returning("notebook_id").executeTakeFirst();
+      // Check the generation read during quota calculation. The unique index
+      // also arbitrates simultaneous writes on separate database connections.
+      const guarded = storage ? final.where(eb => eb.not(eb.exists(eb.selectFrom("notebook_run as newer")
+        .select("id").where("owner_id", "=", device.owner_id)
+        .whereRef("newer.notebook_id", "=", "notebook_run.notebook_id")
+        .where("storage_version", ">", storage.previous.version)))) : final;
+      const row = await guarded.returning("notebook_id").executeTakeFirst();
       return row?.notebook_id;
     },
 
     async list(owner: string, notebookId: string) {
       const rows = await runs(owner).select(runFields).where("notebook_id", "=", notebookId)
         .orderBy("created_at", "desc").orderBy("id", "desc").limit(50).execute();
-      return rows.map(run);
+      const current = await inventory(db, owner, notebookId);
+      // An infrequently run cell can still own its result beyond page one.
+      const visible = new Set(rows.map(r => r.id));
+      const more = [...new Set(current?.tables.map(t => t.run))].filter(id => !visible.has(id));
+      for (let i = 0; i < more.length; i += 80) {
+        rows.push(...await runs(owner).select(runFields).where("notebook_id", "=", notebookId)
+          .where("id", "in", more.slice(i, i + 80)).execute());
+      }
+      return rows.map(r => available(run(r), current));
     },
 
     async get(owner: string, id: string) {
       const row = await runs(owner).select(runFields).where("id", "=", id).executeTakeFirst();
-      return row && run(row);
+      return row && available(run(row), await inventory(db, owner, row.notebook_id));
     },
 
     async outputKey(owner: string, id: string, name: string) {
-      const row = await runs(owner).select(["outputs", "output_prefix"])
+      const row = await runs(owner).select(["outputs", "output_prefix", "notebook_id"])
         .where("id", "=", id).where("status", "=", "completed").executeTakeFirst();
-      if (row?.outputs && JSON.parse(row.outputs).includes(name)) return row.output_prefix + name;
+      if (!row?.outputs || !JSON.parse(row.outputs).includes(name)) return;
+      const current = await inventory(db, owner, row.notebook_id);
+      if (!current || current.tables.some(t => t.run === id && t.name === name)) return row.output_prefix + name;
     },
 
     async cancel(owner: string, id: string) {
