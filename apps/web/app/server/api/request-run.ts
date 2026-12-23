@@ -1,7 +1,7 @@
 import { parseNotebook } from "@models/notebook";
 import { createHash } from "node:crypto";
 import { clearTables, sweep, workingSet } from "../store/retained";
-import { computation, intermediates, inputRefs } from "../../notebook/plan";
+import { computation, intermediates, inputRefs, localRunMessage } from "../../notebook/plan";
 import { badRequest, handle, methodNotAllowed, readJson } from "../http";
 import { checkInputs } from "../inputs";
 import type { Services } from "../services";
@@ -18,6 +18,8 @@ export async function requestRun(s: Services, owner: string, notebookId: string,
   if (source.revision !== revision) throw new DraftConflict();
   let plan;
   try {
+    // Every run request passes through here, including agents and targeted runs.
+    if (parseNotebook(source.files[source.entry]).run === "local") throw Error(localRunMessage);
     plan = computation(source, target);
   } catch (error) { throw badRequest(error instanceof Error ? error.message : "Invalid notebook."); }
   if (keepAll && !target) delete plan.omit;
