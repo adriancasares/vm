@@ -1,8 +1,10 @@
 import type { Job, Run, RunPlan, WorkerInfo } from "@models/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readInput } from "../app/server/api/datasets";
+import { readInput, uploadDataset } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
 import { devSignIn } from "../app/server/api/dev";
+import { requestRun } from "../app/server/api/request-run";
+import { notebooks } from "../app/server/store/notebooks";
 import { createServices } from "../app/server/services";
 import { migrateToLatest } from "../app/server/store/migrations";
 import { dialects } from "./dialects";
@@ -106,6 +108,40 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     expect((await workersApi(request("?id=" + worker.id, { cookie }, undefined, "DELETE"), s)).status).toBe(204);
     expect((await submit({ action: "claim" })).status).toBe(401);
     expect((await runsApi(request(output, { cookie }), s)).status).toBe(200);
+  });
+
+  it("reads private files only through a leased alias and checks access again after enqueue", async () => {
+    const { worker, submit } = await register();
+    const second = await register();
+    const csv = "id,votes\n01001,42\n";
+    const uploaded = await uploadDataset(new Request(origin + "/?name=sample.csv", {
+      method: "POST", headers: { cookie: owner.cookie }, body: csv,
+    }), s);
+    expect(uploaded.status).toBe(201);
+    const { id } = await uploaded.json() as { id: string };
+    const entry = "input.notebook.md";
+    const source = { entry, title: "Input", files: { [entry]: '+++\n[inputs]\nrows = "files/' + id + '@1"\n+++\n' } };
+    const request = async (user: typeof owner) => {
+      const notebook = await notebooks(db, user.id).save(source);
+      return requestRun(s, user.id, notebook.id, { revision: notebook.revision, workerId: worker.id });
+    };
+    await expect(request(other)).rejects.toMatchObject({ status: 400 });
+    const run = await request(owner);
+    const job = await (await submit({ action: "claim" })).json() as Job;
+    expect(job.id).toBe(run.id);
+    const grant = { action: "input", alias: "rows", id: job.id, lease: job.lease };
+    expect((await second.submit(grant)).status).toBe(409);
+    expect((await submit({ ...grant, lease: "stale" })).status).toBe(409);
+    expect((await submit({ ...grant, alias: id })).status).toBe(404);
+    expect((await submit({ ...grant, alias: "__proto__" })).status).toBe(404);
+    const result = await submit(grant);
+    expect(result.headers.get("X-Table-Format")).toBe("csv");
+    expect(result.headers.get("Cache-Control")).toContain("no-store");
+    expect(await result.text()).toBe(csv);
+    await s.store.datasets.remove(owner.id, id);
+    expect((await submit(grant)).status).toBe(404);
+    expect((await submit({ ...grant, action: "fail", error: "withdrawn" })).status).toBe(204);
+    expect((await submit(grant)).status).toBe(409);
   });
 
   it("records progress and timing, and notifies the owner's sockets", async () => {

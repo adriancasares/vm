@@ -19,11 +19,29 @@ export function blockCode({ entry, files }: NotebookFiles, { source }: Executabl
   return files[path];
 }
 
-export function fileIds(inputs: RunPlan["inputs"]) {
-  return [...new Set(Object.values(inputs).flatMap(ref => {
-    const match = /^files\/([a-zA-Z0-9]{12})@(1|latest)$/.exec(ref);
-    return match ? [match[1]] : [];
-  }))];
+/** A lookup result never contains storage keys or credentials. */
+export type InputStatus = Record<string, string | null>;
+
+export function hostedInput(ref: string) {
+  const match = /^(files|datasets|frozen)\/([a-zA-Z0-9]{12})@([1-9]\d{0,8}|latest)$/.exec(ref);
+  if (!match) return;
+  const [, kind, id, version] = match;
+  if (kind === "files" && version !== "1" && version !== "latest") return;
+  if (kind === "frozen" && version !== "1") return;
+  return { kind, id, version };
+}
+
+function normalize(ref: string) {
+  if (hostedInput(ref)) return ref.startsWith("files/") ? ref.replace(/@latest$/, "@1") : ref;
+  if (/^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.test(ref)) {
+    return ref.replace(/@latest$/, "@medsl-v20");
+  }
+  throw Error("Unavailable dataset " + ref);
+}
+
+/** References requiring an account-specific visibility or version check. */
+export function inputRefs(inputs: RunPlan["inputs"]) {
+  return [...new Set(Object.values(inputs).filter(hostedInput).map(normalize))];
 }
 
 /** A targeted run includes its dependencies, never its consumers or unrelated steps. */
@@ -31,7 +49,7 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   const doc = parseNotebook(source.files[source.entry]);
   const order = executionOrder(doc);
   const required = new Set(target ? [target] : []);
-  if (target && !order.some(block => block.id === target)) throw Error("Unknown block " + target);
+  if (target && !Object.hasOwn(doc.inputs, target) && !order.some(block => block.id === target)) throw Error("Unknown block " + target);
   for (const block of [...order].reverse()) {
     if (!target || required.has(block.id)) {
       for (const ref of Object.values(block.inputs)) required.add(ref.split(".")[0]);
@@ -39,7 +57,11 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   }
   const steps: RunPlan["steps"] = [];
   const inputs: RunPlan["inputs"] = {};
-  const materialize = new Set<string>();
+  // Run All also freezes unused inputs for full-notebook publication. A
+  // targeted run only snapshots data displayed by a view or the input itself.
+  const materialize = new Set(target ? [] : Object.keys(doc.inputs));
+  if (target && Object.hasOwn(doc.inputs, target)) materialize.add(target);
+  for (const id of materialize) inputs[id] = normalize(doc.inputs[id]);
   for (const block of order) {
     const { id, language, outputs } = block;
     if (target && !required.has(id)) continue;
@@ -52,12 +74,7 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
         continue;
       }
       if (visual) materialize.add(ref);
-      const dataset = doc.inputs[ref];
-      if (/^files\/[a-zA-Z0-9]{12}@(1|latest)$/.test(dataset)) {
-        inputs[ref] = dataset.replace(/@latest$/, "@1");
-      } else if (/^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.test(dataset)) {
-        inputs[ref] = dataset.replace(/@latest$/, "@medsl-v20");
-      } else throw Error("Unavailable dataset " + dataset);
+      inputs[ref] = normalize(doc.inputs[ref]);
     }
     if (language !== "sql" && language !== "python") continue;
     const code = blockCode(source, block);
@@ -69,7 +86,7 @@ export function computation(source: NotebookFiles, target?: string): Pick<RunPla
   for (const id of materialize) {
     steps.push({ id, language: "sql", code: "SELECT * FROM source_table", inputs: { source_table: id }, outputs: [] });
   }
-  if (fileIds(inputs).length > 64) throw Error("Use at most 64 public files per run.");
+  if (Object.keys(inputs).length > 64) throw Error("Use at most 64 inputs per run.");
   return { steps, inputs };
 }
 
@@ -86,15 +103,18 @@ export interface Freshness { label: "Blocked" | "Uncomputed" | "Current" | "Stal
  * Changing prose, presentation order or an unrelated file doesn't invalidate a table.
  */
 export function freshness(source: NotebookFiles, run: Run | undefined, base: NotebookFiles | undefined,
-  target: string, missing: string[]): Freshness {
+  target: string, status: InputStatus): Freshness {
   let now;
   try { now = computation(source, target); }
   catch (e) { return { label: "Blocked", error: (e as Error).message }; }
-  const unavailable = fileIds(now.inputs).filter(id => missing.includes(id));
-  if (unavailable.length) return { label: "Blocked", error: "Unavailable public file " + unavailable.join(", ") };
+  const unavailable = inputRefs(now.inputs).filter(ref => status[ref] === null);
+  if (unavailable.length) return { label: "Blocked", error: "Unavailable input " + unavailable.join(", ") };
   if (!run) return { label: "Uncomputed" };
   try {
-    const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => run.inputs?.[alias] === ref);
+    const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => {
+      const resolved = hostedInput(ref) ? status[ref] : ref;
+      return !!resolved && run.inputs?.[alias] === resolved;
+    });
     if (base && sameVersions && JSON.stringify(computation(base, target)) === JSON.stringify(now)) {
       return { label: "Current" };
     }

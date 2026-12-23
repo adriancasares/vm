@@ -2,6 +2,7 @@ import { ApiError, badRequest, handle, methodNotAllowed, readBytes } from "../ht
 import { requireUser } from "../session";
 import type { Services } from "../services";
 import { notebooks } from "../store/notebooks";
+import { checkInputs } from "./request-run";
 import { stateIcon } from "./presentation";
 import { LIMITS, optionalString, validateFiles, validatePath } from "./validate";
 
@@ -12,10 +13,13 @@ export function notebookApi(request: Request, s: Services, id?: string) {
     const headers = { "Cache-Control": "private, no-store" };
     if (request.method === "GET") {
       const query = new URL(request.url).searchParams;
+      if (!id && query.has("input")) {
+        return Response.json(await checkInputs(s, user.id, query.getAll("input")), { headers });
+      }
       if (!id && query.has("check")) {
         const ids = query.getAll("check");
         if (ids.length > 64 || ids.some(value => !/^[a-zA-Z0-9]{12}$/.test(value))) throw badRequest("Invalid file IDs.");
-        return Response.json(await s.store.datasets.unavailable(ids), { headers });
+        return Response.json(await s.store.datasets.unavailable(ids, user.id), { headers });
       }
       if (id && query.has("head")) return Response.json(await store.head(id), { headers });
       const revision = query.get("revision") ?? undefined;

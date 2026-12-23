@@ -50,12 +50,21 @@ to private run storage.
 ## Inputs
 
 The three public MEDSL presidential tables come from the local demo release.
-Notebook code cannot select a directory. For a public uploaded table, use
-`votes = "files/abc123xyzABC@1"` in the notebook's `[inputs]` section, with
-the upload's ID. Each ID has a single version. The worker downloads it from
-the configured host without credentials or redirects on each run. Making
-the upload private stops new reads. Input-only notebooks using public
-uploads can skip the local demo build.
+Notebook code cannot select a directory. For all other inputs the worker
+sends the run ID, lease and alias to the configured host. The host checks
+that the lease is current and that the owner still has access to that
+specific input. The client never follows redirects. Only table bytes enter
+the container, even when the file is private.
+
+- `files/abc123xyzABC@1` reads an uploaded CSV or JSON file.
+- `datasets/abc123xyzABC@3` reads version 3 of a published Arrow dataset.
+  With `@latest`, the host pins the current version when queuing each run.
+- `frozen/abc123xyzABC@1` reads a private Arrow snapshot from a fork.
+
+**Run all** materializes every table input alongside computed outputs, so
+full notebook releases can include snapshots. These tables count toward
+the 10 MiB total output limit. Running one block uses only the inputs
+it depends on. Declared domains are documentation only.
 
 The container preserves CSV values as strings, including leading zeroes.
 Cast numeric columns explicitly in SQL. JSON must be a nonempty array of
