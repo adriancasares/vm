@@ -1,74 +1,282 @@
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
-import { afterEach, expect, it, vi } from "vitest";
-import * as data from "@models/data";
-import { compile } from "@models/compile";
-import { freezeTable, saveArtifact, saveTable } from "../app/notebook/Promote";
+import { parseNotebook } from "@models/notebook";
+import type { NotebookRevision } from "@models/protocol";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arrow } from "../../../packages/data/test/fixture";
+import type { Listing } from "../app/notebook/targets";
+import { publishArtifact, putFiles } from "../app/server/api/artifacts";
+import { readInput, uploadDataset } from "../app/server/api/datasets";
+import { devSignIn } from "../app/server/api/dev";
+import { workersApi } from "../app/server/api/execution";
+import { publicationApi, type publicView } from "../app/server/api/publications";
+import { checkInputs, requestRun } from "../app/server/api/request-run";
+import { resolveDataset } from "../app/server/publications";
+import { createServices } from "../app/server/services";
+import { executionStore } from "../app/server/store/execution";
+import { migrateToLatest } from "../app/server/store/migrations";
+import { notebooks } from "../app/server/store/notebooks";
+import { dialects } from "./dialects";
 
-const input = { runId: "private-run", name: "clusters.groups" };
-const table = { columns: ["id", "cluster"], rows: [{ id: "01001", cluster: 0 }, { id: "01001", cluster: null }], total: 2 };
+const origin = "http://localhost:2700";
+const entry = "analysis.notebook.md";
+const tsx = `import { selectedTable } from "@models/data";
+const table = await selectedTable();
+export default function Chart() { return <div>{table?.total}</div>; }`;
+const raw = () => arrow({ votes: [12], secret: ["sensitive"] });
+const totals = (total = 12) => arrow({ total: [total] });
+const request = (cookie: string, body?: object, query = "", method = body ? "POST" : "GET") =>
+  new Request(origin + "/" + query, { method, headers: { cookie }, body: body && JSON.stringify(body) });
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-function setup() {
-  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("mock-arrow"))
-    .mockResolvedValueOnce(Response.json({ id: "saved" }, { status: 201 }));
-  vi.spyOn(data, "readArrowTable").mockReturnValue(table);
-  vi.stubGlobal("fetch", request);
-  return request;
+async function json<T>(response: Response, status = 200) {
+  const value = await response.json();
+  expect(response.status, JSON.stringify(value)).toBe(status);
+  return value as T;
 }
 
-it("saves all rows in a private JSON upload without publishing", async () => {
-  const request = setup();
-  expect(await saveTable(input)).toBe("/datasets");
-  expect(request.mock.calls[0][0]).toBe("/api/v1/runs?id=private-run&output=clusters.groups");
-  expect(request.mock.calls[1][0]).toBe("/api/v1/datasets?name=clusters.groups.json");
-  expect(request.mock.calls[1][1]?.body).toBe(JSON.stringify(table.rows));
-  expect(request).toHaveBeenCalledTimes(2);
-});
-
-it("creates a standalone private artifact that still accepts viewer-selected data", async () => {
-  const request = setup();
-  const source = `// import { selectedTable } from "@models/data";
-import { Dataset, selectedTable as read } from '@models/data';
-const viewerTable = await read();
-export default function View() { return <div>{viewerTable.total}</div>; }`;
-  expect(await saveArtifact({ title: "Example", source, input })).toBe("/edit/saved");
-  expect(request).toHaveBeenCalledTimes(2);
-  expect(request.mock.calls[1][0]).toBe("/api/v1/artifacts");
-  const draft = JSON.parse(request.mock.calls[1][1]!.body as string);
-  expect(draft.visibility).toBe("private");
-  const code = draft.files["model.tsx"];
-  expect(code).not.toContain(input.runId);
-  expect(code).toContain("// import { selectedTable }");
-  expect(code).toContain("selectedTable as viewerTable_");
-  expect(code).toContain("async function read()");
-  expect(code).toContain("if (selected) return selected;");
-  expect(await compile(draft.files, { entry: draft.entry })).toMatchObject({
-    ok: true, usedExports: expect.arrayContaining(["@models/data/selectedTable"]),
+describe.each(Object.entries(dialects))("notebook publications on %s", (_, createDb) => {
+  const db = createDb();
+  const objects = new Map<string, ArrayBuffer>();
+  const s = createServices({ BETTER_AUTH_URL: origin, USERCONTENT_ORIGIN: "http://localhost:8788" }, db, {
+    async get(key) {
+      const bytes = objects.get(key);
+      return bytes ? { arrayBuffer: async () => bytes } : null;
+    },
+    async head(key) { return objects.has(key) || null; },
+    async put(key, value) { objects.set(key, typeof value === "string" ? new TextEncoder().encode(value).buffer : value); },
+    async delete(key) { objects.delete(key); },
   });
-});
+  async function login(userId: string) {
+    const response = await devSignIn(request("", { userId }), s);
+    const cookie = response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+    const { user } = await json<{ user: { id: string } }>(response);
+    return { cookie, id: user.id, store: notebooks(db, user.id) };
+  }
+  let owner: Awaited<ReturnType<typeof login>>;
+  let reader: typeof owner;
+  beforeAll(async () => {
+    await migrateToLatest(db);
+    owner = await login("owner");
+    reader = await login("reader");
+  });
+  afterAll(() => db.destroy());
 
-it("keeps a county-scale snapshot inside the draft size limit and round-trips every value", async () => {
-  const source = readFileSync(new URL("../../../examples/notebooks/county-clusters/map.tsx", import.meta.url), "utf8");
-  const rows = Array.from({ length: 3104 }, (_, i) => ({
-    id: String(i).padStart(5, "0"), cluster: i % 6, swing20: Math.sin(i), swing24: Math.cos(i),
-  }));
-  const snapshot = { columns: Object.keys(rows[0]), rows, total: rows.length };
-  const code = await freezeTable(source, snapshot);
-  expect(Buffer.byteLength(code)).toBeLessThan(256 * 1024);
-  const encoded = code.match(/atob\("([^"]+)"\)/)![1];
-  expect(JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString())).toEqual(snapshot);
-  expect(await compile({ "model.tsx": code }, { entry: "model.tsx" })).toMatchObject({ ok: true });
-});
+  async function book() {
+    const uploaded = await uploadDataset(new Request(origin + "/?name=private.csv", {
+      method: "POST", headers: { cookie: owner.cookie }, body: "votes,secret\n12,sensitive\n",
+    }), s);
+    const file = await json<{ id: string }>(uploaded, 201);
+    const source = await owner.store.save({ title: "Working copy", entry, files: {
+      [entry]: [
+        "# Methodology",
+        '```input id="rows" ref="files/' + file.id + '@1"\n```',
+        '```input id="domain" domain="example.org"\n```',
+        '```sql id="result" src="./query.sql" inputs=["rows"]\n```',
+        '```tsx id="chart" src="./chart.tsx" inputs=["result"]\n```',
+      ].join("\n\n"),
+      "query.sql": "SELECT SUM(votes::INT) AS total FROM rows",
+      "chart.tsx": tsx,
+      "scratch.py": "private scratch",
+      ".models-origin.json": "private repository",
+    } });
+    return { source, file: file.id };
+  }
 
-it("requires a real value import to embed sensitive rows and stops on denied reads", async () => {
-  await expect(freezeTable(`const example = 'import { selectedTable } from "@models/data"';`, table)).rejects.toThrow("Import");
-  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 404 }));
-  vi.stubGlobal("fetch", request);
-  await expect(saveTable(input)).rejects.toThrow("Check access");
-  expect(request).toHaveBeenCalledTimes(1);
+  // Use a real queue, lease and output upload. Stand in for Docker using tiny Arrow files.
+  async function run(source: NotebookRevision, outputs: Record<string, Uint8Array>, user = owner) {
+    const queue = executionStore(db);
+    const { token, worker } = await queue.register(user.id, "Worker");
+    const job = await requestRun(s, user.id, source.id, { revision: source.revision, workerId: worker.id });
+    const claimed = await queue.claim((await queue.authenticate(token))!);
+    expect(claimed?.id).toBe(job.id);
+    const complete = await workersApi(new Request(origin, {
+      method: "POST", headers: { authorization: "Bearer " + token },
+      body: JSON.stringify({ action: "complete", id: job.id, lease: claimed!.lease,
+        outputs: Object.fromEntries(Object.entries(outputs).map(([key, bytes]) => [key, Buffer.from(bytes).toString("base64")])) }),
+    }), s);
+    expect(complete.status).toBe(204);
+    return job.id;
+  }
+
+  const publish = (body: object, id?: string, user = owner) => publicationApi(request(user.cookie, body), s, id);
+  const read = (id: string, cookie = "") => publicationApi(request(cookie), s, id);
+  const view = async (id: string) => json<ReturnType<typeof publicView>>(await read(id));
+  const download = (id: string, version: number, table?: string) =>
+    publicationApi(request("", undefined, "?version=" + version + (table ? "&table=" + table : "")), s, id, "download");
+  const fork = (id: string, version: number) => publicationApi(request(reader.cookie, { version }), s, id, "fork");
+  const submit = (source: NotebookRevision, runId: string) => ({
+    notebookId: source.id, revision: source.revision, runId, confirmed: true,
+    title: "Totals", tables: ["result"], visibility: "public", sharing: "final", kind: "dataset", name: "result",
+  });
+
+  it("reviews every shared table and exposes only the selected projection", async () => {
+    const { source, file } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const chart = { ...submit(source, runId), kind: "artifact", name: "chart" };
+    const full = { ...chart, kind: "notebook", name: "Entire notebook", sharing: "full", tables: ["rows", "result"] };
+    expect((await publish({ ...chart, confirmed: false })).status).toBe(400);
+    expect((await publish({ ...full, tables: ["result"] })).status).toBe(400);
+    expect((await publish({ ...chart, tables: ["rows"] })).status).toBe(400);
+    expect((await publish(chart, undefined, reader)).status).toBe(404);
+    expect((await publish({ ...chart, runId: "unknown" })).status).toBe(400);
+
+    const minimal = await json<Listing>(await publish(chart), 201);
+    const entire = await json<Listing>(await publish(full), 201);
+    const visible = await view(minimal.id);
+    const analysis = await view(entire.id);
+    for (const release of [visible, analysis]) {
+      const body = JSON.stringify(release);
+      for (const secret of [source.id, owner.id, file, runId, "scratch.py", ".models-origin.json", "releases/", "runs/"]) {
+        expect(body).not.toContain(secret);
+      }
+    }
+    expect(visible.tables).toEqual(["result"]);
+    expect(visible.source.files["model.tsx"]).toBe(tsx);
+    expect(JSON.stringify(visible)).not.toMatch(/query\.sql|Methodology|example\.org|private\.csv/);
+    const draft = (await s.store.getArtifact(minimal.id))!;
+    expect(await s.store.getRevisionFiles(draft.id, draft.publishedHash!)).toEqual({ "model.tsx": tsx });
+    expect((await download(minimal.id, 1, "rows")).status).toBe(404);
+    expect((await download(minimal.id, 1, "__proto__")).status).toBe(404);
+    expect((await download(minimal.id, 2)).status).toBe(404);
+    expect(analysis.source.files["query.sql"]).toBe(source.files["query.sql"]);
+    expect(analysis.source.files["chart.tsx"]).toBe(tsx);
+    expect(analysis.source.files[entry]).toContain("Methodology");
+    expect(analysis.source.files[entry]).toContain("example.org");
+    expect(analysis.tables).toEqual(["rows", "result"]);
+    expect(await s.store.datasets.get(file, reader.id)).toBeUndefined();
+    expect((await s.store.datasets.get(file, owner.id))?.file.status).toBe("private");
+
+    // No further read requires the original upload or run storage.
+    await s.store.datasets.remove(owner.id, file);
+    objects.delete("datasets/" + file);
+    for (const key of objects.keys()) if (key.startsWith("runs/" + runId + "/")) objects.delete(key);
+    expect(new Uint8Array(await (await download(entire.id, 1, "rows")).arrayBuffer())).toEqual(raw());
+    const ticket = await publicationApi(request("", {}, "?version=1"), s, minimal.id, "input");
+    expect(ticket.status).toBe(200);
+    const secret = await ticket.text();
+    const consume = () => readInput(new Request(origin, { method: "POST", body: secret }), s, "selected");
+    const response = await consume();
+    expect(response.headers.get("X-Table-Format")).toBe("arrow");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(totals());
+    expect((await consume()).status).toBe(404);
+
+    for (const release of [visible, analysis]) {
+      const copy = await json<NotebookRevision>(await fork(release.id, release.version), 201);
+      expect(copy.id).not.toBe(source.id);
+      const doc = parseNotebook(copy.files[copy.entry]);
+      const original = parseNotebook(release.source.files[release.source.entry]);
+      expect(doc.blocks.map(b => b.language)).toEqual(original.blocks.map(b => b.language));
+      const [alias, ref] = Object.entries(doc.inputs)[0];
+      expect(ref).toMatch(/^frozen\/[a-zA-Z0-9]{12}@1$/);
+      expect(ref).not.toBe(original.inputs[alias]);
+      expect(await checkInputs(s, reader.id, [ref])).toEqual({ [ref]: ref });
+      expect(await checkInputs(s, owner.id, [ref])).toEqual({ [ref]: null });
+    }
+  });
+
+  it("keeps private history private and preserves downstream releases when an input is withdrawn", async () => {
+    const { source } = await book();
+    const firstRun = await run(source, { rows: raw(), result: totals() });
+    const body = submit(source, firstRun);
+    const { id } = await json<Listing>(await publish({ ...body, visibility: "private", confirmed: false }), 201);
+    expect((await read(id)).status).toBe(404);
+    expect((await fork(id, 1)).status).toBe(404);
+    expect((await read(id, owner.cookie)).status).toBe(200);
+    expect((await download(id, 1)).status).toBe(404);
+    expect((await publicationApi(request("", {}, "?version=1"), s, id, "input")).status).toBe(404);
+    expect((await publish({ ...body, version: 1 }, id, reader)).status).toBe(404);
+    expect((await publish({ ...body, version: 1 }, id)).status).toBe(200);
+    expect((await publish({ ...body, version: 1 }, id)).status).toBe(409);
+    expect((await fork(id, 1)).status).toBe(409);
+    expect(await resolveDataset(s, reader.id, id, "1")).toBeUndefined();
+    expect(await resolveDataset(s, owner.id, id, "1")).toBeDefined();
+    const projected = await view(id);
+    const copy = await json<NotebookRevision>(await fork(id, 2), 201);
+    const doc = parseNotebook(copy.files[copy.entry]);
+    expect(doc.blocks.map(b => b.language)).toEqual(["input"]);
+    expect(Object.keys(doc.inputs)).toEqual(projected.tables);
+    const ref = "datasets/" + id + "@2";
+    const downstream = await reader.store.save({ title: "Imported", entry,
+      files: { [entry]: '```input id="upstream" ref="' + ref + '"\n```' } });
+    const derivedRun = await run(downstream, { upstream: totals() }, reader);
+    const independent = await json<Listing>(await publish({
+      ...submit(downstream, derivedRun), name: "upstream", tables: ["upstream"],
+    }, undefined, reader), 201);
+
+    // The same notebook revision can produce different bytes on a second run.
+    const rerun = await run(source, { rows: raw(), result: totals(42) });
+    expect(new Uint8Array(await (await download(id, 2)).arrayBuffer())).toEqual(totals());
+    const update = await json<Listing>(await publish({ ...body, version: 2, runId: rerun }, id));
+    expect(update).toMatchObject({ id, version: 3 });
+    expect(new Uint8Array(await (await download(id, 3)).arrayBuffer())).toEqual(totals(42));
+    const oldPin = (await resolveDataset(s, reader.id, id, "2"))!;
+    expect(new Uint8Array(objects.get(oldPin.key)!)).toEqual(totals());
+    expect((await resolveDataset(s, reader.id, id, "latest"))?.version).toBe(3);
+
+    const withdraw = (version: number, cookie = owner.cookie) =>
+      publicationApi(request(cookie, { version }), s, id, "withdraw");
+    expect((await withdraw(2)).status).toBe(409);
+    expect((await withdraw(3, reader.cookie)).status).toBe(404);
+    expect((await withdraw(3)).status).toBe(204);
+    expect((await read(id)).status).toBe(404);
+    expect(await resolveDataset(s, reader.id, id, "2")).toBeUndefined();
+    expect(await resolveDataset(s, reader.id, id, "latest")).toBeUndefined();
+    await expect(run(downstream, { upstream: totals() }, reader)).rejects.toMatchObject({ status: 400 });
+    expect(new Uint8Array(await (await download(independent.id, 1)).arrayBuffer())).toEqual(totals());
+    const frozen = Object.values(doc.inputs)[0];
+    expect(await checkInputs(s, reader.id, [frozen])).toEqual({ [frozen]: frozen });
+  });
+
+  it("tracks the original block across renames and keeps focused edits separate from both releases", async () => {
+    const { source } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const body = submit(source, runId);
+    const chart = { ...body, kind: "artifact", name: "chart" };
+    const artifact = await json<Listing>(await publish(chart), 201);
+    const data = await json<Listing>(await publish(body), 201);
+    const revised = tsx.replace("<div>", "<div>Count ");
+    const edited = await owner.store.save({
+      title: source.title, entry, files: { ...source.files, "chart.tsx": revised,
+        [entry]: source.files[entry].replace('id="chart"', 'id="counts"') },
+    }, source);
+    const draft = (await s.store.getArtifact(artifact.id))!;
+    expect(draft.draftHash).not.toBe(draft.publishedHash);
+    expect((await view(artifact.id)).source.files["model.tsx"]).toBe(tsx);
+    expect((await publish({ ...chart, version: 1 }, artifact.id)).status).toBe(409);
+    const update = { ...chart, revision: edited.revision, name: "counts", version: 1 };
+    expect((await publish({ ...update, confirmed: false }, artifact.id)).status).toBe(400);
+    expect((await publish(update, artifact.id)).status).toBe(200);
+    expect((await view(artifact.id)).source.files["model.tsx"]).toBe(revised);
+    expect((await view(data.id)).version).toBe(1);
+    const next = revised.replace("Count", "New count");
+    const save = await putFiles(request(owner.cookie, { files: { "model.tsx": next }, baseHash: draft.draftHash }, "", "PUT"), s, artifact.id);
+    expect(save.status).toBe(200);
+    const working = await owner.store.read(source.id);
+    expect(working.files["chart.tsx"]).toBe(next);
+    expect(working.files["scratch.py"]).toBe("private scratch");
+    expect((await view(artifact.id)).source.files["model.tsx"]).toBe(revised);
+    const focused = (reviewedVersion?: number) =>
+      publishArtifact(request(owner.cookie, { visibility: "public", reviewedVersion }), s, artifact.id);
+    expect((await focused()).status).toBe(409);
+    expect((await focused(2)).status).toBe(200);
+    expect((await view(artifact.id)).source.files["model.tsx"]).toBe(next);
+    expect(new Uint8Array(await (await download(artifact.id, 3)).arrayBuffer())).toEqual(totals());
+
+    const current = parseNotebook(working.files[entry]).blocks.find(b => b.language === "tsx");
+    if (!current || current.language !== "tsx" || !current.uid) throw Error("Missing chart identity");
+    const replaced = await owner.store.save({
+      title: working.title, entry, files: { ...working.files, [entry]: working.files[entry].replace(current.uid, "another_chart") },
+    }, { ...working, replace: true });
+    expect(await owner.store.read(source.id, working.revision)).toEqual(working);
+    expect((await publish({ ...update, revision: replaced.revision, version: 3 }, artifact.id)).status).toBe(400);
+  });
+
+  it("refuses a stale computation or another notebook's successful run", async () => {
+    const { source } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const other = await book();
+    expect((await publish(submit(other.source, runId))).status).toBe(400);
+    const changed = await owner.store.save({
+      title: source.title, entry, files: { ...source.files, "query.sql": "SELECT 42 AS total" },
+    }, source);
+    expect((await publish(submit(changed, runId))).status).toBe(400);
+  });
 });
