@@ -73,7 +73,7 @@ await build({
         resolveDir: process.cwd(),
         contents: path === "shim:jsx"
           ? 'export { Fragment, jsx, jsxs } from "react/jsx-runtime"'
-          : 'export { default, ' + Object.keys(React).filter(k => k !== "default").join(",") + ' } from "react"',
+          : 'export { default, ' + Object.keys(React).filter(k => k !== "default" && k !== "module.exports").join(",") + ' } from "react"',
       }));
     },
   }],
