@@ -48,8 +48,8 @@
 .nd-source button.nd-eyebrow:is(:hover, :focus-visible) { color: var(--accent); }
 .nd-rail { grid-column: 2; grid-row: 1; display: flex; align-self: start; gap: .15rem; transition: opacity .14s; }
 .nd-rail > span { display: flex; }
-.nd-rail button.nd-play { gap: .3rem; padding-inline: .45rem; font-size: .75rem; font-weight: 450; }
-.nd-play svg { width: .8rem; height: .8rem; }
+.nd-rail button:is(.nd-play, .nd-change) { gap: .3rem; padding-inline: .45rem; font-size: .75rem; font-weight: 450; }
+:is(.nd-play, .nd-change) svg { width: .8rem; height: .8rem; }
 .nd-placeholder { align-self: center; color: var(--muted); font: 500 .8rem var(--models-font-sans); }
 .nd-source :is(button, a), .nd-original button {
   display: inline-flex; align-items: center; justify-content: center; gap: .55rem; font: 550 .8rem/1.4 var(--models-font-sans);
@@ -101,7 +101,7 @@
 .nd-result button.nd-table-footer { cursor: pointer; }
 .nd-result .nd-open { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .nd-result .nd-table-footer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
+.nd-code .cm-editor, .nd-reference { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
 .nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .15rem 0 0; caret-color: var(--accent); }
@@ -163,17 +163,17 @@
   .nd-active-footer .nd-stats { grid-column: 1; }
   .nd-active-footer .nd-cancel { grid-area: 1 / 2; z-index: 1; margin-top: .25rem; }
   .nd-source { padding-inline: .65rem; }
-  .nd-code .cm-editor { font-size: .77rem; }
+  .nd-code .cm-editor, .nd-reference { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }
   .nd .notebook-editor .handle button:first-child { display: none; }
   .nd .notebook-editor .handle button:last-child { width: 32px; }
   .nd .tiptap { font-size: 1rem; }
 }
 
-.nd-binding { padding: .7rem .9rem; background: var(--chrome); }
-.nd-binding strong { font: 550 .85rem var(--models-font-mono); }
+.nd-binding .nd-eyebrow { min-height: 1.65rem; }
+.nd-reference { padding-top: .15rem; overflow-wrap: anywhere; }
+.nd-reference a { display: inline; padding: 0; color: var(--accent); font: inherit; }
 .nd-binding .nd-bar > span, .nd-matches small { color: var(--muted); }
-.nd-binding > div > button { margin-left: auto; }
 .nd-binding form { margin-top: .7rem; }
 .nd-binding :is(.nd-search, .nd-matches, .nd-apply) { width: 100%; }
 .nd-binding label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-width: 0; }

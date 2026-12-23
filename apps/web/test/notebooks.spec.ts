@@ -33,8 +33,12 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
-  await expect(page.locator(".nd-binding strong")).toHaveText(["votes16", "votes20", "votes24"]);
+  await expect(page.locator(".nd-binding .nd-eyebrow .nd-identity")).toHaveText(["votes16", "votes20", "votes24"]);
   const votes = page.getByRole("region", { name: "Input votes16" });
+  await expect(votes.locator(".nd-eyebrow .nd-language")).toHaveText("input");
+  await expect(votes.locator(".nd-reference")).toHaveText("models/president-2016-county@medsl-v20");
+  await votes.hover();
+  await expect(votes.locator(".nd-rail")).toHaveCSS("opacity", "1");
   await votes.getByRole("button", { name: "Change" }).click();
   await expect(votes.getByLabel("Election year")).toHaveValue("2016");
   await expect(votes.getByLabel("Version policy")).toHaveValue("medsl-v20");

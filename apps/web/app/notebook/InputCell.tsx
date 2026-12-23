@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Database, FileText, Globe } from "lucide";
+import { Pencil } from "lucide";
 import type { InputBlock } from "@models/protocol";
 import { fileLimit, type DatasetFile } from "../lib/datasets";
 import { api } from "./client";
@@ -177,15 +177,22 @@ export function InputCell(props: Props) {
   const [editing, edit] = useState(false);
   const file = reference?.startsWith("files/");
   const published = /^datasets\/([A-Za-z0-9]{12})@(latest|\d+)$/.exec(reference ?? "");
-  return <section className="nd-cell nd-binding" aria-label={"Input " + block.id}>
-    <div className="nd-bar">
-      <Icon shape={block.domain ? Globe : file ? FileText : Database} />
-      <strong>{block.id}</strong>
+  return <section className="nd-cell nd-binding nd-source" aria-label={"Input " + block.id}
+    data-drag-label={"Input · " + block.id}>
+    <div className="nd-eyebrow">
+      <span className="nd-language">input</span>
+      <span className="nd-identity">{block.id}</span>
+    </div>
+    {!editing && (reference || block.domain) && <div className="nd-rail">
+      <button type="button" className="nd-change" onClick={() => edit(true)}>
+        <Icon shape={Pencil} />Change
+      </button>
+    </div>}
+    <div className="nd-reference">
       {block.domain ? <span>{block.domain} · Documentation only</span> :
         published ? <a href={"/p/" + published[1]} target="_blank" rel="noreferrer">
           {published[1]} · {published[2] === "latest" ? "Follow latest" : "Pinned v" + published[2]} ↗</a>
         : <span>{file && "Private file · "}{reference || "Choose an input"}</span>}
-      {!editing && (reference || block.domain) && <button type="button" onClick={() => edit(true)}>Change</button>}
     </div>
     {(editing || (!reference && !block.domain)) && <Configure {...props} key={reference ?? block.domain}
       close={() => edit(false)} />}
