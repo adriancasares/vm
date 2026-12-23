@@ -1,3 +1,4 @@
+import { createArtifactNotebook } from "../artifact-notebook";
 import { editorPath, viewerPath } from "../../lib/urls";
 import { badRequest, forbidden, notFound } from "../http";
 import type { Services } from "../services";
@@ -46,6 +47,7 @@ export async function reviewDecision(request: Request, s: Services, id: string) 
     title: original.title, ownerId: user.id, visibility: "private", forkedFrom: original.id,
     entry: original.entry, runtime: original.runtime,
   });
+  await createArtifactNotebook(s, copy, files);
   await saveFiles(s, copy.id, user.id, files, "Saved temporary edit", null);
   return editorPath(copy.id);
 }

@@ -1,3 +1,5 @@
+import { createArtifactNotebook, editArtifactNotebook } from "../artifact-notebook";
+import { publishBoundArtifact } from "../publications";
 import type { ArtifactMeta, Revision } from "@models/protocol";
 import { publishedModule } from "../compiled";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
@@ -64,6 +66,7 @@ export async function saveFiles(
   message: string | undefined,
   baseHash?: string | null,
 ): Promise<Revision> {
+  await editArtifactNotebook(s, artifactId, authorId, files, baseHash);
   const revision = await s.store.saveRevision(artifactId, authorId, files, message ?? null, baseHash);
   await Promise.all(
     Object.entries(files).map(async ([path, source]) => {
@@ -90,6 +93,7 @@ export async function createArtifactFor(s: Services, userId: string, body: Recor
   const files = body.files === undefined ? undefined : validateFiles(body.files, entry);
 
   const artifact = await s.store.createArtifact({ reservedId, ownerId: userId, title, description, visibility, runtime, entry });
+  await createArtifactNotebook(s, artifact, files ?? { [entry]: "" });
   if (!files) return artifact;
   await saveFiles(s, artifact.id, userId, files, "Initial revision", null);
   return (await s.store.getArtifact(artifact.id))!;
@@ -158,7 +162,8 @@ export function publishArtifact(request: Request, s: Services, id: string): Prom
       }
     }
     const changes = await publication(s, artifact, hash, body);
-    return Response.json(await s.store.publish(id, hash, changes));
+    const reviewedVersion = typeof body.reviewedVersion === "number" ? body.reviewedVersion : undefined;
+    return Response.json(await publishBoundArtifact(s, artifact, hash, changes, reviewedVersion));
   });
 }
 
