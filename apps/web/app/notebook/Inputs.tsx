@@ -5,9 +5,9 @@ import { attachInput, datasetReference, electionYears, uniqueName } from "./docu
 export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Notebook["inputs"]) => void }) {
   const [choice, select] = useState(electionYears[0]);
   const [message, setMessage] = useState("");
-  const entries = Object.entries(doc.inputs);
-  const isFile = choice === "file";
-  const suggested = uniqueName(doc, isFile ? "data" : "votes" + choice.slice(-2));
+  const inline = new Set(doc.blocks.flatMap(b => b.language === "input" ? [b.id] : []));
+  const entries = Object.entries(doc.inputs).filter(([name]) => !inline.has(name));
+  const suggested = uniqueName(doc, "votes" + choice.slice(-2));
   return <details className="nd-sources">
     <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
     {entries.map(([name, ref]) => {
@@ -37,7 +37,7 @@ export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Note
         const form = e.currentTarget;
         const values = new FormData(form);
         try {
-          const ref = datasetReference(isFile ? String(values.get("file")) : choice, String(values.get("version")));
+          const ref = datasetReference(choice, String(values.get("version")));
           const alias = String(values.get("alias")).trim() || suggested;
           update(attachInput(doc, alias, ref));
           setMessage("");
@@ -47,19 +47,17 @@ export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Note
       }}>
         <select aria-label="Dataset to attach" value={choice} onChange={e => { select(e.target.value); setMessage(""); }}>
           {electionYears.map(year => <option value={year} key={year}>{year} presidential results</option>)}
-          <option value="file">Public upload</option>
         </select>
-        {isFile ? <input name="file" placeholder="Public file ID" aria-label="Public file ID" required />
-          : <select name="version" aria-label="Version policy">
+        <select name="version" aria-label="Version policy">
             <option value="medsl-v20">Pinned · MEDSL v20</option>
             <option value="latest">Follow latest</option>
-          </select>}
+          </select>
         <input name="alias" placeholder={suggested} size={12} aria-label="Dataset alias" />
         <button>Attach</button>
       </form>
     </div>
     {message && <p role="alert" className="error">{message}</p>}
-    <div className="muted">Select the dataset under Inputs in each block that needs it.</div>
+    <div className="muted">Type /input in the notebook to use a private file, published dataset or domain.</div>
   </details>;
 }
 
@@ -73,7 +71,7 @@ export function Connections({ doc, block, onChange }: {
 
   return <div className="nd-inputs nd-bar">
     <b>Inputs</b>
-    {!options.length && <span>Attach a dataset in Notebook options or create a SQL or Python block.</span>}
+    {!options.length && <span>Type /input to attach a dataset or create a SQL or Python block.</span>}
     {visual && <span>Bind one table and read it with <code>selectedTable()</code> from @models/data.</span>}
     {options.map(ref => {
       const name = ref.split(".").at(-1)!;

@@ -8,6 +8,7 @@ import type { Node as DocNode } from "@tiptap/pm/model";
 import { controls, createMenu, HeadingDeletion, type BlockAction } from "@models/notebook-editor";
 import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { editBlocks, newBlock, uniqueName } from "./document-edit";
+import { InputCell } from "./InputCell";
 import { Prose } from "./Prose";
 import "@models/notebook-editor/editor.css";
 import "./rich.css";
@@ -23,7 +24,7 @@ interface Props {
   renderCell: (block: ExecutableBlock, replace: (block: ExecutableBlock) => void, actions: BlockAction[]) => ReactNode;
 }
 
-const entry = (block: Block): JSONContent => ({ type: "entry", attrs: { block } });
+const entry = (block: Block, reference?: string): JSONContent => ({ type: "entry", attrs: { block, reference } });
 
 // Executable cells are indivisible in the document. Their controls, inputs and
 // sandbox are React portals, never parsed as editor content or pasted as HTML.
@@ -32,7 +33,7 @@ const Entry = Node.create({
   group: "block",
   atom: true,
   isolating: true,
-  addAttributes: () => ({ block: { rendered: false } }),
+  addAttributes: () => ({ block: { rendered: false }, reference: { rendered: false } }),
   renderHTML({ node }) {
     const block: Block = node.attrs.block;
     return ["div", block.language === "markdown" ? block.content : block.id];
@@ -63,16 +64,25 @@ function initialContent(editor: Editor, doc: Notebook): JSONContent {
         if (parsed.content?.length && markdown.serialize(parsed) === block.content) return parsed.content;
       } catch { /* The original block remains editable in Files. */ }
     }
-    return [entry(block)];
+    return [entry(block, block.language === "input" ? doc.inputs[block.id] : undefined)];
   });
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }
 
-function toBlocks(editor: Editor, doc: DocNode) {
+function toBlocks(editor: Editor, doc: DocNode, previous: Notebook) {
+  // Inline references live in the node so undo, duplication and deletion
+  // restore the matching binding. Front matter aliases remain independent.
+  const inputs = { ...previous.inputs };
+  for (const b of previous.blocks) if (b.language === "input") delete inputs[b.id];
   const blocks: Block[] = [];
   doc.forEach(node => {
     if (node.type.name === "entry") {
-      blocks.push(node.attrs.block);
+      const { block, reference } = node.attrs;
+      if (block.language === "input") {
+        if (Object.hasOwn(inputs, block.id)) throw Error("That name is already used in this notebook.");
+        if (reference) inputs[block.id] = reference;
+      }
+      blocks.push(block);
     } else {
       node.descendants(child => {
         if (child.type.name === "entry") throw Error("Keep notebook cells outside lists and quotes.");
@@ -81,7 +91,7 @@ function toBlocks(editor: Editor, doc: DocNode) {
       if (content.trim()) blocks.push({ language: "markdown", content });
     }
   });
-  return blocks;
+  return { blocks, inputs };
 }
 
 interface Slot { dom: HTMLElement; pos: number; actions: BlockAction[]; block: Block }
@@ -123,7 +133,8 @@ export default function RichDocument(props: Props) {
         if (!tr.docChanged) return true;
         const { source, doc, report } = latest.current;
         try {
-          validated = editBlocks(source, doc, toBlocks(editor, tr.doc));
+          const { blocks, inputs } = toBlocks(editor, tr.doc, doc);
+          validated = editBlocks(source, { ...doc, inputs }, blocks);
           return true;
         } catch (e) {
           report((e as Error).message);
@@ -146,12 +157,13 @@ export default function RichDocument(props: Props) {
         setMode("bubble");
       },
       menu: createMenu(shell.querySelector("#menu")!, listeners.signal),
+      createInput: () => entry(newBlock(latest.current.doc, "input")),
       createCell: language => entry(newBlock(latest.current.doc, language)),
       copy(node) {
         if (node.type.name !== "entry") return node;
         const block: Block = node.attrs.block;
         if (block.language === "markdown") return node;
-        return node.type.create({ block: { ...block, id: uniqueName(latest.current.doc, block.id) } });
+        return node.type.create({ ...node.attrs, block: { ...block, uid: crypto.randomUUID(), id: uniqueName(latest.current.doc, block.id) } });
       },
     });
     portals();
@@ -165,6 +177,13 @@ export default function RichDocument(props: Props) {
     };
   }, []);
 
+  function replace(pos: number, block: Block, reference?: string) {
+    const editor = editorRef.current!;
+    const before = editor.state.doc;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { block, reference }));
+    return before !== editor.state.doc;
+  }
+
   return <div ref={root} className="notebook-editor" data-toolbar="bubble">
     <div id="toolbar" role="toolbar" aria-label="Formatting" hidden />
     <div id="canvas">
@@ -176,9 +195,9 @@ export default function RichDocument(props: Props) {
     {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
       ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
           <button type="button" onClick={props.files}>Edit in Files</button></div>
-      : block.language === "input" ? <p>{block.id}</p> : props.renderCell(block, next => {
-          const editor = editorRef.current!;
-          editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { block: next }));
-        }, actions), dom, block.language === "markdown" ? "original-" + pos : block.id))}
+      : block.language === "input" ? <InputCell block={block} reference={props.doc.inputs[block.id]}
+          replace={(next, reference) => replace(pos, next, reference)} />
+      : props.renderCell(block, next => replace(pos, next), actions),
+      dom, block.language === "markdown" ? "original-" + pos : block.id))}
   </div>;
 }
