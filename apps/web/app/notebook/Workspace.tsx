@@ -210,7 +210,7 @@ export function Workspace(props: Props) {
 
   const header = <>
     <header className="nb-head nb-tools">
-      <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
+      <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
         <Icon shape={ArrowLeft} />
       </Link>
       <button type="button" className="nb-caption" title="Edit title" onClick={() => {

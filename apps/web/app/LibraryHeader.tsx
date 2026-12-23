@@ -21,9 +21,8 @@ function Account({ name }: { name: string }) {
 }
 
 export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
-  // Docs pages share /docs with the component gallery, which has its own tab.
   const { pathname } = useLocation();
-  const inDocs = /^\/docs(\/|$)/.test(pathname) && !pathname.startsWith("/docs/component-gallery");
+  const inLibrary = /^\/(library|files|notebooks)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
       <Link prefetch="intent" className="wordmark" to="/">
@@ -34,12 +33,9 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
         Models
       </Link>
       <nav aria-label="Main">
-        <NavLink prefetch="intent" to="/" end>Artifacts</NavLink>
-        <NavLink prefetch="intent" to="/notebooks">Notebooks</NavLink>
-        <NavLink prefetch="intent" to="/datasets">Datasets</NavLink>
-        {user && <NavLink prefetch="intent" to="/files">Files</NavLink>}
-        <NavLink prefetch="intent" to="/docs/component-gallery">Components</NavLink>
-        <Link prefetch="intent" to="/docs" className={inDocs ? "active" : undefined} aria-current={inDocs ? "page" : undefined}>Docs</Link>
+        <NavLink prefetch="intent" to="/" end>Explore</NavLink>
+        <Link prefetch="intent" to="/library" aria-current={inLibrary ? "page" : undefined}>My Library</Link>
+        <NavLink prefetch="intent" to="/docs">Docs</NavLink>
       </nav>
       {user && <Account name={user.name} />}
       {google && (

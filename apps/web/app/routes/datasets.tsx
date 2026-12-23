@@ -1,14 +1,14 @@
 import { NewNotebook } from "../notebook/NewNotebook";
-import { catalog } from "../server/api/publications";
+import { StarButton } from "../Activity";
+import { Toolbar } from "../library/Toolbar";
 import { LibraryHeader } from "../LibraryHeader";
 import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
-import { Form, Link, useNavigate, useRevalidator } from "react-router";
+import { Link, redirect, useNavigate, useRevalidator } from "react-router";
 import { fileLimit, MiB, storageLimit, type DatasetFile } from "../lib/datasets";
-import { listingPath, paging } from "../lib/paging";
+import { paging } from "../lib/paging";
 import { parseTable, type TableInput } from "../lib/table";
 import { getServices } from "../server/context";
-import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/datasets";
 import "./datasets.css";
@@ -16,23 +16,24 @@ import "./datasets.css";
 export const headers = () => ({ "Cache-Control": "private, no-store" });
 const pageSize = 20;
 export async function loader({ request, context, url }: Route.LoaderArgs) {
+  if (url.pathname.startsWith("/datasets")) {
+    if (url.searchParams.get("view") === "mine") throw redirect("/library?status=dataset");
+    const q = url.searchParams.get("q");
+    throw redirect("/?type=dataset" + (q ? "&q=" + encodeURIComponent(q) : ""));
+  }
+  if (url.pathname.startsWith("/files")) throw redirect("/library/files" + url.search);
   const s = getServices(context);
   const caller = await getCaller(request, s);
   const { page, options } = paging(url.searchParams.get("page"), pageSize);
-  const frame = sandboxFrameUrl(s);
-  const common = { account: libraryAccount(s.env, caller), editor: !!caller && !!frame, page };
-  if (url.pathname.replace(/\/$/, "") === "/files") {
-    const [items, used] = caller ? await Promise.all([
-      s.store.datasets.list(caller.user.id, options.offset, options.limit),
-      s.store.datasets.usage(caller.user.id),
-    ]) : [[], 0] as const;
-    return { ...common, files: true as const, items: items.slice(0, pageSize), more: items.length > pageSize, used };
-  }
-  const mine = !!caller && url.searchParams.get("view") === "mine";
-  const query = url.searchParams.get("q")?.trim().slice(0, 200) ?? "";
-  const items = await catalog(s, mine ? caller.user.id : undefined, query, mine, options.offset);
-  return { ...common, files: false as const, mine, query,
-    items: items.slice(0, pageSize), more: items.length > pageSize };
+  const common = { account: libraryAccount(s.env, caller), page };
+  const [items, used, marks] = caller?.via === "cookie" ? await Promise.all([
+    s.store.datasets.list(caller.user.id, options.offset, options.limit),
+    s.store.datasets.usage(caller.user.id),
+    s.db.selectFrom("library_activity").select("content_id").where("user_id", "=", caller.user.id)
+      .where("starred", ">", 0).execute(),
+  ]) : [[], 0, []] as const;
+  return { ...common, items: items.slice(0, pageSize), more: items.length > pageSize, used,
+    stars: marks.map(mark => mark.content_id) };
 }
 
 function size(bytes: number) {
@@ -79,70 +80,13 @@ function Pagination({ page, more, path }: { page: number; more: boolean; path: (
   </nav>;
 }
 
-function Catalog({ items, mine, account, page, more, query, editor }: Extract<Library, { files: false }>) {
-  const path = (p: number) => {
-    const params = new URLSearchParams({ page: String(p) });
-    if (mine) params.set("view", "mine");
-    if (query) params.set("q", query);
-    return "/datasets?" + params;
-  };
-  return <>
-    <title>Datasets · Models</title>
-    <link rel="alternate" type="text/markdown" href={listingPath("/datasets", mine ? 1 : page)} />
-    <div className="dataset-heading">
-      <div className="section-heading">
-        <h1>{mine ? "Your datasets" : "Public datasets"}</h1>
-        {account.user && <Link to={mine ? "/datasets" : "/datasets?view=mine"}>
-          {mine ? "Public datasets" : "Your datasets"} →
-        </Link>}
-      </div>
-      <p className="muted">{mine ? <>Publish a table from a <Link to="/notebooks">notebook</Link> to list it here.
-        {" "}Manage private uploads in <Link to="/files">Files</Link>.</>
-        : "Explore data from Models and tables published by the community."}</p>
-      {!mine && editor && page === 1 && !query && <Form method="post" action="/?index">
-        <input type="hidden" name="intent" value="create" />
-        <input type="hidden" name="starter" value="counties" />
-        <input type="hidden" name="title" value="County swing" />
-        <button type="submit">Create county swing map</button>
-      </Form>}
-      <Form method="get" role="search" className="row dataset-search">
-        {mine && <input type="hidden" name="view" value="mine" />}
-        <input type="search" name="q" key={query} defaultValue={query} maxLength={200}
-          aria-label="Search datasets" placeholder="Search datasets by title or ID" />
-        <button type="submit">Search</button>
-        {query && <Link to={mine ? "/datasets?view=mine" : "/datasets"}>Clear</Link>}
-      </Form>
-    </div>
-    <section aria-label="Dataset releases">
-      {items.map(item => <article key={item.id}>
-        <div className="row">
-          <h2><Link to={"/p/" + item.id}>{item.title}</Link></h2>
-          <span className="badge">v{item.version}</span>
-          {item.official && <span className="badge">Models</span>}
-          {mine && <span className="badge">{item.visibility}</span>}
-        </div>
-        {item.description && <p className="muted">{item.description}</p>}
-        <div className="row">
-          <Link to={"/p/" + item.id}>View release →</Link>
-          <a href={"/api/v1/publications/" + item.id + "/download?version=" + item.version} download>Download Arrow</a>
-          {account.user && <NewNotebook title={item.title} reference={"datasets/" + item.id + "@" + item.version} />}
-        </div>
-      </article>)}
-      {!items.length && (mine || query || page > 1) && <div className="empty-list">
-        <h2>{page > 1 ? "No more datasets" : query ? "No matching publications" : "No published datasets yet"}</h2>
-      </div>}
-      <Pagination page={page} more={more} path={path} />
-    </section>
-  </>;
-}
-
-function Files({ items, account, used, page, more, editor }: Extract<Library, { files: true }>) {
+function Files({ items, account, used, page, more, stars }: Library) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const { revalidate } = useRevalidator();
   const navigate = useNavigate();
-  const pageLink = (p: number) => "/files?page=" + p;
+  const pageLink = (p: number) => "/library/files?page=" + p;
 
   async function write(path: string, init: RequestInit) {
     setBusy(true);
@@ -155,7 +99,7 @@ function Files({ items, account, used, page, more, editor }: Extract<Library, { 
         return;
       }
       if (init.method === "POST" && input.current) input.current.value = "";
-      if (init.method === "POST" && page > 1) await navigate("/files");
+      if (init.method === "POST" && page > 1) await navigate("/library/files");
       else if (init.method === "DELETE" && page > 1 && items.length === 1) await navigate(pageLink(page - 1));
       else await revalidate();
     } catch { setError("Couldn’t update your library. Please try again."); }
@@ -183,26 +127,16 @@ function Files({ items, account, used, page, more, editor }: Extract<Library, { 
     {error && <p className="error" role="alert">{error}</p>}
     <div className="library-workspace">
       <section aria-label="Your files">
-        {items.map(file => <article key={file.id}>
+        {items.map(file => <article key={file.id} id={"file-" + file.id}>
           <div className="row">
-            <h2>{file.name}</h2>
+            <h2>{file.name}</h2><StarButton id={file.id} title={file.name} saved={stars.includes(file.id)} />
             <span className="badge">{file.status}</span>
           </div>
           <p className="muted">{file.rows.toLocaleString("en-US")} rows · {file.columns} columns · {size(file.bytes)}</p>
           <FilePreview file={file} />
-          {editor && <p className="muted">From <code>@models/data</code> use <code>{file.status === "public"
-            ? 'await publicTable("' + file.id + '")' : "await selectedTable()"}</code></p>}
           <div className="row">
             <a href={"/api/v1/datasets/" + file.id} download>Download</a>
             <NewNotebook title={file.name} reference={"files/" + file.id + "@1"} />
-            {editor && <Form className="row" method="post" action="/?index">
-              <input type="hidden" name="intent" value="table" />
-              <input type="hidden" name="id" value={file.id} />
-              <button type="submit">Use in new model</button>
-              {file.columns >= 2 && <button type="submit" name="starter" value="state-map">Map by state</button>}
-            </Form>}
-            {editor && file.columns >= 3 &&
-              <Link to={file.status === "public" ? "/markets?dataset=" + file.id : "/markets"}>Blend with Polymarket</Link>}
             {file.status === "public" && <button disabled={busy} onClick={() => {
               if (confirm("Make " + file.name + " private? Existing copies will still work.")) {
                 void write("/" + file.id, { method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -241,6 +175,7 @@ function Files({ items, account, used, page, more, editor }: Extract<Library, { 
 export default function Datasets({ loaderData }: Route.ComponentProps) {
   return <main className="library datasets">
     <LibraryHeader {...loaderData.account} />
-    {loaderData.files ? <Files {...loaderData} /> : <Catalog {...loaderData} />}
+    <Toolbar personal signedIn={!!loaderData.account.user} />
+    <Files {...loaderData} />
   </main>;
 }
