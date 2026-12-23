@@ -2,7 +2,7 @@ import { ApiError, badRequest, handle, methodNotAllowed, readBytes } from "../ht
 import { requireUser } from "../session";
 import type { Services } from "../services";
 import { notebooks } from "../store/notebooks";
-import { checkInputs } from "./request-run";
+import { inputDetails } from "./request-run";
 import { stateIcon } from "./presentation";
 import { LIMITS, optionalString, validateFiles, validatePath } from "./validate";
 
@@ -14,7 +14,8 @@ export function notebookApi(request: Request, s: Services, id?: string) {
     if (request.method === "GET") {
       const query = new URL(request.url).searchParams;
       if (!id && query.has("input")) {
-        return Response.json(await checkInputs(s, user.id, query.getAll("input")), { headers });
+        const details = await inputDetails(s, user.id, query.getAll("input"));
+        return Response.json(query.has("labels") ? details : details.status, { headers });
       }
       if (!id && query.has("check")) {
         const ids = query.getAll("check");

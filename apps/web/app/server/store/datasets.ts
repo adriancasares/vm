@@ -30,15 +30,19 @@ export function datasetStore(db: Kysely<Database>) {
     return ticket;
   }
 
+  async function visibleNames(ids: string[], owner?: string) {
+    if (!ids.length) return new Map<string, string>();
+    const rows = await db.selectFrom("dataset").select(["id", "name"])
+      .where("status", "!=", "pending")
+      .where(eb => owner ? eb.or([eb("status", "=", "public"), eb("owner_id", "=", owner)])
+        : eb("status", "=", "public")).where("id", "in", ids).execute();
+    return new Map(rows.map(row => [row.id, row.name]));
+  }
+
   return {
-    usage, remove,
+    usage, remove, visibleNames,
     async unavailable(ids: string[], owner?: string) {
-      if (!ids.length) return [];
-      const rows = await db.selectFrom("dataset").select("id")
-        .where("status", "!=", "pending")
-        .where(eb => owner ? eb.or([eb("status", "=", "public"), eb("owner_id", "=", owner)])
-          : eb("status", "=", "public")).where("id", "in", ids).execute();
-      const available = new Set(rows.map(row => row.id));
+      const available = await visibleNames(ids, owner);
       return ids.filter(id => !available.has(id));
     },
     // Host-only, called with the authorized immutable R2 key. Upload IDs never contain slashes.

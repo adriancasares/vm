@@ -4,6 +4,7 @@ import { readInput, uploadDataset } from "../app/server/api/datasets";
 import { enqueue, runsApi, workersApi } from "../app/server/api/execution";
 import { devSignIn } from "../app/server/api/dev";
 import { checkInputs, requestRun } from "../app/server/api/request-run";
+import { notebookApi } from "../app/server/api/notebooks";
 import { notebooks } from "../app/server/store/notebooks";
 import { advance, withdraw } from "../app/server/publications";
 import { createServices } from "../app/server/services";
@@ -52,6 +53,13 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     other = await login("other");
   });
   afterAll(() => db.destroy());
+
+  async function details(cookie: string, ref: string) {
+    const res = await notebookApi(request("?labels&input=" + encodeURIComponent(ref), { cookie }), s);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    return res.json();
+  }
 
   async function register() {
     const res = await workersApi(request("/", { cookie: owner.cookie }, { name: "Laptop" }), s);
@@ -120,6 +128,9 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     }), s);
     expect(uploaded.status).toBe(201);
     const { id } = await uploaded.json() as { id: string };
+    const ref = "files/" + id + "@1";
+    expect(await details(owner.cookie, ref)).toEqual({ status: { [ref]: ref }, labels: { [ref]: "sample.csv" } });
+    expect(await details(other.cookie, ref)).toEqual({ status: { [ref]: null }, labels: {} });
     const entry = "input.notebook.md";
     const source = { entry, title: "Input", files: { [entry]: '+++\n[inputs]\nrows = "files/' + id + '@1"\n+++\n' } };
     const request = async (user: typeof owner) => {
@@ -170,6 +181,11 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
       visibility: "public", sharing: "final",
     });
     expect(await checkInputs(s, owner.id, [latest, pinned])).toEqual({ [latest]: "datasets/" + id + "@2", [pinned]: pinned });
+    expect(await details(owner.cookie, latest)).toEqual({
+      status: { [latest]: "datasets/" + id + "@2" }, labels: { [latest]: "Upstream" },
+    });
+    expect(await (await notebookApi(request("?input=" + pinned, { cookie: owner.cookie }), s)).json())
+      .toEqual({ [pinned]: pinned });
     const job = await (await submit({ action: "claim" })).json() as Job;
     expect(job.plan.inputs).toEqual({ rows: pinned });
     const grant = { action: "input", alias: "rows", id: job.id, lease: job.lease };
@@ -177,6 +193,7 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     expect(result.headers.get("X-Table-Format")).toBe("arrow");
     expect(Buffer.from(await result.arrayBuffer())).toEqual(framed(1));
     await withdraw(s, second);
+    expect(await details(owner.cookie, pinned)).toEqual({ status: { [pinned]: null }, labels: {} });
     expect((await submit(grant)).status).toBe(404);
     expect(await checkInputs(s, owner.id, [latest, pinned])).toEqual({ [latest]: null, [pinned]: null });
     await expect(run()).rejects.toMatchObject({ status: 400 });

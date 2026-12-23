@@ -21,6 +21,10 @@ export function blockCode({ entry, files }: NotebookFiles, { source }: Executabl
 
 /** A lookup result never contains storage keys or credentials. */
 export type InputStatus = Record<string, string | null>;
+export interface InputDetails {
+  status: InputStatus;
+  labels: Record<string, string>;
+}
 
 export function hostedInput(ref: string) {
   const match = /^(files|datasets|frozen)\/([a-zA-Z0-9]{12})@([1-9]\d{0,8}|latest)$/.exec(ref);

@@ -31,6 +31,11 @@ to `/api/v1/notebooks/:id`. A stale revision returns 409. A run request on
 worker. The host builds the plan and checks input visibility. Run history
 retains the resolved versions after the worker completes.
 
+The editor adds `&labels` to `GET /api/v1/notebooks?input=…` to receive
+`{ status, labels }` together. Labels contain filenames and dataset titles
+only for references the signed-in user can read. Without that flag the
+endpoint returns just the version map.
+
 A session can manage devices at `/api/v1/workers` and runs at `/api/v1/runs`.
 Each worker claims runs with its own credential. A device must hold a current
 lease to complete a run. While running it reports a phase (`inputs`,

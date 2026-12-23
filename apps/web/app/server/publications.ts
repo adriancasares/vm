@@ -45,7 +45,7 @@ export async function resolveDataset(s: Services, owner: string | undefined, id:
   const snapshot = await readSnapshot(s, p, number);
   // A later public release must never open an older private version.
   if (!snapshot?.primary || (snapshot.visibility === "private" && p.owner_id !== owner)) return;
-  return { version: number, key: snapshot.tables[snapshot.primary] };
+  return { version: number, key: snapshot.tables[snapshot.primary], title: p.title };
 }
 
 export async function bindArtifact(s: Services, artifact: ArtifactMeta, notebook: NotebookRevision, block: ExecutableBlock) {
