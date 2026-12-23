@@ -274,24 +274,24 @@ export function Workspace(props: Props) {
   }}>
     <title>{(title.trim() || saved.title) + " · Models"}</title>
     <PublicationProvider save={save} runs={runs}>
-    <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
-      heading={<header className="nb-heading">
-        <EditNotebookAvatar id={saved.id} icon={props.icon} />
-        <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>
-          <textarea ref={titleField} rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
-            placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
-            onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
-            onKeyDown={e => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              e.currentTarget.closest(".nb-page")?.querySelector<HTMLElement>(".tiptap")?.focus();
-            }} />
-        </h1>
-      </header>}
-      source={source} onChange={setSource} runningBlock={runningBlock}
-      activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
-        onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
-      results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
+      <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
+        heading={<header className="nb-heading">
+          <EditNotebookAvatar id={saved.id} icon={props.icon} />
+          <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>
+            <textarea ref={titleField} rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
+              placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+              onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
+              onKeyDown={e => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                e.currentTarget.closest(".nb-page")?.querySelector<HTMLElement>(".tiptap")?.focus();
+              }} />
+          </h1>
+        </header>}
+        source={source} onChange={setSource} runningBlock={runningBlock}
+        activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
+          onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
+        results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
     </PublicationProvider>
   </article>;
 }

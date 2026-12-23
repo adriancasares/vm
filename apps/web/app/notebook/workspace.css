@@ -294,3 +294,6 @@ main.nb-editor { max-width: none; padding: 0; }
   .nb-head .nb-saved { display: none; }
   .nb-head { overflow-x: auto; }
 }
+
+.nb-group summary { cursor: pointer; padding: .75rem 0; color: var(--accent); }
+.nb-publications :is(.nb-release, .row) { flex-wrap: wrap; }

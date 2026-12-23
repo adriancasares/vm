@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseNotebook } from "@models/notebook";
 import type { Notebook, NotebookRevision, Run, Visibility } from "@models/protocol";
+import { descriptionLimit } from "../publish/options";
 import { api } from "./client";
 import { exposedTables, matches, selectedRun, targets, type Listing, type OwnedPublication, type Sharing, type Target } from "./targets";
 
@@ -33,9 +34,11 @@ export function PublicationProvider({ children, save, runs }: {
   children: ReactNode; save: () => Promise<NotebookRevision>; runs: Run[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef(0);
   const [review, setReview] = useState<Review>();
   const [error, setError] = useState("");
   async function open(name?: string) {
+    const current = ++request.current;
     setReview(undefined);
     setError("");
     dialog.current?.showModal();
@@ -45,8 +48,9 @@ export function PublicationProvider({ children, save, runs }: {
         api<NotebookRevision>("notebooks/" + id + "?revision=" + revision),
         api<OwnedPublication[]>("publications?notebook=" + id),
       ]);
+      if (current !== request.current) return;
       setReview({ source, doc: parseNotebook(source.files[source.entry]), list, runs, name });
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { if (current === request.current) setError((e as Error).message); }
   }
   return <Open.Provider value={open}>
     {children}
@@ -59,9 +63,59 @@ export function PublicationProvider({ children, save, runs }: {
   </Open.Provider>;
 }
 
+function UpdateGroup({ source, list, doc, runs, refresh }: Review & { refresh: () => void }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [outcomes, setOutcomes] = useState<string[]>();
+  const choices = targets(doc);
+  const options = list.flatMap(p => {
+    const t = choices.find(o => matches(p, o));
+    if (!p.version || !t) return [];
+    const tables = exposedTables(doc, t, p.sharing);
+    return [{ p, t, tables, run: selectedRun(runs, tables) }];
+  });
+  if (options.length < 2) return null;
+  async function update() {
+    setBusy(true);
+    const messages = [];
+    for (const { p, t, tables, run } of options) {
+      if (!selected.includes(p.id)) continue;
+      try {
+        const next = await api<Listing>("publications/" + p.id, "POST", {
+          notebookId: source.id, revision: source.revision, kind: p.kind, name: t.name,
+          title: p.title, description: p.description, visibility: p.visibility, sharing: p.sharing,
+          version: p.version, runId: run?.id, tables, confirmed: true,
+        });
+        messages.push(p.title + " · updated to v" + next.version);
+      } catch (e) { messages.push(p.title + " · " + (e as Error).message); }
+    }
+    setOutcomes(messages);
+    setBusy(false);
+  }
+  return <details className="nb-group">
+    <summary>Update multiple publications</summary>
+    {outcomes ? <section role="status">
+      {outcomes.map((text, index) => <p key={index}>{text}</p>)}
+      <button type="button" onClick={refresh}>Refresh publications</button>
+    </section> : <section>
+      <p>Review revision {source.revision}. Each update keeps its audience and succeeds or fails independently.</p>
+      {options.map(({ p, tables, run }) => <label key={p.id} className="row">
+        <input type="checkbox" disabled={busy || (!!tables.length && !run)} checked={selected.includes(p.id)}
+          onChange={e => setSelected(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
+        <strong>{p.title}</strong> · {p.visibility} · {p.sharing === "full" ? "All code, notes and frozen inputs" : "Final result"}
+        {!!tables.length && <span>All rows and columns in {tables.join(", ")} · {run ? new Date(run.createdAt).toLocaleString() : "Run first"}</span>}
+      </label>)}
+      <button type="button" disabled={busy || !selected.length} onClick={update}>
+        {busy ? "Updating…" : "Approve and update selected (" + selected.length + ")"}
+      </button>
+    </section>}
+  </details>;
+}
+
 function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refresh: () => void }) {
   const choices = targets(doc);
-  const initial = choices.find(t => t.name === name) ?? choices[0];
+  const initial = choices.find(t => t.name === name) ??
+    choices.find(t => list[0] && matches(list[0], t)) ?? choices[0];
   const [target, setTarget] = useState(initial);
   const [previous, setPrevious] = useState(list.find(p => matches(p, initial)));
   const [title, setTitle] = useState(previous?.title ?? name ?? source.title);
@@ -126,6 +180,7 @@ function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refre
         {t ? <button type="button" disabled={busy} onClick={() => choose(t, p)}>Review</button> : "Block missing"}
       </div>;
     })}
+    <UpdateGroup source={source} list={list} doc={doc} runs={runs} refresh={refresh} />
     <form ref={form} onSubmit={event => { event.preventDefault(); void submit(); }}>
       <fieldset disabled={busy}>
         <label>Publish from revision {source.revision}
@@ -139,7 +194,7 @@ function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refre
         {previous && <div className="row">Updating {previous.title}
           <button type="button" onClick={() => choose(target)}>Create separate publication</button></div>}
         <label>Title<input value={title} required maxLength={200} onChange={e => setTitle(e.target.value)} /></label>
-        <label>Description<textarea value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label>Description<textarea maxLength={descriptionLimit} value={description} onChange={e => setDescription(e.target.value)} /></label>
         <div className="row">
           {target.kind !== "notebook" && <label>Share<select value={sharing} onChange={e => setSharing(e.target.value as Sharing)}>
             <option value="final">Final result only</option><option value="full">Entire notebook</option>
