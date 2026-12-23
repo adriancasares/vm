@@ -58,6 +58,26 @@ describe('decodeGeometry', () => {
     expect(d.innerBorders['44'].length).toBeGreaterThan(0);
   });
 
+  it('keeps New York Harbor channels without adding inland lakes to focused maps', () => {
+    const water = (state: string) => {
+      const path = join(import.meta.dirname, '../../../apps/components/public/geo/water/state', state + '.topojson');
+      return decodeGeometry({ topology: JSON.parse(readFileSync(path, 'utf8')), object: 'water', level: 'water' });
+    };
+    // Minnesota has many lakes, including bays classified like coastal water.
+    expect(water('27').positions).toHaveLength(0);
+
+    const ny = water('36');
+    expect(ny.triangles.length).toBeGreaterThan(0);
+    // Projected meters near midtown Manhattan, between the Hudson and East River.
+    const spans = (x: number, y: number) => ny.states.some((_, i) => {
+      const [west, south, east, north] = ny.featureBounds.subarray(4 * i, 4 * i + 4);
+      return west < x && east > x && south < y && north > y;
+    });
+    expect(spans(1_825_600, 580_000)).toBe(true);
+    expect(spans(1_830_200, 580_000)).toBe(true);
+    expect(ny.bounds[3]).toBeLessThan(700_000); // South of the Finger Lakes.
+  });
+
   it('rejects a missing object', () => {
     expect(() => decodeGeometry({ topology: toy, object: 'nope', level: 'state' })).toThrow(/"nope"/);
   });

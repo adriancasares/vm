@@ -21,10 +21,11 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   it can come from `useParam`) fits the camera, dims other states
   (`dimOthers`, on by default) and drives `<Focused>`. Animated transitions;
   respects `prefers-reduced-motion`.
-- **Water**: zoomed to a state or metro, `<Map>` draws its rivers, bays and
-  lakes over fills and borders in the color behind the map. The national view
-  draws none. On by default; `water={false}` turns it off. Shapes without
-  `water` detail files draw none.
+- **Water**: when zoomed to a state or metro, `<Map>` draws coastal bays,
+  estuaries and channels in the background color. The US shapes leave inland
+  lakes and rivers filled. The national view adds no water detail.
+  Use `water={false}` to disable the overlay. Shapes without `water` detail
+  files draw none.
 - **Metro views**: `focus="new-york"` frames one of the fixed `METROS` (dense
   areas such as New York, Los Angeles, Dallas–Fort Worth and Washington) and
   loads detail for every state the frame overlaps. `onFocusChange` reports the

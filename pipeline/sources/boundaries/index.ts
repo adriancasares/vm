@@ -40,7 +40,7 @@ function features(bytes: Uint8Array, object: string, level: Level): Feature[] {
   return items;
 }
 
-/** Each state's rivers, bays and lakes, drawn over the map; not a geography, so no ids or vintage. */
+/** Each state's coastal water, drawn over the map; not a geography, so no ids or vintage. */
 export interface Water {
   detail: Record<string, Uint8Array>;
 }

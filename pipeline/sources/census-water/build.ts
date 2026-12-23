@@ -1,7 +1,7 @@
-// Build the water the map draws over everything else: rivers, bays and lakes
+// Build shoreline detail for focused maps using bays, estuaries and sea water
 // from the Census Bureau's TIGER/Line area water, per county.
 //
-//   node --experimental-strip-types sources/census-water/build.ts [NY,NJ,...] [--min 0.5] [--max-lake 100] [--install]
+//   node --experimental-strip-types sources/census-water/build.ts [NY,NJ,...] [--min 0.5] [--install]
 //
 // Writes dist/census-water/state/<fips>.topojson, each clipped to that state's
 // land in apps/components/public/geo/shapes. With every state built, --install
@@ -21,21 +21,26 @@ const out = here("../../dist/census-water/");
 const installed = here("../../../apps/components/public/geo/water/");
 
 const args = process.argv.slice(2);
-const options = new Set(["--min", "--max-lake", "--interval"]);
+const options = new Set(["--min", "--interval"]);
 function option(name: string, fallback: number) {
   const i = args.indexOf(name);
   const value = i >= 0 ? Number(args[i + 1]) : fallback;
   if (!(value > 0)) throw new Error(`${name} must be a positive number`);
   return value;
 }
-// Smallest water kept and largest lake kept, in square kilometers, and
-// simplification in meters, matching the census-shapes state files.
-const min = option("--min", 0.5);
-const maxLake = option("--max-lake", 100);
+// Minimum area on each side of the shoreline (km²) and simplification in meters.
+const minArea = option("--min", 0.5) * 1e6;
 const interval = option("--interval", 100);
-// Census feature classes for lakes, ponds and reservoirs. Big ones stay part of
-// the districts around them; rivers, bays and estuaries are always drawn.
-const LAKES = ["H2030", "H2040", "H2041"];
+// TIGER classifies the tidal channels around New York Harbor as rivers.
+// Include just these 2024 segments so the islands keep their shorelines
+// without following the Hudson inland.
+const harborChannels = [
+  "1105045104832", "110391537911", "110391537910", "110425940558", "1102217390589", // East River
+  "1102217391156", // Harlem River
+  "1108476069010", "110391537963", "1108476069011", "110710499727", // lower Hudson
+  "1102216831034", "110534559536", "110451071467", "1102217893657", // Arthur Kill and Kill Van Kull
+  "110422546283", "110422546327", // Jamaica Bay channels
+];
 const land = here("../../../apps/components/public/geo/shapes/state/");
 const install = args.includes("--install");
 const list = args.find((a, i) => !a.startsWith("--") && !options.has(args[i - 1]));
@@ -81,7 +86,7 @@ if (added) {
 const mapshaper = (...commands: string[]) =>
   execFileSync("pnpm", ["dlx", MAPSHAPER, "-quiet", ...commands], { stdio: ["ignore", "ignore", "inherit"], maxBuffer: 1 << 26 });
 const size = (path: string) => `${Math.round(statSync(path).size / 1024)} KB, ${Math.round(gzipSync(readFileSync(path)).length / 1024)} KB gzipped`;
-for (const dir of ["state", "full"]) mkdirSync(out + dir, { recursive: true });
+mkdirSync(out + "state", { recursive: true });
 
 for (const { fips, abbr } of states) {
   const zips = Object.keys(pins.files).filter(n => n.slice(8, 10) === fips);
@@ -94,25 +99,23 @@ for (const { fips, abbr } of states) {
     renameSync(shp.slice(0, -1) + ".part", shp);
   }
   const inputs = readdirSync(shp).filter(f => f.endsWith(".shp")).map(f => shp + f);
-  // Counties split water at their lines; snap and dissolve by class rejoins it,
-  // and exploding gives each connected body of one class, so a lake is measured
-  // whole. Drop big lakes and tiny water.
-  const full = `${out}full/${fips}.topojson`;
+  const file = `${out}state/${fips}.topojson`;
   mapshaper("-i", ...inputs, "combine-files", "snap",
     "-merge-layers", "force", "name=water",
-    "-dissolve", "MTFCC",
-    "-explode",
+    // Join bays and estuaries (H2051) to the sea (H2053) across county lines.
+    "-filter", `MTFCC === "H2051" || MTFCC === "H2053" || ${JSON.stringify(harborChannels)}.includes(HYDROID)`,
+    "-dissolve", "-explode",
     "-proj", "albersusa",
-    "-filter", `this.area > ${min * 1e6} && !(${JSON.stringify(LAKES)}.includes(MTFCC) && this.area > ${maxLake * 1e6})`,
-    "-o", full, "format=topojson", "no-quantization");
-  // Simplify like the land, then clip to this state's land: water never covers
-  // a neighbor or the sea, and the state's border is never under water.
-  const file = `${out}state/${fips}.topojson`;
-  mapshaper("-i", full, land + fips + ".topojson", "combine-files",
-    "-simplify", "target=water", `interval=${interval}`,
+    "-simplify", `interval=${interval}`,
+    "-each", "beforeClip = this.area",
+    // Inland lakes have bays too. Keep only bodies that extend beyond the
+    // state's land, then discard tiny fragments on the land side of the clip.
+    "-i", land + fips + ".topojson",
     "-clip", "target=water", "source=counties",
-    "-filter", "target=water", `this.area > ${min * 1e6}`,
-    "-each", "target=water", `state = "${fips}", delete MTFCC`,
+    "-filter", `beforeClip - this.area > ${minArea}`,
+    "-explode",
+    "-filter", `this.area > ${minArea}`,
+    "-each", `state = "${fips}", delete beforeClip`,
     "-o", file, "target=water", "format=topojson", "quantization=100000");
   const features = JSON.parse(readFileSync(file, "utf8")).objects.water?.geometries?.length ?? 0;
   console.log(`${abbr} (${fips}) ${zips.length} counties → ${features} water features, ${size(file)}`);
