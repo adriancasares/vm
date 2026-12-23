@@ -1,3 +1,5 @@
+import { advance, artifactBinding, publicationById, readSnapshot } from "../app/server/publications";
+import { notebooks } from "../app/server/store/notebooks";
 import { markdownViewer } from "../app/server/agent-viewer";
 import { reviewDecision } from "../app/server/api/review";
 import { editApi } from "../app/server/api/edit";
@@ -827,6 +829,82 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(await store.reserve("busy", { ...file, bytes: 1 })).toBeNull();
     expect(await store.list("busy")).toEqual([]);
     expect(await store.reserve("separate", file)).toBeTruthy();
+  });
+
+  it("keeps focused edits and the notebook on one working revision across renames", async () => {
+    const entry = "map.tsx";
+    const first = "export default () => <p>First</p>";
+    const second = "export default () => <p>Changed in notebook</p>";
+    const third = "export default () => <p>Changed in editor</p>";
+    const { id, draftHash } = await (await createArtifact(req("POST", "/", {
+      headers: bearer, body: { title: "Snapshot", entry, files: { [entry]: first } },
+    }), s)).json() as ArtifactMeta;
+    const binding = (await artifactBinding(s, id))!;
+    const store = notebooks(db, devUserId);
+    const source = await store.read(binding.notebookId);
+    expect(source.files[entry]).toBe(first);
+    expect(source.files[source.entry]).toContain(binding.uid);
+    const publish = () => publishArtifact(req("POST", "/", { headers: bearer, body: { visibility: "public" } }), s, id);
+    expect((await publish()).status).toBe(200);
+    const saved = await store.save({ ...source, files: {
+      ...source.files, [entry]: second,
+      [source.entry]: source.files[source.entry].replace('id="main"', 'id="renamed"'),
+      "unrelated.md": "private notes",
+    } }, source);
+    const draft = (await s.store.getArtifact(id))!;
+    expect(draft.publishedHash).toBe(draftHash);
+    expect(await s.store.getRevisionFiles(id, draft.draftHash!)).toEqual({ [entry]: second });
+    const update = (baseHash: string | null, files: Record<string, string>) =>
+      putFiles(req("PUT", "/", { headers: bearer, body: { baseHash, files } }), s, id);
+    expect((await update(draftHash, { [entry]: third })).status).toBe(409);
+    expect((await update(draft.draftHash, { [entry]: third, "unrelated.md": "overwritten" })).status).toBe(409);
+    expect(await store.head(source.id)).toBe(saved.revision);
+    expect((await update(draft.draftHash, { [entry]: third })).status).toBe(200);
+    const edited = await store.read(source.id);
+    expect(edited.files).toEqual({ ...saved.files, [entry]: third });
+    const publication = (await publicationById(s, id))!;
+    expect(publication.version).toBe(1);
+    expect((await readSnapshot(s, publication))?.source.files["model.tsx"]).toBe(first);
+    expect((await publish()).status).toBe(200);
+    const latest = (await publicationById(s, id))!;
+    expect(latest.version).toBe(2);
+    const files = (await readSnapshot(s, latest))!.source.files;
+    expect(files["model.tsx"]).toBe(third);
+    expect(files["index.notebook.md"]).toContain('id="renamed"');
+    expect(files).not.toHaveProperty("unrelated.md");
+    expect((await readSnapshot(s, latest, 1))?.source.files["model.tsx"]).toBe(first);
+  });
+
+  it("requires consent to reuse the exact frozen input from the focused publisher", async () => {
+    const code = "export default () => null";
+    const { id, draftHash } = await (await createArtifact(req("POST", "/", {
+      headers: bearer, body: { files: { "model.tsx": code } },
+    }), s)).json() as ArtifactMeta;
+    const binding = (await artifactBinding(s, id))!;
+    const store = notebooks(db, devUserId);
+    const source = await store.read(binding.notebookId);
+    const linked = await store.save({ ...source, files: {
+      ...source.files, [source.entry]: '+++\n[inputs]\nrows="files/12aBc3456789@1"\n+++\n' +
+        source.files[source.entry].replace('id="main"', 'id="main" inputs=["rows"]'),
+    } }, source);
+    const p = (await publicationById(s, id))!;
+    const tables = { result: "releases/immutable.arrow" };
+    await advance(s, p, linked.revision, {
+      source: { entry: "index.notebook.md", files: {} }, hash: draftHash!, visibility: "private",
+      sharing: "final", tables, primary: "result",
+    });
+    await s.store.publish(id, draftHash!);
+    const publish = (reviewedVersion?: number) => publishArtifact(req("POST", "/", {
+      headers: bearer, body: { visibility: "public", reviewedVersion },
+    }), s, id);
+    expect((await publish()).status).toBe(409);
+    expect((await publish(1)).status).toBe(200);
+    expect((await publish(1)).status).toBe(409);
+    const latest = (await publicationById(s, id))!;
+    const snapshot = (await readSnapshot(s, latest))!;
+    expect(snapshot.tables).toEqual(tables);
+    expect(snapshot.source.files["model.tsx"]).toBe(code);
+    expect(JSON.stringify(snapshot.source)).not.toContain("12aBc3456789");
   });
 
   it("create → save → publish → get, with only a bearer key", async () => {
