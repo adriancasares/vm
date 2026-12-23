@@ -75,10 +75,10 @@ outputs, aliases and block metadata in TOML.
 For a TSX block, bind one table under **Inputs**, import `selectedTable`
 from `@models/data` and call `await selectedTable()` inside an async function.
 See the [map example](../examples/notebooks/county-clusters/map.tsx).
-Use **Run all** to load a directly attached dataset. Click the artifact
-icon beneath the code to open it in the side panel. For an inline view,
-choose **… → Show inline preview** on that block. Reloading resets this
-choice. Open previews update automatically in the sandbox. SQL and Python run on request. A
+Use **Run all** to load a directly attached dataset. If the last step in
+execution order is an artifact, its preview opens automatically in the side
+panel when the run succeeds. Choose **Show** on any artifact to open it
+individually. Open previews update automatically in the sandbox. SQL and Python run on request. A
 targeted run also recomputes its upstream steps.
 
 ## Inputs and freshness

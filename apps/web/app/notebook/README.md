@@ -27,7 +27,8 @@ It doesn't check for newer commits or push.
 
 The [editor panels](../editor/Panels.tsx) always open with just the notebook.
 A run started in this tab opens its result when it finishes. **Run all** shows
-the last available result in execution order. Runs from other tabs and earlier
+the last available result in execution order. If the final step is an artifact,
+its preview opens automatically, even on the first run. Runs from other tabs and earlier
 visits can update inline tables without opening the viewer.
 Files, the **Execution graph**, results, artifacts and web links share the
 full-height viewer on the right. It starts at 33% of the window width.
@@ -49,7 +50,8 @@ when the last extra tab moves away or closes.
 
 **Notebook options** (… in the header) contains editing commands,
 revision information, run history, worker setup, agent access and imports.
-If no worker is selected, **Run all** or a cell’s **Run** opens the connection controls.
+If a run needs a worker and none is selected, the connection controls open.
+**Run all** can show a standalone artifact without a worker.
 
 ## Document
 
@@ -101,10 +103,8 @@ server snapshots eligible for removal. **Run all** automatically skips
 saving those tables. See [result storage](../../../../docs/notebooks.md#clear-intermediates)
 for the 25 MiB limit and how to keep a full publication snapshot.
 
-The first preview needs an explicit **Show** each time you open the notebook
-or reset results. After that, a new run can refresh the artifact in the
-viewer. The notebook shows only its result footer. The live preview stays
-in the viewer.
+Use **Show** to open any artifact individually. The notebook shows only
+its result footer. The live preview stays in the viewer.
 
 Click anywhere in a result footer to open the table or artifact in the
 side panel. Each table footer shows the row range, column count and run

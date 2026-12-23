@@ -95,9 +95,8 @@ export function Document({ header, renderClear, heading, source, onChange, runni
     return cells[0] ?? blocks[0];
   }
   const reporting = activityCell();
-  const [previews, setPreviews] = useState(new Map<string, { version: number; result?: PreviewResult }>());
-  const requested = (block: ExecutableBlock) => previews.get(block.id)?.version === resultsVersion;
-  function recordPreview(id: string, result?: PreviewResult) {
+  const [previews, setPreviews] = useState(new Map<string, { version: number; result: PreviewResult }>());
+  function recordPreview(id: string, result: PreviewResult) {
     setPreviews(prev => new Map(prev).set(id, { version: resultsVersion, result }));
   }
   useEffect(() => {
@@ -107,21 +106,21 @@ export function Document({ header, renderClear, heading, source, onChange, runni
     if (!run || run.status === "queued" || run.status === "running") return;
     viewer.pendingResult.current = undefined;
     if (!doc || run.status !== "completed") return;
-    // A single-cell run should select its target even if a chart also uses that table.
-    const block = executionOrder(doc).reverse().find(block => {
+    // Show a preview only for an explicit target or the final step of Run all.
+    const block = executionOrder(doc).reverse().find((block, index) => {
       if (request.target && request.target !== block.id) return false;
-      if (isArtifact(block) && !requested(block)) return false;
+      if (!request.target && index > 0 && isArtifact(block)) return false;
       const names = resultNames(block);
-      return names.length && names.some(name => run.outputs.includes(name));
+      return !names.length || names.some(name => run.outputs.includes(name));
     });
-    if (!block || left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
+    if (!block) return;
+    if (!isArtifact(block) && left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
     viewer.inspect(block.id);
   }, [doc, results.runs, viewer]);
 
   function inspect(key: string) {
     const block = find(key);
     if (block && isArtifact(block)) {
-      if (!requested(block)) recordPreview(block.id);
       const [input] = resultNames(block);
       if (input && !results.runs.some(run => run.status === "completed" && run.outputs.includes(input))) {
         if (!running) onRun(block.id);
@@ -237,7 +236,8 @@ export function Document({ header, renderClear, heading, source, onChange, runni
                 const busy = block.id === runningBlock;
                 const selected = current?.id === block.id;
                 const compute = !isArtifact(block);
-                const preview = requested(block) ? previews.get(block.id)?.result : undefined;
+                const savedPreview = previews.get(block.id);
+                const preview = savedPreview?.version === resultsVersion ? savedPreview.result : undefined;
                 const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
                 return <section className="nd-cell" aria-label={block.id}
                   aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}

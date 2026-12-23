@@ -123,9 +123,12 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   execFileSync("python3", ["-B", "workers/local/worker.py", "--once", "--notebook", id],
     { cwd: "../..", env: { ...process.env, MODELS_WORKER_TOKEN: token }, timeout: 30000 });
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
-  await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(2);
+  const results = page.getByRole("region", { name: "Content viewer" });
+  await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(3);
   await expect(play).toBeEnabled();
-  await expect(page.locator(".nb-preview table")).toHaveAccessibleName("clusters results");
+  await results.getByRole("button", { name: "Data", exact: true }).click();
+  await expect(results.getByRole("table")).toHaveAccessibleName("clusters results");
   await expect(page.getByRole("button", { name: "Show map" })).toBeVisible();
   const sample = page.getByRole("table", { name: "features results" });
   await expect(sample.locator("tbody tr")).toHaveCount(5);
@@ -140,7 +143,6 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const footer = page.getByRole("button", { name: "Open results for features in side panel" });
   await footer.getByText("1–5 of 3,104 rows").click();
   await expect(options).toBeHidden();
-  const results = page.getByRole("region", { name: "Content viewer" });
   await expect(results.locator("tbody tr")).toHaveCount(100);
   await expect(results.locator("tbody tr").first().locator("td").nth(1)).toHaveText(exact!);
   await results.getByTitle("Next page").click();
@@ -453,7 +455,7 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   let runs: Run[] = [];
   await page.route("**/api/v1/workers", route => route.fulfill({ json: [{ id: "w", name: "Laptop" }] }));
   await page.route("**/api/v1/notebooks/*/run", route => {
-    const next = { ...task, id: runs.length ? "three" : "one" };
+    const next = runs.length ? { ...task, id: "three", createdAt: 5 } : task;
     runs = [next, ...runs];
     return route.fulfill({ json: next });
   });
@@ -490,6 +492,8 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   await refresh();
   await expect(page.locator(".nd-result a[download], .nd-settings a[download]").first()).toHaveAttribute("href", /id=two/);
   await expect(viewer).toHaveCount(0);
+  await page.getByRole("button", { name: "Reset notebook results" }).click();
+  await expect(page.getByText("Not shown", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run all" }).click();
   await expect(page.getByRole("region", { name: "rows", exact: true }).locator(".nd-table-footer .nd-progress")).toContainText("Queued");
   runs = [{ ...runs[0], status: "completed", createdAt: 5, finishedAt: 6, outputs: ["rows"] }, ...runs.slice(1)];
@@ -572,8 +576,8 @@ test("a saved artifact opens its working notebook", async ({ page }) => {
   await page.getByRole("button", { name: "Reset notebook results" }).click();
   await expect(page.locator("iframe")).toHaveCount(0);
   await expect(show).toBeVisible();
-  await show.click();
-  await expect(right.locator("iframe")).toHaveCount(1);
+  await page.getByRole("button", { name: "Run all" }).click();
+  await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await page.reload();
   await expect(show).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);

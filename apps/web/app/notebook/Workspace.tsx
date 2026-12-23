@@ -1,13 +1,14 @@
 import { PublicationProvider, Publications } from "./Promote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
+import { executionOrder } from "@models/notebook";
 import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
 import { ClearCell, StorageMeter, type Review } from "./Storage";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { readDocument } from "./document-edit";
-import { inputRefs, type InputDetails } from "./plan";
+import { inputRefs, isArtifact, type InputDetails } from "./plan";
 import { InputLookup } from "./Inputs";
 import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
@@ -177,6 +178,16 @@ export function Workspace(props: Props) {
   }
 
   function run(target?: string, keepAll = false) {
+    // A standalone artifact has no tables to send to a worker.
+    if (!target && doc && !Object.keys(doc.inputs).length) {
+      const order = executionOrder(doc);
+      const last = order.at(-1);
+      if (last && order.every(isArtifact)) {
+        options.current?.hidePopover();
+        viewer.inspect(last.id);
+        return;
+      }
+    }
     if (!worker) {
       if (!options.current?.matches(":popover-open")) options.current?.showPopover();
       if (!workers.length) options.current!.querySelector<HTMLDetailsElement>(".nb-worker")!.open = true;
