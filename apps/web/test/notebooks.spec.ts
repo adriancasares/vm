@@ -1251,3 +1251,38 @@ test("notebook links pin a release, fork the visible source and restore without 
     expect((await (await page.request.get(path + "/" + first.id)).json()).files[entry]).toBe("# New working draft");
   } finally { await visitor.close(); }
 });
+
+test("a grouped update keeps each publication's audience", async ({ page, browser }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "group_" + Date.now() } });
+  const entry = "report.notebook.md";
+  const path = "/api/v1/notebooks";
+  const first = await (await page.request.post(path, { data: { entry, files: { [entry]: "# First" } } })).json();
+  async function release(title: string, visibility: string) {
+    const response = await page.request.post("/api/v1/publications", { data: {
+      notebookId: first.id, revision: first.revision, kind: "notebook", name: "Entire notebook",
+      title, visibility, sharing: "full", confirmed: true, tables: [],
+    } });
+    expect(response.status()).toBe(201);
+    return "/api/v1/publications/" + (await response.json()).id;
+  }
+  const internal = await release("Internal", "private");
+  const shared = await release("Shared", "unlisted");
+  const updated = await page.request.put(path + "/" + first.id, { data: { ...first, files: { [entry]: "# Second" } } });
+  expect(updated.ok()).toBeTruthy();
+  await page.goto("/notebooks/" + first.id);
+  await page.getByRole("button", { name: "Publications" }).click();
+  const dialog = page.getByRole("dialog", { name: "Publications" });
+  await dialog.getByText("Update multiple publications").click();
+  await dialog.getByRole("checkbox", { name: /Internal.*private/ }).check();
+  await dialog.getByRole("checkbox", { name: /Shared.*unlisted/ }).check();
+  await dialog.getByRole("button", { name: "Approve and update selected (2)" }).click();
+  await expect(dialog.getByText(/updated to v2/)).toHaveCount(2);
+  expect(await (await page.request.get(internal)).json()).toMatchObject({ version: 2, visibility: "private" });
+  const visitor = await browser.newContext();
+  try {
+    expect((await visitor.request.get(internal)).status()).toBe(404);
+    expect(await (await visitor.request.get(shared)).json()).toMatchObject({
+      version: 2, visibility: "unlisted", source: { files: { [entry]: expect.stringContaining("Second") } },
+    });
+  } finally { await visitor.close(); }
+});
