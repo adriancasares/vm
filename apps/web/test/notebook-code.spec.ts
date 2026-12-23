@@ -81,13 +81,24 @@ test("input blocks import a release, pin or follow updates, upload and declare a
   const { id } = await response.json();
   const dataset = { id: "Abcdef123456", kind: "dataset", title: "County counts", version: 3 };
   await page.route("**/api/v1/publications?q=*", route => route.fulfill({ json: [dataset] }));
+  await page.route("**/api/v1/notebooks?input=*", async route => {
+    const response = await route.fetch();
+    const details = await response.json();
+    for (const ref of Object.keys(details.status)) {
+      if (ref.startsWith("datasets/" + dataset.id + "@")) {
+        details.status[ref] = "datasets/" + dataset.id + "@3";
+        details.labels[ref] = dataset.title;
+      }
+    }
+    await route.fulfill({ response, json: details });
+  });
   await page.goto("/notebooks/" + id);
   await page.getByRole("textbox", { name: "Notebook content" }).click();
   await page.keyboard.type("/input");
   await page.keyboard.press("Enter");
   await page.getByLabel("Search published datasets").fill(new URL("/p/" + dataset.id, page.url()).href);
-  await page.getByRole("button", { name: /County counts/ }).click();
-  await expect(page.getByLabel("Version policy", { exact: true }).filter({ visible: true })).toHaveValue("3");
+  await page.getByRole("option", { name: "County counts" }).click();
+  await expect(page.getByRole("combobox", { name: "Version policy" })).toContainText("Pinned · v3");
   await page.getByLabel("Input name").fill("counts");
   const apply = page.getByRole("button", { name: "Apply input" });
   await apply.click();
@@ -95,29 +106,32 @@ test("input blocks import a release, pin or follow updates, upload and declare a
   await expect(counts).toContainText("Pinned v3");
   const change = counts.getByRole("button", { name: "Change" });
   await change.click();
-  await page.getByRole("combobox", { name: "Version policy" }).selectOption("latest");
+  await page.getByRole("combobox", { name: "Version policy" }).click();
+  await page.getByRole("option", { name: "Follow latest" }).click();
   await apply.click();
   await expect(counts).toContainText("Follow latest");
-  async function insert(kind: string) {
+  async function insert(type: string) {
     await counts.hover();
     await page.getByRole("button", { name: "Insert after block 1" }).click();
     await page.getByRole("menuitem", { name: "Input", exact: true }).click();
-    await page.getByLabel("Input type").selectOption(kind);
+    await page.getByRole("region", { name: /^Input data/ }).getByRole("combobox", { name: "Input type" }).click();
+    await page.getByRole("option", { name: type }).click();
   }
-  await insert("files");
+  await insert("Private file");
   await page.getByLabel("Input name").fill("mine");
   await page.getByLabel("Upload CSV or JSON to Files").setInputFiles({
     name: "mine.csv", mimeType: "text/csv", buffer: Buffer.from("year,value\n2024,5\n"),
   });
-  await expect(page.getByLabel("Private file")).toHaveValue(/^files\//);
+  await expect(page.getByRole("combobox", { name: "Private file" })).toContainText("mine.csv");
   await apply.click();
-  await insert("domain");
+  await insert("Allowed domain");
   await page.getByLabel("Domain", { exact: true }).fill("api.census.gov");
   await apply.click();
   await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
   await page.reload();
   await expect(counts).toContainText("Follow latest");
-  await expect(page.getByRole("region", { name: "Input mine" })).toContainText("Private file");
+  await expect(counts.getByRole("combobox", { name: "Search published datasets" })).toHaveValue("County counts");
+  await expect(page.getByRole("region", { name: "Input mine" })).toContainText("mine.csv");
   await expect(page.getByText("api.census.gov · Documentation only")).toBeVisible();
   const { files } = await (await page.request.get("/api/v1/notebooks/" + id)).json();
   expect(files[entry]).toContain('ref="datasets/Abcdef123456@latest"');

@@ -101,7 +101,7 @@
 .nd-result button.nd-table-footer { cursor: pointer; }
 .nd-result .nd-open { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .nd-result .nd-table-footer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.nd-code .cm-editor, .nd-reference { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
+.nd-code .cm-editor { color: light-dark(#223349, var(--fg)); font: .84rem/1.6 var(--models-font-mono); }
 .nd-code .cm-editor.cm-focused { outline: none; }
 .nd-code .cm-editor .cm-scroller { font: inherit; overflow: auto; }
 .nd .nd-code .cm-editor .cm-content { white-space: pre; padding: .15rem 0 0; caret-color: var(--accent); }
@@ -146,7 +146,7 @@
 .nd-result .nb-table td { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .nd-result .nb-grid + .nb-grid { border-top: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) {
-  .nd-source:not(:hover, :has(button:focus-visible, :popover-open)) .nd-rail,
+  .nd-source:not(:hover, :has(.nd-rail :focus-visible, :popover-open)) .nd-rail,
   .nd-original:not(:hover, :focus-within) > button { opacity: 0; }
 }
 @container (max-width: 520px) {
@@ -163,7 +163,7 @@
   .nd-active-footer .nd-stats { grid-column: 1; }
   .nd-active-footer .nd-cancel { grid-area: 1 / 2; z-index: 1; margin-top: .25rem; }
   .nd-source { padding-inline: .65rem; }
-  .nd-code .cm-editor, .nd-reference { font-size: .77rem; }
+  .nd-code .cm-editor { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }
   .nd .notebook-editor .handle button:first-child { display: none; }
   .nd .notebook-editor .handle button:last-child { width: 32px; }
@@ -171,15 +171,22 @@
 }
 
 .nd-binding .nd-eyebrow { min-height: 1.65rem; }
-.nd-reference { padding-top: .15rem; overflow-wrap: anywhere; }
-.nd-reference a { display: inline; padding: 0; color: var(--accent); font: inherit; }
-.nd-binding .nd-bar > span, .nd-matches small { color: var(--muted); }
-.nd-binding form { margin-top: .7rem; }
-.nd-binding :is(.nd-search, .nd-matches, .nd-apply) { width: 100%; }
-.nd-binding label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-width: 0; }
-.nd-binding .nd-matches { max-height: 11rem; overflow-y: auto; }
-.nd .nd-binding .nd-matches button {
-  display: flex; justify-content: space-between; gap: 1rem; padding: .5rem; width: 100%; text-align: left; border: none;
+.nd-reference {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .15rem;
+  min-width: 0; font: .875rem/1.4 var(--models-font-sans);
 }
-.nd .nd-binding button:is(:hover, [aria-pressed=true]) { background: var(--tint); color: var(--accent); }
-.nd .nd-binding .nd-apply button:first-child { background: var(--accent); color: var(--bg); padding: .45rem .8rem; }
+.nd-choice { max-width: 100%; }
+.nd-choice > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nd-choice small { color: var(--muted); white-space: nowrap; }
+.nd-choice svg { flex: none; }
+.nd-reference > .nd-choice:first-child { flex: 0 1 13rem; }
+.nd-reference > .nd-choice:nth-child(2) { flex: 0 1 20rem; }
+@container (max-width: 620px) {
+  .nd-reference > .nd-choice:is(:first-child, :nth-child(2)) { flex-basis: 100%; }
+}
+.nd-reference .nd-input-label { font: inherit; color: inherit; overflow-wrap: anywhere; text-align: left; }
+.nd-reference > label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-width: 0; }
+.nd-reference > input, .nd-reference input[type=file] { max-width: 100%; min-width: 0; }
+.nd-reference .nd-apply { width: 100%; }
+.nd .nd-apply button:hover { background: var(--tint); color: var(--accent); }
+.nd .nd-apply button[type=submit] { background: var(--accent); color: var(--bg); padding: .45rem .8rem; }

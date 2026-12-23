@@ -6,7 +6,8 @@ import { api } from "./client";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { readDocument } from "./document-edit";
-import { inputRefs, type InputStatus } from "./plan";
+import { inputRefs, type InputDetails } from "./plan";
+import { InputLookup } from "./Inputs";
 import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { useViewer } from "./Tabs";
@@ -77,17 +78,17 @@ export function Workspace(props: Props) {
   const active = pending.at(-1);
   const worker = workers.find(w => w.id === selected);
   const [now, setNow] = useState<number>();
-  const [missing, setMissing] = useState<InputStatus>({});
+  const [inputs, setInputs] = useState<InputDetails>({ status: {}, labels: {} });
   const parsed = useMemo(() => readDocument(source), [source]);
   const { doc } = parsed;
   const checks = doc ? inputRefs(doc.inputs).map(ref => "input=" + encodeURIComponent(ref)).join("&") : "";
   useEffect(() => {
-    if (!checks) { setMissing({}); return; }
+    if (!checks) { setInputs({ status: {}, labels: {} }); return; }
     let current = true;
     async function check() {
       try {
-        const ids = await api<InputStatus>("notebooks?" + checks);
-        if (current) setMissing(ids);
+        const details = await api<InputDetails>("notebooks?" + checks + "&labels");
+        if (current) setInputs(details);
       } catch (e) { if (current) setError((e as Error).message); }
     }
     void check();
@@ -271,7 +272,7 @@ export function Workspace(props: Props) {
     }
   }}>
     <title>{(title.trim() || saved.title) + " · Models"}</title>
-    <PublicationProvider save={save} runs={runs}>
+    <InputLookup value={inputs}><PublicationProvider save={save} runs={runs}>
       <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
         heading={<header className="nb-heading">
           <EditNotebookAvatar id={saved.id} icon={props.icon} />
@@ -289,7 +290,7 @@ export function Workspace(props: Props) {
         source={source} onChange={setSource} runningBlock={runningBlock}
         activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
           onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
-        results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
-    </PublicationProvider>
+        results={{ missing: inputs.status, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
+    </PublicationProvider></InputLookup>
   </article>;
 }
