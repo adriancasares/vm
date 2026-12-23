@@ -8,7 +8,7 @@ import { DraftConflict } from "../store/store";
 import { enqueue } from "./execution";
 
 /** Resolve each unique hosted input once, including all aliases following the same release. */
-export async function checkInputs(s: Services, owner: string, refs: string[]): Promise<InputStatus> {
+export async function checkInputs(s: Services, owner: string | undefined, refs: string[]): Promise<InputStatus> {
   if (refs.length > 64) throw badRequest("Use at most 64 inputs.");
   const inputs = [...new Set(refs)].map(ref => {
     const parsed = hostedInput(ref);

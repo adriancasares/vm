@@ -67,7 +67,7 @@ export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) 
 // Validate the exact reviewed run, including the saved transitive computation
 // and resolved input versions. Never accept a client-supplied object key.
 async function freeze(s: Services, owner: string, source: NotebookRevision, runId: unknown,
-  names: string[], target?: string) {
+  names: string[], target?: string, aliasName = "result") {
   const tables: Record<string, string> = {};
   if (!names.length) return { tables };
   const queue = executionStore(s.db);
@@ -87,7 +87,7 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
     const key = await queue.outputKey(owner, run.id, name);
     const file = key && await s.artifacts.get(key);
     if (!file) throw badRequest("Missing result " + name + ". Run again.");
-    const alias = target ? (target === "result" ? "data" : "result") : name;
+    const alias = target ? aliasName : name;
     tables[alias] = prefix + alias;
     await s.artifacts.put(tables[alias], await file.arrayBuffer());
   }
@@ -127,7 +127,7 @@ async function publish(s: Services, owner: string, body: Record<string, unknown>
     projection = project(source, full, visual, table);
     validateFiles(projection.files, projection.entry);
   } catch (e) { throw badRequest((e as Error).message); }
-  const frozen = await freeze(s, owner, source, body.runId, names, full ? undefined : target.name.split(".")[0]);
+  const frozen = await freeze(s, owner, source, body.runId, names, full ? undefined : target.name.split(".")[0], visual?.id === "result" ? "data" : "result");
   const artifact = visual && await materializeArtifact(s, source, visual, existing?.id, title, owner);
   const hash = artifact?.draftHash ?? undefined;
   if (artifact && hash) {

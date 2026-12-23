@@ -1,118 +1,167 @@
-import { useState } from "react";
-import type { ArrowTable } from "@models/data";
-import { fileLimit } from "../lib/datasets";
-import { editorPath } from "../lib/urls";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { parseNotebook } from "@models/notebook";
+import type { Notebook, NotebookRevision, Run, Visibility } from "@models/protocol";
+import { api } from "./client";
+import { exposedTables, matches, selectedRun, targets, type Listing, type OwnedPublication, type Sharing, type Target } from "./targets";
 
-type RunOutput = { runId: string; name: string };
-type ArtifactProps = { source: string; title: string; input?: RunOutput };
+const Open = createContext<(name?: string) => void>(() => {});
 
-async function loadOutput({ runId, name }: RunOutput) {
-  const query = new URLSearchParams({ id: runId, output: name });
-  const response = await fetch("/api/v1/runs?" + query, { cache: "no-store" });
-  if (!response.ok) throw Error("Couldn’t read this output. Check access and run again.");
-  const { readArrowTable } = await import("@models/data");
-  return readArrowTable(new Uint8Array(await response.arrayBuffer()));
+export function PromoteTable({ name }: { name: string; runId: string }) {
+  const open = useContext(Open);
+  return <button type="button" onClick={() => open(name)}>Publish dataset</button>;
 }
 
-async function post(path: string, body: string) {
-  const response = await fetch(path, { method: "POST", body, headers: { "Content-Type": "application/json" } });
-  const result = await response.json() as { id?: string; error?: { message?: string } };
-  if (!response.ok || !result.id) throw Error(result.error?.message ?? "Couldn’t save a private copy.");
-  return result.id;
+export function PromoteArtifact({ title }: { title: string }) {
+  const open = useContext(Open);
+  return <button type="button" onClick={() => open(title)}>Publish artifact</button>;
 }
 
-export async function saveTable(input: RunOutput) {
-  const table = await loadOutput(input);
-  if (!table.total) throw Error("A dataset needs at least one row.");
-  const body = JSON.stringify(table.rows);
-  if (new Blob([body]).size > fileLimit) throw Error("The JSON exceeds 10 MiB. Try a smaller table.");
-  await post("/api/v1/datasets?name=" + encodeURIComponent(input.name.slice(0, 195) + ".json"), body);
-  return "/datasets";
+export function Publications() {
+  const open = useContext(Open);
+  return <button type="button" onClick={() => open()}>Publications</button>;
 }
 
-// Alias only a real named value import. Leave comments, string literals, nested
-// declarations and an optional first-line market declaration untouched.
-async function aliasSelection(source: string) {
-  const { tsxLanguage } = await import("@codemirror/lang-javascript");
-  const tree = tsxLanguage.parser.parse(source);
-  const text = (node: { from: number; to: number }) => source.slice(node.from, node.to);
-  let match: { from: number; to: number; local: string } | undefined;
-  for (const statement of tree.topNode.getChildren("ImportDeclaration")) {
-    const module = statement.getChild("String");
-    if (!module || !/^["']@models\/data["']$/.test(text(module)) || statement.getChild("type")) continue;
-    for (const local of statement.getChild("ImportGroup")?.getChildren("VariableDefinition") ?? []) {
-      const imported = local.prevSibling?.name === "as" ? local.prevSibling.prevSibling : local;
-      if (!imported || text(imported) !== "selectedTable" || imported.prevSibling?.name === "type") continue;
-      if (match) throw Error("Use a single selectedTable import to embed an output.");
-      match = { from: imported.from, to: local.to, local: text(local) };
-    }
-  }
-  if (!match) throw Error('Import { selectedTable } from "@models/data" to embed an output.');
-  let alias = "viewerTable";
-  while (source.includes(alias)) alias += "_";
-  return {
-    local: match.local, alias,
-    source: source.slice(0, match.from) + "selectedTable as " + alias + source.slice(match.to),
-  };
+interface Review {
+  doc: Notebook;
+  source: NotebookRevision;
+  runs: Run[];
+  list: OwnedPublication[];
+  name?: string;
 }
 
-export async function freezeTable(source: string, table: ArrowTable) {
-  const binding = await aliasSelection(source);
-  const compressed = new Blob([JSON.stringify(table)]).stream().pipeThrough(new CompressionStream("gzip"));
-  const bytes = new Uint8Array(await new Response(compressed).arrayBuffer());
-  let encoded = "";
-  // Batches must be multiples of three to concatenate unpadded base64 segments.
-  for (let i = 0; i < bytes.length; i += 12288) {
-    encoded += btoa(String.fromCharCode(...bytes.subarray(i, i + 12288)));
-  }
-  return binding.source + `
-
-// Saved snapshot. A viewer can override it with My input.
-async function ${binding.local}() {
-  const selected = await ${binding.alias}();
-  if (selected) return selected;
-  const bytes = Uint8Array.from(atob("${encoded}"), c => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).json();
-}
-`;
-}
-
-export async function saveArtifact({ source, title, input }: ArtifactProps) {
-  const entry = "model.tsx";
-  const code = input ? await freezeTable(source, await loadOutput(input)) : source;
-  if (new Blob([code]).size > 256 * 1024) throw Error("Artifact exceeds 256 KiB. Try a smaller output.");
-  const files = { [entry]: code };
-  const { compile } = await import("@models/compile");
-  const result = await compile(files, { entry });
-  if (!result.ok) throw Error(result.diagnostics[0].message);
-  const id = await post("/api/v1/artifacts", JSON.stringify({ title, visibility: "private", entry, files }));
-  return editorPath(id);
-}
-
-function Promote({ kind, save, warn }: { kind: "artifact" | "dataset"; save: () => Promise<string>; warn?: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [href, setHref] = useState("");
+export function PublicationProvider({ children, save, runs }: {
+  children: ReactNode; save: () => Promise<NotebookRevision>; runs: Run[];
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<Review>();
   const [error, setError] = useState("");
-  async function submit() {
-    if (warn && !confirm("Embed all rows and columns in the private draft? Publishing the artifact will expose this data to viewers.")) return;
-    setBusy(true);
+  async function open(name?: string) {
+    setReview(undefined);
     setError("");
-    try { setHref(await save()); }
-    catch (e) { setError(e instanceof Error ? e.message : "Couldn’t save the draft."); }
+    dialog.current?.showModal();
+    try {
+      const { id, revision } = await save();
+      const [source, list] = await Promise.all([
+        api<NotebookRevision>("notebooks/" + id + "?revision=" + revision),
+        api<OwnedPublication[]>("publications?notebook=" + id),
+      ]);
+      setReview({ source, doc: parseNotebook(source.files[source.entry]), list, runs, name });
+    } catch (e) { setError((e as Error).message); }
+  }
+  return <Open.Provider value={open}>
+    {children}
+    <dialog className="nb-publications" ref={dialog} aria-label="Publications">
+      <header className="section-heading"><h2>Publications</h2>
+        <button type="button" onClick={() => dialog.current?.close()}>Close</button></header>
+      {review ? <ReviewForm {...review} refresh={() => open()} /> :
+        error ? <p role="alert">{error}</p> : <p>Loading saved revision…</p>}
+    </dialog>
+  </Open.Provider>;
+}
+
+function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refresh: () => void }) {
+  const choices = targets(doc);
+  const initial = choices.find(t => t.name === name) ?? choices[0];
+  const [target, setTarget] = useState(initial);
+  const [previous, setPrevious] = useState(list.find(p => matches(p, initial)));
+  const [title, setTitle] = useState(previous?.title ?? name ?? source.title);
+  const [description, setDescription] = useState(previous?.description ?? "");
+  const [visibility, setVisibility] = useState<Visibility>(previous?.visibility ?? "private");
+  const [sharing, setSharing] = useState<Sharing>(previous?.sharing ?? (target.kind === "notebook" ? "full" : "final"));
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<Listing>();
+  const tables = exposedTables(doc, target, sharing);
+  const run = selectedRun(runs, tables);
+  const missing = !!tables.length && !run;
+  const full = sharing === "full";
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { setConfirmed(false); }, [target, sharing, visibility, previous]);
+  function choose(t: Target, p?: OwnedPublication) {
+    setTarget(t); setPrevious(p);
+    setTitle(p?.title ?? (t.kind === "notebook" ? source.title : t.name));
+    setDescription(p?.description ?? "");
+    setVisibility(p?.visibility ?? "private");
+    setSharing(p?.sharing ?? (t.kind === "notebook" ? "full" : "final"));
+    setError("");
+    form.current?.scrollIntoView({ block: "nearest" });
+  }
+  async function submit(withdraw?: OwnedPublication) {
+    setBusy(true); setError("");
+    try {
+      if (withdraw) {
+        await api("publications/" + withdraw.id + "/withdraw", "POST", { version: withdraw.version });
+        refresh();
+      } else {
+        setDone(await api<Listing>("publications" + (previous ? "/" + previous.id : ""), "POST", {
+          notebookId: source.id, revision: source.revision, kind: target.kind, name: target.name,
+          title, description, visibility, sharing, version: previous?.version, runId: run?.id, tables, confirmed,
+        }));
+      }
+    } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+  if (done) return <section>
+    <p role="status"><strong>{done.title}</strong> · v{done.version} · {done.visibility}</p>
+    <div className="row">
+      <a href={"/p/" + done.id} target="_blank" rel="noopener">View release ↗</a>
+      {done.kind === "artifact" && <>
+        <a href={"/m/" + done.id} target="_blank" rel="noopener">View artifact ↗</a>
+        <a href={"/edit/" + done.id}>Edit artifact</a>
+      </>}
+      <button type="button" onClick={refresh}>All publications</button>
+    </div>
+  </section>;
   return <>
-    {href ? <a href={href} target="_blank" rel="noopener noreferrer">{kind === "artifact" ? "Edit artifact" : "Manage dataset"} ↗</a> :
-      <button type="button" disabled={busy} onClick={submit}>{busy ? "Saving…" : "Save private " + kind}</button>}
-    {error && <span role="alert">{error}</span>}
+    {list.map(p => {
+      const t = choices.find(o => matches(p, o));
+      return <div className="nb-release" key={p.id}>
+        <div><strong>{p.title}</strong><br /><span className="muted">{p.kind} · {p.visibility} · {p.version
+          ? "v" + p.version + " from revision " + p.revision : "Draft"}</span></div>
+        {!!p.version && <a href={"/p/" + p.id} target="_blank" rel="noopener">View ↗</a>}
+        {p.visibility !== "private" && <button type="button" disabled={busy} onClick={() => {
+          if (confirm("Make " + p.title + " private? Existing copies will still work.")) void submit(p);
+        }}>Withdraw</button>}
+        {t ? <button type="button" disabled={busy} onClick={() => choose(t, p)}>Review</button> : "Block missing"}
+      </div>;
+    })}
+    <form ref={form} onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <fieldset disabled={busy}>
+        <label>Publish from revision {source.revision}
+          <select value={target.name} onChange={event => {
+            const t = choices.find(item => item.name === event.target.value)!;
+            choose(t, list.find(p => matches(p, t)));
+          }}>
+            {choices.map(t => <option key={t.name} value={t.name}>{t.kind === "notebook" ? t.name : t.kind + " · " + t.name}</option>)}
+          </select>
+        </label>
+        {previous && <div className="row">Updating {previous.title}
+          <button type="button" onClick={() => choose(target)}>Create separate publication</button></div>}
+        <label>Title<input value={title} required maxLength={200} onChange={e => setTitle(e.target.value)} /></label>
+        <label>Description<textarea value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <div className="row">
+          {target.kind !== "notebook" && <label>Share<select value={sharing} onChange={e => setSharing(e.target.value as Sharing)}>
+            <option value="final">Final result only</option><option value="full">Entire notebook</option>
+          </select></label>}
+          <label>Visibility<select value={visibility} onChange={e => setVisibility(e.target.value as Visibility)}>
+            <option value="private">Private</option><option value="unlisted">Anyone with the link</option>
+            <option value="public">Public</option>
+          </select></label>
+        </div>
+        <section>
+          <strong>{full ? "All blocks, notes and referenced code" : target.kind === "artifact" ? "Visualization source" : "Frozen result"}</strong>
+          {!!tables.length && <p>Every row and column in {tables.join(", ")}. {run && "Run from revision " + run.revision + " · " + new Date(run.createdAt).toLocaleString()}</p>}
+          {full && <p>Includes frozen copies of inputs, even private files. Original files stay private.</p>}
+          {missing && <p role="alert">Run {full ? "all blocks" : "this block"} first to freeze the results.</p>}
+          {visibility !== "private" && <label className="row"><input type="checkbox" required checked={confirmed}
+            onChange={e => setConfirmed(e.target.checked)} />I approve sharing this source and data with readers.</label>}
+        </section>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={missing || !title.trim() || visibility !== "private" && !confirmed}>
+          {busy ? "Saving…" : previous?.version ? "Update published version" : visibility === "private" ? "Save private release" : "Publish"}
+        </button>
+      </fieldset>
+    </form>
   </>;
-}
-
-export function PromoteTable(input: RunOutput) {
-  return <Promote key={input.runId + "/" + input.name} kind="dataset" save={() => saveTable(input)} />;
-}
-
-export function PromoteArtifact(props: ArtifactProps) {
-  return <Promote key={JSON.stringify(props)} kind="artifact" warn={!!props.input} save={() => saveArtifact(props)} />;
 }

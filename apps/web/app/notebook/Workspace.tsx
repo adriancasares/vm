@@ -1,3 +1,4 @@
+import { PublicationProvider, Publications } from "./Promote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
 import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from "@models/protocol";
@@ -196,6 +197,7 @@ export function Workspace(props: Props) {
           onClick={() => { save().catch(() => {}); }}>Save</button>
         : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
           {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
+      <Publications />
       <Files source={source} onChange={setSource} viewer={viewer} />
       <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
         <Icon shape={Network} />
@@ -271,6 +273,7 @@ export function Workspace(props: Props) {
     }
   }}>
     <title>{(title.trim() || saved.title) + " · Models"}</title>
+    <PublicationProvider save={save} runs={runs}>
     <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
       heading={<header className="nb-heading">
         <EditNotebookAvatar id={saved.id} icon={props.icon} />
@@ -289,5 +292,6 @@ export function Workspace(props: Props) {
       activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
         onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
       results={{ missing, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
+    </PublicationProvider>
   </article>;
 }

@@ -73,8 +73,7 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
   const [showData, setShowData] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
   const code = published ? "" : blockCode(source, block);
-  const save = code && <PromoteArtifact source={code} title={block.id}
-    input={id && name ? { runId: id, name } : undefined} />;
+  const save = code && <PromoteArtifact title={block.id} />;
 
   if (display === "inline") {
     let indicator = status;

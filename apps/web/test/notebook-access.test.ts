@@ -81,6 +81,18 @@ it.each(Object.entries(dialects))("limits notebook MCP tools by scope, worker an
       .toEqual({ columns: ["votes"], rows: [{ votes: 1 }, { votes: 2 }], total: 2 });
     expect(await call("read_run")).toMatchObject([{ id: run.id, status: "completed" }]);
 
+    // Editing and running a notebook is not permission to add private files
+    // from elsewhere in the account, even if the agent knows the file ID.
+    const upload = await s.store.datasets.reserve(owner.id, { name: "private.csv", rows: 1, columns: 1, bytes: 10 });
+    await s.store.datasets.finish(owner.id, upload!);
+    const withInput = '```input id="private_table" ref="files/' + upload + '@1"\n```\n\n' + first.files[entry];
+    expect(await call("save_notebook", { revision: "2", files: { [entry]: withInput } })).toMatchObject({ code: "forbidden" });
+    expect(await store.head(first.id)).toBe("2");
+    const attached = await store.save({ ...source, files: { [entry]: withInput } }, { id: first.id, revision: "2" });
+    const revised = attached.files[entry].replace("SELECT 1", "SELECT 2");
+    expect(await call("save_notebook", { revision: attached.revision, files: { [entry]: revised } }))
+      .toEqual({ id: first.id, revision: "4" });
+
     await db.updateTable("notebook_access").set({ expires: Date.now() }).where("worker_id", "is", null).execute();
     expect((await rpc(reader.token)).status).toBe(401);
     expect((await notebookAccess(new Request(origin, { method: "DELETE", headers: { cookie: owner.cookie } }), s, first.id)).status).toBe(204);

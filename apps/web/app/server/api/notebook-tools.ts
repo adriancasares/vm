@@ -1,14 +1,21 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { parseNotebook } from "@models/notebook";
 import { z } from "zod";
-import { badRequest, notFound } from "../http";
+import { inputRefs } from "../../notebook/plan";
+import { badRequest, forbidden, notFound } from "../http";
 import type { Services } from "../services";
 import { executionStore } from "../store/execution";
 import { notebooks } from "../store/notebooks";
 import { getRunOutput } from "./execution";
 import type { notebookGrant } from "./notebook-access";
-import { requestRun } from "./request-run";
+import { checkInputs, requestRun } from "./request-run";
 import { validateFiles } from "./validate";
+
+function hostedRefs(markdown: string) {
+  try { return inputRefs(parseNotebook(markdown).inputs); }
+  catch { return []; } // Invalid drafts cannot be run.
+}
 
 export function registerNotebookTools(
   server: McpServer,
@@ -27,13 +34,21 @@ export function registerNotebookTools(
 
   if (scopes.includes("notebook:edit")) {
     server.registerTool("save_notebook", {
-      description: "Save changed source files in the notebook. Omitted files are kept. Read again on conflict. Never runs or publishes.",
+      description: "Save changed source files in the notebook. Omitted files are kept. Only the owner can attach new private inputs. Read again on conflict. Never runs or publishes.",
       inputSchema: z.strictObject({ revision, files: z.record(z.string(), z.string()) }),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     }, input => tool(async () => {
       const { title, entry, files } = await store.read(id);
       if (Object.hasOwn(input.files, "__proto__")) throw badRequest("Invalid filename.");
       const next = validateFiles({ ...files, ...input.files }, entry);
+      // Running an edited document must not turn a single-notebook grant into
+      // access to unrelated private account files, forks or dataset releases.
+      if (next[entry] !== files[entry]) {
+        const attached = new Set(hostedRefs(files[entry]));
+        const added = hostedRefs(next[entry]).filter(ref => !attached.has(ref));
+        const available = await checkInputs(s, undefined, added);
+        if (added.some(ref => !available[ref])) throw forbidden("Ask the owner to attach private inputs in the notebook.");
+      }
       const result = await store.save({ title, entry, files: next }, { id, revision: input.revision });
       return { id, revision: result.revision };
     }));
