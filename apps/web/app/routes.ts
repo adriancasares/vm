@@ -34,6 +34,7 @@ export default [
   route("api/auth/*", "routes/api.auth.ts"),
   route("api/dev/sign-in", "routes/api.dev.sign-in.ts"),
   route("notebooks/:id?", "routes/notebooks.tsx"),
+  route("api/v1/publications/:id?/:operation?", "routes/api.v1.publications.ts"),
   route("api/v1/notebooks/:id/access", "routes/api.v1.notebooks.$id.access.ts"),
   route("api/v1/workers", "routes/api.v1.workers.ts"),
   route("api/v1/runs", "routes/api.v1.runs.ts"),

@@ -31,9 +31,9 @@ export async function readSnapshot(s: Services, p: Publication, version = p.vers
   if (row) return JSON.parse(row.snapshot) as Snapshot;
 }
 
-export async function resolveDataset(s: Services, owner: string, id: string, version: string, kind = "datasets") {
+export async function resolveDataset(s: Services, owner: string | undefined, id: string, version: string, kind = "datasets") {
   if (kind === "frozen") {
-    if (version !== "1") return;
+    if (!owner || version !== "1") return;
     const row = await s.db.selectFrom("frozen_input").select("object_key")
       .where("id", "=", id).where("owner_id", "=", owner).executeTakeFirst();
     if (row) return { version: 1, key: row.object_key };
