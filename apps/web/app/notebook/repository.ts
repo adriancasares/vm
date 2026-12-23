@@ -1,4 +1,4 @@
-import { discoverNotebooks, parseNotebook, resolveFile } from "@models/notebook";
+import { discoverNotebooks, ensureBlockIds, parseNotebook, resolveFile } from "@models/notebook";
 import type { NotebookFiles } from "@models/protocol";
 
 type GitRevision = { repo: string; ref: string; sha: string };
@@ -118,7 +118,7 @@ export async function githubRepository(input: string, revision: string, request 
 }
 
 /** Read the chosen entry and explicit source references only. Never execute imports. */
-export async function readNotebook(repo: Repository, entry: string) {
+export async function readNotebook(repo: Repository, entry: string, previous?: NotebookFiles) {
   if (!repo.entries.includes(entry)) throw Error("Choose a notebook from the list.");
   const text = await repo.read(entry);
   const doc = parseNotebook(text);
@@ -132,6 +132,10 @@ export async function readNotebook(repo: Repository, entry: string) {
     files.set(path, await repo.read(path));
   }
   if (repo.git) {
+    // Compare against the source as it will be saved. Adding generated IDs
+    // on the server alone would immediately mark a fresh import as edited.
+    const normalized = ensureBlockIds({ entry, files: { [entry]: text } }, previous);
+    files.set(entry, normalized.files[entry]);
     const originals: [string, string][] = [];
     for (const [path, source] of files) originals.push([path, await fingerprint(source)]);
     files.set(originFile, JSON.stringify({ ...repo.git, path: entry, files: Object.fromEntries(originals) }, null, 2));
