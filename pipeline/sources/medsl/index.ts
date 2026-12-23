@@ -14,12 +14,18 @@ function reportingId(year: string, unit: string) {
   return unit === "MO-KANSAS-CITY" ? "29095" : unit;
 }
 
-export function countyTables() {
+export function medslCounts() {
   const input = readFileSync(new URL("./counts.csv", import.meta.url), "utf8");
+  return input.trim().split(/\r?\n/).slice(1).map(line => {
+    const [year, unit_id, dem, rep, total] = line.split(",");
+    return { year, unit_id, dem, rep, total };
+  });
+}
+
+export function countyTables() {
   const elections = new Map(years.map(year => [year, new Map<string, Votes>()]));
   const seen = new Set<string>();
-  for (const line of input.trim().split(/\r?\n/).slice(1)) {
-    const [year, unit, d, r, t] = line.split(",");
+  for (const { year, unit_id: unit, dem: d, rep: r, total: t } of medslCounts()) {
     const counties = elections.get(year);
     const key = year + "/" + unit;
     if (!counties || seen.has(key) || !d || !r || !t) throw Error("Invalid MEDSL row " + key);

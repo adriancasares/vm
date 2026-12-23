@@ -1,3 +1,4 @@
+import { readTableObject } from "../catalog";
 import { Buffer } from "node:buffer";
 import type { Run, RunPhase, RunPlan, RunProgress } from "@models/protocol";
 import { MiB, notebookLimit } from "../../lib/datasets";
@@ -157,7 +158,7 @@ async function workerInput(s: Services, owner: string, stored: LeasedPlan, alias
 }
 
 async function inputBytes(s: Services, key: string, format: string) {
-  const object = await s.artifacts.get(key);
+  const object = await readTableObject(s, key);
   if (!object) throw notFound();
   return new Response(await object.arrayBuffer(), { headers: {
     ...headers, "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff", "X-Table-Format": format,

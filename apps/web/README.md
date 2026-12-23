@@ -79,7 +79,7 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebooks` and `/notebooks/:id` | Private library and editor with a county clustering example |
 | `/files` | Private file library and uploads |
-| `/datasets` | Search published notebook tables and browse presidential county releases |
+| `/datasets` | Search published notebook tables, including the [Models datasets](../../datasets/README.md) |
 | `/datasets?view=mine` | Your dataset releases |
 | `/p/:id` | Read a released notebook projection, download tables or fork a private copy |
 | `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
@@ -724,6 +724,11 @@ The `input` subroute issues a short-lived ticket for a sandbox read. The
 `download`, `fork`, `restore` and `withdraw` operations all check the version.
 See [the notebook guide](../../docs/notebooks.md) and `test/promote.test.ts`
 for the sharing rules and two-dialect integration tests.
+
+The [bundled dataset catalog](app/server/catalog.ts) serves repository
+notebooks through the same publication, download, fork and worker APIs.
+Only the public build inputs enter the host bundle. The dataset listing
+and Markdown index use the same search and pagination as the input picker.
 
 ## Dataset files
 

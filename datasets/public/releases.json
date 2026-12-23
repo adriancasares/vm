@@ -1,0 +1,82 @@
+[
+  {
+    "id": "USPres2024Co",
+    "notebook": "president",
+    "primary": "returns.y2024",
+    "title": "2024 US presidential election by county",
+    "description": "MIT Election Lab (MEDSL) V20 · CC0. 3,144 mapped reporting units. Coverage is partial.",
+    "sha256": "03bd935e0cec3ed3f1c0c106bdad1ef6428171feb53271b5b681802117a30ea7"
+  },
+  {
+    "id": "USPres2020Co",
+    "notebook": "president",
+    "primary": "returns.y2020",
+    "title": "2020 US presidential election by county",
+    "description": "MIT Election Lab (MEDSL) V20 · CC0. 3,104 mapped reporting units. Coverage is partial.",
+    "sha256": "c728e6f3336f02e52fb360a5c3471182ba863d2616704ee86435dee497cd4954"
+  },
+  {
+    "id": "USPres2016Co",
+    "notebook": "president",
+    "primary": "returns.y2016",
+    "title": "2016 US presidential election by county",
+    "description": "MIT Election Lab (MEDSL) V20 · CC0. 3,104 mapped reporting units. Coverage is partial.",
+    "sha256": "8b327c547d0e058ad54e1337595eaf3236cce729c14f769e044a8ea14cde0c51"
+  },
+  {
+    "id": "USCounty2024",
+    "notebook": "geography",
+    "primary": "counties",
+    "title": "US county reporting units, 2024",
+    "description": "Names, string IDs and parent states for 3,153 reporting units, including Alaska House districts.",
+    "sha256": "235df5a39d5b055c11b7837e7010b30fb681abe54653910bacc9828b21eee20b"
+  },
+  {
+    "id": "USStates2024",
+    "notebook": "geography",
+    "primary": "states",
+    "title": "US states and electoral votes",
+    "description": "State FIPS codes, postal abbreviations and electoral votes under the 2000, 2010 and 2020 apportionments.",
+    "sha256": "e1d9b3a08adc94848ce69f33b007ff1b95c23244d190dd1cfe1fc4823e90c37b"
+  },
+  {
+    "id": "USHouseCD119",
+    "notebook": "geography",
+    "primary": "districts",
+    "title": "US congressional districts, 119th Congress",
+    "description": "District IDs and parent states, including the DC delegate district.",
+    "sha256": "d7f019e6b986b99b598d7af3f08d4c68c6d435c1fe8ebe07edb2a5d84d8ceb78"
+  },
+  {
+    "id": "USHousePlans",
+    "notebook": "geography",
+    "primary": "plans",
+    "title": "US House district crosswalk, 2016–2026",
+    "description": "Comparison keys for 435 voting districts per election. Match across years by plan.",
+    "sha256": "07705aff1ec51cdb415b2f847b60767a5d2b6ef460d30fe7386fa00b6cd7d0c1"
+  },
+  {
+    "id": "MEDSLV20Data",
+    "notebook": "president",
+    "primary": "counts",
+    "title": "MEDSL presidential election counts, 2016–2024",
+    "description": "Source extract · CC0. Includes unmatched reporting units. Use the individual county releases for maps.",
+    "sha256": "1bf5eb3c672b85e3cfecd64673fae561424297011d5301fa68d8ede15d898a17"
+  },
+  {
+    "id": "DemoStates01",
+    "notebook": "demo",
+    "primary": "votes",
+    "title": "Fictional state election results",
+    "description": "Synthetic vote counts for testing state maps.",
+    "sha256": "e6999fb9077e01170d3d7b1a71a2087ec252e0a3cae494563c7ac801d6d41767"
+  },
+  {
+    "id": "DemoPoints01",
+    "notebook": "demo",
+    "primary": "margins",
+    "title": "Fictional state margins",
+    "description": "Synthetic percentage-point margins used to generate the demo votes.",
+    "sha256": "d562ba8b4c4ab770d1641d672b109293274672e111e02f38fc88e37fcf912820"
+  }
+]

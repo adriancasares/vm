@@ -1,3 +1,6 @@
+import { bundled } from "../app/server/catalog";
+import tables from "virtual:public-tables";
+import { gunzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { readArrowTable } from "@models/data";
@@ -46,3 +49,33 @@ for (const [name, path] of Object.entries({
     }
   }, 30_000);
 }
+
+it("pins every public input and result to a dataset with a runnable source", () => {
+  const published = new Set<string>();
+  for (const { snapshot } of bundled.values()) {
+    published.add(snapshot.primary!);
+    const plan = computation(snapshot.source);
+    for (const ref of Object.values(plan.inputs)) expect(bundled.has(ref.split("/")[1].split("@")[0])).toBe(true);
+    expect(snapshot.tables[snapshot.primary!]).toBe("releases/models/" + tables[snapshot.primary!].hash);
+  }
+  expect(published).toEqual(new Set(Object.keys(tables)));
+});
+
+it.skipIf(!process.env.CHECK_PUBLIC_DATA)("reproduces every published row from the frozen notebook inputs", () => {
+  const checked = new Set<string>();
+  const bytes = (name: string) => gunzipSync(Buffer.from(tables[name].bytes, "base64"));
+  for (const { snapshot } of bundled.values()) {
+    if (checked.has(snapshot.source.entry)) continue;
+    checked.add(snapshot.source.entry);
+    const plan = computation(snapshot.source);
+    const inputs = Object.fromEntries(Object.entries(plan.inputs).map(([alias, ref]) => {
+      const primary = bundled.get(ref.split("/")[1].split("@")[0])!.snapshot.primary!;
+      return [alias, bytes(primary).toString("base64")];
+    }));
+    const table = run(plan, inputs);
+    for (const name of Object.keys(snapshot.tables)) {
+      const expected = inputs[name] ? Buffer.from(inputs[name], "base64") : bytes(name);
+      expect(table(name)).toEqual(readArrowTable(expected));
+    }
+  }
+}, 30_000);

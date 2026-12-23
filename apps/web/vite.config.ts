@@ -1,3 +1,4 @@
+import { publicTables } from "./scripts/public-tables.ts";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
 import { defineConfig, type ProxyOptions } from "vite";
@@ -15,7 +16,7 @@ export default defineConfig(({ command }) => {
   // Claude desktop's browser blocks local frames on another host or port.
   const sameOrigin = command === "serve" && process.env.SAME_ORIGIN_PREVIEW === "1";
   return {
-    plugins: [{
+    plugins: [publicTables(), {
       name: "local-auth-origin",
       configureServer(server) {
         // Forwarded ports are often opened by IP. Auth, the frame parent and

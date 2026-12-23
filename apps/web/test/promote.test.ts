@@ -107,6 +107,43 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     title: "Totals", tables: ["result"], visibility: "public", sharing: "final", kind: "dataset", name: "result",
   });
 
+  it("searches, pins, downloads and forks bundled datasets through the publication API", async () => {
+    const query = async (q: string) => json<Listing[]>(await publicationApi(request("", undefined, "?q=" + q), s));
+    const id = "USPres2024Co";
+    expect(await query(id)).toMatchObject([{ id, version: 1, sharing: "full" }]);
+    expect((await query("presidential")).map(x => x.id)).toContain(id);
+    expect(await query("Minnesota")).toEqual([]);
+    const release = await view(id);
+    expect(release.primary).toBe("returns.y2024");
+    expect(release.source.files[release.source.entry]).toContain("MO-KANSAS-CITY");
+    expect(await checkInputs(s, reader.id, ["datasets/" + id + "@latest"])).toEqual({
+      ["datasets/" + id + "@latest"]: "datasets/" + id + "@1",
+    });
+    expect((await download(id, 2)).status).toBe(404);
+    expect((await download(id, 1, "states")).status).toBe(404);
+    const data = await (await download(id, 1)).arrayBuffer();
+    expect(Buffer.from(data).subarray(0, 6).toString()).toBe("ARROW1");
+    expect((await publish({ version: 1 }, id)).status).toBe(404);
+    const copy = await json<NotebookRevision>(await fork(id, 1), 201);
+    const { inputs } = parseNotebook(copy.files[copy.entry]);
+    expect(inputs.counts).toMatch(/^frozen\//);
+    const grant = inputs.counts.split("/")[1].split("@")[0];
+    expect(await resolveDataset(s, owner.id, grant, "1", "frozen")).toBeUndefined();
+    expect(await resolveDataset(s, reader.id, grant, "1", "frozen")).toMatchObject({
+      key: (await resolveDataset(s, undefined, "MEDSLV20Data", "1"))!.key,
+    });
+    const queue = executionStore(db);
+    const { token, worker } = await queue.register(reader.id, "Dataset worker");
+    const job = await requestRun(s, reader.id, copy.id, { revision: copy.revision, workerId: worker.id });
+    const claim = await queue.claim((await queue.authenticate(token))!);
+    const response = await workersApi(new Request(origin, {
+      method: "POST", headers: { authorization: "Bearer " + token },
+      body: JSON.stringify({ action: "input", id: job.id, lease: claim!.lease, alias: "counts" }),
+    }), s);
+    expect(response.status).toBe(200);
+    expect(await response.arrayBuffer()).toEqual(await (await download(id, 1, "counts")).arrayBuffer());
+  });
+
   it("reviews every shared table and exposes only the selected projection", async () => {
     const { source, file } = await book();
     const runId = await run(source, { rows: raw(), result: totals() });

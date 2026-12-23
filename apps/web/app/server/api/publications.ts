@@ -1,3 +1,4 @@
+import { bundled, readTableObject } from "../catalog";
 import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { NotebookRevision } from "@models/protocol";
 import { computation, hostedInput, inputRefs, sameComputation } from "../../notebook/plan";
@@ -34,7 +35,14 @@ export async function catalog(s: Services, owner?: string, query = "", mine = fa
   ]));
   if (q) rows = rows.where(eb => eb.or([eb("id", "=", query),
     eb(eb.fn<string>("lower", ["title"]), "like", "%" + q + "%")]));
-  return (await rows.orderBy("updated_at", "desc").orderBy("id").limit(21).offset(offset).execute()).map(summary);
+  const official = mine ? [] : [...bundled.values()].map(r => r.publication)
+    .filter(p => p.id === query || p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
+  const page = official.slice(offset, offset + 21);
+  if (page.length < 21) {
+    page.push(...await rows.orderBy("updated_at", "desc").orderBy("id").limit(21 - page.length)
+      .offset(Math.max(0, offset - official.length)).execute());
+  }
+  return page.map(p => ({ ...summary(p), ...(bundled.has(p.id) && { official: true }) }));
 }
 
 async function owned(s: Services, owner: string, notebook: string): Promise<OwnedPublication[]> {
@@ -208,7 +216,7 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
         return new Response(ticket, { headers });
       }
       if (operation !== "download") throw notFound();
-      const object = await s.artifacts.get(key);
+      const object = await readTableObject(s, key);
       if (!object) throw notFound();
       return new Response(await object.arrayBuffer(), { headers: { ...headers, "Content-Type": "application/vnd.apache.arrow.file",
         "Content-Disposition": 'attachment; filename="' + name + '.arrow"' } });
@@ -221,6 +229,7 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       if (body.version !== p.version) throw new DraftConflict("Refresh the release before forking.");
       return json(await fork(s, user.id, p, snapshot), 201);
     }
+    if (id && bundled.has(id)) throw notFound();
     const existing = id ? await publicationById(s, id) : undefined;
     if (id && existing?.owner_id !== user.id) throw notFound();
     if (existing && operation === "restore") return json(await restore(s, existing, body));

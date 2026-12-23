@@ -1,3 +1,4 @@
+import { readTableObject } from "../catalog";
 import { fileLimit } from "../../lib/datasets";
 import { parseTable } from "../../lib/table";
 import { ApiError, badRequest, handle, notFound, readBytes, readJson } from "../http";
@@ -85,7 +86,7 @@ export function readInput(request: Request, s: Services, id: string) {
       : (await store.get(id))?.file;
     if (!file) throw notFound();
     const output = "outputKey" in file;
-    const object = await s.artifacts.get(output ? file.outputKey : key(file.id));
+    const object = await readTableObject(s, output ? file.outputKey : key(file.id));
     if (!object) throw notFound();
     return new Response(await object.arrayBuffer(), { headers: {
       "Cache-Control": "private, no-store",

@@ -1,3 +1,4 @@
+import { bundled } from "./catalog";
 import type { Selectable } from "kysely";
 import { parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
 import type { ArtifactMeta, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
@@ -20,12 +21,16 @@ export interface Snapshot {
   runId?: string;
 }
 
-export function publicationById(s: Services, id: string) {
+export async function publicationById(s: Services, id: string) {
+  const release = bundled.get(id);
+  if (release) return release.publication;
   return s.db.selectFrom("publication").selectAll().where("id", "=", id).executeTakeFirst();
 }
 
 export async function readSnapshot(s: Services, p: Publication, version = p.version) {
   if (!Number.isSafeInteger(version) || version < 1 || version > p.version) return;
+  const release = bundled.get(p.id);
+  if (release) return release.snapshot;
   const row = await s.db.selectFrom("publication_release").select("snapshot")
     .where("publication_id", "=", p.id).where("version", "=", version).executeTakeFirst();
   if (row) return JSON.parse(row.snapshot) as Snapshot;

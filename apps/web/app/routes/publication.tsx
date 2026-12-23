@@ -33,7 +33,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
 }
 
-function Table({ name, path }: { name: string; path: string }) {
+function Table({ name, path, primary }: { name: string; path: string; primary: boolean }) {
   const [sample, setSample] = useState<ArrowTable>();
   const [error, setError] = useState("");
   const url = path + "&table=" + encodeURIComponent(name);
@@ -45,8 +45,9 @@ function Table({ name, path }: { name: string; path: string }) {
       setSample(readArrowTable(new Uint8Array(await response.arrayBuffer()), 10));
     } catch { setError("Couldn’t load the table. Refresh to check for an updated release."); }
   }
-  return <div className="release-table">
+  return <div className="release-table" id={primary ? "published-table" : undefined}>
     <div className="row"><strong>{name}</strong>
+      {primary && <span className="badge">Published dataset</span>}
       <a href={url} download>Download Arrow</a>
       {!sample && <button onClick={load}>Preview rows</button>}
     </div>
@@ -87,7 +88,7 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
       await navigate("/notebooks/" + copy.id);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
-  const table = (name: string) => <Table key={id + version + name} name={name}
+  const table = (name: string) => <Table key={id + version + name} name={name} primary={kind === "dataset" && name === loaderData.primary}
     path={"/api/v1/publications/" + id + "/download?version=" + version} />;
   return <main className="library datasets release-page">
     <title>{title + " · Models"}</title>
@@ -99,7 +100,7 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
       </div>
       <h1>{title}</h1>
       <p>{loaderData.description}</p>
-      {kind === "dataset" && <p>Notebook input <code>datasets/{id}@{version}</code></p>}
+      {kind === "dataset" && <p>Notebook input <code>datasets/{id}@{version}</code> · <a href="#published-table">Jump to {loaderData.primary}</a></p>}
       {notebookId && loaderData.latest > 1 && <div className="row">
         {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
         {historical && <>

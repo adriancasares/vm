@@ -1,3 +1,4 @@
+import { publicTables } from "../publish/catalog.ts";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,6 +15,11 @@ it("ships comparable MEDSL counties alongside the fictional state table", async 
   const boundaries = readBoundaries(resolve(import.meta.dirname, "../../apps/components/public/geo/shapes"));
   await writeRelease(dir, boundaries, [demoTable(), ...countyTables()]);
   const ds = await Dataset.open({ read: async file => readFileSync(join(dir, file)) });
+  const published = await publicTables();
+  for (const { file } of [...Object.values(ds.manifest.geographies), ...ds.manifest.tables]) {
+    const bytes = readFileSync(join(dir, file));
+    expect(Object.values(published).some(table => bytes.equals(table))).toBe(true);
+  }
   expect(ds.manifest.tables.map(t => t.license)).toEqual([
     "Project-authored synthetic fixture", "CC0-1.0", "CC0-1.0", "CC0-1.0",
   ]);

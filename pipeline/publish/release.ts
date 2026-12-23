@@ -11,7 +11,7 @@ function hash(data: string | Uint8Array) {
   return createHash("sha256").update(data).digest("hex");
 }
 
-function arrow(rows: Row[], columns?: TableInfo["columns"]) {
+export function arrow(rows: Record<string, string | number | null>[], columns?: TableInfo["columns"]) {
   const names = Object.keys(columns ?? rows[0]);
   const arrays = Object.fromEntries(names.map(name => [name, rows.map(row => row[name])]));
   const types = Object.fromEntries(names.map(name => {

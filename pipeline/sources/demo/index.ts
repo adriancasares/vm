@@ -3,7 +3,7 @@ import { voteTable } from "../votes.ts";
 
 // Fictional percentage-point margins for a mix of close contests and safe states.
 // These are design fixtures, never sourced from an election.
-const margins: Record<string, number> = {
+export const margins: Record<string, number> = {
   AL: -21, AK: -11, AZ: -3, AR: -26, CA: 25, CO: 10, CT: 14, DE: 16, DC: 72, FL: -7,
   GA: 2, HI: 23, ID: -29, IL: 12, IN: -16, IA: -8, KS: -12, KY: -19, LA: -20, ME: 6,
   MD: 21, MA: 30, MI: 1, MN: 5, MS: -14, MO: -13, MT: -17, NE: -18, NV: -2, NH: 4,
