@@ -113,6 +113,23 @@ In `coverage.json`, look up a contest such as `house-2024-tx-18`. The
   They are excluded from all tables and comparisons of county sums.
   Do not allocate a discrepancy to a county.
 
+### When a source is gone
+
+`fetch:backfill` and `fetch:2026` try the original URL first. If it fails or
+no longer matches its pin, they restore the pinned bytes from the private R2
+bucket `models-raw` and say so. [backup.py](sources/backup.py) reads it with
+Wrangler's `personal` login. The restored file must match the same SHA-256,
+so a newer version of a source never slips in.
+
+The bucket holds only the eight inputs that had stopped matching by
+2026-12-23: the Dataverse governor file, two Connecticut files, three
+Electoral Meridian pages and both Call the Map files. Keep it private, since
+some of these have no redistribution review. To add a cached file, from `apps/web` run
+
+```sh
+pnpm exec wrangler r2 object put models-raw/<sha256> --file <path> --remote --profile personal
+```
+
 ### Credits and limitations
 
 - Paul Heideman (2026), [U.S. county-level election results, v1.0.0](https://doi.org/10.5281/zenodo.22976553),

@@ -8,7 +8,7 @@ import hashlib
 import io
 import json
 import re
-import subprocess
+import sys
 import time
 import zipfile
 from collections import defaultdict
@@ -20,6 +20,9 @@ import pyreadr
 from bs4 import BeautifulSoup
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from backup import download
+
 CACHE = HERE.parents[1] / "raw/backfill"
 PINS = json.loads((HERE / "inputs.json").read_text())
 SHAPES = HERE.parents[2] / "apps/components/public/geo/shapes/national.topojson"
@@ -34,9 +37,8 @@ def fetch(name):
     if not file.exists():
         if name.endswith(".html"):
             time.sleep(2)
-        data = subprocess.check_output(["curl", "-fsSL", "--retry", "3", "--max-time", "120", url])
-        if name.endswith(".html"):
-            data = county_grid(data)
+        convert = {"convert": county_grid} if name.endswith(".html") else {}
+        data = download(url, digest, timeout=120, retries=3, **convert)
     else:
         data = file.read_bytes()
     if hashlib.sha256(data).hexdigest() != digest:

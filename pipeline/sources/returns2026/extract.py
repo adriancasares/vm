@@ -7,12 +7,15 @@ import hashlib
 import io
 import json
 import re
-import subprocess
+import sys
 import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from backup import download
+
 CACHE = HERE.parents[1] / "raw" / "returns2026"
 PINS = json.loads((HERE / "inputs.json").read_text())
 BASE = {r["id"]: r for r in map(json.loads, (HERE.parent / "callthemap/2026.jsonl").read_text().splitlines())}
@@ -27,7 +30,7 @@ def fetch(name):
     if file.exists():
         data = file.read_bytes()
     else:
-        data = subprocess.check_output(["curl", "-fsSL", "--max-time", "60", "--retry", "2", url])
+        data = download(url, digest, timeout=60, retries=2)
     if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError(f"Changed input for {name}: {url}")
     if not file.exists():

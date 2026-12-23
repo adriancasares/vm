@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -10,26 +11,37 @@ const pins = {
   counties: "d69c3340ae66d47ede7b0141033a8ddcf2a5917cfe5e257cf0799a85073cb573",
 };
 
+function sha256(bytes: Buffer) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
 async function download(name: keyof typeof pins, columns: string) {
   const url = `https://www.callthemap.com/results/data/2026/${name}.json`;
   const file = join(cache, pins[name] + ".json");
-  const cached = existsSync(file);
   let bytes: Buffer;
-  if (cached) {
+  if (existsSync(file)) {
     bytes = readFileSync(file);
   } else {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
-    if (!response.ok) throw Error(url + ": HTTP " + response.status);
-    bytes = Buffer.from(await response.arrayBuffer());
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!response.ok) throw Error("HTTP " + response.status);
+      bytes = Buffer.from(await response.arrayBuffer());
+      if (sha256(bytes) !== pins[name]) throw Error("Source changed");
+    } catch (error) {
+      console.error(`${url}: ${error}. Using the backup.`);
+      mkdirSync(cache, { recursive: true });
+      execFileSync("python3", [resolve(import.meta.dirname, "../backup.py"), pins[name], file], { stdio: "inherit" });
+      bytes = readFileSync(file);
+    }
   }
-  const digest = createHash("sha256").update(bytes).digest("hex");
+  const digest = sha256(bytes);
   if (digest !== pins[name]) throw Error(`${url} changed (${digest}). Review before updating pins.`);
   const data = JSON.parse(bytes.toString("utf8"));
   if (data.schema_version !== "ctm-results-open-data-v2" || data.license.name !== "CC BY 4.0" ||
       data.columns.map((c: { name: string }) => c.name).join(" ") !== columns) {
     throw Error("Unexpected schema or license for " + url);
   }
-  if (!cached) {
+  if (!existsSync(file)) {
     mkdirSync(cache, { recursive: true });
     writeFileSync(file, bytes, { flag: "wx" });
   }
