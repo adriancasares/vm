@@ -427,15 +427,17 @@ Reusing a spent refresh token invalidates the connection. Reconnect after
 
 ## Publishing
 
-The badge on your card shows **Draft** until the first publication.
-**Published** means a revision has been released with the visibility
-shown below the description. **New draft** means you have saved changes
-since that release. The published version stays available.
+Open **Publications** in the notebook editor. Choose the entire notebook,
+one artifact or a table. Review what will be shared, set the title and
+visibility, and publish. Subsequent edits leave the released version in
+place until you update it. Each release has its own URL and audience.
+See [Share a result](../../docs/notebooks.md#share-a-result) for the review
+and versioning rules.
 
-Choose **Publish** on a saved draft in the editor or in **Your artifacts**.
-Use **Settings** on a published card to update the name, description,
-visibility, thumbnail or state avatar. When a newer draft exists, choose
-**Publish saved draft** to release it. The default keeps the published code.
+### Legacy artifact settings
+
+The following controls are available in the older editor for unbound
+artifacts. The notebook editor preserves existing covers when you publish.
 
 Under **State avatar**, choose a state or DC and a color. Pick a hat and
 a facial expression independently. Either can be left off. Older icons keep
@@ -503,13 +505,12 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 ## Editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
-Open http://localhost:2700 and sign in. Choose **New artifact** to enter
-a title, add an optional description (up to 240 characters), set visibility
-and pick a starter. Options include **State swing**, **County swing** (2016–2024 presidential results),
-[**Election swing**](../../examples/README.md#election-swing) (House, Senate,
-governor and president), **Boundary atlas**, a blank file and your own pasted code.
-**Create** opens the editor. **Edit code** reopens the latest draft from
-the dashboard or viewer. Only the owner can load the editor.
+Open http://localhost:2700 and sign in. Choose **Create → Artifact** or
+**Create → From template**. Opening the new artifact takes you to a notebook
+with its code expanded and preview beside it. **Edit notebook** on a released
+artifact returns the owner to that block. Notebook changes save automatically.
+See the [notebook editing guide](app/notebook/README.md) for the viewer and
+keyboard shortcuts.
 
 For all offices, [build the CSV](../../pipeline/README.md#general-elections-csv)
 and run `pnpm --filter @models/pipeline build:districts` for
@@ -523,7 +524,7 @@ the CSV, restart `dev` to refresh it. Public playground and deployed frame
 builds omit the provisional asset. On a hosted app, choose the CSV under
 **My input** for the current session.
 
-Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
+In the legacy editor, preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 **Save draft** (Cmd/Ctrl+S) writes the current single file through the files
 API. It works even with a compile error. Only an explicit publish changes
 what other readers see. Multi-file drafts can be saved by API but cannot
@@ -540,8 +541,8 @@ The dev command builds the sandbox and demo data before starting both servers. R
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
-Only the final ID identifies the artifact. After checking access, the host
-redirects old titles and bare IDs to the current path with a 301, preserving
+Only the final ID identifies the content. After checking access, the host
+redirects old titles and bare IDs to the current path, preserving
 query parameters. Titles without letters or numbers use the bare ID.
 The canonical link and Open Graph URL omit query parameters. Editor and API
 links still use the ID alone.
@@ -736,20 +737,19 @@ The owner can PATCH that URL with `{"status":"public"}` to allow anyone
 to download the file, or `{"status":"private"}` to stop future public reads.
 DELETE removes the file and frees its storage. Existing copies cannot be recalled.
 
-Open **Files** to see your uploads, storage use and a preview of the first
+Open **My Library → Files** to see your uploads, storage use and a preview of the first
 five records. Choose **Use in new notebook** to attach the file privately.
-Publish a table from that notebook to list it under **Datasets**. Legacy
+Publish a table from that notebook to list it under **Explore → Datasets**. Legacy
 file visibility changes are separate from notebook publication.
 
 ### Using a table in the editor and viewer
 
-**Map by state** creates an editable map from a table with at least two
+**Create → From template → State map from a table** creates an editable map from a table with at least two
 columns. Choose a state postal code or FIPS column and a numeric value.
 The slider changes the highlighted share without loading the file again.
 Missing, duplicate and unmatched IDs are reported separately. Zero is valid.
 
-Choose **Use in new model** on a dataset. For a public file, the starter
-imports `publicTable` from `@models/data` and passes its ID. Anyone can use
+To use a public file, import `publicTable` from `@models/data` and pass its ID. Anyone can use
 the same ID while the file stays public. Downloads and model reads check
 visibility each time. Keep a copy if you need the data after unpublishing.
 
@@ -777,7 +777,7 @@ The static playground has neither file helper nor access to these routes.
 
 ## Polymarket model input
 
-Open **Markets** or choose **Blend with Polymarket** on a dataset with a
+Open **Markets** from the account menu. Start with a dataset with a
 state ID and two scenario columns. For example, try this synthetic CSV.
 
 ```csv
@@ -877,6 +877,5 @@ in here leaves the usual development host alone.
 
 With the prototype running, use
 `pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
-for desktop and mobile smoke tests. They use synthetic local accounts and
-private drafts. Published datasets display 25 rows at a time and search up
+for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases. Published datasets display 25 rows at a time and search up
 to the first 50,000 rows. Download the Arrow file for the complete data.

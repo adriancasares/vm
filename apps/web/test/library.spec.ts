@@ -31,12 +31,37 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/notebooks\/\w+\?focus=/);
   await expect(page.frameLocator("iframe").first().getByText("Hello from a model")).toBeVisible({ timeout: 15_000 });
+  const notebook = page.url();
+  await page.getByRole("button", { name: "Publications", exact: true }).click();
+  const publish = page.getByRole("dialog", { name: "Publications", exact: true });
+  for (const kind of ["artifact", "notebook"]) {
+    if (kind === "notebook") {
+      await publish.getByRole("button", { name: "All publications" }).click();
+      await publish.getByLabel("Publish from revision").selectOption("Entire notebook");
+    }
+    await publish.getByRole("button", { name: "Save private release" }).click();
+    const href = await publish.getByRole("link", { name: "View " + kind }).getAttribute("href");
+    expect(href).toMatch(/^\/m\/example-chart-\w+$/);
+    const viewer = await page.context().newPage();
+    await viewer.goto(href!);
+    await expect(viewer.getByRole("heading", { name: "Example chart" })).toBeVisible();
+    await viewer.getByRole("link", { name: "Edit notebook" }).click();
+    await expect(viewer).toHaveURL(kind === "artifact" ? notebook : notebook.split("?")[0]);
+    await viewer.close();
+  }
+  await publish.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "My Library" }).click();
   await expect(page.locator(".book-title")).toContainText("Example chart");
   await page.getByLabel("Publication status").selectOption("published");
   await expect(page.locator(".book-title")).toHaveCount(0);
   await page.getByRole("link", { name: "Explore" }).click();
-  await expect(page.locator(".recent-strip h3")).toHaveText(["Example chart"]);
+  await expect(page.locator(".recent-strip h3")).toHaveCount(3);
+  await expect(page.locator(".recent-strip h3").first()).toHaveText("Example chart");
+  const artifact = page.locator('.recent-strip [data-kind="artifact"]');
+  await artifact.getByRole("button").click();
+  await expect(page.locator(".recent-strip article").first()).toHaveAttribute("data-kind", "artifact");
+  await page.reload();
+  await expect(page.locator(".recent-strip article").first()).toHaveAttribute("data-kind", "artifact");
 });
 
 test("Create stays visible on a phone and uploads open as private notebooks", async ({ page }) => {
