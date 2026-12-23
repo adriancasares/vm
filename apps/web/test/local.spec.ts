@@ -443,12 +443,14 @@ test("main navigation and creation fit on a phone and reset after cancellation",
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, name);
   const main = page.getByRole("navigation", { name: "Main" });
-  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Notebooks", "Datasets", "Components", "Docs"]);
+  await expect(main.getByRole("link")).toHaveText(["Artifacts", "Notebooks", "Datasets", "Files", "Components", "Docs"]);
   expect(await main.evaluate(nav => nav.scrollWidth - nav.clientWidth)).toBe(0);
   await main.getByText("Notebooks").click();
   await expect(page.getByRole("button", { name: "Try county clustering" })).toBeVisible();
   await main.getByText("Datasets").click();
   await expect(main.getByText("Datasets")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Your datasets" }).click();
+  await expect(page.getByRole("heading", { name: "Your datasets" })).toBeVisible();
   await page.getByRole("link", { name: "Public datasets" }).click();
   await expect(page.getByRole("heading", { name: "Public datasets", exact: true })).toBeVisible();
   await main.getByText("Artifacts").click();
@@ -927,10 +929,10 @@ test("lite saved artifacts render and focus without loading WebGL", async ({ pag
   expect(gpu).toEqual([]);
 });
 
-test("upload a private table, publish for anonymous reuse, then revoke and free space", async ({ page, browser }) => {
+test("upload and attach a private file without listing or sharing it", async ({ page, browser }) => {
   await signIn(page, "library_" + Date.now());
-  await page.getByRole("link", { name: "Datasets", exact: true }).click();
-  const file = page.getByLabel("Dataset file", { exact: true });
+  await page.getByRole("link", { name: "Files", exact: true }).click();
+  const file = page.getByLabel("File", { exact: true });
   const upload = page.getByRole("button", { name: "Upload privately" });
   const name = "counties-" + Date.now() + ".csv";
   const buffer = Buffer.from('id,label\n01001,"Example, County"');
@@ -946,19 +948,21 @@ test("upload a private table, publish for anonymous reuse, then revoke and free 
     expect((await visitor.request.get(path)).status()).toBe(404);
     await visitor.goto("/datasets");
     await expect(visitor.getByText(name)).toHaveCount(0);
-    page.on("dialog", dialog => void dialog.accept());
-    await page.getByRole("button", { name: "Publish" }).click();
-    await expect(page.getByText("public", { exact: true })).toBeVisible();
-    await visitor.reload();
-    await expect(visitor.getByRole("heading", { name })).toBeVisible();
-    expect(await visitor.evaluate(() => document.body.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await (await visitor.request.get(path)).body()).toEqual(buffer);
-    await page.getByRole("button", { name: "Make private" }).click();
-    await expect(page.getByText("private", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Use in new notebook" }).click();
+    await page.waitForURL("**/notebooks/*");
+    const result = await page.request.get("/api/v1/notebooks/" + page.url().split("/").pop());
+    const { files, entry } = await result.json();
+    expect(files[entry]).toContain('ref="files/' + path.split("/").pop() + '@1"');
+    await visitor.goto("/files");
+    await expect(visitor.getByText(name)).toHaveCount(0);
+    await expect(visitor.getByText(/Sign in to upload/)).toBeVisible();
     expect((await visitor.request.get(path)).status()).toBe(404);
+    await page.goto("/files");
+    page.on("dialog", dialog => void dialog.accept());
     await page.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("0 B of 100 MiB used")).toBeVisible();
-    await expect(page.getByText("No datasets yet")).toBeVisible();
+    await expect(page.getByText("No files yet")).toBeVisible();
   } finally { await visitor.close(); }
 });
 
@@ -975,7 +979,7 @@ test("personal table templates keep each viewer's data separate and public files
   const id = await put(page, "example-" + stamp + ".csv", "id,name\n01,Owners data");
   const other = await put(reader, "local.json", '[{"name":"Readers data"}]');
   try {
-    await page.goto("/datasets");
+    await page.goto("/files");
     await page.getByRole("button", { name: "Use in new model" }).click();
     await expect(page).toHaveURL(/\/edit\/[^/]+$/);
     const model = page.url().split("/").pop();
@@ -1007,10 +1011,13 @@ test("personal table templates keep each viewer's data separate and public files
     const api = "/api/v1/datasets/" + id;
     expect((await page.request.patch(api, { data: { status: "public" } })).ok()).toBe(true);
     const published = await listing();
-    expect(published).toContain("[example-" + stamp + ".csv](" + api + ")");
+    expect(published).not.toContain(api);
     expect(published).not.toContain("Owners data");
     await reader.goto("/datasets?view=public");
-    await reader.locator("article").filter({ hasText: "example-" + stamp }).getByRole("button", { name: "Use in new model" }).click();
+    await expect(reader.locator("article").filter({ hasText: "example-" + stamp })).toHaveCount(0);
+    // Legacy public file links still work and recheck visibility.
+    const template = await reader.request.post("/?index", { form: { intent: "table", id }, maxRedirects: 0 });
+    await reader.goto(template.headers().location!);
     await expect(view.getByText("Owners data")).toBeVisible();
     await page.request.patch(api, { data: { status: "private" } });
     await reader.reload();
@@ -1039,7 +1046,7 @@ test("enforce actual file and account byte limits and reclaim deleted space", as
       saved.add(item.id);
     }
     expect((await put("x\n1")).status()).toBe(413);
-    await page.goto("/datasets");
+    await page.goto("/files");
     await expect(page.getByText("100 MiB of 100 MiB used")).toBeVisible();
     const [first] = saved;
     expect((await page.request.delete(api + "/" + first)).status()).toBe(204);
@@ -1064,7 +1071,7 @@ test("state map joins personal and public files by ID and updates without anothe
     return id;
   };
   const openMap = async (name: string) => {
-    await page.goto("/datasets");
+    await page.goto("/files");
     const card = page.getByRole("article").filter({ hasText: name });
     await card.getByRole("button", { name: "Map by state" }).click();
     await page.waitForURL("**/edit/*");
@@ -1130,7 +1137,7 @@ test("a published model blends a public table with new quotes without overwritin
   const reader = await browser.newPage();
   try {
     expect((await page.request.patch(file, { data: { status: "public" } })).ok()).toBe(true);
-    await page.goto("/datasets");
+    await page.goto("/files");
     await page.getByRole("link", { name: "Blend with Polymarket" }).click();
     await page.getByLabel("Outcome token ID", { exact: true }).fill(token);
     await page.getByLabel("Input name").fill("forecast");
