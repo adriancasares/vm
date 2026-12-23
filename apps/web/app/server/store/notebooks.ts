@@ -1,3 +1,4 @@
+import { ensureBlockIds } from "@models/notebook";
 import type { Kysely } from "kysely";
 import type { NotebookRevision, StateIcon } from "@models/protocol";
 import { DraftConflict, NotFoundError } from "./store";
@@ -47,6 +48,7 @@ export function notebooks(db: Kysely<Database>, owner: string) {
     },
     async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean }) {
       const current = base && await read(base.id);
+      source = ensureBlockIds(source, current);
       if (base && current?.revision !== base.revision) throw new DraftConflict("A newer revision of this notebook was saved.");
       const id = current?.id ?? newId();
       const version = Number(current?.revision ?? 0) + 1;
@@ -61,6 +63,9 @@ export function notebooks(db: Kysely<Database>, owner: string) {
       if (base?.replace) {
         await db.deleteFrom("notebook_revision").where("id", "=", id).where("owner_id", "=", owner)
           .where("version", "=", version - 1)
+          .where(eb => eb.not(eb.exists(eb.selectFrom("publication_release as r")
+            .innerJoin("publication as p", "p.id", "r.publication_id").select("p.id")
+            .where("p.notebook_id", "=", id).where("r.revision", "=", base.revision))))
           .where(eb => eb.not(eb.exists(eb.selectFrom("notebook_run").select("notebook_run.id")
             .where("notebook_id", "=", id).where("revision", "=", base.revision)))).execute();
       }

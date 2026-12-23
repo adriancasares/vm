@@ -32,16 +32,18 @@ export function datasetStore(db: Kysely<Database>) {
 
   return {
     usage, remove,
-    async unavailable(ids: string[]) {
+    async unavailable(ids: string[], owner?: string) {
       if (!ids.length) return [];
       const rows = await db.selectFrom("dataset").select("id")
-        .where("status", "=", "public").where("id", "in", ids).execute();
+        .where("status", "!=", "pending")
+        .where(eb => owner ? eb.or([eb("status", "=", "public"), eb("owner_id", "=", owner)])
+          : eb("status", "=", "public")).where("id", "in", ids).execute();
       const available = new Set(rows.map(row => row.id));
       return ids.filter(id => !available.has(id));
     },
     // Host-only, called with the authorized immutable R2 key. Upload IDs never contain slashes.
     issueOutput(owner: string, key: string) {
-      if (!key.startsWith("runs/")) throw Error("Expected a run output");
+      if (!key.startsWith("runs/") && !key.startsWith("releases/")) throw Error("Expected a run output");
       return issueTicket(owner, key);
     },
     // One read for a single chosen file. A sandbox never receives a session or a
@@ -56,7 +58,7 @@ export function datasetStore(db: Kysely<Database>) {
       const grant = await db.deleteFrom("dataset_input").where("ticket", "=", ticket)
         .where("expires", ">", Date.now()).returningAll().executeTakeFirst();
       if (!grant) return;
-      if (grant.dataset_id.startsWith("runs/")) return { outputKey: grant.dataset_id };
+      if (grant.dataset_id.startsWith("runs/") || grant.dataset_id.startsWith("releases/")) return { outputKey: grant.dataset_id };
       const file = await owned(grant.owner_id).where("id", "=", grant.dataset_id)
         .where("status", "!=", "pending").selectAll().executeTakeFirst();
       return file && metadata(file);

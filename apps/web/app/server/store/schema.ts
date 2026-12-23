@@ -115,6 +115,15 @@ export interface Database {
     scope: ModelScope | "account" | "workspace";
     expires: Millis;
   };
+  publication: {
+    id: string; owner_id: string; notebook_id: string; kind: "artifact" | "dataset" | "notebook";
+    uid: string | null; output: string | null; title: string; description: string;
+    visibility: Visibility; sharing: "final" | "full"; version: number; updated_at: Millis;
+  };
+  publication_release: {
+    publication_id: string; version: number; revision: string; snapshot: string; created_at: Millis;
+  };
+  frozen_input: { id: string; owner_id: string; object_key: string };
   notebook_avatar: { owner_id: string; notebook_id: string; icon: string };
   notebook_revision: {
     id: string;
