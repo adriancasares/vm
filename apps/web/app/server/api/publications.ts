@@ -147,7 +147,7 @@ async function publish(s: Services, owner: string, body: Record<string, unknown>
   return summary(updated);
 }
 
-export async function fork(s: Services, owner: string, p: Publication, snapshot: Snapshot) {
+export async function fork(s: Services, owner: string, p: Pick<Publication, "title">, snapshot: Snapshot) {
   const { entry, files } = snapshot.source;
   const doc = parseNotebook(files[entry]);
   for (const alias of Object.keys(doc.inputs)) {

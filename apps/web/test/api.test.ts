@@ -905,6 +905,21 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(snapshot.tables).toEqual(tables);
     expect(snapshot.source.files["model.tsx"]).toBe(code);
     expect(JSON.stringify(snapshot.source)).not.toContain("12aBc3456789");
+
+    const { modelId } = await (await editApi(req("POST", "/", {}), s, id)).json();
+    const copy = (version: string) => reviewDecision(new Request(ORIGIN + "/review/" + modelId, {
+      method: "POST", headers: { cookie },
+      body: new URLSearchParams({ intent: "copy", hash: draftHash!, version }),
+    }), s, modelId);
+    await expect(copy("1")).rejects.toThrow("preview changed");
+    const copied = (await copy("2")).split("/").pop()!;
+    const fork = (await publicationById(s, copied))!;
+    expect(fork.visibility).toBe("private");
+    expect(fork.notebook_id).not.toBe(linked.id);
+    expect((await readSnapshot(s, fork))!.tables).toEqual(tables);
+    const editable = await store.read(fork.notebook_id);
+    expect(editable.files[editable.entry]).toContain("frozen/");
+    expect(editable.files[editable.entry]).not.toContain("12aBc3456789");
   });
 
   it("create → save → publish → get, with only a bearer key", async () => {

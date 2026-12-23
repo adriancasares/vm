@@ -5,5 +5,5 @@ import type { Route } from "./+types/review-status";
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const review = await reviewTarget(getServices(context), params.id);
-  return Response.json({ hash: review?.hash ?? null }, { headers: editHeaders });
+  return Response.json({ hash: review?.hash ?? null, version: review?.table?.version }, { headers: editHeaders });
 }

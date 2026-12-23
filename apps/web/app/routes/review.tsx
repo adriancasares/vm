@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation, useRevalidator } from "react-router";
 import Preview from "../editor/LocalPreview";
 import { localIdPattern } from "../lib/local-user";
@@ -30,6 +30,7 @@ export async function loader({ request, params, context, url }: Route.LoaderArgs
   if (result.ok) delete result.draft.market;
   const owner = original.ownerId === caller?.user.id;
   return {
+    version: review.table?.version,
     id: params.id, title: original.title, parent: original.id, owner, hash, source, result,
     conflict: owner && (original.draftHash !== base || original.publishedHash !== base),
     account: libraryAccount(s.env, caller), expires, remaining: expires - Date.now(),
@@ -49,6 +50,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 export default function Review({ loaderData, actionData }: Route.ComponentProps) {
+  const runInput = useMemo(() => loaderData?.version
+    ? { publication: loaderData.parent, version: loaderData.version } : undefined, [loaderData]);
   const [code, showCode] = useState(false);
   const [remaining, setRemaining] = useState(loaderData?.remaining ?? 0);
   const { revalidate } = useRevalidator();
@@ -68,7 +71,10 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
       pending = true;
       try {
         const response = await fetch("/review/" + id + "/status", { signal: abort.signal });
-        if (response.ok && (await response.json() as { hash: string | null }).hash !== hash) await revalidate();
+        if (response.ok) {
+          const state = await response.json() as { hash: string | null; version?: number };
+          if (state.hash !== hash || state.version !== loaderData.version) await revalidate();
+        }
       } catch { /* Retry a missed update on the next tick. */ }
       finally { pending = false; }
     }, 4000);
@@ -81,7 +87,7 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
     <p>Temporary edits last one hour. You can start another edit from the published model.</p>
     <Link to="/">Browse models</Link>
   </main>;
-  const { title, parent, account, owner, hash, result, frame, conflict, id } = loaderData;
+  const { title, parent, account, owner, hash, result, frame, conflict, id, version } = loaderData;
   const minutes = Math.ceil(remaining / 60000);
   const back = <input type="hidden" name="review" value={id} />;
   return <div className="viewer">
@@ -105,6 +111,7 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
       </div>
       {account.user ? <Form method="post" className="row">
         <input type="hidden" name="hash" value={hash} />
+        {version && <input type="hidden" name="version" value={version} />}
         {owner && <>
           <button name="intent" value="discard" disabled={busy}
             onClick={event => { if (!confirm("Discard this temporary edit for everyone?")) event.preventDefault(); }}>Discard</button>
@@ -122,7 +129,8 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
         "The original has changed. Save as new to keep both versions."}</p>}
     </section>
     {code ? <pre className="review-code">{loaderData.source}</pre> : frame
-      ? <Preview key={hash} result={result} src={frame} signedIn={false} />
+      ? <Preview key={hash + version} result={result} src={frame} signedIn={false}
+          runInput={runInput} />
       : <p className="empty">Preview unavailable</p>}
   </div>;
 }
