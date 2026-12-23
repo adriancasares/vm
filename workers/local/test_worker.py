@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import worker
-from worker import Markers, Progress, StaleRun, Wake, compute, public_inputs
+from worker import Markers, Progress, StaleRun, Wake, compute, load_inputs
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "pipeline/dist/demo"
@@ -21,61 +21,79 @@ EXAMPLE = ROOT / "examples/notebooks/county-clusters"
 
 class WorkerTests(unittest.TestCase):
     def test_rejects_unlisted_input(self):
-        with self.assertRaisesRegex(ValueError, "Unknown public input"):
-            public_inputs({"inputs": {"file": "../../private"}}, DATA)
+        with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
+            load_inputs({"inputs": {"file": "../../private"}}, DATA)
 
-    def test_public_files(self):
+    def test_hosted_inputs(self):
+        def read_input(alias):
+            return {
+                "votes": ("csv", b"id,votes\r\n01001,42\r\n"),
+                "meta": ("json", b'[{"id":"01001", "active":true,"value":null}]'),
+                "table": ("json", b'[{"id":["01001"]}]'),
+            }[alias]
+
+        plan = {"inputs": {"votes": "files/csv000000001@1", "meta": "files/json00000001@1"}, "steps": [
+            dict(id="checks", language="python", inputs={"a": "votes", "b": "meta"}, outputs=[], code="""
+assert inputs['a'].to_pylist() == [{"id":"01001","votes":"42"}]
+assert inputs['b'].to_pylist() == [{"id":"01001","active":True,"value":None}]
+output(inputs['a'])
+""")]}
+        data = compute(plan, None, lambda: None, read_input)[0]["checks"]
+        with patch("worker.MAX_INPUT", 8), self.assertRaisesRegex(ValueError, "exceed"):
+            load_inputs(plan, None, read_input)
+        with self.assertRaisesRegex(ValueError, "flat JSON"):
+            compute({"inputs": {"table": "files/nested000001@1"}, "steps": []}, None, lambda: None, read_input)
+        # A published dataset and its frozen fork can both round-trip as Arrow.
+        inputs = {"a": "datasets/dataset00001@42", "b": "frozen/dataset00001@1"}
+        arrow = lambda alias: ("arrow", base64.b64decode(data))
+        self.assertEqual(load_inputs({"inputs": inputs}, None, arrow), {"a": data, "b": data})
+        with self.assertRaisesRegex(ValueError, "Unknown format"):
+            load_inputs(plan, None, arrow)
+        with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
+            load_inputs({"inputs": {"a": "datasets/dataset00001@latest"}}, None, arrow)
+
+    def test_lease_scoped_download_rejects_redirects(self):
         requests = []
-        agents = set()
+        job = {"id": "job", "lease": "lease", "plan": {"notebookId": "nb", "revision": "1",
+               "inputs": {"votes": "files/csv000000001@1"}, "steps": []}}
 
         class Fixture(BaseHTTPRequestHandler):
             def log_message(self, *_args):
                 pass
 
-            def do_GET(self):
-                requests.append((self.path, self.headers.get("Authorization")))
-                agents.add(self.headers.get("User-Agent"))
-                if self.path.endswith("redirect0012"):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                requests.append((self.path, self.headers.get("Authorization"), body))
+                if body["action"] == "claim":
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(json.dumps(job).encode())
+                elif body["action"] == "input":
                     self.send_response(302)
                     self.send_header("Location", "/private")
                     self.end_headers()
-                    return
-                self.send_response(200)
-                fmt = "csv" if self.path.endswith("csv000000001") else "json"
-                self.send_header("X-Table-Format", fmt)
-                self.end_headers()
-                if fmt == "csv":
-                    self.wfile.write(b"id,votes\r\n01001,42\r\n")
-                elif self.path.endswith("nested000001"):
-                    self.wfile.write(b'[{"id":["01001"]}]')
                 else:
-                    self.wfile.write(b'[{"id":"01001", "active":true,"value":null}]')
+                    self.send_response(204)
+                    self.end_headers()
+
+            def do_GET(self):
+                requests.append((self.path, self.headers.get("Authorization"), {}))
+                self.send_error(401)
 
         with HTTPServer(("127.0.0.1", 0), Fixture) as server:
             thread = Thread(target=server.serve_forever)
             thread.start()
-            host = "http://127.0.0.1:" + str(server.server_port)
             try:
-                plan = {"inputs": {"votes": "files/csv000000001@1", "meta": "files/json00000001@1"}, "steps": [
-                    dict(id="checks", language="python", inputs={"a": "votes", "b": "meta"}, outputs=[], code="""
-assert inputs['a'].to_pylist() == [{"id":"01001","votes":"42"}]
-assert inputs['b'].to_pylist() == [{"id":"01001","active":True,"value":None}]
-output(inputs['a'])
-""")]}
-                self.assertIn("checks", compute(plan, None, lambda: None, host)[0])
-                self.assertEqual(requests, [("/api/v1/inputs/csv000000001", None), ("/api/v1/inputs/json00000001", None)])
-                with patch("worker.MAX_INPUT", 8), self.assertRaisesRegex(ValueError, "exceed"):
-                    public_inputs(plan, None, host)
-                with self.assertRaisesRegex(ValueError, "flat JSON"):
-                    compute({"inputs": {"table": "files/nested000001@1"}, "steps": []}, None, lambda: None, host)
-                with self.assertRaises(urllib.error.HTTPError):
-                    public_inputs({"inputs": {"file": "files/redirect0012@1"}}, None, host)
-                self.assertEqual(requests[-1], ("/api/v1/inputs/redirect0012", None))
-                # Cloudflare rejects urllib's default User-Agent (error 1010).
-                self.assertEqual(agents, {"models-notebook-worker/1"})
+                args = argparse.Namespace(host="http://127.0.0.1:" + str(server.server_port),
+                                          notebook=None, data=DATA, once=True)
+                with patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
+                    worker.serve(args, "tok")
             finally:
                 server.shutdown()
                 thread.join()
+        self.assertTrue(all(path == "/api/v1/workers" and auth == "Bearer tok" for path, auth, _ in requests))
+        self.assertEqual(requests[-2][2], {"id": "job", "lease": "lease", "alias": "votes", "action": "input"})
+        self.assertEqual(requests[-1][2]["action"], "fail")
 
     def test_county_clusters(self):
         refs = {f"votes{year}": f"models/president-20{year}-county@medsl-v20" for year in (16, 20, 24)}
@@ -216,9 +234,10 @@ class WakeTests(unittest.TestCase):
 class ServeTests(unittest.TestCase):
     def test_reports_progress_and_step_times(self):
         posts = []
-        job = {"id": "run1", "lease": "lease1", "plan": {"notebookId": "nb", "revision": "r1", "inputs": {}, "steps": [
-            dict(id="slow", language="python", inputs={}, outputs=[], code="""
+        job = {"id": "run1", "lease": "lease1", "plan": {"notebookId": "nb", "revision": "r1", "inputs": {"votes": "files/csv000000001@1"}, "steps": [
+            dict(id="slow", language="python", inputs={"v": "votes"}, outputs=[], code="""
 import time, pandas
+assert inputs["v"].to_pylist() == [{"id": "01001"}]
 print("n0nce step 1 slow")
 time.sleep(0.6)
 output(pandas.DataFrame({"a": [1]}))
@@ -237,6 +256,11 @@ output(pandas.DataFrame({"a": [1]}))
                     self.send_response(200)
                     self.end_headers()
                     self.wfile.write(json.dumps(job).encode())
+                elif body["action"] == "input":
+                    self.send_response(200)
+                    self.send_header("X-Table-Format", "csv")
+                    self.end_headers()
+                    self.wfile.write(b"id\n01001\n")
                 else:
                     self.send_response(204)
                     self.end_headers()

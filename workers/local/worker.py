@@ -123,29 +123,26 @@ class Markers:
         return "\n".join(line for line in text.splitlines() if not line.startswith(self.prefix)).strip()
 
 
-def public_inputs(plan, directory, host=None, heartbeat=None):
+def load_inputs(plan, directory, read_input=None, heartbeat=None):
     tables = None
     values = {}
     remaining = 32 * 1024**2
     start = time.monotonic()
     next_check = start + 15
-    # No cookie jar, bearer token, redirects or notebook-controlled URLs.
-    client = opener()
     for alias, ref in plan["inputs"].items():
-        upload = re.fullmatch(r"files/([a-zA-Z0-9]{12})@1", ref)
-        if upload and host:
+        remote = re.fullmatch(r"(?:files|frozen)/[a-zA-Z0-9]{12}@1|datasets/[a-zA-Z0-9]{12}@[1-9][0-9]{0,8}", ref)
+        if remote and read_input:
             now = time.monotonic()
             if now - start > 120:
                 raise TimeoutError("Downloading notebook inputs exceeded two minutes")
             if heartbeat and now > next_check:
                 heartbeat()
                 next_check = now + 15
-            url = host.rstrip("/") + "/api/v1/inputs/" + upload.group(1)
-            with client.open(url, timeout=10) as response:
-                fmt = response.headers.get("X-Table-Format")
-                if fmt not in ("csv", "json"):
-                    raise ValueError(f"Unknown format for {ref}")
-                content = response.read(MAX_INPUT + 1)
+            # Only the parent can read a leased alias from the configured host.
+            fmt, content = read_input(alias)
+            expected = ("csv", "json") if ref.startswith("files/") else ("arrow",)
+            if fmt not in expected:
+                raise ValueError(f"Unknown format for {ref}")
         elif re.fullmatch(r"models/president-(2016|2020|2024)-county@medsl-v20", ref):
             if tables is None:
                 manifest = json.loads((directory / "manifest.json").read_bytes())
@@ -160,7 +157,7 @@ def public_inputs(plan, directory, host=None, heartbeat=None):
                 raise ValueError(f"Damaged public input {ref}")
             fmt = "arrow"
         else:
-            raise ValueError(f"Unknown public input {ref}")
+            raise ValueError(f"Unknown notebook input {ref}")
         remaining -= len(content)
         if len(content) > MAX_INPUT or remaining < 0:
             raise ValueError("Notebook inputs exceed 10 MiB per file or 32 MiB in total")
@@ -169,14 +166,14 @@ def public_inputs(plan, directory, host=None, heartbeat=None):
     return values
 
 
-def compute(plan, directory, heartbeat, host=None, progress=None):
+def compute(plan, directory, heartbeat, read_input=None, progress=None):
     """Run the plan in a fresh container. Returns (outputs, steps): base64
     Arrow tables by name, and each step's duration in milliseconds."""
     progress = progress or Progress()
     progress("inputs")
     nonce = uuid.uuid4().hex
     payload = {"steps": plan["steps"], "marker": nonce,
-               "data": public_inputs(plan, directory, host, heartbeat)}
+               "data": load_inputs(plan, directory, read_input, heartbeat)}
     markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
     name = "models-" + uuid.uuid4().hex
     command = [
@@ -326,6 +323,8 @@ def serve(args, token, wake=None, sleep=time.sleep):
             json.dumps(dict(action=action, **body)).encode(),
             {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
         with client.open(req, timeout=20) as response:
+            if action == "input":
+                return response.headers.get("X-Table-Format"), response.read(MAX_INPUT + 1)
             if response.status != 204:
                 return json.load(response)
 
@@ -379,7 +378,8 @@ def serve(args, token, wake=None, sleep=time.sleep):
                 if args.notebook and plan["notebookId"] != args.notebook:
                     raise ValueError("This worker was started with --notebook for a different notebook")
                 started = time.monotonic()
-                result, steps = compute(plan, args.data, lambda: heartbeat(**key), args.host, progress)
+                result, steps = compute(plan, args.data, lambda: heartbeat(**key),
+                                        lambda alias: post("input", alias=alias, **key), progress)
                 progress("uploading", force=True)
                 report("complete", **key, outputs=result, steps=steps)
                 print(f"Finished in {time.monotonic() - started:.1f}s", flush=True)
