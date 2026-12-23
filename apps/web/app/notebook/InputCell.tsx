@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Database, FileText, Globe, Pencil, Vote } from "lucide";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown, ChevronRight, Database, FileText, Globe, Pencil, Vote } from "lucide";
 import { Select, type SelectProps } from "@models/ui";
 import type { InputBlock } from "@models/protocol";
 import { fileLimit, type DatasetFile } from "../lib/datasets";
@@ -144,71 +144,112 @@ function FilePicker({ reference, label, select }: { reference: string; label: st
 
 interface Selection { kind: string; value: string; dataset?: Listing }
 
-export function InputCell({ block, reference, replace }: Props) {
-  const { labels, status } = useContext(InputLookup);
-  const [draft, edit] = useState<Selection>();
-  const configured = !!(reference || block.domain);
-  const editing = !!draft || !configured;
-  const originalKind = block.domain ? "domain" : reference?.split("/")[0] ?? "datasets";
-  const original = { kind: originalKind, value: block.domain ?? reference ?? "" };
-  const { kind, value, dataset }: Selection = draft ?? original;
+function InputSummary({ source, label }: { source: Selection; label: string }) {
+  const { kind, value } = source;
+  const election = electionPattern.exec(value);
   const hosted = hostedInput(value);
-  // The lookup covers the saved reference. Keep its label and pin while
-  // previewing a policy change, until the user applies the new reference.
-  const lookup = hosted?.kind === "files" ? "files/" + hosted.id + "@1" : original.value;
-  const label = dataset?.title ?? labels[lookup] ?? (status[lookup] === null ? "Unavailable" : "Loading…");
-  const [, year, version] = electionPattern.exec(value) ?? [];
-  const policy = hosted?.kind === "datasets" ? hosted.version : version;
-  const pin = kind === "models" ? "medsl-v20"
-    : dataset?.version.toString() ?? status[lookup]?.split("@")[1] ?? (policy !== "latest" ? policy : undefined);
+  const [type, icon] = Object.hasOwn(types, kind) ? types[kind as keyof typeof types] : ["Input", Database];
+  let text = label;
+  let detail = "";
+  if (!value) text = "Choose an input";
+  else if (election) {
+    text = election[1] + " presidential results";
+    detail = election[2] === "latest" ? "Follow latest" : "MEDSL v20";
+  } else if (kind === "domain") {
+    text = value;
+    detail = "Documentation only";
+  } else if (hosted?.kind === "datasets") {
+    detail = hosted.version === "latest" ? "Follow latest" : "Pinned v" + hosted.version;
+  } else if (!hosted) text = "Unknown source";
+  return <div className="nd-input-summary">
+    <Icon shape={icon} />
+    <span>{value && !election && <span className="muted">{type} · </span>}{text}
+      {detail && <span className="muted"> · {detail}</span>}
+    </span>
+  </div>;
+}
 
-  function change(next: string) { edit({ kind, value: next, dataset }); }
+export function InputCell(props: Props) {
+  const { block, reference } = props;
+  const { labels, status } = useContext(InputLookup);
+  const [panel, setPanel] = useState<"closed" | "open" | "folded">("closed");
+  const id = useId();
+  const original = {
+    kind: block.domain ? "domain" : reference?.split("/")[0] ?? "datasets",
+    value: block.domain ?? reference ?? "",
+  };
+  const hosted = hostedInput(original.value);
+  const lookup = hosted?.kind === "files" ? "files/" + hosted.id + "@1" : original.value;
+  const label = status[lookup] === null ? "Unavailable"
+    : hosted?.kind === "frozen" ? "Saved snapshot" : labels[lookup] ?? "Loading…";
+  const configured = !!original.value;
+  const expanded = !configured || panel === "open";
+  const toggle = () => setPanel(expanded ? "folded" : "open");
+  const heading = <>
+    <span className="nd-language">input</span>
+    <span className="nd-identity">{block.id}</span>
+  </>;
   return <section className="nd-cell nd-binding nd-source" aria-label={"Input " + block.id}
     data-drag-label={"Input · " + block.id}>
-    <div className="nd-eyebrow">
-      <span className="nd-language">input</span>
-      <span className="nd-identity">{block.id}</span>
-    </div>
-    {!editing && <div className="nd-rail">
+    {configured ? <button type="button" className="nd-eyebrow" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
+      {heading}<Icon shape={expanded ? ChevronDown : ChevronRight} />
+    </button> : <div className="nd-eyebrow">{heading}</div>}
+    {configured && <div className="nd-rail">
       {hosted?.kind === "datasets" && <a href={"/p/" + hosted.id} target="_blank" rel="noreferrer"
         aria-label="Open dataset" title="Open dataset"><Icon shape={ArrowUpRight} /></a>}
-      <button type="button" className="nd-change" onClick={() => edit(original)}>
+      <button type="button" className="nd-change" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
         <Icon shape={Pencil} />Change
       </button>
     </div>}
-    <form className="nd-reference" onSubmit={e => {
-      e.preventDefault();
-      const id = String(new FormData(e.currentTarget).get("alias")).trim();
-      const next = { ...block, id, domain: kind === "domain" ? value.trim().toLowerCase() : undefined };
-      const ref = kind === "domain" ? undefined : value;
-      if ((id === block.id && next.domain === block.domain && ref === reference) || replace(next, ref)) edit(undefined);
-    }}>
-      <Choice name="Input type" value={kind} options={Object.keys(types).filter(k => k !== "frozen" || originalKind === k)}
-        format={k => types[k as keyof typeof types]?.[0] ?? "Unknown input"}
-        renderOption={(k, title) => <><Icon shape={types[k as keyof typeof types]?.[1] ?? Database} />{title}</>}
-        setValue={next => edit(next === originalKind ? original : {
-          kind: next, value: next === "models" ? electionReference(electionYears[0], "medsl-v20") : "",
-        })} />
-      {kind === "models" && <Choice name="Election year" value={year ?? ""} options={electionYears}
-        setValue={y => change(electionReference(y, version ?? "medsl-v20"))} format={y => y ? y + " presidential results" : "Choose a year"}
-        renderOption={(_, title) => <>{title}{!editing && <small>{version === "latest" ? "Follow latest" : "MEDSL v20"}</small>}</>} />}
-      {kind === "datasets" && <PublishedPicker reference={value} label={label}
-        select={item => edit({ kind, value: "datasets/" + item.id + "@" + item.version, dataset: item })} />}
-      {kind === "files" && (editing ? <FilePicker reference={value} label={label} select={change} />
-        : <button type="button" className="nd-input-label" title={value} onClick={() => edit(original)}>{label}</button>)}
-      {kind === "domain" && (editing ? <input aria-label="Domain" placeholder="api.census.gov" required
-        value={value} onChange={e => change(e.target.value)} />
-        : <button type="button" className="nd-input-label" onClick={() => edit(original)}>{value} · Documentation only</button>)}
-      {kind === "frozen" && <span>{status[value] === null ? "Unavailable" : "Saved snapshot"}</span>}
-      {editing && <div className="nd-bar nd-apply">
-        <input name="alias" aria-label="Input name" size={14} required defaultValue={block.id} />
-        {policy && <Choice name="Version policy"
-          value={policy} options={pin ? [pin, "latest"] : ["latest"]} setValue={next => change(value.replace(/@[^@]+$/, "@" + next))}
-          format={v => v === "latest" ? "Follow latest" : v === "medsl-v20" ? "Pinned · MEDSL v20" : "Pinned · v" + v} />}
-        {kind === "domain" && <span className="muted">Records the source only. Network access stays disabled.</span>}
-        <button type="submit" disabled={!value.trim()}>Apply input</button>
-        {configured && <button type="button" onClick={() => edit(undefined)}>Cancel</button>}
-      </div>}
-    </form>
+    <InputSummary source={original} label={label} />
+    <div id={id} hidden={!expanded}>
+      {(!configured || panel !== "closed") && <InputEditor {...props} original={original} label={label}
+        resolved={status[lookup]} close={() => setPanel("closed")} />}
+    </div>
   </section>;
+}
+
+function InputEditor({ block, reference, replace, original, label, resolved, close }: Props & {
+  original: Selection; label: string; resolved?: string | null; close: () => void;
+}) {
+  const [draft, edit] = useState<Selection>(original);
+  const originalKind = original.kind;
+  const { kind, value, dataset } = draft;
+  const hosted = hostedInput(value);
+  const [, year, version] = electionPattern.exec(value) ?? [];
+  const policy = hosted?.kind === "datasets" ? hosted.version : version;
+  const pin = kind === "models" ? "medsl-v20"
+    : dataset?.version.toString() ?? resolved?.split("@")[1] ?? (policy !== "latest" ? policy : undefined);
+
+  function change(next: string) { edit({ kind, value: next, dataset }); }
+  return <form className="nd-reference" onSubmit={e => {
+    e.preventDefault();
+    const id = String(new FormData(e.currentTarget).get("alias")).trim();
+    const next = { ...block, id, domain: kind === "domain" ? value.trim().toLowerCase() : undefined };
+    const ref = kind === "domain" ? undefined : value;
+    if ((id === block.id && next.domain === block.domain && ref === reference) || replace(next, ref)) close();
+  }}>
+    <Choice name="Input type" value={kind} options={Object.keys(types).filter(k => k !== "frozen" || originalKind === k)}
+      format={k => types[k as keyof typeof types]?.[0] ?? "Unknown input"}
+      renderOption={(k, title) => <><Icon shape={types[k as keyof typeof types]?.[1] ?? Database} />{title}</>}
+      setValue={next => edit(next === originalKind ? original : {
+        kind: next, value: next === "models" ? electionReference(electionYears[0], "medsl-v20") : "",
+      })} />
+    {kind === "models" && <Choice name="Election year" value={year ?? ""} options={electionYears}
+      setValue={y => change(electionReference(y, version ?? "medsl-v20"))} format={y => y ? y + " presidential results" : "Choose a year"} />}
+    {kind === "datasets" && <PublishedPicker reference={value} label={dataset?.title ?? label}
+      select={item => edit({ kind, value: "datasets/" + item.id + "@" + item.version, dataset: item })} />}
+    {kind === "files" && <FilePicker reference={value} label={label} select={change} />}
+    {kind === "domain" && <input aria-label="Domain" placeholder="api.census.gov" required
+      value={value} onChange={e => change(e.target.value)} />}
+    <div className="nd-bar nd-apply">
+      <input name="alias" aria-label="Input name" size={14} required defaultValue={block.id} />
+      {policy && <Choice name="Version policy"
+        value={policy} options={pin ? [pin, "latest"] : ["latest"]} setValue={next => change(value.replace(/@[^@]+$/, "@" + next))}
+        format={v => v === "latest" ? "Follow latest" : v === "medsl-v20" ? "Pinned · MEDSL v20" : "Pinned · v" + v} />}
+      {kind === "domain" && <span className="muted">Records the source only. Network access stays disabled.</span>}
+      <button type="submit" disabled={!value.trim()}>Apply input</button>
+      {original.value && <button type="button" onClick={close}>Cancel</button>}
+    </div>
+  </form>;
 }

@@ -171,8 +171,15 @@
 }
 
 .nd-binding .nd-eyebrow { min-height: 1.65rem; }
+.nd-input-summary {
+  display: flex; align-items: baseline; gap: .4rem; padding-top: .15rem;
+  font: 500 .83rem/1.5 var(--models-font-sans); overflow-wrap: anywhere;
+}
+.nd-input-summary svg { flex: none; align-self: flex-start; margin-top: .15rem; color: var(--muted); }
+.nd-input-summary .muted { font-weight: 400; }
 .nd-reference {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .15rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+  margin-top: .6rem; border-top: 1px solid var(--line); padding-top: .7rem;
   min-width: 0; font: .875rem/1.4 var(--models-font-sans);
 }
 .nd-choice { max-width: 100%; }
@@ -184,7 +191,6 @@
 @container (max-width: 620px) {
   .nd-reference > .nd-choice:is(:first-child, :nth-child(2)) { flex-basis: 100%; }
 }
-.nd-reference .nd-input-label { font: inherit; color: inherit; overflow-wrap: anywhere; text-align: left; }
 .nd-reference > label { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; min-width: 0; }
 .nd-reference > input, .nd-reference input[type=file] { max-width: 100%; min-width: 0; }
 .nd-reference .nd-apply { width: 100%; }

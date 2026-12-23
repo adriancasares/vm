@@ -103,13 +103,15 @@ test("input blocks import a release, pin or follow updates, upload and declare a
   const apply = page.getByRole("button", { name: "Apply input" });
   await apply.click();
   const counts = page.getByRole("region", { name: "Input counts" });
-  await expect(counts).toContainText("Pinned v3");
+  const summary = counts.locator(".nd-input-summary");
+  await expect(summary).toHaveText("Published dataset · County counts · Pinned v3");
   const change = counts.getByRole("button", { name: "Change" });
   await change.click();
   await page.getByRole("combobox", { name: "Version policy" }).click();
   await page.getByRole("option", { name: "Follow latest" }).click();
+  await expect(summary).toHaveText("Published dataset · County counts · Pinned v3");
   await apply.click();
-  await expect(counts).toContainText("Follow latest");
+  await expect(summary).toHaveText("Published dataset · County counts · Follow latest");
   async function insert(type: string) {
     await counts.hover();
     await page.getByRole("button", { name: "Insert after block 1" }).click();
@@ -129,10 +131,13 @@ test("input blocks import a release, pin or follow updates, upload and declare a
   await apply.click();
   await expect(page.getByText("Saved", { exact: true })).toHaveCount(1);
   await page.reload();
-  await expect(counts).toContainText("Follow latest");
-  await expect(counts.getByRole("combobox", { name: "Search published datasets" })).toHaveValue("County counts");
-  await expect(page.getByRole("region", { name: "Input mine" })).toContainText("mine.csv");
-  await expect(page.getByText("api.census.gov · Documentation only")).toBeVisible();
+  await expect(summary).toHaveText("Published dataset · County counts · Follow latest");
+  await expect(page.locator(".nd-input-summary")).toHaveText([
+    "Published dataset · County counts · Follow latest",
+    "Allowed domain · api.census.gov · Documentation only",
+    "Private file · mine.csv",
+  ]);
+  await expect(page.locator(".nd-binding").getByRole("combobox")).toHaveCount(0);
   const { files } = await (await page.request.get("/api/v1/notebooks/" + id)).json();
   expect(files[entry]).toContain('ref="datasets/Abcdef123456@latest"');
   expect(files[entry].match(/uid="/g)).toHaveLength(3);

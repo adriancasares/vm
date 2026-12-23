@@ -130,11 +130,10 @@ Cmd/Ctrl + F searches the page. SQL highlighting uses a short
 
 Type `/input` on an empty line or choose **+ → Input**. Select the
 source, give it a unique name and choose **Apply input**.
-The block shows `input` and its name above the source type and selection.
-Use the first selector to change the type. The second control shows the
-election year, published dataset title, filename or domain. Choose a new
-source there, then **Apply input** or **Cancel**. Use **Change** to edit
-the name or version policy.
+The block shows `input` and its name above a short description of the source.
+Click the header or **Change** to expand the controls below. The summary
+keeps showing the current input until you choose **Apply input**. Folding
+the controls keeps your pending edits in the open editor. **Cancel** discards them.
 
 - **Published dataset** searches by title and accepts a `/p/…` link from this
   site. Selecting a dataset pins the displayed version. Choose **Follow latest**
