@@ -141,6 +141,10 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(groups).toHaveCount(6);
   await groups.first().click();
   await expect(groups.first()).toHaveAttribute("aria-pressed", "true");
+  await visitor.goto("/p/" + artifactId);
+  await expect(visitor.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
+  await visitor.getByRole("button", { name: "Preview rows" }).click();
+  await expect(visitor.getByText("Showing 10 of 3,104 rows")).toBeVisible();
   await visitor.close();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Open cluster.py" }).click();
   await page.getByRole("textbox", { name: "cluster.py" }).fill("raise ValueError('test failure')");
