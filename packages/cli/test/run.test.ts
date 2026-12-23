@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { fetchGroup, fetchRaw, readRaw } from "../src/raw.ts";
 import { runNotebook } from "../src/run.ts";
 
 const csv = "id,votes\n01001,42\n02013,7\n";
@@ -23,12 +24,21 @@ beforeAll(async () => {
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/votes.csv`;
 });
 afterAll(() => { server.close(); });
+const path = process.env.PATH;
+/** Stand in for Wrangler, so no test reaches the real backup. */
+function backup(script: string) {
+  const bin = join(dir, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "pnpm"), `#!/bin/sh\nwhile [ "$1" != --file ]; do shift; done\n${script}\n`, { mode: 0o755 });
+  process.env.PATH = bin + ":" + path;
+}
 beforeEach(() => {
   hits = 0;
   dir = mkdtempSync(join(tmpdir(), "models-cli-"));
+  backup("exit 1");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { process.env.PATH = path; vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }); });
 
 const fence = (info: string, code = "") => "```" + info + "\n" + code + "\n```\n\n";
 const clean = '+++\nrun = "local"\n+++\n\n' + fence('input id="source" ref="raw/votes.csv"') +
@@ -61,6 +71,31 @@ it("rejects a source that does not match its pin and keeps nothing", async () =>
   pin({ bytes: 5 });
   await expect(runNotebook(notebook(), { cache: cache() })).rejects.toThrow("larger than the 5 bytes");
   expect(readdirSync(cache(), { recursive: true }).filter(f => String(f).includes("votes"))).toEqual([]);
+});
+
+it("restores the pinned bytes from the backup when a source changed, and refuses damaged ones", async () => {
+  const old = csv.replace("42", "41");
+  const file = { url, sha256: sha256(old), bytes: old.length, license: "CC0-1.0", retrieved: "2026-12-23" };
+  backup("printf damaged > \"$2\"");
+  await expect(fetchRaw("votes.csv", file, cache())).rejects.toThrow("source changed");
+  writeFileSync(join(dir, "old"), old);
+  backup(`cp "${join(dir, "old")}" "$2"`);
+  expect(readFileSync(await fetchRaw("votes.csv", file, cache()), "utf8")).toBe(old);
+});
+
+it("gives a group of raw files as one directory", async () => {
+  const file = { url, sha256: sha256(csv), bytes: csv.length, license: "CC0-1.0", retrieved: "2026-12-23" };
+  const write = (files: object) => writeFileSync(join(dir, "raw.json"), JSON.stringify({ precincts: { files } }));
+  write({ "../a.csv": file });
+  expect(() => readRaw(dir, "precincts")).toThrow('invalid file name "../a.csv"');
+  write({ "a.csv": file, "b.csv": { ...file, sha256: "no" } });
+  expect(() => readRaw(dir, "precincts")).toThrow("precincts/b.csv: expected url");
+  write({ "a.csv": file, "b.csv": file });
+  const pin = readRaw(dir, "precincts");
+  if (!("files" in pin)) throw Error("Expected a group");
+  const to = await fetchGroup("precincts", pin.files, cache(), join(dir, "group"));
+  expect(readdirSync(to)).toEqual(["a.csv", "b.csv"]);
+  expect(readFileSync(join(to, "b.csv"), "utf8")).toBe(csv);
 });
 
 it("names missing declarations before downloading", async () => {

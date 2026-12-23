@@ -4,7 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { executionOrder, parseNotebook, rawName, resolveFile } from "@models/notebook";
-import { fetchRaw, readRaw } from "./raw.ts";
+import { fetchGroup, fetchRaw, readRaw } from "./raw.ts";
 
 const worker = fileURLToPath(new URL("../../../workers/local/", import.meta.url));
 
@@ -26,9 +26,10 @@ function repositoryRoot(start: string) {
   }
 }
 
-function execute(job: string) {
+function execute(job: string, extra: string[]) {
   return new Promise<void>((done, fail) => {
     const child = spawn("uv", ["run", "--no-project", "--python", "3.12", "--with-requirements", join(worker, "requirements.txt"),
+      ...extra.flatMap(path => ["--with-requirements", path]),
       "python", "-I", "-B", join(worker, "run_local.py"), job], {
       cwd: dirname(job), stdio: ["ignore", process.stderr, "inherit"],
       env: { ...process.env, OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1" }, // as on the worker
@@ -82,17 +83,21 @@ export async function runNotebook(file: string, options: Options = {}): Promise<
   }
   const cache = resolve(options.cache ?? join(homedir(), ".cache/models/raw"));
   const raw: Record<string, string> = {};
-  for (const [alias, name, pin] of pins) raw[alias] = await fetchRaw(name, pin, cache);
-
-  console.error("Running notebook code as your user, with access to your files and the network.");
   const scratch = mkdtempSync(join(tmpdir(), "models-"));
   const stem = entry.slice(0, -".notebook.md".length);
   const out = resolve(options.out ?? join(dir, ".models/out", stem));
   let results: Record<string, Result>;
   try {
+    for (const [alias, name, pin] of pins) {
+      raw[alias] = "file" in pin ? await fetchRaw(name, pin.file, cache)
+        : await fetchGroup(name, pin.files, cache, join(scratch, "raw", name));
+    }
+    console.error("Running notebook code as your user, with access to your files and the network.");
     const job = join(scratch, "job.json");
     writeFileSync(job, JSON.stringify({ steps, raw, tables }));
-    await execute(job);
+    // Extra libraries apply to every local notebook in the directory. Others keep the worker's set.
+    const libraries = join(dir, "requirements.txt");
+    await execute(job, doc.run === "local" && existsSync(libraries) ? [libraries] : []);
     results = JSON.parse(readFileSync(join(scratch, "results.json"), "utf8"));
     // The default directory is ours to clear. Never delete from a chosen one.
     if (!options.out) rmSync(out, { recursive: true, force: true });

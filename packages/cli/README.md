@@ -15,6 +15,7 @@ From another repository, use the full path to `packages/cli/src/main.ts`.
 **This runs notebook code as your user, with access to your files and the
 network.** Only run notebooks you trust. There is no time limit. Libraries
 are the ones in the [worker requirements](../../workers/local/requirements.txt).
+A `requirements.txt` beside a `run = "local"` notebook adds more.
 
 | Option | Meaning |
 | --- | --- |
@@ -46,6 +47,17 @@ nothing to run or check. `clear` blocks have no effect here.
 
 A file is downloaded once and its size and hash are checked on every run.
 A mismatch stops the run before any notebook code starts.
+
+If a URL fails or its contents changed, the CLI tries our private copy in the
+`models-raw` R2 bucket, named by SHA-256. That needs Wrangler's `personal`
+login. See the [pipeline guide](../../pipeline/README.md#when-a-source-is-gone).
+
+To read many similar files, pin a group. A cell that lists `raw/precincts`
+receives the path of a directory holding these files.
+
+```json
+{ "precincts": { "files": { "al2022.zip": { "url": "…" }, "co2022.zip": { "url": "…" } } } }
+```
 
 ## Expected contents
 
