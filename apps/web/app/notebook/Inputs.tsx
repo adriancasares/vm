@@ -11,7 +11,7 @@ export function Datasets({ doc, update }: { doc: Notebook; update: (inputs: Note
   return <details className="nd-sources">
     <summary>{entries.length ? "Datasets · " + entries.length : "Attach a dataset"}</summary>
     {entries.map(([name, ref]) => {
-      const locked = doc.blocks.some(b => b.language !== "markdown" && Object.values(b.inputs).includes(name));
+      const locked = doc.blocks.some(b => b.language !== "markdown" && b.language !== "input" && Object.values(b.inputs).includes(name));
       const election = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.exec(ref);
       return <div key={name} className="nd-bar">
         <code>{name}</code> {election ? <>
@@ -68,7 +68,7 @@ export function Connections({ doc, block, onChange }: {
 }) {
   const visual = block.language === "tsx" || block.language === "artifact";
   const options = [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
-    b.language === "markdown" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
+    b.language === "markdown" || b.language === "input" || b.id === block.id || b.language === "tsx" || b.language === "artifact"
       ? [] : b.outputs.length ? b.outputs.map(o => b.id + "." + o) : [b.id])];
 
   return <div className="nd-inputs nd-bar">

@@ -9,12 +9,30 @@ function checkName(name: string) {
 /** Sort dependencies before consumers without changing display order. */
 export function executionOrder(doc: Notebook): ExecutableBlock[] {
   const byId = new Map<string, ExecutableBlock>();
+  const ids = new Set<string>();
+  const identities = new Set<string>();
   for (const alias of Object.keys(doc.inputs)) checkName(alias);
   for (const block of doc.blocks) {
     if (block.language === "markdown") continue;
     checkName(block.id);
-    if (byId.has(block.id) || Object.hasOwn(doc.inputs, block.id)) {
+    if (block.uid !== undefined) {
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(block.uid)) throw Error("Invalid block uid");
+      if (identities.has(block.uid)) throw Error("Duplicate block uid: " + block.uid);
+      identities.add(block.uid);
+    }
+    if (ids.has(block.id) || (block.language !== "input" && Object.hasOwn(doc.inputs, block.id))) {
       throw Error(`Duplicate notebook identifier "${block.id}"`);
+    }
+    ids.add(block.id);
+    if (block.language === "input") {
+      if (block.domain !== undefined) {
+        if (Object.hasOwn(doc.inputs, block.id)) throw Error(block.id + ": choose a table or a domain");
+        if (block.domain.length > 253 || !block.domain.includes(".") ||
+            block.domain.split(".").some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) {
+          throw Error("Enter a domain like api.census.gov, without a protocol, port or path.");
+        }
+      }
+      continue;
     }
     for (const name of [...Object.keys(block.inputs), ...block.outputs]) checkName(name);
     if (new Set(block.outputs).size !== block.outputs.length) throw Error(`${block.id}: duplicate output`);

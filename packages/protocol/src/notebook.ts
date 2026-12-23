@@ -5,7 +5,16 @@ export type BlockSource =
   | { type: "published"; reference: string };
 
 export type InputBinding = Record<string, string>; // local name -> dataset alias, block or block.output
+/** Stable uid is separate from the human-readable id used by dependencies. */
+export interface InputBlock {
+  language: "input";
+  id: string;
+  uid?: string;
+  /** Provenance only. A table input instead has its reference at Notebook.inputs[id]. */
+  domain?: string;
+}
 export interface ExecutableBlock {
+  uid?: string;
   id: string;
   language: "python" | "sql" | "tsx" | "artifact";
   source: BlockSource;
@@ -13,7 +22,7 @@ export interface ExecutableBlock {
   outputs: string[]; // empty for a single default output (addressed by block ID)
   execution: "manual" | "auto";
 }
-export type Block = { language: "markdown"; content: string } | ExecutableBlock;
+export type Block = { language: "markdown"; content: string } | InputBlock | ExecutableBlock;
 export interface Notebook {
   title?: string;
   inputs: Record<string, string>; // alias -> owner/dataset@version or @latest

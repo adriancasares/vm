@@ -47,3 +47,28 @@ revision. A private or superseded revision cannot load. See the
 [notebook guide](../../docs/notebooks.md) for the editor and worker.
 
 Run `pnpm --filter @models/notebook typecheck` and `pnpm --filter @models/notebook test`.
+
+## Input blocks and stable IDs
+
+Input fences place a table or domain declaration in reading order. A table's
+`ref` is available at `doc.inputs[id]`, like an existing front matter binding.
+Put each alias in exactly one place. A domain is provenance only. It grants
+no network access and cannot be a computation dependency.
+
+````markdown
+```input id="votes" ref="datasets/abCDEF123456@2" uid="v1"
+```
+
+```input id="notes" ref="files/abc123xyzABC@1"
+```
+
+```input id="census" domain="api.census.gov"
+```
+````
+
+Use `@latest` instead of a dataset version to follow new releases on future
+runs. An input with no reference or domain is an unconfigured placeholder.
+
+`ensureBlockIds(source, previous?)` adds missing `uid` values to valid source
+fences when saving. Keep the uid when renaming a block and use a fresh uid
+when duplicating one. Only the readable `id` is used in dependency expressions.
