@@ -1,3 +1,4 @@
+import { activity } from "../server/library";
 import { Link, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 import type { NotebookFiles, NotebookRevision } from "@models/protocol";
@@ -36,9 +37,11 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     const source = await store.read(id);
     const queue = executionStore(s.db);
     const [runs, workers, custom] = await Promise.all([queue.list(owner, id), queue.workers(owner), store.icon(id)]);
+    const focus = new URL(request.url).searchParams.get("focus");
+    const starred = !!Number((await activity(s, owner, id))?.starred);
     const icon = custom ?? notebookIcon(id);
     return { account, host, items: [], favicon: avatarPath(icon, "tab"),
-      workspace: { source, icon, runs, workers, frame: sandboxFrameUrl(s) } };
+      workspace: { focus, starred, source, icon, runs, workers, frame: sandboxFrameUrl(s) } };
   } catch (error) {
     if (error instanceof NotFoundError) throw new Response("Notebook not found", { status: 404 });
     throw error;

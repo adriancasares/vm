@@ -6,3 +6,9 @@
 .release-body .nb-frame .controls { display: flex; flex-wrap: wrap; gap: .75rem; }
 .release-table { padding-block: .5rem; }
 .release-table caption { text-align: left; white-space: nowrap; margin-bottom: .4rem; color: var(--muted); }
+.release-body.dataset-body { max-width: none; }
+.dataset-body .release-table { border-top: 1px solid var(--line); padding-top: 1rem; }
+.dataset-body .release-table .row { gap: 1rem; }
+.dataset-body .release-table a { margin-left: auto; }
+.dataset-body .table-scroll { max-height: 60vh; }
+.dataset-body th { position: sticky; top: 0; }

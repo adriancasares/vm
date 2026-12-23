@@ -1,3 +1,4 @@
+import { viewerPath } from "../lib/urls";
 import { catalog } from "../server/api/publications";
 import { listingPath, paging } from "../lib/paging";
 import { getServices } from "../server/context";
@@ -9,7 +10,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const services = getServices(context);
   const datasets = await catalog(services, undefined, "", false, options.offset);
   const links = datasets.slice(0, size).map(item =>
-    `- [${plain(item.title)}](/p/${item.id}) · \`datasets/${item.id}@${item.version}\` · [Arrow](/api/v1/publications/${item.id}/download?version=${item.version})`);
+    `- [${plain(item.title)}](${viewerPath(item)}) · \`datasets/${item.id}@${item.version}\` · [Arrow](/api/v1/publications/${item.id}/download?version=${item.version})`);
   return markdown(request, [
     "# Public datasets",
     "Use a dataset link in a notebook input block to pin the published version.",
