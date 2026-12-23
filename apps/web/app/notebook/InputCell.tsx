@@ -151,6 +151,9 @@ function InputSummary({ source, label }: { source: Selection; label: string }) {
     detail = "Documentation only";
   } else if (hosted?.kind === "datasets") {
     detail = hosted.version === "latest" ? "Follow latest" : "Pinned v" + hosted.version;
+  } else if (kind === "raw") {
+    text = value.slice(4);
+    detail = "Read by models run";
   } else if (!hosted) text = "Unknown source";
   return <div className="nd-input-summary">
     <Icon shape={icon} />

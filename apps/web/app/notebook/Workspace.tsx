@@ -8,7 +8,7 @@ import { ClearCell, StorageMeter, type Review } from "./Storage";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
 import { readDocument } from "./document-edit";
-import { inputRefs, isArtifact, type InputDetails } from "./plan";
+import { inputRefs, isArtifact, localRunMessage, type InputDetails } from "./plan";
 import { InputLookup } from "./Inputs";
 import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
@@ -187,6 +187,11 @@ export function Workspace(props: Props) {
         viewer.inspect(last.id);
         return;
       }
+    }
+    if (doc?.run === "local") {
+      options.current?.hidePopover();
+      setError(localRunMessage);
+      return;
     }
     if (!worker) {
       if (!options.current?.matches(":popover-open")) options.current?.showPopover();

@@ -65,6 +65,23 @@ Run the cell again to refresh the download. Upstream URL changes do not
 automatically mark results stale. Publish a new private dataset version
 to update notebooks that follow the latest release.
 
+## Run a large notebook locally
+
+Some notebooks clean large raw files or take longer than a worker allows.
+Mark one with `run = "local"` in its front matter. **Run all** and single
+block runs then explain that it runs locally instead of queuing it.
+
+Run it from a checkout with the [models CLI](../packages/cli/README.md).
+
+```sh
+node packages/cli/src/main.ts run path/to/clean.notebook.md --check
+```
+
+The CLI downloads each raw file once, checks it against `raw.json` and writes
+Arrow tables to your computer. `--check` compares their contents with
+`expected.json`. Nothing is uploaded. As with a native worker, the code has
+your access to files and the network. Only run notebooks you trust.
+
 ## Write a notebook
 
 Start in the **Notebook** tab. Select text to format it, type `/` to insert

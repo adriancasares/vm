@@ -56,6 +56,7 @@ Run from the root after `pnpm install --frozen-lockfile`.
 
 | Area | Checks |
 | --- | --- |
+| Models CLI | `pnpm --filter @models/cli typecheck`, `pnpm --filter @models/cli test` (needs uv for execution) |
 | Protocol, compile, data and pipeline | `pnpm contracts` for the current contracts. Add implementation tests in the owning package as it grows. |
 | Map and stories | `pnpm --filter @models/map test`, `pnpm --filter @models/components typecheck`, `pnpm --filter @models/components build` |
 | Playground | `pnpm --filter web playground:build` then `pnpm --filter web playground:test`. See the [Worker guide](apps/web/playground/README.md) for Chromium setup. |

@@ -49,6 +49,31 @@ revision. A private or superseded revision cannot load. See the
 
 Run `pnpm --filter @models/notebook typecheck` and `pnpm --filter @models/notebook test`.
 
+## Local notebooks and raw files
+
+Set `run = "local"` in front matter for a notebook that needs large downloads
+or a long run. The web host won't queue it. Use the
+[models CLI](../cli/README.md) instead. No other value is accepted.
+
+In a local notebook an input can refer to a raw file by its name in `raw.json`.
+
+````markdown
++++
+run = "local"
++++
+
+```input id="source" ref="raw/county-president.csv"
+```
+
+```python id="counts" inputs=["source"]
+import pandas as pd
+output(pd.read_csv(inputs["source"], dtype=str))
+```
+````
+
+Python receives a `pathlib.Path`. SQL and views can't read a raw input.
+`rawName(ref)` returns the file name, or undefined for a table reference.
+
 ## Input blocks and stable IDs
 
 Input fences place a table or domain declaration in reading order. A table's

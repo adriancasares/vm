@@ -120,9 +120,10 @@ function parseDocument(source: string, onFence?: (block: Fence, position: number
     const close = end.exec(body);
     if (!close) throw Error("Unclosed TOML front matter");
     meta = readToml(body.slice(3, close.index), "Notebook front matter");
-    only(meta, ["title", "inputs", "blocks"]);
+    only(meta, ["title", "run", "inputs", "blocks"]);
     offset = end.lastIndex;
   }
+  if (meta.run !== undefined && meta.run !== "local") throw Error('Expected run = "local" in front matter');
   const options = fields(meta.blocks, "blocks");
   const inputs = datasets(meta.inputs);
   const legacy = Object.keys(inputs);
@@ -165,6 +166,7 @@ function parseDocument(source: string, onFence?: (block: Fence, position: number
   }
   const doc: Notebook = {
     ...(meta.title === undefined ? {} : { title: text(meta.title, "title") }),
+    ...(meta.run === "local" ? { run: meta.run } : {}),
     inputs, blocks,
   };
   executionOrder(doc);
@@ -214,6 +216,7 @@ export function serializeNotebook(doc: Notebook): string {
   }
   const meta = stringify({
     ...(doc.title === undefined ? {} : { title: doc.title }),
+    ...(doc.run === undefined ? {} : { run: doc.run }),
     ...(Object.keys(blocks).length ? { blocks } : {}),
   }).trimEnd();
   const body = doc.blocks.map((block, index) => {

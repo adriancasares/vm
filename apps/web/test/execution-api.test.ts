@@ -175,6 +175,12 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     const notebook = await notebooks(db, owner.id).save({ title: "Test", entry,
       files: { [entry]: '```input id="rows" ref="' + latest + '"\n```' } });
     const run = () => requestRun(s, owner.id, notebook.id, { revision: notebook.revision, workerId: worker.id });
+    const local = await notebooks(db, owner.id).save({ title: "Local", entry, files: {
+      [entry]: '+++\nrun = "local"\n+++\n\n```sql id="a"\nselect 1\n```' } });
+    for (const target of [undefined, "a"]) {
+      await expect(requestRun(s, owner.id, local.id, { revision: local.revision, workerId: worker.id, target }))
+        .rejects.toThrow("runs locally");
+    }
     const consumer = await notebooks(db, owner.id).save({ title: "Follow", entry, files: {
       [entry]: ['```input id="rows" ref="' + latest + '"\n```', '```sql id="a" inputs=["rows"]\nselect * from rows\n```',
         '```sql id="b" inputs=["a"]\nselect * from a\n```'].join("\n\n"),

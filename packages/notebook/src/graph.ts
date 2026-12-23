@@ -6,6 +6,11 @@ function checkName(name: string) {
   }
 }
 
+/** The raw.json key for a raw file reference, or undefined for a table. */
+export function rawName(ref: string) {
+  return /^raw\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(ref)?.[1];
+}
+
 /** Sort dependencies before consumers without changing display order. */
 export function executionOrder(doc: Notebook): ExecutableBlock[] {
   const byId = new Map<string, ExecutableBlock>();
@@ -41,6 +46,15 @@ export function executionOrder(doc: Notebook): ExecutableBlock[] {
 
   for (const alias of Object.keys(doc.inputs)) {
     if (!ids.has(alias)) throw Error(`Missing input block "${alias}"`);
+    const ref = doc.inputs[alias];
+    if (!ref.startsWith("raw/")) continue;
+    if (!rawName(ref)) throw Error(`${alias}: invalid raw input "${ref}"`);
+    if (doc.run !== "local") throw Error(`${alias}: raw inputs need run = "local" in front matter`);
+    for (const block of byId.values()) {
+      if (block.language !== "python" && Object.values(block.inputs).includes(alias)) {
+        throw Error(`${block.id}: only Python can read the raw input "${alias}"`);
+      }
+    }
   }
 
   const ordered: ExecutableBlock[] = [];

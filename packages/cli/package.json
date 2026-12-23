@@ -1,0 +1,19 @@
+{
+  "name": "@models/cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": { "models": "./src/main.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@models/notebook": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "3.2.7"
+  }
+}

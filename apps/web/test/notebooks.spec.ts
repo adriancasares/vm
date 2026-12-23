@@ -437,6 +437,22 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
+test("a local notebook explains how to run it without queuing", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_local" } });
+  const entry = "clean.notebook.md";
+  const { id } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
+    [entry]: '+++\nrun = "local"\n+++\n\n```input id="source" ref="raw/votes.csv"\n```\n\n' +
+      '```python id="rows" inputs=["source"]\noutput(1)\n```\n',
+  } } })).json();
+  let requests = 0;
+  await page.route("**/api/v1/notebooks/*/run", route => { requests++; return route.abort(); });
+  await page.goto("/notebooks/" + id);
+  await expect(page.getByRole("region", { name: "Input source" })).toContainText("votes.csv");
+  await page.getByRole("button", { name: "Run all" }).click();
+  await expect(page.getByRole("alert")).toContainText("runs locally");
+  expect(requests).toBe(0);
+});
+
 test("only this tab’s runs can open results, including inputs requested by Show", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_show" } });
   const entry = "show.notebook.md";
