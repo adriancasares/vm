@@ -4,20 +4,20 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ExecutableBlock, NotebookFiles, NotebookRevision, Run } from "@models/protocol";
 import { z } from "zod";
 import { readDocument } from "../../notebook/document-edit";
-import { blockCode, fileIds, freshness, resultNames, resultRun } from "../../notebook/plan";
+import { blockCode, inputRefs, freshness, resultNames, resultRun } from "../../notebook/plan";
 import { ApiError, badRequest, notFound } from "../http";
 import type { Services } from "../services";
 import { executionStore } from "../store/execution";
 import { notebooks } from "../store/notebooks";
 import { DraftConflict } from "../store/store";
 import { getRunOutput } from "./execution";
-import { requestRun } from "./request-run";
+import { checkInputs, requestRun } from "./request-run";
 import { LIMITS, validateFiles, validatePath } from "./validate";
 
 export const notebookInstructions = `Notebooks are folders of source files. The *.notebook.md entry holds prose and cells in reading order.
 A cell is a top-level fence with an id, such as \`\`\`sql id="close" inputs=["votes"]. Languages are sql, python and tsx.
 Use src="./file.py" instead of a body to keep code in another file. Inputs name a dataset alias or another cell's id.
-Dataset aliases live in TOML front matter between +++ lines, under [inputs].
+Table aliases come from input blocks or TOML front matter under [inputs]. Keep stable block uids when editing.
 SQL reads inputs as tables. Python reads inputs["name"] as a PyArrow table and calls output(table_or_dataframe).
 TSX takes one input, imports selectedTable from "@models/data" and exports a default React component.
 The user may be editing the same notebook, so make small edits and read a file again if an edit doesn't match.`;
@@ -32,7 +32,7 @@ const isActive = (run: Run) => run.status === "queued" || run.status === "runnin
 
 function codeCells(source: NotebookFiles) {
   const { doc } = readDocument(source);
-  return doc ? doc.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown") : [];
+  return doc ? doc.blocks.filter((b): b is ExecutableBlock => b.language !== "markdown" && b.language !== "input") : [];
 }
 
 function file(source: NotebookFiles, path: string) {
@@ -86,8 +86,8 @@ export function registerNotebookFileTools(
   async function inspect(source: NotebookRevision) {
     const { doc, error } = readDocument(source);
     if (!doc) return { cells: [], errors: [{ cell: undefined, message: error! }] };
-    const [runs, missing] = await Promise.all([
-      queue.list(owner, source.id), s.store.datasets.unavailable(fileIds(doc.inputs)),
+    const [runs, statusByRef] = await Promise.all([
+      queue.list(owner, source.id), checkInputs(s, owner, inputRefs(doc.inputs)),
     ]);
     const revisions = new Map<string, Promise<NotebookRevision | undefined>>([[source.revision, Promise.resolve(source)]]);
     const base = (revision: string) => {
@@ -97,7 +97,7 @@ export function registerNotebookFileTools(
     };
     const cells = await Promise.all(codeCells(source).map(async block => {
       const run = resultRun(runs, block);
-      const { label, error } = freshness(source, run, run && await base(run.revision), block.id, missing);
+      const { label, error } = freshness(source, run, run && await base(run.revision), block.id, statusByRef);
       // A view without a table has nothing to compute.
       const status = !error && !resultNames(block).length ? undefined : label.toLowerCase();
       return {

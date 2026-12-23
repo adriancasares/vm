@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { computation } from "../app/notebook/plan";
+import type { Run } from "@models/protocol";
+import { computation, freshness, inputRefs } from "../app/notebook/plan";
 
 const dir = "../../examples/notebooks/county-clusters/";
 const entry = "clusters.notebook.md";
@@ -10,11 +11,11 @@ const files = Object.fromEntries([entry, "cluster.py", "features.sql", "map.tsx"
 it("plans real county data in dependency order, excluding TSX and pinning inputs", () => {
   const source = { entry, files: { ...files, [entry]: files[entry].replaceAll("medsl-v20", "latest") } };
   const plan = computation(source);
-  expect(plan.steps.map(step => step.id)).toEqual(["features", "clusters"]);
+  expect(plan.steps.map(step => step.id)).toEqual(["features", "clusters", "votes16", "votes20", "votes24"]);
   expect(plan.steps[0].code).toBe(files["features.sql"]);
   expect(plan.inputs.votes20).toBe("models/president-2020-county@medsl-v20");
   expect(computation(source, "features").steps).toEqual(plan.steps.slice(0, 1));
-  expect(computation(source, "clusters")).toEqual(plan);
+  expect(computation(source, "clusters")).toEqual({ ...plan, steps: plan.steps.slice(0, 2) });
   expect(() => computation(source, "unknown")).toThrow(/Unknown block/);
 });
 
@@ -24,7 +25,7 @@ it("excludes unrelated unavailable branches and blocks missing sources", () => {
   expect(computation(broken, "features")).toEqual(computation({ entry, files }, "features"));
 });
 
-it("accepts explicit public file references and rejects other paths or versions", () => {
+it("accepts file references and rejects other paths or versions", () => {
   const plan = (input: string) => computation({ entry, files: {
     [entry]: '+++\n[inputs]\nrows = "' + input + '"\n+++\n\n```sql id="sample" inputs=["rows"]\nSELECT * FROM rows\n```',
   } });
@@ -44,4 +45,35 @@ it("materializes a directly bound dataset once for two views", () => {
   expect(plan.steps).toEqual([{ id: "rows", language: "sql", code: "SELECT * FROM source_table",
     inputs: { source_table: "rows" }, outputs: [] }]);
   expect(computation(source, "two")).toEqual(plan);
+});
+
+it("plans single inputs and freezes every alias when running the whole document", () => {
+  const inputs = {
+    a: "datasets/12aBc3456789@3",
+    b: "datasets/12aBc3456789@latest",
+    c: "frozen/12aBc3456789@1",
+  };
+  const source = { entry, files: { [entry]: "+++\n[inputs]\n" +
+    Object.entries(inputs).map(([k, v]) => k + " = " + JSON.stringify(v)).join("\n") + "\n+++\n" } };
+  expect(computation(source).inputs).toEqual(inputs);
+  expect(computation(source).steps.map(s => s.id)).toEqual(Object.keys(inputs));
+  expect(computation(source, "b").inputs).toEqual({ b: inputs.b });
+  expect(inputRefs(inputs)).toEqual(Object.values(inputs));
+});
+
+it("checks only the target's resolved version and blocks a withdrawn dataset", () => {
+  const ref = "datasets/12aBc3456789@latest";
+  const source = { entry, files: { [entry]: '+++\n[inputs]\nrows = "' + ref + '"\n+++\n\n' +
+    '```sql id="sample" inputs=["rows"]\nSELECT * FROM rows\n```' } };
+  const pinned = "datasets/12aBc3456789@3";
+  const run: Run = { id: "job", revision: "1", notebookId: "book", status: "completed",
+    workerId: "laptop", createdAt: 1, outputs: ["sample"], inputs: { rows: pinned } };
+  const status = (value: string | null) => freshness(source, run, source, "sample", { [ref]: value }).label;
+  expect(status(pinned)).toBe("Current");
+  expect(status("datasets/12aBc3456789@4")).toBe("Stale");
+  expect(status(null)).toBe("Blocked");
+  for (const version of ["0", "1.5", "latest/../2", "-3", "01", "9999999999"]) {
+    expect(() => computation({ entry, files: { [entry]: source.files[entry].replace("latest", version) } }))
+      .toThrow("Unavailable dataset");
+  }
 });
