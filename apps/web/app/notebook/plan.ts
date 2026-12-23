@@ -115,7 +115,12 @@ export function freshness(source: NotebookFiles, run: Run | undefined, base: Not
       const resolved = hostedInput(ref) ? status[ref] : ref;
       return !!resolved && run.inputs?.[alias] === resolved;
     });
-    if (base && sameVersions && JSON.stringify(computation(base, target)) === JSON.stringify(now)) {
+    // A visualization consumes one table. Its own name can change or be
+    // introduced after the run without invalidating the underlying data.
+    const cell = parseNotebook(source.files[source.entry]).blocks.find(b => b.language !== "markdown" && b.id === target);
+    const upstream = cell && cell.language !== "markdown" && cell.language !== "input" && isArtifact(cell)
+      ? resultNames(cell)[0]?.split(".")[0] : target;
+    if (base && sameVersions && upstream && JSON.stringify(computation(base, upstream)) === JSON.stringify(now)) {
       return { label: "Current" };
     }
   } catch { /* A new block can reuse the name of an older output. */ }

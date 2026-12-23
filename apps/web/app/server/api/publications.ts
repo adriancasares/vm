@@ -77,8 +77,11 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
   }
   const base = await notebooks(s.db, owner).read(source.id, run.revision);
   const plan = computation(source, target);
+  let previous;
+  try { previous = computation(base, target); }
+  catch { throw badRequest("Run again to compute this new output."); }
   const status = await checkInputs(s, owner, inputRefs(plan.inputs));
-  if (JSON.stringify(plan) !== JSON.stringify(computation(base, target)) ||
+  if (JSON.stringify(plan) !== JSON.stringify(previous) ||
       Object.entries(plan.inputs).some(([alias, ref]) => (hostedInput(ref) ? status[ref] : ref) !== run.inputs?.[alias])) {
     throw badRequest("The results are stale. Run again and review the new tables.");
   }
@@ -127,7 +130,8 @@ async function publish(s: Services, owner: string, body: Record<string, unknown>
     projection = project(source, full, visual, table);
     validateFiles(projection.files, projection.entry);
   } catch (e) { throw badRequest((e as Error).message); }
-  const frozen = await freeze(s, owner, source, body.runId, names, full ? undefined : target.name.split(".")[0], visual?.id === "result" ? "data" : "result");
+  const frozen = await freeze(s, owner, source, body.runId, names,
+    full ? undefined : table?.split(".")[0], visual?.id === "result" ? "data" : "result");
   const artifact = visual && await materializeArtifact(s, source, visual, existing?.id, title, owner);
   const hash = artifact?.draftHash ?? undefined;
   if (artifact && hash) {
