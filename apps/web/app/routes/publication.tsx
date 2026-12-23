@@ -22,8 +22,11 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
   try {
-    const { p, snapshot } = await visibleRelease(s, params.id, caller?.user.id);
-    return { ...publicView(p, snapshot, caller?.user.id), frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) };
+    const query = new URL(request.url).searchParams;
+    const { p, snapshot, version } = await visibleRelease(s, params.id, caller?.user.id,
+      query.has("version") ? Number(query.get("version")) : undefined);
+    return { ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
+      frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) };
   } catch (e) {
     if (e instanceof ApiError) throw new Response(e.message, { status: e.status });
     throw e;
@@ -65,6 +68,18 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const historical = version !== loaderData.latest;
+  async function restore() {
+    if (!confirm("Restore v" + version + " as a new " + visibility + " release? This shares all the source and data shown here. Your working notebook stays unchanged.")) return;
+    setBusy(true);
+    try {
+      await api("publications/" + id + "/restore", "POST", {
+        version: loaderData.latest, visibility, from: version, confirmed: true,
+      });
+      await navigate("/p/" + id);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function fork() {
     setBusy(true);
     try {
@@ -76,19 +91,27 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
     path={"/api/v1/publications/" + id + "/download?version=" + version} />;
   return <main className="library datasets release-page">
     <title>{title + " · Models"}</title>
-    {visibility !== "public" && <meta name="robots" content="noindex" />}
+    {(historical || visibility !== "public") && <meta name="robots" content="noindex" />}
     <LibraryHeader {...account} />
-    <section className="release-body">
+    <section className="release-body" key={id + version}>
       <div className="row"><span className="badge">{kind} · v{version}</span>
         <span className="muted">{visibility} · {sharing === "full" ? "Entire notebook" : "Final result only"}</span>
       </div>
       <h1>{title}</h1>
       <p>{loaderData.description}</p>
       {kind === "dataset" && <p>Notebook input <code>datasets/{id}@{version}</code></p>}
+      {notebookId && loaderData.latest > 1 && <div className="row">
+        {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
+        {historical && <>
+          <Link to={"?version=" + (version + 1)}>Next version →</Link>
+          <Link to={"/p/" + id}>Latest · v{loaderData.latest}</Link>
+          <button disabled={busy} onClick={restore}>Restore v{version}</button>
+        </>}
+      </div>}
       <div className="row">
-        {kind === "artifact" && <Link to={"/m/" + id}>Open artifact</Link>}
+        {!historical && kind === "artifact" && <Link to={"/m/" + id}>Open artifact</Link>}
         {notebookId && <Link to={"/notebooks/" + notebookId}>Edit working notebook</Link>}
-        {account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>}
+        {!historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
       {error && <p role="alert">{error}</p>}
       {Object.keys(doc.inputs).filter(alias => !doc.blocks.some(b => b.language === "input" && b.id === alias)).map(table)}

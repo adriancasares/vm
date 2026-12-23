@@ -119,10 +119,10 @@ export function getArtifact(request: Request, s: Services, id: string): Promise<
     const headers = { "Cache-Control": "private, no-store" };
     if (artifact.ownerId === caller?.user.id) {
       const binding = await artifactBinding(s, id);
-    const release = binding && {
-      notebookId: binding.notebookId, version: binding.version, sharing: binding.sharing, hasInput: binding.hasInput,
-    };
-    return Response.json({ artifact, release, revisions: await s.store.listRevisions(id) }, { headers });
+      const release = binding && {
+        notebookId: binding.notebookId, version: binding.version, sharing: binding.sharing, hasInput: binding.hasInput,
+      };
+      return Response.json({ artifact, release, revisions: await s.store.listRevisions(id) }, { headers });
     }
     // ArtifactMeta.files describes the draft, even after publication.
     const revision = artifact.publishedHash ? await s.store.getRevision(id, artifact.publishedHash) : null;

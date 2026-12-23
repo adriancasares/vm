@@ -1,3 +1,4 @@
+import { serializeNotebook } from "@models/notebook";
 import { catalog } from "../server/api/publications";
 import { api } from "../notebook/client";
 import { LibraryHeader } from "../LibraryHeader";
@@ -130,7 +131,6 @@ function NewNotebook({ title, reference }: { title: string; reference: string })
     setBusy(true);
     setError("");
     try {
-      const { serializeNotebook } = await import("@models/notebook");
       const entry = "index.notebook.md";
       const source = serializeNotebook({ inputs: { data: reference }, blocks: [{ language: "input", id: "data" }] });
       const notebook = await api<{ id: string }>("notebooks", "POST", { title, entry, files: { [entry]: source } });

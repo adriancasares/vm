@@ -307,6 +307,26 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
     expect(await view(release.id)).toEqual(first);
   });
 
+  it("limits historical views and restore to the owner and leaves the working source alone", async () => {
+    const { source } = await book();
+    const first = submit(source, await run(source, { rows: raw(), result: totals() }));
+    const { id } = await json<Listing>(await publish({ ...first, visibility: "private" }), 201);
+    const second = submit(source, await run(source, { rows: raw(), result: totals(7) }));
+    await json(await publish({ ...second, version: 1 }, id));
+    const history = (cookie: string) => publicationApi(request(cookie, undefined, "?version=1"), s, id);
+    expect((await history(reader.cookie)).status).toBe(404);
+    expect((await history(owner.cookie)).status).toBe(200);
+    const restore = (cookie: string, confirmed = true, visibility = "public") =>
+      publicationApi(request(cookie, { from: 1, version: 2, confirmed, visibility }), s, id, "restore");
+    expect((await restore(reader.cookie)).status).toBe(404);
+    expect((await restore(owner.cookie, false)).status).toBe(400);
+    expect((await restore(owner.cookie, true, "private")).status).toBe(409);
+    expect(await json(await restore(owner.cookie))).toMatchObject({ version: 3 });
+    expect(new Uint8Array(await (await download(id, 3)).arrayBuffer())).toEqual(totals());
+    expect(await owner.store.read(source.id)).toEqual(source);
+    expect((await restore(owner.cookie)).status).toBe(409);
+  });
+
   it("refuses a stale computation or another notebook's successful run", async () => {
     const { source } = await book();
     const runId = await run(source, { rows: raw(), result: totals() });
