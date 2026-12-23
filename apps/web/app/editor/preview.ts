@@ -74,9 +74,11 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
   };
 }
 
+export type PreviewInput = { id: string; output: string } | { publication: string; version: number };
+
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
-                           initialValues: Values = {}, runInput?: { id: string; output: string }) {
+                           initialValues: Values = {}, runInput?: PreviewInput) {
   let stopMarket: (() => void) | undefined;
   let inputId: string | undefined;
   let revision = 0;
@@ -162,8 +164,11 @@ export function playground(container: HTMLElement, status: (value: Status, error
     let src = frameSrc;
     if ((inputId || runInput) && result.usedExports.includes("@models/data/selectedTable")) {
       try {
-        const urlPath = runInput ? "/api/v1/runs?" + new URLSearchParams(runInput)
-          : "/api/v1/datasets/" + inputId + "/input";
+        // A personal selection temporarily overrides the frozen publication input.
+        const urlPath = inputId ? "/api/v1/datasets/" + inputId + "/input"
+          : runInput && "publication" in runInput
+            ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
+            : "/api/v1/runs?" + new URLSearchParams(runInput);
         const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();
         const url = new URL(frameSrc);

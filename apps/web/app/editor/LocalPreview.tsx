@@ -3,7 +3,7 @@ import type { ParamSchema, ParamValue } from "@models/protocol";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Controls } from "./Controls";
 import { DatasetPicker } from "./DatasetPicker";
-import { playground, type Status } from "./preview";
+import { playground, type PreviewInput, type Status } from "./preview";
 
 function Loading() {
   const [slow, setSlow] = useState(false);
@@ -18,7 +18,7 @@ export default function LocalPreview({ result: input, src, signedIn, runInput, o
   result: CompileResult | string;
   src: string;
   signedIn: boolean;
-  runInput?: { id: string; output: string };
+  runInput?: PreviewInput;
   onStatus?: (state: Status) => void;
 }) {
   const report = useEffectEvent((state: Status) => onStatus?.(state));

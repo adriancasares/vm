@@ -1,5 +1,5 @@
 import { createArtifactNotebook, editArtifactNotebook } from "../artifact-notebook";
-import { publishBoundArtifact } from "../publications";
+import { artifactBinding, publishBoundArtifact } from "../publications";
 import type { ArtifactMeta, Revision } from "@models/protocol";
 import { publishedModule } from "../compiled";
 import { badRequest, forbidden, handle, notFound, readJson } from "../http";
@@ -118,7 +118,11 @@ export function getArtifact(request: Request, s: Services, id: string): Promise<
     const artifact = await readableArtifact(s, id, caller?.user.id);
     const headers = { "Cache-Control": "private, no-store" };
     if (artifact.ownerId === caller?.user.id) {
-      return Response.json({ artifact, revisions: await s.store.listRevisions(id) }, { headers });
+      const binding = await artifactBinding(s, id);
+    const release = binding && {
+      notebookId: binding.notebookId, version: binding.version, sharing: binding.sharing, hasInput: binding.hasInput,
+    };
+    return Response.json({ artifact, release, revisions: await s.store.listRevisions(id) }, { headers });
     }
     // ArtifactMeta.files describes the draft, even after publication.
     const revision = artifact.publishedHash ? await s.store.getRevision(id, artifact.publishedHash) : null;
