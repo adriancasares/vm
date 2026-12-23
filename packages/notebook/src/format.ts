@@ -102,10 +102,10 @@ function readFence(language: Fence["language"], info: string, code: string,
 }
 
 export function parseNotebook(source: string): Notebook {
-  return parseDocument(source);
+  return parseDocument(source).doc;
 }
 
-function parseDocument(source: string, onFence?: (block: Fence, position: number) => void): Notebook {
+function parseDocument(source: string, onFence?: (block: Fence, position: number) => void) {
   const body = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   let offset = 0;
   let meta: Fields = {};
@@ -120,6 +120,7 @@ function parseDocument(source: string, onFence?: (block: Fence, position: number
   }
   const options = fields(meta.blocks, "blocks");
   const inputs = datasets(meta.inputs);
+  const legacy = Object.keys(inputs);
   const blocks: Block[] = [];
   let prose = "";
   function flush() {
@@ -151,12 +152,18 @@ function parseDocument(source: string, onFence?: (block: Fence, position: number
   }
   flush();
   for (const key of Object.keys(options)) throw Error(`Unknown block "${key}" in front matter`);
+  // Older notebooks declared tables in the header. Keep introductory prose
+  // first and leave the relative order of all authored blocks unchanged.
+  if (legacy.length) {
+    const first = blocks.findIndex(b => b.language !== "markdown");
+    blocks.splice(first < 0 ? blocks.length : first, 0, ...legacy.map((id): Block => ({ language: "input", id })));
+  }
   const doc: Notebook = {
     ...(meta.title === undefined ? {} : { title: text(meta.title, "title") }),
     inputs, blocks,
   };
   executionOrder(doc);
-  return doc;
+  return { doc, legacy };
 }
 
 function usesAliases(inputs: InputBinding) {
@@ -191,16 +198,13 @@ function renderBlock(block: Block, references: Notebook["inputs"]) {
 export function serializeNotebook(doc: Notebook): string {
   executionOrder(doc);
   const blocks: Record<string, { inputs: InputBinding }> = {};
-  const inputs = { ...doc.inputs };
   for (const block of doc.blocks) {
-    if (block.language === "input") delete inputs[block.id];
-    else if (block.language !== "markdown" && usesAliases(block.inputs)) {
+    if (block.language !== "input" && block.language !== "markdown" && usesAliases(block.inputs)) {
       blocks[block.id] = { inputs: block.inputs };
     }
   }
   const meta = stringify({
     ...(doc.title === undefined ? {} : { title: doc.title }),
-    ...(Object.keys(inputs).length ? { inputs } : {}),
     ...(Object.keys(blocks).length ? { blocks } : {}),
   }).trimEnd();
   const body = doc.blocks.map((block, index) => {
@@ -210,8 +214,8 @@ export function serializeNotebook(doc: Notebook): string {
   return (meta ? "+++\n" + meta + "\n+++\n\n" : "") + body.join("\n\n") + "\n";
 }
 
-/** Add identities to annotated fences only. Preserve comments, spacing, examples
- * and invalid drafts. Older clients may still submit source without identities. */
+/** Upgrade legacy table declarations on save. Otherwise add identities in place
+ * to preserve comments, spacing and examples. Leave invalid drafts alone. */
 export function ensureBlockIds<T extends NotebookFiles>(source: T, previous?: NotebookFiles): T {
   const text = source.files[source.entry];
   if (!text) return source;
@@ -225,11 +229,23 @@ export function ensureBlockIds<T extends NotebookFiles>(source: T, previous?: No
   }
   const positions: { id: string; position: number }[] = [];
   try {
-    const doc = parseDocument(text, (block, position) => {
+    const { doc, legacy } = parseDocument(text, (block, position) => {
       if (!block.uid) positions.push({ id: block.id, position });
     });
-    if (!positions.length) return source;
+    if (!positions.length && !legacy.length) return source;
     const used = new Set(doc.blocks.flatMap(b => b.language !== "markdown" && b.uid ? [b.uid] : []));
+    function identity(id: string) {
+      const old = known.get(id);
+      const uid = old && !used.has(old) ? old : crypto.randomUUID();
+      used.add(uid);
+      return uid;
+    }
+    if (legacy.length) {
+      for (const block of doc.blocks) {
+        if (block.language !== "markdown") block.uid ??= identity(block.id);
+      }
+      return { ...source, files: { ...source.files, [source.entry]: serializeNotebook(doc) } };
+    }
     // Map normalized Markdown positions back to the source, including BOM and CRLF.
     let start = 0;
     let cursor = text.startsWith("\uFEFF") ? 1 : 0;
@@ -241,10 +257,7 @@ export function ensureBlockIds<T extends NotebookFiles>(source: T, previous?: No
         cursor++;
         normalized++;
       }
-      const old = known.get(id);
-      const uid = old && !used.has(old) ? old : crypto.randomUUID();
-      used.add(uid);
-      entry += text.slice(start, cursor) + 'uid="' + uid + '" ';
+      entry += text.slice(start, cursor) + 'uid="' + identity(id) + '" ';
       start = cursor;
     }
     entry += text.slice(start);

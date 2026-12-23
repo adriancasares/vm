@@ -114,7 +114,6 @@ export default function PublishedNotebook({ loaderData }: Route.ComponentProps) 
         {!historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
       {error && <p role="alert">{error}</p>}
-      {Object.keys(doc.inputs).filter(alias => !doc.blocks.some(b => b.language === "input" && b.id === alias)).map(table)}
       {doc.blocks.map((b, i) => {
         if (b.language === "markdown") return <Prose key={i} content={b.content} />;
         if (b.language === "input") return <article key={b.id}>

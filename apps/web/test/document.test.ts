@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseNotebook } from "@models/notebook";
-import { attachInput, datasetReference, changeFile, editBlocks, newBlock, readDocument } from "../app/notebook/document-edit";
+import { computation } from "../app/notebook/plan";
+import { changeFile, editBlocks, newBlock, readDocument } from "../app/notebook/document-edit";
 
 const entry = "a/title.notebook.md";
 const source = { entry, files: { [entry]: '# Test\n\n```sql id="query" src="../shared.sql"\n```' } };
@@ -30,27 +31,19 @@ describe("document editing", () => {
   });
 });
 
-describe("notebook datasets", () => {
-  it("adds pins, latest references and public uploads without modifying code", () => {
-    const files = changeFile(source, "shared.sql", "SELECT 1");
-    const doc = parseNotebook(files.files[entry]);
-    doc.inputs = attachInput(doc, "votes24", datasetReference("2024", "medsl-v20"));
-    doc.inputs = attachInput(doc, "votes16", datasetReference("2016", "latest"));
-    doc.inputs = attachInput(doc, "housing", datasetReference("abc123xyzABC", ""));
-    const result = editBlocks(files, doc, doc.blocks);
-    expect(readDocument(result).doc).toEqual({ ...doc, inputs: {
-      votes24: "models/president-2024-county@medsl-v20", votes16: "models/president-2016-county@latest",
-      housing: "files/abc123xyzABC@1",
-    } });
-    expect(datasetReference("files/abc123xyzABC@1", "")).toBe(doc.inputs.housing);
-    expect(result.files["shared.sql"]).toBe(files.files["shared.sql"]);
-  });
-
-  it("rejects shadowed names and unrecognized file IDs", () => {
-    const doc = parseNotebook(source.files[entry]);
-    for (const alias of ["query", "x y", "__proto__"]) {
-      expect(() => attachInput(doc, alias, "models/data@latest")).toThrow();
-    }
-    expect(() => datasetReference("abc123", "")).toThrow();
+describe("notebook inputs", () => {
+  it("shows legacy inputs as editable blocks without changing the computation", () => {
+    const legacy = '+++\n[inputs]\nvotes = "models/president-2016-county@medsl-v20"\n+++\n' +
+      '```sql id="query" inputs=["votes"] src="../shared.sql"\n```';
+    const files = changeFile(changeFile(source, entry, legacy), "shared.sql", "SELECT * FROM votes");
+    const doc = readDocument(files).doc!;
+    expect(doc.blocks[0]).toEqual({ language: "input", id: "votes" });
+    const edited = editBlocks(files, doc, doc.blocks);
+    expect(edited.files[entry]).toContain('```input id="votes" ref="models/president-2016-county@medsl-v20"');
+    expect(edited.files[entry]).not.toContain("[inputs]");
+    expect(readDocument(edited).doc).toEqual(doc);
+    expect(computation(edited)).toEqual(computation(files));
+    expect(edited.files["shared.sql"]).toBe(files.files["shared.sql"]);
+    expect(() => editBlocks(files, { ...doc, inputs: {} }, doc.blocks.slice(1))).toThrow('unknown input "votes"');
   });
 });

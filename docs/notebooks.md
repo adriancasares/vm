@@ -49,12 +49,10 @@ order. Block IDs and input names determine execution order. Moving a block
 doesn't change its dependencies. Cycles are errors.
 
 ````markdown
-+++
-[inputs]
-votes = "models/president-2024-county@medsl-v20"
-+++
-
 # Closest margins
+
+```input id="votes" ref="models/president-2024-county@medsl-v20"
+```
 
 ```sql id="close" inputs=["votes"]
 SELECT id, margin FROM votes
@@ -84,6 +82,9 @@ choice. Open previews update automatically in the sandbox. SQL and Python run on
 targeted run also recomputes its upstream steps.
 
 ## Inputs and freshness
+
+Each dataset has an input block. In older notebooks, inputs declared in the
+header appear after the opening text and become blocks in the file on save.
 
 Type `/input` on an empty line. Choose a name, then **Apply input**.
 Open the consumer’s block menu and check the name under **Inputs**.

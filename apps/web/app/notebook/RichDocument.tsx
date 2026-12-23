@@ -69,11 +69,10 @@ function initialContent(editor: Editor, doc: Notebook): JSONContent {
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
 }
 
-function toBlocks(editor: Editor, doc: DocNode, previous: Notebook) {
-  // Inline references live in the node so undo, duplication and deletion
-  // restore the matching binding. Front matter aliases remain independent.
-  const inputs = { ...previous.inputs };
-  for (const b of previous.blocks) if (b.language === "input") delete inputs[b.id];
+function toBlocks(editor: Editor, doc: DocNode) {
+  // Rebuild bindings from the nodes so undo, duplication and deletion
+  // always restore the matching references.
+  const inputs: Notebook["inputs"] = {};
   const blocks: Block[] = [];
   doc.forEach(node => {
     if (node.type.name === "entry") {
@@ -133,7 +132,7 @@ export default function RichDocument(props: Props) {
         if (!tr.docChanged) return true;
         const { source, doc, report } = latest.current;
         try {
-          const { blocks, inputs } = toBlocks(editor, tr.doc, doc);
+          const { blocks, inputs } = toBlocks(editor, tr.doc);
           validated = editBlocks(source, { ...doc, inputs }, blocks);
           return true;
         } catch (e) {

@@ -5,11 +5,10 @@ import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from
 import { api } from "./client";
 import { useDraft } from "./draft";
 import { GithubStatus } from "./GithubStatus";
-import { editBlocks, readDocument } from "./document-edit";
+import { readDocument } from "./document-edit";
 import { inputRefs, type InputStatus } from "./plan";
 import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
 import { Icon } from "./Icon";
-import { Datasets } from "./Inputs";
 import { useViewer } from "./Tabs";
 import { Files } from "./Files";
 import { Document } from "./Document";
@@ -218,7 +217,6 @@ export function Workspace(props: Props) {
           if ((e.target as Element).closest("button")) options.current?.hidePopover();
         }} />
       </div>
-      {doc && <Datasets doc={doc} update={inputs => setSource(editBlocks(source, { ...doc, inputs }, doc.blocks))} />}
       <div className="nb-tools">
         <select className="nb-worker-selector" value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
           <option value="">Select a worker</option>

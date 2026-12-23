@@ -1,5 +1,5 @@
 .nd { margin-block: .25rem 1.5rem; min-width: 0; overflow-wrap: anywhere; }
-.nd :is(.nd-bar, .nd-inputs, .nd-sources, .nd-graph, .nd-warning) {
+.nd :is(.nd-bar, .nd-inputs, .nd-graph, .nd-warning) {
   font: 500 .875rem/1.45 var(--models-font-sans);
 }
 .nd-bar, .nd-bar form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
@@ -11,7 +11,6 @@
 }
 .nd summary { cursor: pointer; color: var(--muted); }
 .nd summary:hover { color: var(--accent); }
-.nd-sources div { margin-top: .6rem; display: flex; flex-wrap: wrap; gap: .6rem; }
 .nd-prose { width: 100%; line-height: 1.65; padding-bottom: .3rem; }
 .nd-prose > :is(h1,h2,h3,h4,h5,h6) { letter-spacing: -.03em; line-height: 1.18; margin: .8rem 0; }
 .nd-prose > :first-child { margin-top: 0; }
@@ -41,7 +40,7 @@
   border-top: 1px solid var(--line);
 }
 .nd-graph div { display: grid; justify-items: start; gap: .3rem; }
-.nd-graph code, .nd-sources code { color: var(--accent); background: var(--chrome); padding: .15rem .45rem; border-radius: .25rem; }
+.nd-graph code { color: var(--accent); background: var(--chrome); padding: .15rem .45rem; border-radius: .25rem; }
 @media (max-width: 600px) {
   .nd-graph li { gap: .25rem; font-size: .75rem; }
   .nd .nd-bar form { width: 100%; }

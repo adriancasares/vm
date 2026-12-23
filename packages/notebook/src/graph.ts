@@ -11,7 +11,6 @@ export function executionOrder(doc: Notebook): ExecutableBlock[] {
   const byId = new Map<string, ExecutableBlock>();
   const ids = new Set<string>();
   const identities = new Set<string>();
-  for (const alias of Object.keys(doc.inputs)) checkName(alias);
   for (const block of doc.blocks) {
     if (block.language === "markdown") continue;
     checkName(block.id);
@@ -37,6 +36,10 @@ export function executionOrder(doc: Notebook): ExecutableBlock[] {
     for (const name of [...Object.keys(block.inputs), ...block.outputs]) checkName(name);
     if (new Set(block.outputs).size !== block.outputs.length) throw Error(`${block.id}: duplicate output`);
     byId.set(block.id, block);
+  }
+
+  for (const alias of Object.keys(doc.inputs)) {
+    if (!ids.has(alias)) throw Error(`Missing input block "${alias}"`);
   }
 
   const ordered: ExecutableBlock[] = [];

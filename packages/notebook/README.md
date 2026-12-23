@@ -28,11 +28,12 @@ by its ID. Reference individual named outputs with `block.output`.
 ````markdown
 +++
 title = "Comparison"
-[inputs]
-votes = "models/president-2024-county@medsl-v20"
 [blocks.chart.inputs]
 rows = "analysis.totals"
 +++
+
+```input id="votes" ref="models/president-2024-county@medsl-v20"
+```
 
 ```artifact id="chart" use="aBcDeFgH1234@0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 ```
@@ -51,8 +52,11 @@ Run `pnpm --filter @models/notebook typecheck` and `pnpm --filter @models/notebo
 ## Input blocks and stable IDs
 
 Input fences place a table or domain declaration in reading order. A table's
-`ref` is available at `doc.inputs[id]`, like an existing front matter binding.
-Put each alias in exactly one place. A domain is provenance only. It grants
+`ref` is available at `doc.inputs[id]`. Each reference needs a matching input
+block. The parser converts legacy `[inputs]` declarations to blocks after any
+opening prose. Serialization and the first save write them as fences. This
+one-time conversion uses canonical formatting and can remove TOML comments.
+A domain is provenance only. It grants
 no network access and cannot be a computation dependency.
 
 ````markdown

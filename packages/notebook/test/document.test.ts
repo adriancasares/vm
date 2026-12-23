@@ -9,7 +9,7 @@ describe("notebook format", () => {
   it("reads all county files and round trips the document", () => {
     const doc = parseNotebook(readFileSync(example, "utf8"));
     expect(doc.inputs.votes20).toBe("models/president-2020-county@medsl-v20");
-    expect(doc.blocks.map(b => b.language)).toEqual(["markdown", "sql", "markdown", "python", "tsx"]);
+    expect(doc.blocks.map(b => b.language)).toEqual(["markdown", "input", "input", "input", "sql", "markdown", "python", "tsx"]);
     const order = executionOrder(doc);
     expect(order.map(b => b.id)).toEqual(["features", "clusters", "map"]);
     for (const block of order) {
@@ -40,7 +40,8 @@ data = "clusters.assignments"
       quote('sql id="features" inputs=["elections"] execution="auto"', 'SELECT * FROM elections\n');
     const doc = parseNotebook(source.replaceAll("\n", "\r\n"));
     expect(doc.inputs.elections).toBe("models/results@latest");
-    expect(doc.blocks[1]).toMatchObject({ source: { type: "published", reference: "adrian/map@2" },
+    expect(doc.blocks[1]).toEqual({ language: "input", id: "elections" });
+    expect(doc.blocks[2]).toMatchObject({ source: { type: "published", reference: "adrian/map@2" },
       inputs: { data: "clusters.assignments" } });
     const ordered = executionOrder(doc);
     expect(ordered.map(b => b.id)).toEqual(["features", "clusters", "summary"]);
@@ -87,6 +88,32 @@ describe("monorepo", () => {
 });
 
 describe("notebook inputs and identities", () => {
+  it("upgrades header inputs once and retains existing block identities and bindings", () => {
+    const entry = "legacy.notebook.md";
+    const original = '+++\n[inputs]\nrows="files/abc123xyzABC@1"\nother="datasets/abCDEF123456@latest"\n+++\n' +
+      '# Intro\n\n' + quote('sql id="pick" uid="pick1" inputs=["rows"]', 'select * from rows') +
+      quote('input id="votes" ref="models/president-2024-county@medsl-v20"');
+    const source = { entry, files: { [entry]: original } };
+    const doc = parseNotebook(original);
+    expect(doc.blocks.map(b => b.language === "markdown" ? b.content : b.id))
+      .toEqual(["# Intro", "rows", "other", "pick", "votes"]);
+    const saved = ensureBlockIds(source);
+    expect(source.files[entry]).toBe(original);
+    expect(saved.files[entry]).not.toContain("[inputs]");
+    expect(saved.files[entry].match(/```input /g)).toHaveLength(3);
+    const migrated = parseNotebook(saved.files[entry]);
+    expect(migrated.inputs).toEqual(doc.inputs);
+    expect(executionOrder(migrated)).toEqual(executionOrder(doc));
+    expect(migrated.blocks[1]).toMatchObject({ uid: expect.any(String) });
+    expect(ensureBlockIds(saved)).toBe(saved);
+    expect(ensureBlockIds(source, saved)).toEqual(saved);
+  });
+
+  it("rejects a table without a corresponding block", () => {
+    const doc = { inputs: { rows: "files/abc123xyzABC@1" }, blocks: [] };
+    expect(() => serializeNotebook(doc)).toThrow('Missing input block "rows"');
+  });
+
   it("round trips inline input references separately from provenance and execution", () => {
     const doc = parseNotebook('+++\n[inputs]\nold="models/data@1"\n+++\n' +
       quote('sql id="totals" inputs=["votes","old"]', "select * from votes") +

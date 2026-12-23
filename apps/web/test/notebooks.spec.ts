@@ -33,13 +33,17 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
-  await expect(page.getByText("Datasets · 3")).toBeHidden();
+  await expect(page.locator(".nd-binding strong")).toHaveText(["votes16", "votes20", "votes24"]);
+  const votes = page.getByRole("region", { name: "Input votes16" });
+  await votes.getByRole("button", { name: "Change" }).click();
+  await expect(votes.getByLabel("Election year")).toHaveValue("2016");
+  await expect(votes.getByLabel("Version policy")).toHaveValue("medsl-v20");
+  await votes.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Worker setup", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Notebook options" }).click();
   await expect(page.getByText("Worker setup", { exact: true })).toBeVisible();
   await expect(page.getByText("Agent access", { exact: true })).toBeVisible();
-  await page.getByText("Datasets · 3").click();
-  await expect(page.getByLabel("votes16 version")).toBeVisible();
+  await expect(page.getByText(/Datasets · 3|Attach a dataset/)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(page.locator(".nd-graph strong")).toHaveText(["features", "clusters", "map"]);
@@ -581,6 +585,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
   } } });
   const { id, revision } = await response.json();
   await page.goto("/notebooks/" + id);
+  await expect(page.getByRole("region", { name: "Input rows" })).toContainText("files/12aBc3456789@1");
   await expect(page.locator(".nd-result-status[data-state=Blocked]")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Run votes" })).toBeDisabled();
   const run = await page.request.post("/api/v1/notebooks/" + id + "/run", { data: { revision, workerId: "test" } });
@@ -596,7 +601,7 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await heading.dblclick({ position: { x: 18, y: 14 } });
   await page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name: "Italic" }).click();
   await expect(heading.locator("em")).toHaveText("Which");
-  const grip = page.getByRole("button", { name: "Drag or open block 3 menu" });
+  const grip = page.getByRole("button", { name: "Drag or open block 6 menu" });
   const sql = page.getByRole("region", { name: "features", exact: true });
   await expect(sql.locator(".nd-result-status")).toHaveText("Not run");
   await expect(page.getByLabel("map code", { exact: true })).toBeEditable();
@@ -635,7 +640,9 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
   await page.getByRole("button", { name: "Drag or open block 1 menu" }).press("Enter");
   await menu.getByRole("button", { name: "Duplicate" }).click();
   await expect.poll(() => page.locator(".nd-cell").evaluateAll(cells =>
-    cells.map(cell => cell.getAttribute("aria-label")))).toEqual(["features", "features2", "clusters", "map"]);
+    cells.map(cell => cell.getAttribute("aria-label")))).toEqual([
+      "features", "features2", "Input votes16", "Input votes20", "Input votes24", "clusters", "map",
+    ]);
   await autosaved(page);
   await page.reload();
   await expect(heading.locator("em")).toHaveText("Which");

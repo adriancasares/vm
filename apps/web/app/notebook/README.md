@@ -7,7 +7,7 @@ in the notebook as you type. Closing the viewer keeps edits in the draft.
 
 Edit the title directly above the document. Click the title in the top bar
 to jump back to it, then press Enter to return to the body. Renaming a
-notebook leaves its Markdown intact. Each notebook has a state avatar in
+notebook leaves its heading in the Markdown intact. Each notebook has a state avatar in
 the library, on the page and in the browser tab. Click the avatar above the
 title to choose a state, color, hat and expression, then choose **Save avatar**.
 Choose **Reset** and save to restore the original avatar. Renaming a notebook
@@ -47,7 +47,7 @@ tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
 edge. Press Escape during a drag to cancel. The notebook tab bar disappears
 when the last extra tab moves away or closes.
 
-**Notebook options** (… in the header) contains editing commands, datasets,
+**Notebook options** (… in the header) contains editing commands,
 revision information, run history, worker setup, agent access and imports.
 If no worker is selected, **Run all** or a cell’s **Run** opens the connection controls.
 
@@ -145,5 +145,6 @@ source, give it a unique name and choose **Apply input**.
 Open **…** on a SQL, Python or TSX block and check the table under **Inputs**.
 Use that name as a table in SQL or a key in Python's `inputs`. A TSX view reads
 one table through `selectedTable()`. Disconnect consumers before deleting a
-table input. Existing front matter bindings still appear under **Notebook
-options → Datasets**. Use **Files** for named outputs and TOML settings.
+table input. Older notebooks show their header inputs as blocks after the
+opening text. Saving writes those blocks into the Markdown file. Use **Files**
+for named outputs and TOML settings.

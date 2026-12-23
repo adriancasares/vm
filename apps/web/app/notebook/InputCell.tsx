@@ -3,9 +3,11 @@ import { Database, FileText, Globe } from "lucide";
 import type { InputBlock } from "@models/protocol";
 import { fileLimit, type DatasetFile } from "../lib/datasets";
 import { api } from "./client";
-import { datasetReference, electionYears } from "./document-edit";
 import { Icon } from "./Icon";
 import type { Listing } from "./targets";
+
+const electionYears = ["2024", "2020", "2016"];
+const electionReference = (year: string, version: string) => `models/president-${year}-county@${version}`;
 
 interface Props {
   block: InputBlock;
@@ -137,7 +139,7 @@ function Configure({ block, reference, replace, close }: Props & { close: () => 
   }}>
     <select aria-label="Input type" value={kind} onChange={e => {
       setKind(e.target.value);
-      select(e.target.value === "models" ? datasetReference(electionYears[0], "medsl-v20")
+      select(e.target.value === "models" ? electionReference(electionYears[0], "medsl-v20")
         : e.target.value === "frozen" ? reference! : "");
     }}>
       <option value="datasets">Published dataset</option>
@@ -150,10 +152,10 @@ function Configure({ block, reference, replace, close }: Props & { close: () => 
     {kind === "datasets" && <PublishedPicker reference={value} select={select} />}
     {kind === "files" && <FilePicker reference={value} select={select} />}
     {kind === "models" && <>
-      <select aria-label="Election year" value={year} onChange={e => select(datasetReference(e.target.value, version))}>
+      <select aria-label="Election year" value={year} onChange={e => select(electionReference(e.target.value, version))}>
         {electionYears.map(y => <option key={y} value={y}>{y} presidential results</option>)}
       </select>
-      <select aria-label="Version policy" value={version} onChange={e => select(datasetReference(year, e.target.value))}>
+      <select aria-label="Version policy" value={version} onChange={e => select(electionReference(year, e.target.value))}>
         <option value="medsl-v20">Pinned · MEDSL v20</option>
         <option value="latest">Follow latest</option>
       </select>
