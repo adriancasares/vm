@@ -122,14 +122,18 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.getByRole("button", { name: "Show map" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
-  await (await blockOptions(page, "clusters")).getByRole("button", { name: "Save private dataset" }).click();
-  await expect(page.getByText(/Manage dataset/)).toBeVisible();
-  page.once("dialog", d => d.accept());
-  await (await blockOptions(page, "map")).getByRole("button", { name: "Save private artifact" }).click();
-  const draft = await page.getByRole("link", { name: /Edit artifact/ }).getAttribute("href");
+  const dialog = page.getByRole("dialog", { name: "Publications" });
+  await (await blockOptions(page, "clusters")).getByRole("button", { name: "Publish dataset" }).click();
+  await dialog.getByRole("button", { name: "Save private release" }).click();
+  await expect(dialog.getByRole("link", { name: /View release/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await (await blockOptions(page, "map")).getByRole("button", { name: "Publish artifact" }).click();
+  await dialog.getByLabel("Visibility").selectOption("public");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+  const draft = await dialog.getByRole("link", { name: /Edit artifact/ }).getAttribute("href");
   const artifactId = draft!.split("/").at(-1);
-  const release = await page.request.post("/api/v1/artifacts/" + artifactId + "/publish", { data: { visibility: "public" } });
-  expect(release.status()).toBe(200);
+  await dialog.getByRole("button", { name: "Close" }).click();
   const visitor = await browser.newPage();
   await visitor.goto("/m/" + artifactId);
   await expect(visitor.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
@@ -456,14 +460,14 @@ test("only this tab’s runs can open results, including inputs requested by Sho
   await expect(viewer).toHaveCount(0);
 });
 
-test("a saved artifact opens as a separate one-block notebook", async ({ page }) => {
+test("a saved artifact opens its working notebook", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_copy" } });
   const response = await page.request.post("/api/v1/artifacts", { data: {
     title: "Original", files: { "model.tsx": "export default function Model(){return <p>A standalone view</p>}" },
   } });
   const { id } = await response.json();
   await page.goto("/edit/" + id);
-  await page.getByRole("button", { name: "Copy to notebook" }).click();
+  await page.getByRole("link", { name: "Open notebook" }).click();
   await page.waitForURL("**/notebooks/*");
   const cell = page.locator(".nd-cell");
   const show = cell.getByRole("button", { name: "Show main" });
@@ -486,7 +490,7 @@ test("a saved artifact opens as a separate one-block notebook", async ({ page })
   expect(bounds.x + bounds.width).toBe(width);
   expect(bounds.y + bounds.height).toBe(height);
   await expect(box).toHaveCSS("border-radius", "0px");
-  await expect(right.getByRole("button", { name: "Save private artifact" })).toBeVisible();
+  await expect(right.getByRole("button", { name: "Publish artifact" })).toBeVisible();
   const middle = bounds.y + bounds.height / 2;
   const border = await right.evaluate(el => getComputedStyle(el).borderLeftColor);
   await page.mouse.move(bounds.x, middle);
@@ -572,7 +576,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
   await expect(page.getByRole("button", { name: "Run votes" })).toBeDisabled();
   const run = await page.request.post("/api/v1/notebooks/" + id + "/run", { data: { revision, workerId: "test" } });
   expect(run.status()).toBe(400);
-  expect(await run.text()).toContain("Unavailable public file");
+  expect(await run.text()).toContain("Unavailable input");
 });
 
 test("Bubble edits and dragging a live cell preserve files, connections and execution order", async ({ page }) => {
@@ -839,7 +843,7 @@ test("the viewer replaces files and links and returns to the current preview", a
   await page.keyboard.press("Escape");
   await openSource();
   await expect(file).toBeVisible();
-  await expect(right.getByRole("button", { name: "Save private artifact" })).toHaveCount(0);
+  await expect(right.getByRole("button", { name: "Publish artifact" })).toHaveCount(0);
   await (await blockOptions(page, "chart")).getByRole("button", { name: "Open view.tsx" }).click();
   await expect(right.getByRole("tablist")).toHaveCount(0);
   await expect(file).toContainText("Second version");
