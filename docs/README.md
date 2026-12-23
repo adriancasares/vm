@@ -7,7 +7,7 @@ as Markdown: append `.md` to its path.
 
 - [Data availability](data-availability.md) — which elections, offices and
   years have county returns today, and what comes next.
-- [Public datasets](/datasets.md) — presidential county returns and public uploads.
+- [Public datasets](/datasets.md) — presidential county returns and published notebook tables.
 
 ## Building models
 

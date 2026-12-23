@@ -66,8 +66,10 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebooks` and `/notebooks/:id` | Private library and editor with a county clustering example |
-| `/datasets` | Your files after sign-in, public catalog for visitors |
-| `/datasets?view=public` | Presidential county releases and public files for everyone |
+| `/files` | Private file library and uploads |
+| `/datasets` | Search published notebook tables and browse presidential county releases |
+| `/datasets?view=mine` | Your dataset releases |
+| `/p/:id` | Read a released notebook projection, download tables or fork a private copy |
 | `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
 | `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |
@@ -195,7 +197,7 @@ the corresponding URL with `<link rel="alternate" type="text/markdown">`.
 | `/docs/agents.md?model=:id` | HTTP and MCP editing guide, optionally scoped to a model ID |
 | `/docs/component-gallery.md` | Component list with links to individual examples |
 | `/docs/component-gallery.md?component=Slider` | A complete TSX example from the gallery |
-| `/datasets.md` | Public file metadata, IDs and download links |
+| `/datasets.md` | Public dataset releases, IDs and version pins |
 
 Both listings accept `?page=2` and ignore account filters and cookies.
 Account settings, editors, review links and API routes have no Markdown
@@ -595,12 +597,14 @@ files land. Open http://localhost:2700 and sign in with a local ID such as
 terminal running and press Ctrl+C to stop both. Do not expose local sign-in
 to a network. Local D1 and R2 are emulated on disk.
 
-Claude desktop's in-app browser blocks local frames on another host or port,
-so previews time out there. For that browser, stop `dev` and run
+For single-port forwarding or a browser that blocks cross-port frames, stop
+`dev` and run
 `pnpm --filter web dev:same-origin`. It serves the frame from
 `http://localhost:2700/__preview/frame`. The iframe and CSP sandbox still keep
-model code away from the page, cookies and API, but the separate hostname no
-longer backs them up. Use plain `dev` otherwise. Hosted sites reject this setup.
+model code away from the page, cookies and API. Forward just port 2700 and
+open `http://localhost:2700/notebooks`. Browser navigation to the IPv4 loopback
+address redirects to localhost to match authentication. Hosted sites still
+require a separate sandbox origin.
 With ports 2700 and 8788 free, check it with `pnpm --filter web same-origin:test`.
 
 ### Host on your own Cloudflare account
@@ -688,6 +692,27 @@ sandbox imports and executes compiled artifact modules.
 `pnpm --filter web dev` runs everything locally with Wrangler's emulated D1/R2.
 Store tests need no Workers runtime.
 
+## Notebook releases
+
+Migration `0018_publications` adds a stable publication per entry point,
+immutable numbered release records and owner-scoped grants to frozen inputs
+on forks. The working notebook stays private. Its block UID survives renames.
+A new single-file artifact starts with one linked TSX block. Existing artifacts
+and uploads keep their legacy APIs and URLs without a backfill.
+
+A browser session posts the saved revision and reviewed run to
+`/api/v1/publications`. Send the current publication version when updating
+`/api/v1/publications/:id`. Each release stores its permitted source projection
+and references independent Arrow objects in R2. It never puts table bytes
+in TSX. Reads check current visibility. Only owners can browse prior notebook
+versions. A dataset pin can resolve an earlier shared table while the dataset
+remains accessible. Private historical versions stay private.
+
+The `input` subroute issues a short-lived ticket for a sandbox read. The
+`download`, `fork`, `restore` and `withdraw` operations all check the version.
+See [the notebook guide](../../docs/notebooks.md) and `test/promote.test.ts`
+for the sharing rules and two-dialect integration tests.
+
 ## Dataset files
 
 Signed-in users can POST a raw UTF-8 CSV or JSON file to
@@ -706,10 +731,10 @@ The owner can PATCH that URL with `{"status":"public"}` to allow anyone
 to download the file, or `{"status":"private"}` to stop future public reads.
 DELETE removes the file and frees its storage. Existing copies cannot be recalled.
 
-Open **Datasets** from the workspace to see your files and storage use.
-**Preview rows** displays the first five records. **Public datasets** at
-`/datasets?view=public` is available without signing in. Only the uploader
-can publish, make private or delete a file.
+Open **Files** to see your uploads, storage use and a preview of the first
+five records. Choose **Use in new notebook** to attach the file privately.
+Publish a table from that notebook to list it under **Datasets**. Legacy
+file visibility changes are separate from notebook publication.
 
 ### Using a table in the editor and viewer
 

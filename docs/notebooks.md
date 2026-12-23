@@ -85,11 +85,25 @@ targeted run also recomputes its upstream steps.
 
 ## Inputs and freshness
 
-Choose a presidential release or enter the ID of a public CSV or JSON file
-from [Datasets](/datasets?view=public). Give it an alias and select it under
-**Inputs** on each block that uses it. The local worker reads the election
-tables from the demo build and downloads public files without credentials.
-CSV values start as strings. Use SQL casts when calculating with them.
+Type `/input` on an empty line. Choose a name, then **Apply input**.
+Open the consumer’s block menu and check the name under **Inputs**.
+
+- **Private file** lets you upload a CSV or JSON file or reuse one from
+  [Files](/files). The same file can belong to multiple notebooks. CSV cells
+  start as strings. Cast them in SQL before doing arithmetic.
+- **Published dataset** accepts a title search or a link copied from
+  [Datasets](/datasets). Choosing a result pins its version. **Follow latest**
+  resolves a version at the start of each run. A later release can make a
+  result stale without changing its saved bytes.
+- **Election results** connects the built-in presidential county tables.
+- **Allowed domain** records a source for readers. It grants no network
+  access and has no effect on freshness.
+
+Use **Run all** to freeze every input, including unused tables, along with
+computed results. Together these must fit the 10 MiB limit per run. A targeted
+run can skip unrelated branches. The worker downloads only the tables authorized
+for the running job. If a publisher withdraws a dataset, other accounts lose
+access on future runs, even if they pinned that version.
 
 Open **Execution graph** to see the status of every block. The notebook highlights stale and blocked results.
 
@@ -108,15 +122,34 @@ county release is `medsl-v20` and each upload has one version.
 
 ## Share a result
 
-- **Save private dataset** copies a result to a JSON upload. Change visibility
-  in **Datasets** to let other people and notebooks use the copy.
-- **Save private artifact** creates an editable TSX draft. If it uses a table,
-  the draft includes a compressed copy of those rows. Publishing makes that
-  data available to readers. Check the data before sharing. The whole draft
-  must fit in 256 KiB.
-- From a saved artifact's desktop editor, **Copy to notebook** creates a
-  private notebook containing the TSX. Copies are independent. A later run
-  won't change a published artifact or dataset.
+Open **Publications** in the notebook header or choose **Publish dataset**
+or **Publish artifact** on a result. Each publication has a stable link, its
+own title, visibility and version history. A notebook can publish several
+tables, visualizations and its entire document independently.
+
+- **Final result only** shares a frozen table for a dataset. For an artifact
+  it shares the visualization source and its frozen input, if any.
+- **Entire notebook** includes notes, code, referenced source files and all
+  materialized tables, including frozen copies of private inputs. Unrelated
+  repository files and the Git import record stay private.
+
+Review the tables before approving a public or unlisted link. Readers can
+download every included row and column. Aggregate or remove sensitive fields
+in a separate block and share only that result. Unlisted links work for
+anyone with the link. Choose **Private** to keep the release to yourself.
+
+The working notebook stays private. **Open notebook** in the focused artifact
+editor returns to the same document. Saving or running never updates a release.
+Choose **Review** then **Update published version**, or select several
+publications to update with their existing sharing settings. Review the outcome
+of each update. One failure does not undo other successful updates.
+
+Open a release to inspect its source, preview or download Arrow tables, or
+**Fork notebook** to make an editable copy of what was shared. Viewing a
+release works with the worker offline. Owners can use **Previous version** and
+**Restore** to reissue an older snapshot to the current audience. Restoring
+leaves the working draft alone. **Withdraw** makes a publication private.
+Existing forks, downstream snapshots and downloaded copies remain available.
 
 ## Work with Git and agents
 
