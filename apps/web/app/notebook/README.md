@@ -143,11 +143,11 @@ the controls keeps your pending edits in the open editor. **Cancel** discards th
 - **Published dataset** searches by title and accepts a `/p/…` link from this
   site. Selecting a dataset pins the displayed version. Choose **Follow latest**
   to resolve its current release on each new run. Use **Change** to switch back
-  to a pin or upgrade to the current release.
+  to a pin or upgrade to the current release. Search for **presidential**
+  to find the county releases.
 - **Private file** lets you select a file from your account or upload CSV or
   JSON. Uploads go straight into your file library and can be used again in
   other notebooks. Deleting a block leaves the file in your library.
-- **Election results** offers the three built-in presidential releases.
 - **Allowed domain** records a source such as `api.census.gov`. It grants no
   network access and has no effect on freshness.
 

@@ -1,22 +1,17 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, ChevronRight, Database, FileText, Globe, Pencil, Vote } from "lucide";
+import { ArrowUpRight, ChevronDown, ChevronRight, Database, FileText, Globe, Pencil } from "lucide";
 import { Select, type SelectProps } from "@models/ui";
 import type { InputBlock } from "@models/protocol";
 import { fileLimit, type DatasetFile } from "../lib/datasets";
 import { api } from "./client";
 import { Icon } from "./Icon";
 import { InputLookup } from "./Inputs";
-import { hostedInput } from "./plan";
+import { datasetReference, hostedInput } from "./plan";
 import type { Listing } from "./targets";
-
-const electionYears = ["2024", "2020", "2016"];
-const electionReference = (year: string, version: string) => `models/president-${year}-county@${version}`;
-const electionPattern = /^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/;
 
 const types = {
   datasets: ["Published dataset", Database],
   files: ["Private file", FileText],
-  models: ["Election results", Vote],
   domain: ["Allowed domain", Globe],
   frozen: ["Frozen table", Database],
 } as const;
@@ -146,16 +141,12 @@ interface Selection { kind: string; value: string; dataset?: Listing }
 
 function InputSummary({ source, label }: { source: Selection; label: string }) {
   const { kind, value } = source;
-  const election = electionPattern.exec(value);
   const hosted = hostedInput(value);
   const [type, icon] = Object.hasOwn(types, kind) ? types[kind as keyof typeof types] : ["Input", Database];
   let text = label;
   let detail = "";
   if (!value) text = "Choose an input";
-  else if (election) {
-    text = election[1] + " presidential results";
-    detail = election[2] === "latest" ? "Follow latest" : "MEDSL v20";
-  } else if (kind === "domain") {
+  else if (kind === "domain") {
     text = value;
     detail = "Documentation only";
   } else if (hosted?.kind === "datasets") {
@@ -163,14 +154,15 @@ function InputSummary({ source, label }: { source: Selection; label: string }) {
   } else if (!hosted) text = "Unknown source";
   return <div className="nd-input-summary">
     <Icon shape={icon} />
-    <span>{value && !election && <span className="muted">{type} · </span>}{text}
+    <span>{value && <span className="muted">{type} · </span>}{text}
       {detail && <span className="muted"> · {detail}</span>}
     </span>
   </div>;
 }
 
 export function InputCell(props: Props) {
-  const { block, reference } = props;
+  const { block } = props;
+  const reference = props.reference && datasetReference(props.reference);
   const { labels, status } = useContext(InputLookup);
   const [panel, setPanel] = useState<"closed" | "open" | "folded">("closed");
   const id = useId();
@@ -216,10 +208,8 @@ function InputEditor({ block, reference, replace, original, label, resolved, clo
   const originalKind = original.kind;
   const { kind, value, dataset } = draft;
   const hosted = hostedInput(value);
-  const [, year, version] = electionPattern.exec(value) ?? [];
-  const policy = hosted?.kind === "datasets" ? hosted.version : version;
-  const pin = kind === "models" ? "medsl-v20"
-    : dataset?.version.toString() ?? resolved?.split("@")[1] ?? (policy !== "latest" ? policy : undefined);
+  const policy = hosted?.kind === "datasets" ? hosted.version : undefined;
+  const pin = dataset?.version.toString() ?? resolved?.split("@")[1] ?? (policy !== "latest" ? policy : undefined);
 
   function change(next: string) { edit({ kind, value: next, dataset }); }
   return <form className="nd-reference" onSubmit={e => {
@@ -232,11 +222,7 @@ function InputEditor({ block, reference, replace, original, label, resolved, clo
     <Choice name="Input type" value={kind} options={Object.keys(types).filter(k => k !== "frozen" || originalKind === k)}
       format={k => types[k as keyof typeof types]?.[0] ?? "Unknown input"}
       renderOption={(k, title) => <><Icon shape={types[k as keyof typeof types]?.[1] ?? Database} />{title}</>}
-      setValue={next => edit(next === originalKind ? original : {
-        kind: next, value: next === "models" ? electionReference(electionYears[0], "medsl-v20") : "",
-      })} />
-    {kind === "models" && <Choice name="Election year" value={year ?? ""} options={electionYears}
-      setValue={y => change(electionReference(y, version ?? "medsl-v20"))} format={y => y ? y + " presidential results" : "Choose a year"} />}
+      setValue={next => edit(next === originalKind ? original : { kind: next, value: "" })} />
     {kind === "datasets" && <PublishedPicker reference={value} label={dataset?.title ?? label}
       select={item => edit({ kind, value: "datasets/" + item.id + "@" + item.version, dataset: item })} />}
     {kind === "files" && <FilePicker reference={value} label={label} select={change} />}
@@ -246,7 +232,7 @@ function InputEditor({ block, reference, replace, original, label, resolved, clo
       <input name="alias" aria-label="Input name" size={14} required defaultValue={block.id} />
       {policy && <Choice name="Version policy"
         value={policy} options={pin ? [pin, "latest"] : ["latest"]} setValue={next => change(value.replace(/@[^@]+$/, "@" + next))}
-        format={v => v === "latest" ? "Follow latest" : v === "medsl-v20" ? "Pinned · MEDSL v20" : "Pinned · v" + v} />}
+        format={v => v === "latest" ? "Follow latest" : "Pinned · v" + v} />}
       {kind === "domain" && <span className="muted">Records the source only. Network access depends on the worker.</span>}
       <button type="submit" disabled={!value.trim()}>Apply input</button>
       {original.value && <button type="button" onClick={close}>Cancel</button>}

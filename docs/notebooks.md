@@ -4,6 +4,17 @@ A notebook is a private working document. Mix notes, SQL, Python and interactive
 React views. A dataset supplies a table. An artifact is a view you can publish
 on its own. You can start with any of the three.
 
+## Explore a public dataset
+
+Open [Datasets](/datasets) to search by title or ID. Each table has a
+release page with a preview, Arrow download, versioned input and notebook.
+Choose **Use in new notebook** to start with the result. Choose **Fork
+notebook** on the release to work with its source and frozen inputs.
+
+Try [2024 presidential results](/p/USPres2024Co) with the
+[county reference table](/p/USCounty2024). Join on `id` to keep the
+reporting units aligned. See [coverage](/docs/data-availability) for gaps.
+
 ## Try county clustering
 
 1. Open [Notebooks](/notebooks), sign in and choose **Try county clustering**.
@@ -77,7 +88,7 @@ doesn't change its dependencies. Cycles are errors.
 ````markdown
 # Closest margins
 
-```input id="votes" ref="models/president-2024-county@medsl-v20"
+```input id="votes" ref="datasets/USPres2024Co@1"
 ```
 
 ```sql id="close" inputs=["votes"]
@@ -130,7 +141,7 @@ Open the consumer’s block menu and check the name under **Inputs**.
   [Datasets](/datasets). Choosing a result pins its version. **Follow latest**
   resolves a version at the start of each run. A later release can make a
   result stale without changing its saved bytes.
-- **Election results** connects the built-in presidential county tables.
+  Search for **presidential** for county results or **reporting units** for county names.
 - **Allowed domain** records a source for readers. It grants no network
   access and has no effect on freshness.
 
@@ -152,8 +163,9 @@ Open **Execution graph** to see the status of every block. The notebook highligh
 
 **Run history** in **Notebook options** lists saved revisions, resolved inputs
 and Arrow downloads. Choosing
-`@latest` resolves the release when a run is requested. Today the available
-county release is `medsl-v20` and each upload has one version.
+`@latest` resolves the release when a run is requested. Older presidential inputs such as
+`models/president-2024-county@medsl-v20` still resolve to the same table.
+The host supplies it directly. No local dataset build is required.
 
 ## Free up space
 

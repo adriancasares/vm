@@ -61,7 +61,7 @@ output(df)
                          code="select sum(votes::integer) from v")]}
                 with patch.dict(os.environ, MODELS_WORKER_TOKEN="secret", TEST_SECRET="secret"):
                     for _ in range(2):
-                        outputs, _, schemas = compute(plan, None, lambda: None)
+                        outputs, _, schemas = compute(plan, lambda: None)
                         self.assertEqual(set(outputs), {"votes", "total"})
                         self.assertEqual(schemas["total"]["rows"], 1)
             finally:
@@ -70,7 +70,7 @@ output(df)
 
     def test_rejects_unlisted_input(self):
         with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
-            load_inputs({"inputs": {"file": "../../private"}}, DATA)
+            load_inputs({"inputs": {"file": "../../private"}})
 
     def test_binary_result_upload(self):
         raw = b"a" * (7 * 1024**2)
@@ -93,7 +93,7 @@ output(pa.table({"v": [3]}), "small")
             dict(id="summary", language="sql", inputs={"rows": "data.large"}, outputs=[],
                  code="select sum(v) from rows"),
         ]}
-        outputs, _, schemas = compute(plan, None, lambda: None)
+        outputs, _, schemas = compute(plan, lambda: None)
         self.assertEqual(set(outputs), {"data.small", "summary"})
         self.assertEqual(schemas["data.large"], {"rows": 2, "columns": ["v (int64)"]})
 
@@ -111,19 +111,19 @@ assert inputs['a'].to_pylist() == [{"id":"01001","votes":"42"}]
 assert inputs['b'].to_pylist() == [{"id":"01001","active":True,"value":None}]
 output(inputs['a'])
 """)]}
-        data = compute(plan, None, lambda: None, read_input)[0]["checks"]
+        data = compute(plan, lambda: None, read_input)[0]["checks"]
         with patch("worker.MAX_INPUT", 8), self.assertRaisesRegex(ValueError, "exceed"):
-            load_inputs(plan, None, read_input)
+            load_inputs(plan, read_input)
         with self.assertRaisesRegex(ValueError, "flat JSON"):
-            compute({"inputs": {"table": "files/nested000001@1"}, "steps": []}, None, lambda: None, read_input)
+            compute({"inputs": {"table": "files/nested000001@1"}, "steps": []}, lambda: None, read_input)
         # A published dataset and its frozen fork can both round-trip as Arrow.
         inputs = {"a": "datasets/dataset00001@42", "b": "frozen/dataset00001@1"}
         arrow = lambda alias: ("arrow", base64.b64decode(data))
-        self.assertEqual(load_inputs({"inputs": inputs}, None, arrow), {"a": data, "b": data})
+        self.assertEqual(load_inputs({"inputs": inputs}, arrow), {"a": data, "b": data})
         with self.assertRaisesRegex(ValueError, "Unknown format"):
-            load_inputs(plan, None, arrow)
+            load_inputs(plan, arrow)
         with self.assertRaisesRegex(ValueError, "Unknown notebook input"):
-            load_inputs({"inputs": {"a": "datasets/dataset00001@latest"}}, None, arrow)
+            load_inputs({"inputs": {"a": "datasets/dataset00001@latest"}}, arrow)
 
     def test_lease_scoped_download_rejects_redirects(self):
         requests = []
@@ -158,7 +158,7 @@ output(inputs['a'])
             thread.start()
             try:
                 args = argparse.Namespace(host="http://127.0.0.1:" + str(server.server_port),
-                                          notebook=None, data=DATA, once=True, native=NATIVE)
+                                          notebook=None, once=True, native=NATIVE)
                 with patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
                     worker.serve(args, "tok")
             finally:
@@ -169,7 +169,7 @@ output(inputs['a'])
         self.assertEqual(requests[-1][2]["action"], "fail")
 
     def test_county_clusters(self):
-        refs = {f"votes{year}": f"models/president-20{year}-county@medsl-v20" for year in (16, 20, 24)}
+        refs = {f"votes{year}": f"datasets/USPres20{year}Co@1" for year in (16, 20, 24)}
         plan = {"inputs": refs, "steps": [
             dict(id="features", language="sql", inputs={k: k for k in refs},
                  code=(EXAMPLE / "features.sql").read_text(), outputs=[]),
@@ -182,7 +182,13 @@ assert len(inputs['c']) == 3104
 assert len(set(inputs['c']['cluster'].to_pylist())) == 6
 output(inputs['c'], 'verified')
 """)]}
-        result, steps, _ = compute(plan, DATA, lambda: None)
+        # Simulate the leased host downloads using the real map release.
+        manifest = json.loads((DATA / "manifest.json").read_text())
+        files = {row["id"]: DATA / row["file"] for row in manifest["tables"]}
+
+        def download(alias):
+            return "arrow", files[f"president-20{alias[-2:]}-county"].read_bytes()
+        result, steps, _ = compute(plan, lambda: None, download)
         self.assertEqual(set(result), {"features", "clusters", "checks.verified"})
         self.assertEqual(list(steps), ["features", "clusters", "checks"])
         for value in result.values():
@@ -343,7 +349,7 @@ output(pandas.DataFrame({"a": [1]}))
             thread.start()
             try:
                 args = argparse.Namespace(host="http://127.0.0.1:" + str(server.server_port),
-                                          notebook=["nb"], data=DATA, once=True, native=NATIVE)
+                                          notebook=["nb"], once=True, native=NATIVE)
                 with patch("sys.stdout", io.StringIO()):
                     worker.serve(args, "tok")
             finally:
@@ -381,7 +387,7 @@ output(pandas.DataFrame({"a": [1]}))
                 response.status = 200 if "job" in reply else 204
                 return response
 
-        args = argparse.Namespace(**{"host": "http://h", "notebook": None, "data": DATA, "once": False, "native": NATIVE, **options})
+        args = argparse.Namespace(**{"host": "http://h", "notebook": None, "once": False, "native": NATIVE, **options})
         wake = type("Idle", (), {"wait": lambda self: None})()
         with patch("worker.opener", Client), patch("worker.compute", compute), \
                 patch("sys.stdout", io.StringIO()), patch("sys.stderr", io.StringIO()):
@@ -429,7 +435,7 @@ output(pandas.DataFrame({"a": [1]}))
     def test_heartbeat_tolerates_outages_but_not_a_lost_lease(self):
         beats = []
 
-        def compute(plan, data, heartbeat, host, progress, native):
+        def compute(plan, heartbeat, host, progress, native):
             for _ in range(2):
                 heartbeat()
                 beats.append(1)
@@ -446,7 +452,7 @@ output(pandas.DataFrame({"a": [1]}))
         plan = {"inputs": {}, "steps": [dict(id="boom", language="python", inputs={}, outputs=[],
                                              code="print('before')\nraise RuntimeError('broken')")]}
         with self.assertRaises(ValueError) as caught:
-            compute(plan, None, lambda: None)
+            compute(plan, lambda: None)
         text = str(caught.exception)
         self.assertIn("broken", text)
         self.assertIn("before", text)

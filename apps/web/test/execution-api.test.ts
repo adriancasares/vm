@@ -301,7 +301,7 @@ describe.each(Object.entries(dialects))("worker HTTP API on %s", (_, createDb) =
     let book = await store.save({ title: "Reuse", entry, files: { [entry]: code } });
     const start = async (target?: string) => {
       const run = await requestRun(s, owner.id, book.id, { revision: book.revision, workerId: worker.id, target });
-      expect(run.inputs).toEqual({ votes: "models/president-2024-county@medsl-v20" });
+      expect(run.inputs).toEqual({ votes: "datasets/USPres2024Co@1" });
       return await (await submit({ action: "claim" })).json() as Job;
     };
     const complete = async ({ id, lease }: Job, names: string[]) => {

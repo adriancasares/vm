@@ -7,7 +7,6 @@ import argparse
 import base64
 import contextlib
 import getpass
-import hashlib
 import http.client
 import json
 import os
@@ -126,41 +125,26 @@ class Markers:
         return "\n".join(line for line in text.splitlines() if not line.startswith(self.prefix)).strip()
 
 
-def load_inputs(plan, directory, read_input=None, heartbeat=None):
-    tables = None
+def load_inputs(plan, read_input=None, heartbeat=None):
     values = {}
     remaining = 32 * 1024**2
     start = time.monotonic()
     next_check = start + 15
     for alias, ref in plan["inputs"].items():
         remote = re.fullmatch(r"(?:files|frozen)/[a-zA-Z0-9]{12}@1|datasets/[a-zA-Z0-9]{12}@[1-9][0-9]{0,8}", ref)
-        if remote and read_input:
-            now = time.monotonic()
-            if now - start > 120:
-                raise TimeoutError("Downloading notebook inputs exceeded two minutes")
-            if heartbeat and now > next_check:
-                heartbeat()
-                next_check = now + 15
-            # Only the parent can read a leased alias from the configured host.
-            fmt, content = read_input(alias)
-            expected = ("csv", "json") if ref.startswith("files/") else ("arrow",)
-            if fmt not in expected:
-                raise ValueError(f"Unknown format for {ref}")
-        elif re.fullmatch(r"models/president-(2016|2020|2024)-county@medsl-v20", ref):
-            if tables is None:
-                manifest = json.loads((directory / "manifest.json").read_bytes())
-                tables = {f'models/{row["id"]}@{row["revision"]}': row for row in manifest["tables"]}
-            if ref not in tables:
-                raise ValueError(f"Unavailable public input {ref}")
-            path = tables[ref]["file"]
-            if not re.fullmatch(r"objects/[0-9a-f]{64}\.arrow", path):
-                raise ValueError("Invalid release file")
-            content = (directory / path).read_bytes()
-            if hashlib.sha256(content).hexdigest() != Path(path).stem:
-                raise ValueError(f"Damaged public input {ref}")
-            fmt = "arrow"
-        else:
+        if not remote or not read_input:
             raise ValueError(f"Unknown notebook input {ref}")
+        now = time.monotonic()
+        if now - start > 120:
+            raise TimeoutError("Downloading notebook inputs exceeded two minutes")
+        if heartbeat and now > next_check:
+            heartbeat()
+            next_check = now + 15
+        # Only the parent can read a leased alias from the configured host.
+        fmt, content = read_input(alias)
+        expected = ("csv", "json") if ref.startswith("files/") else ("arrow",)
+        if fmt not in expected:
+            raise ValueError(f"Unknown format for {ref}")
         remaining -= len(content)
         if len(content) > (MAX_ARROW if fmt == "arrow" else MAX_INPUT) or remaining < 0:
             raise ValueError("Inputs exceed 10 MiB per file, 25 MiB per Arrow table or 32 MiB in total")
@@ -203,14 +187,14 @@ def runner(native, **streams):
                     child.wait()
 
 
-def compute(plan, directory, heartbeat, read_input=None, progress=None, native=False):
+def compute(plan, heartbeat, read_input=None, progress=None, native=False):
     """Run the plan in a fresh process. Returns Arrow tables,
     step durations and optional column descriptions."""
     progress = progress or Progress()
     progress("inputs")
     nonce = uuid.uuid4().hex
     payload = {"steps": plan["steps"], "marker": nonce, "omit": plan.get("omit", []), "describe": True,
-               "data": load_inputs(plan, directory, read_input, heartbeat)}
+               "data": load_inputs(plan, read_input, heartbeat)}
     markers = Markers(nonce, [step["id"] for step in plan["steps"]], progress)
     if not native:
         progress("container")
@@ -424,7 +408,7 @@ def serve(args, token, wake=None, sleep=time.sleep):
                 if args.notebook and plan["notebookId"] not in args.notebook:
                     raise ValueError("This worker was started with --notebook for a different notebook")
                 started = time.monotonic()
-                result, steps, schemas = compute(plan, args.data, lambda: heartbeat(**key),
+                result, steps, schemas = compute(plan, lambda: heartbeat(**key),
                                                  lambda alias: post("input", alias=alias, **key), progress,
                                                  args.native)
                 progress("uploading", force=True)
@@ -452,7 +436,7 @@ def main():
     parser.add_argument("--notebook", action="append", help="Restrict to a notebook ID. Repeat for multiple notebooks.")
     parser.add_argument("--native", action="store_true",
                         help="Run trusted notebooks as your OS user with network and file access, without Docker")
-    parser.add_argument("--data", type=Path, default=Path("pipeline/dist/demo"))
+    parser.add_argument("--data", help=argparse.SUPPRESS)  # Accepted for older launch commands.
     parser.add_argument("--once", action="store_true", help="Poll once and exit")
     args = parser.parse_args()
     url = urlsplit(args.host)

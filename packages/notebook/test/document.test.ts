@@ -8,7 +8,7 @@ const quote = (info: string, body = "") => ["```" + info, body, "```", ""].join(
 describe("notebook format", () => {
   it("reads all county files and round trips the document", () => {
     const doc = parseNotebook(readFileSync(example, "utf8"));
-    expect(doc.inputs.votes20).toBe("models/president-2020-county@medsl-v20");
+    expect(doc.inputs.votes20).toBe("datasets/USPres2020Co@1");
     expect(doc.blocks.map(b => b.language)).toEqual(["markdown", "input", "input", "input", "sql", "markdown", "python", "tsx"]);
     const order = executionOrder(doc);
     expect(order.map(b => b.id)).toEqual(["features", "clusters", "map"]);
@@ -92,7 +92,7 @@ describe("notebook inputs and identities", () => {
     const entry = "legacy.notebook.md";
     const original = '+++\n[inputs]\nrows="files/abc123xyzABC@1"\nother="datasets/abCDEF123456@latest"\n+++\n' +
       '# Intro\n\n' + quote('sql id="pick" uid="pick1" inputs=["rows"]', 'select * from rows') +
-      quote('input id="votes" ref="models/president-2024-county@medsl-v20"');
+      quote('input id="votes" ref="datasets/USPres2024Co@1"');
     const source = { entry, files: { [entry]: original } };
     const doc = parseNotebook(original);
     expect(doc.blocks.map(b => b.language === "markdown" ? b.content : b.id))

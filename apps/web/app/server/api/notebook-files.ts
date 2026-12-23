@@ -17,7 +17,7 @@ import { LIMITS, validateFiles, validatePath } from "./validate";
 export const notebookInstructions = `Notebooks are folders of source files. The *.notebook.md entry holds prose and cells in reading order.
 A cell is a top-level fence with an id, such as \`\`\`sql id="close" inputs=["votes"]. Languages are sql, python and tsx.
 Use src="./file.py" instead of a body to keep code in another file. Inputs name a dataset alias or another cell's id.
-Declare each table with an empty input fence, e.g. \`\`\`input id="votes" ref="models/president-2024-county@medsl-v20".
+Declare each table with an empty input fence, e.g. \`\`\`input id="votes" ref="datasets/USPres2024Co@1".
 Keep stable block uids when editing.
 SQL reads inputs as tables. Python reads inputs["name"] as a PyArrow table and calls output(table_or_dataframe).
 TSX takes one input, imports selectedTable from "@models/data" and exports a default React component.

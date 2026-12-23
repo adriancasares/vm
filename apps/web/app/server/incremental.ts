@@ -1,5 +1,5 @@
 import type { NotebookRevision, RunPlan } from "@models/protocol";
-import { computation, freshness } from "../notebook/plan";
+import { computation, datasetReference, freshness } from "../notebook/plan";
 import type { Services } from "./services";
 import { executionStore, type LeasedPlan } from "./store/execution";
 import { notebooks } from "./store/notebooks";
@@ -79,6 +79,8 @@ export async function reusableTables(s: Services, owner: string, plan: RunPlan) 
 // Only the worker sees a reduced set of steps and lease-scoped frozen Arrow
 // aliases. The host binds each alias to its producer, never to a client key.
 export function workerPlan({ reuse, ...plan }: LeasedPlan): RunPlan {
+  // Pending jobs may still contain a legacy pin from the previous host.
+  plan.inputs = Object.fromEntries(Object.entries(plan.inputs).map(([k, v]) => [k, datasetReference(v)]));
   if (!reuse) return plan;
   const needed = new Set([plan.steps.at(-1)!.id]);
   const inputs: RunPlan["inputs"] = {};

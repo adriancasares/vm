@@ -32,7 +32,7 @@ title = "Comparison"
 rows = "analysis.totals"
 +++
 
-```input id="votes" ref="models/president-2024-county@medsl-v20"
+```input id="votes" ref="datasets/USPres2024Co@1"
 ```
 
 ```artifact id="chart" use="aBcDeFgH1234@0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

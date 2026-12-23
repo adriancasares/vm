@@ -35,17 +35,21 @@ export function hostedInput(ref: string) {
   return { kind, id, version };
 }
 
-function normalize(ref: string) {
+// Read pre-catalog notebooks without rewriting the user's saved source.
+export function datasetReference(ref: string) {
+  return ref.replace(/^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/,
+    (_, year, pin) => `datasets/USPres${year}Co@${pin === "latest" ? "latest" : "1"}`);
+}
+
+function normalize(value: string) {
+  const ref = datasetReference(value);
   if (hostedInput(ref)) return ref.startsWith("files/") ? ref.replace(/@latest$/, "@1") : ref;
-  if (/^models\/president-(2016|2020|2024)-county@(medsl-v20|latest)$/.test(ref)) {
-    return ref.replace(/@latest$/, "@medsl-v20");
-  }
   throw Error("Unavailable dataset " + ref);
 }
 
 /** References requiring an account-specific visibility or version check. */
 export function inputRefs(inputs: RunPlan["inputs"]) {
-  return [...new Set(Object.values(inputs).filter(hostedInput).map(normalize))];
+  return [...new Set(Object.values(inputs).map(datasetReference).filter(hostedInput).map(normalize))];
 }
 
 /**
@@ -145,8 +149,7 @@ export function freshness(source: NotebookFiles, run: Run | undefined, base: Not
   if (!run) return { label: "Uncomputed" };
   try {
     const sameVersions = Object.entries(now.inputs).every(([alias, ref]) => {
-      const resolved = hostedInput(ref) ? status[ref] : ref;
-      return !!resolved && run.inputs?.[alias] === resolved;
+      return !!status[ref] && datasetReference(run.inputs?.[alias] ?? "") === status[ref];
     });
     // A visualization consumes one table. Its own name can change or be
     // introduced after the run without invalidating the underlying data.

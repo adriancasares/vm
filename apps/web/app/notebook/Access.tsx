@@ -21,8 +21,7 @@ export function Access({ id, host, workerId, onWorker }: {
   }
   return <>
     <details className="nb-worker"><summary>Worker setup</summary>
-      <p>Run the worker from the Models repository. For built-in election results, build the demo tables once.</p>
-      <pre>pnpm --filter @models/pipeline build:demo</pre>
+      <p>Run the worker from the Models repository. It downloads the datasets for each run from the host.</p>
       <form className="row" onSubmit={e => {
         e.preventDefault();
         const name = new FormData(e.currentTarget).get("name");

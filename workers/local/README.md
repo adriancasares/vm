@@ -1,9 +1,7 @@
 # Personal notebook worker
 
 Choose native Python for trusted notebooks that fetch URLs or Docker for
-offline execution. Run these commands from the repository root. For the
-built-in presidential tables, run `pnpm --filter @models/pipeline build:demo`
-once in either mode.
+offline execution. Run these commands from the repository root. The host supplies all dataset inputs.
 
 ## Native Python
 
@@ -25,12 +23,14 @@ resource limits or network restrictions. A Python cell can use
 not forward the worker token in the child environment. The temporary
 directory and environment are conveniences and provide no isolation.
 
-To run the worker tests without Docker, build the demo data and run
+To run the worker tests without Docker, build the county test fixture with
+`pnpm --filter @models/pipeline build:demo`, then run
 `uv run --python 3.12 --with-requirements workers/local/requirements.txt workers/local/test_worker.py --native`.
 
 ## Docker
 
 Build the image and run the tests with Docker and Python 3.10+ (or uv).
+The county test uses the same demo fixture as the native tests.
 
 ```sh
 docker build -t models-notebook:local workers/local
@@ -76,9 +76,8 @@ to private run storage.
 
 ## Inputs
 
-The three public MEDSL presidential tables come from the local demo release.
-The worker chooses the directory for these tables. For other input blocks it
-sends the run ID, lease and alias to the configured host. The host checks
+For each input, the worker sends the run ID, lease and alias to the configured
+host. This includes the public MEDSL datasets. The host checks
 that the lease is current and that the owner still has access to that
 specific input. The client never follows redirects. Only table bytes enter
 the compute process, even when the file is private.

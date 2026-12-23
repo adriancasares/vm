@@ -8,15 +8,30 @@ const entry = "clusters.notebook.md";
 const files = Object.fromEntries([entry, "cluster.py", "features.sql", "map.tsx"]
   .map(path => [path, readFileSync(dir + path, "utf8")]));
 
-it("plans real county data in dependency order, excluding TSX and pinning inputs", () => {
-  const source = { entry, files: { ...files, [entry]: files[entry].replaceAll("medsl-v20", "latest") } };
+it("plans real county data in dependency order with published dataset pins", () => {
+  const source = { entry, files };
   const plan = computation(source);
   expect(plan.steps.map(step => step.id)).toEqual(["features", "clusters", "votes16", "votes20", "votes24"]);
   expect(plan.steps[0].code).toBe(files["features.sql"]);
-  expect(plan.inputs.votes20).toBe("models/president-2020-county@medsl-v20");
+  expect(plan.inputs.votes20).toBe("datasets/USPres2020Co@1");
   expect(computation(source, "features").steps).toEqual(plan.steps.slice(0, 1));
   expect(computation(source, "clusters")).toEqual({ ...plan, steps: plan.steps.slice(0, 2) });
   expect(() => computation(source, "unknown")).toThrow(/Unknown block/);
+});
+
+it("resolves legacy pins and latest through the catalog without changing saved files", () => {
+  const old = "models/president-2020-county@medsl-v20";
+  const ref = "datasets/USPres2020Co@1";
+  const latest = "models/president-2024-county@latest";
+  expect(inputRefs({ old, latest, ref })).toEqual([ref, "datasets/USPres2024Co@latest"]);
+  const source = { entry, files: { ...files, [entry]: files[entry].replace(ref, old) } };
+  expect(computation(source)).toEqual(computation({ entry, files }));
+  expect(source.files[entry]).toContain(old);
+  const inputs = computation(source).inputs;
+  const run: Run = { id: "job", revision: "1", notebookId: "book", status: "completed",
+    workerId: "laptop", createdAt: 1, outputs: ["features"], inputs: { ...inputs, votes20: old } };
+  const status = Object.fromEntries(Object.values(inputs).map(pin => [pin, pin]));
+  expect(freshness(source, run, source, "features", status).label).toBe("Current");
 });
 
 it("excludes unrelated unavailable branches and blocks missing sources", () => {

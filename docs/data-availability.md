@@ -204,7 +204,11 @@ certification.
 
 Counts below are mapped rows out of 3,153 units in `reporting-2024`.
 The [public MEDSL tables](../pipeline/README.md#public-county-results)
-use IDs such as `president-2024-county`. The separate
+use IDs such as `president-2024-county` in the map SDK. The same rows are
+[notebook datasets](/datasets) for [2016](/p/USPres2016Co),
+[2020](/p/USPres2020Co) and [2024](/p/USPres2024Co).
+For a list of the original units before mapping, see the
+[MEDSL extract](/p/MEDSLV20Data). The separate
 [local archive](../pipeline/README.md#historical-source-notes) also has state
 totals for all five elections. Its redistribution rights remain unverified.
 

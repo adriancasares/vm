@@ -1,7 +1,7 @@
 import { parseNotebook } from "@models/notebook";
 import { createHash } from "node:crypto";
 import { clearTables, sweep, workingSet } from "../store/retained";
-import { computation, intermediates, hostedInput, inputRefs } from "../../notebook/plan";
+import { computation, intermediates, inputRefs } from "../../notebook/plan";
 import { badRequest, handle, methodNotAllowed, readJson } from "../http";
 import { checkInputs } from "../inputs";
 import type { Services } from "../services";
@@ -24,7 +24,6 @@ export async function requestRun(s: Services, owner: string, notebookId: string,
   if (!plan.steps.length) throw badRequest("Add a table input, SQL or Python block to run on your worker.");
   const status = await checkInputs(s, owner, inputRefs(plan.inputs));
   for (const [alias, ref] of Object.entries(plan.inputs)) {
-    if (!hostedInput(ref)) continue;
     const pinned = status[ref];
     if (!pinned) throw badRequest("Unavailable input " + ref);
     plan.inputs[alias] = pinned;
