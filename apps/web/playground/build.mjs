@@ -9,7 +9,9 @@ import { existsSync } from "node:fs";
 const localFrame = process.argv.includes("--local-frame");
 const usercontent = process.argv.includes("--usercontent");
 if (localFrame && usercontent) throw Error("Choose one sandbox target.");
-const host = usercontent ? process.env.MODELS_HOST_ORIGIN : localFrame ? "http://localhost:2700" : "";
+const host = usercontent ? process.env.MODELS_HOST_ORIGIN : localFrame
+  ? process.env.LIBRARY_PROTOTYPE === "1" ? "http://localhost:2730" : "http://localhost:2700"
+  : "";
 // Used verbatim in an HTML attribute and CSP. Require a single canonical
 // origin, without credentials, wildcards, paths or policy delimiters.
 if (usercontent && (!host || !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(host) ||

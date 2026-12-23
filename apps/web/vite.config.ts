@@ -15,6 +15,9 @@ const forward: ProxyOptions = {
 export default defineConfig(({ command }) => {
   // Claude desktop's browser blocks local frames on another host or port.
   const sameOrigin = command === "serve" && process.env.SAME_ORIGIN_PREVIEW === "1";
+  const prototype = command === "serve" && process.env.LIBRARY_PROTOTYPE === "1";
+  const port = prototype ? 2730 : 2700;
+  const host = "http://localhost:" + port;
   return {
     plugins: [publicTables(), {
       name: "local-auth-origin",
@@ -22,20 +25,21 @@ export default defineConfig(({ command }) => {
         // Forwarded ports are often opened by IP. Auth, the frame parent and
         // session cookies all expect localhost. Only redirect browser pages.
         server.middlewares.use((req, res, next) => {
-          if (req.method !== "GET" || req.headers.host !== "127.0.0.1:2700" ||
+          if (req.method !== "GET" || req.headers.host !== "127.0.0.1:" + port ||
               !req.headers.accept?.includes("text/html") || !req.url?.startsWith("/")) return next();
-          res.writeHead(302, { Location: "http://localhost:2700" + req.url });
+          res.writeHead(302, { Location: host + req.url });
           res.end();
         });
       },
     }, cloudflare({
       viteEnvironment: { name: "ssr" },
-      config: sameOrigin ? { vars: { USERCONTENT_ORIGIN: "http://localhost:2700/__preview" } } : undefined,
+      config: prototype ? { vars: { BETTER_AUTH_URL: host, USERCONTENT_ORIGIN: "http://127.0.0.1:8793" } }
+        : sameOrigin ? { vars: { USERCONTENT_ORIGIN: "http://localhost:2700/__preview" } } : undefined,
     }), reactRouter()],
     // Must match BETTER_AUTH_URL in wrangler.jsonc (auth callbacks + CSRF origin check),
     // so fail instead of drifting to another port.
     server: {
-      port: 2700, strictPort: true,
+      port, strictPort: true,
       host: sameOrigin ? "127.0.0.1" : undefined,
       proxy: sameOrigin ? {
         "^/__preview/": { ...forward, rewrite: path => path.slice("/__preview".length) },

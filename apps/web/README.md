@@ -878,3 +878,11 @@ session-only run route. The host computes eligibility from the saved revision.
 Deletion of private `runs/` objects follows the database commit, with retries
 on the next write. Uploaded files and independent release objects, including
 those referenced by forks, are outside this quota.
+
+## Library prototype
+
+In a separate worktree, install with `pnpm install --frozen-lockfile`, then
+run `pnpm --filter web db:migrate:local` and `pnpm --filter web prototype`.
+Open [localhost:2730](http://localhost:2730). The sandbox listens on
+127.0.0.1:8793. The prototype uses separate local session cookies so signing
+in here leaves the usual development host alone.
