@@ -104,8 +104,16 @@ See the [map example](../examples/notebooks/county-clusters/map.tsx).
 Use **Run all** to load a directly attached dataset. If the last step in
 execution order is an artifact, its preview opens automatically in the side
 panel when the run succeeds. Choose **Show** on any artifact to open it
-individually. Open previews update automatically in the sandbox. SQL and Python run on request. A
-targeted run also recomputes its upstream steps.
+individually. Open previews update automatically in the sandbox.
+
+**Run** always executes the selected SQL or Python cell. It reuses saved
+upstream tables when their code, dependencies and input versions are current.
+The worker recomputes missing or stale tables as needed. For example, editing
+`cluster.py` and running **clusters** reuses **features**. Changing
+`features.sql` causes both cells to run.
+
+Changes at an external URL are invisible to the planner. Run the cell that
+fetches the URL to refresh it, or choose **Run all** to recompute everything.
 
 ## Inputs and freshness
 

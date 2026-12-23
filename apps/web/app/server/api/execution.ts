@@ -1,14 +1,16 @@
 import { Buffer } from "node:buffer";
 import type { Run, RunPhase, RunPlan, RunProgress } from "@models/protocol";
 import { MiB, notebookLimit } from "../../lib/datasets";
-import { hostedInput } from "../../notebook/plan";
+import { hostedInput, inputRefs } from "../../notebook/plan";
 import { bearerToken } from "../auth";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes, unauthorized } from "../http";
+import { reusableTables, workerPlan } from "../incremental";
+import { checkInputs } from "../inputs";
 import { resolveDataset } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
-import { executionStore } from "../store/execution";
-import { sweep, workingSet } from "../store/retained";
+import { executionStore, type LeasedPlan } from "../store/execution";
+import { inventory, sweep, workingSet } from "../store/retained";
 import { newId } from "../store/id";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -122,8 +124,19 @@ function decode(plan: RunPlan, outputs: unknown) {
 
 /** Only the active lease can read a table, by its alias in the saved plan.
  * Recheck access even when the job was queued before an input was withdrawn. */
-async function workerInput(s: Services, owner: string, plan: RunPlan, alias: unknown) {
+async function workerInput(s: Services, owner: string, stored: LeasedPlan, alias: unknown) {
+  const plan = workerPlan(stored);
   if (typeof alias !== "string" || !Object.hasOwn(plan.inputs, alias)) throw notFound();
+  if (stored.reuse && Object.hasOwn(stored.reuse, alias)) {
+    const refs = inputRefs(stored.inputs);
+    const status = await checkInputs(s, owner, refs);
+    if (refs.some(ref => status[ref] !== ref)) throw notFound();
+    const current = await inventory(s.db, owner, stored.notebookId);
+    const producer = stored.reuse[alias];
+    const table = current?.tables.find(t => t.run === producer && t.name === alias);
+    if (!table) throw notFound();
+    return inputBytes(s, table.key, "arrow");
+  }
   const input = hostedInput(plan.inputs[alias]);
   if (!input || input.version === "latest") throw notFound();
   const { kind, id, version } = input;
@@ -140,6 +153,10 @@ async function workerInput(s: Services, owner: string, plan: RunPlan, alias: unk
     key = found.key;
     format = "arrow";
   }
+  return inputBytes(s, key, format);
+}
+
+async function inputBytes(s: Services, key: string, format: string) {
   const object = await s.artifacts.get(key);
   if (!object) throw notFound();
   return new Response(await object.arrayBuffer(), { headers: {
@@ -155,8 +172,19 @@ async function dispatch(request: Request, s: Services, token: string) {
   const changed = (notebook: string) => s.events?.publish(device.owner_id, { notebook });
   if (action === "claim") {
     const job = await store.claim(device);
-    if (job) changed(job.plan.notebookId);
-    return json(job);
+    if (!job) return json(null);
+    // A missing revision or an unreadable snapshot must not strand a
+    // claimed job. Its original pinned plan can still run independently.
+    const reuse = await reusableTables(s, device.owner_id, job.plan).catch(error => {
+      console.warn("Running without retained tables", error);
+      return undefined;
+    });
+    if (reuse || job.plan.reuse) {
+      job.plan.reuse = reuse;
+      if (!await store.bind(device, job.id, job.lease, job.plan)) throw stale();
+    }
+    changed(job.plan.notebookId);
+    return json({ ...job, plan: workerPlan(job.plan) });
   }
   if (typeof id !== "string" || typeof lease !== "string") throw badRequest("Expected a run ID and lease.");
   if (action === "fail") {
@@ -177,10 +205,11 @@ async function dispatch(request: Request, s: Services, token: string) {
     return ok();
   }
   if (action !== "complete" && action !== "heartbeat" && action !== "input") throw badRequest("Unknown worker action.");
-  const plan = await store.renew(device, id, lease);
-  if (!plan) throw stale();
+  const stored = await store.renew(device, id, lease);
+  if (!stored) throw stale();
   if (action === "heartbeat") return ok();
-  if (action === "input") return workerInput(s, device.owner_id, plan, alias);
+  if (action === "input") return workerInput(s, device.owner_id, stored, alias);
+  const plan = workerPlan(stored);
 
   // A duplicate completion cannot overwrite the winner's bytes. Publish only
   // the winning prefix and only after the entire set of uploads succeeds.

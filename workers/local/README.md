@@ -86,7 +86,9 @@ the compute process, even when the file is private.
 - `files/abc123xyzABC@1` reads an uploaded CSV or JSON file.
 - `datasets/abc123xyzABC@3` reads version 3 of a published Arrow dataset.
   With `@latest`, the host pins the current version when queuing each run.
-- `frozen/abc123xyzABC@1` reads a private Arrow snapshot from a fork.
+- `frozen/abc123xyzABC@1` reads a private Arrow snapshot. This can be an
+  input from a fork or a retained upstream result supplied by the host for
+  this job. Each alias is resolved independently under the active lease.
 
 **Run all** materializes every table input alongside computed outputs, so
 full notebook releases can include snapshots. Retained tables count toward

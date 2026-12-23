@@ -31,6 +31,13 @@ to `/api/v1/notebooks/:id`. A stale revision returns 409. A run request on
 worker. The host builds the plan and checks input visibility. Run history
 retains the resolved versions after the worker completes.
 
+For targeted runs the host [checks upstream snapshots](app/server/incremental.ts)
+at claim time. It keeps the full plan for retries and records which producer
+runs supply the current lease. The worker receives the remaining steps and
+only their required inputs. Reused tables are private frozen Arrow aliases.
+The host rechecks input visibility and retention before serving each alias.
+**Run all** always executes the full plan.
+
 The editor adds `&labels` to `GET /api/v1/notebooks?input=…` to receive
 `{ status, labels }` together. Labels contain filenames and dataset titles
 only for references the signed-in user can read. Without that flag the

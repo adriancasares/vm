@@ -5,6 +5,9 @@ import { available, inventory, storageUpdate, type Inventory, type SavedTable } 
 import { newId } from "./id";
 import { type Database, toMs } from "./schema";
 
+// Only live leases carry this host-issued map of output names to producer runs.
+export type LeasedPlan = RunPlan & { reuse?: Record<string, string> };
+
 type Device = Pick<Selectable<Database["personal_worker"]>, "id" | "owner_id">;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const leaseMs = 60_000;
@@ -82,7 +85,7 @@ export function executionStore(db: Kysely<Database>) {
       return row && run(row);
     },
 
-    async claim(device: Device): Promise<Job | null> {
+    async claim(device: Device): Promise<(Job & { plan: LeasedPlan }) | null> {
       const now = Date.now();
       const next = runs(device.owner_id).select("id").where("worker_id", "=", device.id)
         .where(eb => eb.or([eb("status", "=", "queued"), eb("expires", "<=", now)]))
@@ -97,7 +100,11 @@ export function executionStore(db: Kysely<Database>) {
       return row && row.plan ? { id: row.id, lease, plan: JSON.parse(row.plan) } : null;
     },
 
-    async renew(device: Device, id: string, lease: string): Promise<RunPlan | undefined> {
+    async bind(device: Device, id: string, lease: string, plan: LeasedPlan) {
+      return active(device, id, lease).set({ plan: JSON.stringify(plan) }).returning("id").executeTakeFirst();
+    },
+
+    async renew(device: Device, id: string, lease: string): Promise<LeasedPlan | undefined> {
       const row = await active(device, id, lease).set({ expires: Date.now() + leaseMs })
         .returning("plan").executeTakeFirst();
       if (row?.plan) return JSON.parse(row.plan);
