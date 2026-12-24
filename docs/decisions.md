@@ -139,7 +139,8 @@ on the server (link previews), and in tests.
 in link previews; users can't turn it off.
 
 **No live election-night results.** Different business (AP licensing). We do
-certified results and models.
+certified results and models. The [proposed replay pilot](roadmap.md#5-election-replay-and-live-pilot)
+starts with simulation. A live service would require revisiting this decision.
 
 ## Rejected / deferred
 

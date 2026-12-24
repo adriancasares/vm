@@ -21,9 +21,9 @@ as Markdown: append `.md` to its path.
 
 ## Design notes
 
-- [Product](product.md) — who Models is for and how it grows.
+- [Product assessment](product.md) — what works today and where authors and readers get stuck.
 - [Decisions](decisions.md) — settled design choices and what we rejected.
-- [Proposed release scope and roadmap](roadmap.md)
+- [Proposed roadmap and release gates](roadmap.md)
 - [Runtime versioning](runtime-versioning.md)
 
 ## Writing docs

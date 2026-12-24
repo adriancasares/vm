@@ -29,7 +29,9 @@ run SQL against sample data without signing in.
 
 **Start with [AGENTS.md](AGENTS.md) to pick an independent task.**
 
-See the [proposed release scope and roadmap](docs/roadmap.md) for what to build first across the tracks.
+Read the [product assessment](docs/product.md) and [proposed release gates](docs/roadmap.md)
+for the longer-term plan. The [Texas swing notebook](examples/README.md#texas-county-swing)
+and [model design guide](docs/model-design.md) give agents a worked example.
 
 | Track | Working today | Next milestone |
 | --- | --- | --- |
