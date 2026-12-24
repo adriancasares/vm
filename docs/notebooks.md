@@ -249,10 +249,24 @@ It can clear the precinct snapshot and keep the county totals.
 
 ## Share a result
 
-Open **Publications** in the notebook header or choose **Publish dataset**
-or **Publish artifact** on a result. Each publication has a stable link, its
-own title, visibility and version history. A notebook can publish several
-tables, visualizations and its entire document independently.
+Open **Publish** in the notebook header and choose where readers should land.
+
+- **Notebook** shares the document and gives you a separate link to every
+  artifact and table. All those links grant access to the same published
+  notebook. Use **Copy link** next to the result you want to show.
+- **Artifact** opens an interactive view. **Dataset** opens a searchable,
+  downloadable table that other notebooks can use as an input. Publish
+  either separately for its own audience, title and version history.
+  You can also start from **Publish artifact** or **Publish dataset** on a result.
+
+For a notebook published at `/m/report-a8Kx3mPq9zRt`, the link
+`/m/map-a8Kx3mPq9zRt` opens the `map` artifact and
+`/m/counts-a8Kx3mPq9zRt` opens the `counts` table. The name before
+the ID is case-sensitive. If it no longer matches a result, the link opens
+the notebook. Find the current links under **Share links** in the published
+notebook or under **Publish → Your releases** in the editor.
+
+For a separate artifact or dataset, choose what to include.
 
 - **Final result only** shares a frozen table for a dataset. For an artifact
   it shares the visualization source and its frozen input, if any.
@@ -267,7 +281,7 @@ anyone with the link. Choose **Private** to keep the release to yourself.
 
 The working notebook stays private. **Open notebook** in the focused artifact
 editor returns to the same document. Saving or running never updates a release.
-Choose **Review** then **Update published version**, or select several
+Choose **Manage** then **Update published version**, or select several
 publications to update with their existing sharing settings. Review the outcome
 of each update. One failure does not undo other successful updates.
 

@@ -25,6 +25,7 @@ export interface OwnedPublication extends Listing {
   output: string | null;
   revision?: string;
   runId?: string;
+  items?: NotebookItem[];
 }
 
 export function targets(doc: Notebook) {

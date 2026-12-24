@@ -110,9 +110,12 @@ Click anywhere in a result footer to open the table or artifact in the
 side panel. Each table footer shows the row range, column count and run
 time when available. Inline tables show five rows, with 100 per page in the panel.
 The popover and preview panel offer Arrow downloads and publishing actions.
-**Publications** lets you release a single block or a complete notebook.
-The dialog saves your working revision, lists included tables and requests
-confirmation before sharing. Releases pin source and Arrow results separately.
+Open **Publish** to choose a notebook, artifact or dataset. The dialog
+saves your working revision, lists included tables and requests confirmation
+before sharing. Releases pin source and Arrow results separately.
+Use **Share links** on an existing notebook release to copy a link to
+the notebook or a particular result. Each link has the same audience.
+To give one result a different audience, publish it separately.
 See [Share a result](../../../../docs/notebooks.md#share-a-result) for updates,
 forks, withdrawal and rollback.
 

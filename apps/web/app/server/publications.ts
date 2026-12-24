@@ -110,7 +110,7 @@ export function project(source: NotebookFiles, full: boolean, block?: Executable
   return { entry, files };
 }
 
-const conflict = () => new DraftConflict("This publication changed. Reopen Publications and review the new version.");
+const conflict = () => new DraftConflict("This publication changed. Reopen Publish and review the new version.");
 
 // D1 has no multi-statement transactions. Reserve the next version by unique
 // insert. Only the winner can expose it, and readers never go past the head.

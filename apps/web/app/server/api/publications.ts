@@ -2,7 +2,7 @@ import { bundled, readTableObject } from "../catalog";
 import { parseNotebook, serializeNotebook } from "@models/notebook";
 import type { NotebookRevision } from "@models/protocol";
 import { computation, datasetReference, inputRefs, sameComputation } from "../../notebook/plan";
-import { exposedTables, targets, type Listing, type OwnedPublication } from "../../notebook/targets";
+import { exposedTables, notebookItems, targets, type Listing, type OwnedPublication } from "../../notebook/targets";
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
 import { badRequest, handle, methodNotAllowed, notFound, readJson } from "../http";
@@ -50,8 +50,15 @@ async function owned(s: Services, owner: string, notebook: string): Promise<Owne
     .leftJoin("publication_release as r", j => j.onRef("p.id", "=", "r.publication_id").onRef("p.version", "=", "r.version"))
     .selectAll("p").select(["r.revision", "r.snapshot"])
     .where("p.notebook_id", "=", notebook).where("p.owner_id", "=", owner).orderBy("p.updated_at", "desc").execute();
-  return rows.map(p => ({ ...summary(p), uid: p.uid, output: p.output,
-    revision: p.revision ?? undefined, runId: p.snapshot ? (JSON.parse(p.snapshot) as Snapshot).runId : undefined }));
+  return rows.map(p => {
+    const snapshot: Snapshot | undefined = p.snapshot ? JSON.parse(p.snapshot) : undefined;
+    const source = snapshot?.source;
+    // The draft may have renamed or removed blocks since the last release.
+    const items = p.kind === "notebook" && snapshot && source
+      ? notebookItems(parseNotebook(source.files[source.entry]), Object.keys(snapshot.tables)) : undefined;
+    return { ...summary(p), uid: p.uid, output: p.output, items,
+      revision: p.revision ?? undefined, runId: snapshot?.runId };
+  });
 }
 
 export async function visibleRelease(s: Services, id: string, viewer?: string, version?: number) {

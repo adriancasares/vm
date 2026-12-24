@@ -32,13 +32,13 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await expect(page).toHaveURL(/\/notebooks\/\w+\?focus=/);
   await expect(page.frameLocator("iframe").first().getByText("Hello from a model")).toBeVisible({ timeout: 15_000 });
   const notebook = page.url();
-  await page.getByRole("button", { name: "Publications", exact: true }).click();
-  const publish = page.getByRole("dialog", { name: "Publications", exact: true });
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const publish = page.getByRole("dialog", { name: "Publish and share", exact: true });
   for (const kind of ["artifact", "notebook"]) {
     if (kind === "notebook") {
       await publish.getByRole("button", { name: "All publications" }).click();
-      await publish.getByLabel("Publish from revision").selectOption("Entire notebook");
     }
+    await publish.getByRole("button", { name: "Publish " + kind + " Example chart" }).click();
     await publish.getByRole("button", { name: "Save private release" }).click();
     const href = await publish.getByRole("link", { name: "View " + kind }).getAttribute("href");
     expect(href).toMatch(/^\/m\/example-chart-\w+$/);

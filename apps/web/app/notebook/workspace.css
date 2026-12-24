@@ -267,7 +267,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nd-announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .nb-publications {
-  width: min(32rem, 94vw); max-height: 88dvh; color: var(--fg); background: var(--bg);
+  width: min(33rem, 94vw); max-height: 88dvh; box-sizing: border-box; color: var(--fg); background: var(--bg);
   border: 1px solid var(--line); border-radius: 1rem; padding: 1.3rem;
   font: 500 .875rem/1.5 var(--models-font-sans); overflow-wrap: anywhere;
 }
@@ -276,11 +276,38 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-publications fieldset, .nb-publications section { display: grid; gap: .9rem; border: 0; margin: 0; min-width: 0; }
 .nb-publications fieldset { padding: 1rem 0 0; }
 .nb-publications section { padding: 1rem; border-radius: .65rem; background: var(--chrome); gap: .55rem; }
-.nb-release { display: flex; align-items: center; gap: .6rem; border-bottom: 1px solid var(--line); padding: .8rem 0; }
-.nb-release div { flex: 1; }
-.nb-publications label:not(.row) { display: grid; gap: .3rem; flex: 1; }
+.nb-publications header, .nb-release-row, .nb-publish-kind button { display: flex; align-items: center; gap: .7rem; }
+.nb-publications header, .nb-publish-kind button { justify-content: space-between; }
+.nb-publications header button, .nb-publications .nb-publish-back, .nb-release button {
+  display: inline-flex; align-items: center; gap: .3rem; background: transparent; font-size: .82rem;
+}
+.nb-publications header button, .nb-publications .nb-publish-back { border: 0; padding: .35rem; }
+.nb-publications .nb-publish-back { color: var(--accent); padding-left: 0; margin-top: .55rem; }
+.nb-publications h3 { margin: 1rem 0 .4rem; font-size: 1rem; outline: none; }
+.nb-publish-kind, .nb-release { margin-top: .8rem; padding: .85rem; border-radius: .75rem; border: 1px solid var(--line); }
+.nb-publications small { display: block; color: var(--muted); font-size: .78rem; }
+.nb-release-row > div { flex: 1; min-width: 0; }
+.nb-release-row > svg { color: var(--accent); width: 1.2rem; height: 1.2rem; flex: none; }
+.nb-release-row a { color: inherit; font-weight: 650; text-decoration: none; }
+.nb-release-row a:hover { text-decoration: underline; }
+.nb-publish-kind button {
+  margin-top: .5rem; padding: .55rem .75rem; width: 100%; border: none; text-align: left; font-weight: 600;
+}
+.nb-publish-kind button svg { flex: none; }
+.nb-publications button:enabled:hover { background: var(--tint); color: var(--accent); }
+.nb-publications button.primary { background: #245946; border-color: #245946; padding: .65rem; color: white; }
+.nb-publications button.primary:enabled:hover { color: white; background: #183f32; }
+.nb-release > .row { margin-top: .65rem; }
+.nb-release > .row > button:last-child:not(.release-copy) { margin-left: auto; color: var(--muted); border: none; }
+.nb-release .release-menu { flex: 1; min-width: 9rem; }
+.nb-release .release-menu[open] { flex-basis: 100%; }
+.nb-release .release-menu summary svg { vertical-align: middle; }
+.nb-publications label.row { flex-wrap: nowrap; align-items: start; }
+.nb-publications input[type=checkbox] { flex: none; margin: .2rem 0 0; accent-color: var(--accent); }
+.nb-publications textarea { resize: vertical; }
+.nb-publications label:not(.row) { display: grid; gap: .3rem; flex: 1 1 11rem; min-width: 0; }
 .nb-publications :is(select,input:not([type=checkbox]),textarea) {
-  width: 100%; min-width: 0; font: inherit; padding: .55rem; border: 1px solid var(--line);
+  box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .55rem; border: 1px solid var(--line);
   border-radius: .45rem; color: inherit; background: var(--bg);
 }
 @media (max-width: 650px) {
@@ -289,7 +316,11 @@ main.nb-editor { max-width: none; padding: 0; }
 }
 
 .nb-group summary { cursor: pointer; padding: .75rem 0; color: var(--accent); }
-.nb-publications :is(.nb-release, .row) { flex-wrap: wrap; }
+@media (max-width: 500px) {
+  .nb-publications { padding: 1rem; }
+  .nb-publications fieldset { gap: .7rem; padding-top: .65rem; }
+  .nb-publish-kind, .nb-release { padding: .7rem; }
+}
 
 .nb-storage {
   display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;

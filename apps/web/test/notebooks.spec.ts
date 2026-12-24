@@ -156,7 +156,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await page.getByRole("button", { name: "Show map" }).click();
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await results.getByRole("button", { name: "Close map" }).click();
-  const dialog = page.getByRole("dialog", { name: "Publications" });
+  const dialog = page.getByRole("dialog", { name: "Publish and share" });
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Publish dataset" }).click();
   await dialog.getByRole("button", { name: "Save private release" }).click();
   await expect(dialog.getByRole("link", { name: /View dataset/ })).toBeVisible();
@@ -1299,8 +1299,9 @@ test("notebook links pin a release, fork the visible source and restore without 
   const editor = "/notebooks/" + first.id;
   const publish = async (label: string) => {
     await page.goto(editor);
-    await page.getByRole("button", { name: "Publications" }).click();
-    const dialog = page.getByRole("dialog", { name: "Publications" });
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Publish and share" });
+    await dialog.getByRole("button", { name: (label === "Publish" ? "Publish" : "Manage") + " notebook Report" }).click();
     await dialog.getByLabel("Visibility").selectOption("unlisted");
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", { name: label, exact: true }).click();
@@ -1354,8 +1355,8 @@ test("a grouped update keeps each publication's audience", async ({ page, browse
   const updated = await page.request.put(path + "/" + first.id, { data: { ...first, files: { [entry]: "# Second" } } });
   expect(updated.ok()).toBeTruthy();
   await page.goto("/notebooks/" + first.id);
-  await page.getByRole("button", { name: "Publications" }).click();
-  const dialog = page.getByRole("dialog", { name: "Publications" });
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Publish and share" });
   await dialog.getByText("Update multiple publications").click();
   await dialog.getByRole("checkbox", { name: /Internal.*private/ }).check();
   await dialog.getByRole("checkbox", { name: /Shared.*unlisted/ }).check();
@@ -1479,4 +1480,59 @@ test("notebook link hints open one released artifact or dataset with the noteboo
     expect((await page.request.post("/api/v1/publications/" + id + "/withdraw", { data: { version } })).status()).toBe(204);
     for (const url of [map, table]) expect((await visitor.request.get(url)).status()).toBe(404);
   } finally { await visitor.close(); }
+});
+
+test("publishing choices separate notebook links from standalone releases on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.request.post("/api/dev/sign-in", { data: { userId: "publisher_" + Date.now() } });
+  const entry = "report.notebook.md";
+  const files = { [entry]: '```tsx id="map"\nexport default function MapView(){return <p>Map</p>}\n```' };
+  const book = await (await page.request.post("/api/v1/notebooks", { data: { title: "Report", entry, files } })).json();
+  await page.goto("/notebooks/" + book.id);
+  const open = page.getByRole("button", { name: "Publish", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Publish and share" });
+  const fits = async () => expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await open.click();
+  await dialog.getByRole("button", { name: "Publish artifact map" }).click();
+  await expect(dialog.getByLabel("Include")).toHaveValue("final");
+  await dialog.getByLabel("Visibility").selectOption("unlisted");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByLabel("Include").selectOption("full");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await fits();
+  await dialog.getByRole("button", { name: "All publications" }).click();
+  await dialog.getByRole("button", { name: "Publish notebook Report" }).click();
+  await expect(dialog.getByLabel("Visibility")).toHaveValue("private");
+  await dialog.getByLabel("Visibility").selectOption("unlisted");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+  const report = await dialog.getByRole("link", { name: "View notebook Report" }).getAttribute("href");
+  const map = report!.replace("report-", "map-");
+  const link = dialog.getByRole("link", { name: "View artifact map" });
+  await expect(link).toHaveAttribute("href", map);
+  await fits();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (url: string) => { document.body.dataset.copied = url; },
+    } });
+  });
+  await dialog.getByRole("button", { name: "Copy artifact map link" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", new URL(map, page.url()).href);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  const updated = await page.request.put("/api/v1/notebooks/" + book.id, { data: { ...book,
+    files: { [entry]: files[entry].replace('id="map"', 'id="draft"') },
+  } });
+  expect(updated.ok()).toBeTruthy();
+  await page.reload();
+  await open.click();
+  await dialog.getByText("Share links (2)").click();
+  await expect(link).toHaveAttribute("href", map);
+  await expect(dialog.getByRole("button", { name: "Publish artifact draft" })).toBeVisible();
+  await fits();
+  await dialog.getByRole("button", { name: "Publish artifact draft" }).click();
+  await dialog.getByRole("button", { name: "Save private release" }).click();
+  await expect(dialog.getByText("Only you can open these links.")).toBeVisible();
+  const standalone = await dialog.getByRole("link", { name: "View artifact draft" }).getAttribute("href");
+  expect(standalone!.split("-").at(-1)).not.toBe(report!.split("-").at(-1));
+  await expect(dialog.getByRole("link")).toHaveCount(1);
 });
