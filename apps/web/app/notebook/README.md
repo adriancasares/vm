@@ -161,7 +161,15 @@ for named outputs and TOML settings.
 ## Reading a notebook
 
 The CLI project preview and published notebook share the editor’s code cells
-in read-only mode. Expand a language and block name to read past the first
+and resizable viewer in read-only mode. The first available artifact opens
+beside the notebook, or below it on phones. Use **Show** or **Open results**
+to choose another artifact or table. **Data** shows the input to an artifact
+without discarding its interactive state. Files and the graph use the same
+viewer, including **Back to results**, draggable tabs and Escape. A local
+preview lists the supporting code files sent by the CLI. A published
+notebook lists the files included in its release.
+
+Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, use **View notebook**

@@ -28,12 +28,14 @@ interface Editor extends Source {
 
 interface Reader extends Source {
   readOnly: true;
+  inspect?: (key: string) => void;
+  openFile?: (path: string) => void;
   toolbar?: ReactNode;
   children?: ReactNode;
 }
 
 export default function CellCode(props: Editor | Reader) {
-  const { code, file, published, name, language, children } = props;
+  const { code, file, published, name, language, children, inspect, openFile } = props;
   const editor = props.readOnly ? undefined : props;
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
@@ -45,12 +47,13 @@ export default function CellCode(props: Editor | Reader) {
   const [pinned, setPinned] = useState(false);
   const expanded = !!editor?.active || pinned;
   const long = !collapsed && code !== undefined && code.trimEnd().split("\n", 5).length > 4;
-  const outputLabel = editor?.run ? "Open results" : "Show artifact";
-  const outputIcon = editor?.run ? PanelRightOpen : ChartNoAxesCombined;
+  const compute = language === "sql" || language === "python";
+  const outputLabel = compute ? "Open results" : "Show artifact";
+  const outputIcon = compute ? PanelRightOpen : ChartNoAxesCombined;
   const visibility = collapsed ? "Show code" : "Hide code";
 
   function close() { popover.current?.hidePopover(); }
-  function open(key: string) { close(); editor?.inspect(key); }
+  function open(key: string) { close(); inspect?.(key); }
 
   async function copy() {
     if (code === undefined) return;
@@ -84,11 +87,11 @@ export default function CellCode(props: Editor | Reader) {
       </div>
       <div className="nd-settings" id={id} ref={popover} popover="auto" role="dialog" aria-label={name + " options"}>
         <div className="nd-summary"><strong>{name}</strong><span>{lang}</span></div>
-        {file && (editor ? <button type="button" onClick={() => { close(); editor.openFile(file); }}>
+        {file && (openFile ? <button type="button" onClick={() => { close(); openFile(file); }}>
           <Icon shape={FileCode} />Open {file}
         </button> : <code>{file}</code>)}
         {published && <code>{published}</code>}
-        {editor && <button type="button" onClick={() => open(name)}>
+        {inspect && <button type="button" onClick={() => open(name)}>
           <Icon shape={outputIcon} />{outputLabel}
         </button>}
         {code !== undefined && <>

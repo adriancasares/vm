@@ -20,11 +20,15 @@ function withoutResults({ tabs, active }: Group): Group {
   return { tabs: remaining, active: active?.kind === "result" ? remaining.at(-1) : active };
 }
 
-export function useViewer() {
+export function useViewer(initialResult?: string) {
   const prefix = useId();
   // Only a run submitted from this mounted notebook may open the viewer on completion.
   const pendingResult = useRef<{ id: string; target?: string }>(undefined);
-  const [state, set] = useState(initial);
+  const [state, set] = useState<State>(() => {
+    if (!initialResult) return initial;
+    const active: Tab = { kind: "result", value: initialResult };
+    return { ...initial, right: { tabs: [active], active } };
+  });
   const [dragging, setDragging] = useState<{ tab: Tab; from: Side }>();
   const { left, right } = state;
   const panelId = (tab: Tab) => prefix + "-" + tab.kind + "-" + encodeURIComponent(tab.value);

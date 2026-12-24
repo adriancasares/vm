@@ -1,4 +1,4 @@
-import { LibraryHeader } from "../LibraryHeader";
+import { AccountControls, LibraryHeader } from "../LibraryHeader";
 import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
@@ -27,9 +27,9 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 export default function PreviewPage({ loaderData }: Route.ComponentProps) {
   const { account, ...props } = loaderData;
-  return <main className="library datasets release-page local-reader">
+  return <main className={props.block ? "library datasets release-page local-reader" : "nb nb-editor local-reader"}>
     <meta name="robots" content="noindex" />
-    <LibraryHeader {...account} />
-    <LocalReader accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
+    {props.block && <LibraryHeader {...account} />}
+    <LocalReader account={<AccountControls {...account} />} accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
   </main>;
 }

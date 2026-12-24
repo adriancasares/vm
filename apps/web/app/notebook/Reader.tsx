@@ -1,5 +1,8 @@
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Database, Globe } from "lucide";
+import { ReaderContext } from "./ReaderWorkspace";
+import { PlayButton } from "./PlayButton";
+import { ResultFooter } from "./ResultFooter";
 import { Icon } from "./Icon";
 import { hostedInput } from "./plan";
 import "./rich.css";
@@ -17,6 +20,13 @@ export function ReadCode({ name, language, code, file, published, toolbar, optio
   name: string; language: string; code?: string; file?: string; published?: string;
   toolbar?: ReactNode; options?: ReactNode; children?: ReactNode;
 }) {
+  const workspace = useContext(ReaderContext);
+  const viewer = workspace?.viewer;
+  const step = workspace?.steps.find(step => step.id === name);
+  const current = viewer?.right.active;
+  const selected = current?.kind === "result" ? current.value.split(".")[0] === name
+    : current?.kind === "file" && (current.sourceBlock ? current.sourceBlock === name : current.value === file);
+  const shown = viewer && [...viewer.left.tabs, ...viewer.right.tabs].some(tab => tab.kind === "result" && tab.value === name);
   // CodeMirror needs the browser. Keep results (especially live frames) mounted
   // independently of the editor chunk and the source's fold state.
   const [mounted, setMounted] = useState(false);
@@ -25,12 +35,22 @@ export function ReadCode({ name, language, code, file, published, toolbar, optio
     <div className="nd-eyebrow">{language} {name}</div>
     {code !== undefined && <pre className="nd-fade">{code}</pre>}
   </div>;
-  return <section id={"block-" + name} className="cell nd-cell" aria-label={name}>
+  return <section id={"block-" + name} className="cell nd-cell" aria-label={name} aria-current={selected || undefined}>
     <Suspense fallback={fallback}>
       {mounted ? <CellCode readOnly name={name} language={language} code={code} file={file}
-        published={published} toolbar={toolbar}>{options}</CellCode> : fallback}
+        published={published} inspect={step && viewer?.inspect}
+        openFile={viewer && file && Object.hasOwn(workspace.source.files, file) ? path => viewer.openFile(path, name) : undefined}
+        toolbar={<>
+          {step?.preview && viewer && <PlayButton action="Show" name={name} onClick={() => viewer.inspect(name)} />}
+          {toolbar}
+        </>}>{options}</CellCode> : fallback}
     </Suspense>
-    <div className="nd-result">{children}</div>
+    <div className="nd-result">
+      {children}
+      {step?.preview && workspace && <ResultFooter name={name} input={step.inputs[0]}
+        status={{ state: shown ? workspace.states[name] ?? "Loading" : "Not shown" }}
+        open={() => workspace.viewer.inspect(name)} />}
+    </div>
   </section>;
 }
 

@@ -83,3 +83,28 @@ export function NotebookPanels({ viewer, header, children, notice, footer, artif
     {dragging?.from === "left" && <DropZone viewer={viewer} />}
   </section>} />;
 }
+
+export interface GraphStep {
+  id: string;
+  language: string;
+  inputs: string[];
+  outputs: string[];
+  details?: ReactNode;
+}
+
+export function ExecutionGraph({ steps, title = "Execution order" }: { steps: GraphStep[]; title?: string }) {
+  return <div className="nd">
+    <h2>{title}</h2>
+    {!steps.length && <p>No executable blocks.</p>}
+    <ol className="nd-graph">
+      {steps.map(step => <li key={step.id}>
+        <div>{step.inputs.map((input, i) => <code key={i}>{input}</code>)}
+          {!step.inputs.length && <span className="muted">No inputs</span>}</div>
+        <span aria-hidden="true">→</span>
+        <div><strong>{step.id}</strong> <small>{step.language.toUpperCase()}</small>{step.details}</div>
+        <span aria-hidden="true">→</span>
+        <div>{step.outputs.length ? step.outputs.map(out => <code key={out}>{out}</code>) : <code>Preview</code>}</div>
+      </li>)}
+    </ol>
+  </div>;
+}

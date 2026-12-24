@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { parseNotebook } from "@models/notebook";
+import { executionOrder, parseNotebook } from "@models/notebook";
 import type { ArrowTable } from "@models/data";
 import { ReadTable } from "../preview/ReadTable";
-import { LibraryHeader } from "../LibraryHeader";
+import { AccountControls, LibraryHeader } from "../LibraryHeader";
 import { StarButton } from "../Activity";
 import { viewerPath } from "../lib/urls";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
-import { ReadCode, ReadInput, Reader } from "./Reader";
-import { Prose } from "./Prose";
+import { ReadCode, ReadInput } from "./Reader";
+import { ReaderWorkspace, ReaderProse, type ReadStep } from "./ReaderWorkspace";
+import { blockFile } from "./document-edit";
 import { LivePreview } from "./Output";
 import type { Route } from "../routes/+types/viewer";
 import "../routes/datasets.css";
@@ -86,18 +87,17 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     remaining -= bytes;
     return [name];
   }));
-  const table = (name: string) => <Table key={id + version + name} name={name} primary={dataset && name === loaderData.primary}
-    auto={small.has(name)} path={"/api/v1/publications/" + id + "/download?version=" + version} />;
-  return <main className="library datasets release-page">
-    {(historical || visibility !== "public") && <meta name="robots" content="noindex" />}
-    <LibraryHeader {...account} />
-    <section className={dataset ? "release-body dataset-body" : "release-body"} key={id + version}>
+  const download = "/api/v1/publications/" + id + "/download?version=" + version;
+  const table = (name: string, primary = false) => <Table key={name} name={name} primary={primary}
+    auto={small.has(name)} path={download} />;
+  const robots = (historical || visibility !== "public") && <meta name="robots" content="noindex" />;
+  const info = <>
       <div className="row"><span className="badge">{kind} · v{version}</span>
         <span className="muted">{visibility} · {sharing === "full" ? "Entire notebook" : "Final result only"}</span>
       </div>
-      <div className="row"><h1>{title}</h1>
+      <div className="row">{dataset && <h1>{title}</h1>}
         {account.user && (notebookId || visibility === "public") && <StarButton id={id} title={title} saved={loaderData.starred} />}</div>
-      <p>{loaderData.description}</p>
+      {loaderData.description && <p>{loaderData.description}</p>}
       {notebookId && loaderData.latest > 1 && <div className="row">
         {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
         {historical && <>
@@ -114,30 +114,53 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
       {error && <p role="alert">{error}</p>}
-      {dataset && loaderData.primary ? <>
-        {table(loaderData.primary)}
-        <p className="muted">Notebook input <code>datasets/{id}@{version}</code></p>
-      </> : <>
-      <Reader>
+  </>;
+  if (dataset && loaderData.primary) return <main className="library datasets release-page">
+    {robots}
+    <LibraryHeader {...account} />
+    <section className="release-body dataset-body">
+      {info}
+      {table(loaderData.primary, true)}
+      <p className="muted">Notebook input <code>datasets/{id}@{version}</code></p>
+    </section>
+  </main>;
+  const steps: ReadStep[] = executionOrder(doc).map(b => {
+    const inputs = Object.values(b.inputs);
+    // The preview reloads its sandbox whenever the input binding changes.
+    const release = inputs.length ? { publication: id, version, table: inputs[0] } : undefined;
+    const published = b.source.type === "published" ? b.source.reference : "";
+    return {
+      id: b.id, language: b.language, inputs, file: blockFile(source, b),
+      outputs: isArtifact(b) ? [] : resultNames(b),
+      preview: isArtifact(b) ? report => frame
+        ? <LivePreview frame={frame} onPreview={report} code={published ? "" : blockCode(source, b)} published={published}
+            release={release} />
+        : <p role="alert">Configure the sandbox to preview this artifact.</p> : undefined,
+    };
+  });
+  return <main className="nb nb-editor">
+    {robots}
+    <ReaderWorkspace id={notebookId ?? id} title={title} source={source} steps={steps} table={name => table(name, true)}
+      tools={<AccountControls {...account} />} heading={<div className="reader-info">{info}</div>}>
         {doc.blocks.map((b, i) => {
-          if (b.language === "markdown") return <Prose follow="link" key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
+          if (b.language === "markdown") return <ReaderProse key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
           if (b.language === "clear") return <p key={b.id}>Free up space</p>;
           if (b.language === "input") return <ReadInput key={b.id} name={b.id} domain={b.domain}
             reference={doc.inputs[b.id]} initialOpen={kind !== "notebook"}>
             {!b.domain && doc.inputs[b.id] && table(b.id)}
           </ReadInput>;
           const published = b.source.type === "published" ? b.source.reference : "";
-          const code = published ? "" : blockCode(source, b);
           const names = resultNames(b);
           return <ReadCode key={b.id} name={b.id} language={b.language} published={published}
-            code={published ? undefined : code} file={b.source.type === "file" ? b.source.path : undefined}>
-            {isArtifact(b) ? frame && <LivePreview code={code} published={published} frame={frame}
-              release={names.length ? { publication: id, version, table: names[0] } : undefined} /> : names.map(table)}
+            code={published ? undefined : blockCode(source, b)} file={blockFile(source, b)}
+            options={!isArtifact(b) && <div className="nd-output-menu">{names.map(name =>
+              <a key={name} href={download + "&table=" + encodeURIComponent(name)} download>
+                Download Arrow{names.length > 1 && " · " + name}
+              </a>)}</div>}>
+            {!isArtifact(b) && names.map(name => table(name))}
           </ReadCode>;
         })}
-      </Reader>
-      <details><summary>Notebook source</summary><pre>{source.files[source.entry]}</pre></details>
-      </>}
-    </section>
+        <details><summary>Notebook source</summary><pre>{source.files[source.entry]}</pre></details>
+    </ReaderWorkspace>
   </main>;
 }

@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import type { LocalPreviewTable } from "@models/protocol";
+import { ReaderContext } from "../notebook/ReaderWorkspace";
+import { ResultFooter, type ResultStatusProps } from "../notebook/ResultFooter";
 import { ResultRows } from "../notebook/ResultRows";
 import "./table.css";
 
@@ -12,9 +14,10 @@ function cell(value: unknown) {
 }
 
 /** A release or local result may contain fewer rows than its full Arrow file. */
-export function ReadTable({ name, sample, primary, actions, children }: {
-  name: string; sample?: LocalPreviewTable; primary: boolean; actions?: ReactNode; children?: ReactNode;
+export function ReadTable({ name, sample, primary, actions, children, status }: {
+  name: string; sample?: LocalPreviewTable; primary: boolean; actions?: ReactNode; children?: ReactNode; status?: ResultStatusProps;
 }) {
+  const workspace = useContext(ReaderContext);
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const columns = sample?.columns ?? Object.keys(sample?.rows[0] ?? {});
@@ -23,11 +26,13 @@ export function ReadTable({ name, sample, primary, actions, children }: {
   if (!primary) return <div className="read-table nb-grid">
     {children}
     {sample && <ResultRows name={name} data={{ ...sample, columns }} full={false} />}
-    <div className="nb-footer nd-table-footer">
+    {workspace && sample ? <ResultFooter name={name} status={status ?? { state: "Current" }}
+      rows={count.format(sample.rows.length) + (sample.rows.length === 1 ? " row" : " rows") + (sampleLabel || "")}
+      columns={columns.length} open={() => workspace.viewer.inspect(name)} /> : <div className="nb-footer nd-table-footer">
       {actions && <span className="nd-table-name">{name}</span>}
       {sample && <span>{count.format(sample.rows.length)} {sample.rows.length === 1 ? "row" : "rows"}{sampleLabel}{columnLabel}</span>}
       {actions}
-    </div>
+    </div>}
   </div>;
   const filter = query.toLowerCase();
   const rows = sample && (filter ? sample.rows.filter(row => Object.values(row).some(value =>

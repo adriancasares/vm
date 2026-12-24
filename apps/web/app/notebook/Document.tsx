@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
+import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
 import { FileEditor } from "./Files";
@@ -10,7 +10,7 @@ import type { RunActivity } from "./RunStatus";
 import { ResultFooter } from "./ResultFooter";
 import { Prose } from "./Prose";
 import type { Tab, Viewer } from "./Tabs";
-import { NotebookPanels, type ViewerToolbar } from "./NotebookPanels";
+import { ExecutionGraph, NotebookPanels, type ViewerToolbar } from "./NotebookPanels";
 import "./document.css";
 
 const CellCode = lazy(() => import("./CellCode"));
@@ -31,25 +31,6 @@ interface DocumentProps {
   results: Results;
   resultsVersion: number;
   viewer: Viewer;
-}
-
-function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps, "source" | "results">) {
-  const ordered = executionOrder(doc);
-  return <>
-    <h2>Execution order</h2>
-    {!ordered.length && <p>Add a code block to see the execution order.</p>}
-    <ol className="nd-graph">
-      {ordered.map(block => <li key={block.id}>
-        <div>{Object.entries(block.inputs).map(([local, input]) => <code key={local}>{input}</code>)}
-          {!Object.keys(block.inputs).length && <span className="muted">No inputs</span>}</div>
-        <span aria-hidden="true">→</span>
-        <div><strong>{block.id}</strong> <small>{block.language.toUpperCase()}</small><Output {...results} source={source} block={block} display="graph" /></div>
-        <span aria-hidden="true">→</span>
-        <div>{block.outputs.length ? block.outputs.map(out => <code key={out}>{block.id}.{out}</code>)
-          : <code>{block.language === "tsx" || block.language === "artifact" ? "Preview" : block.id}</code>}</div>
-      </li>)}
-    </ol>
-  </>;
 }
 
 export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
@@ -170,7 +151,11 @@ export function Document({ focus, header, renderClear, heading, source, onChange
         }} />;
     }
     if (!doc) return <p className="muted">{error}</p>;
-    if (kind === "graph") return <div className="nd"><Graph doc={doc} source={source} results={results} /></div>;
+    if (kind === "graph") return <ExecutionGraph steps={executionOrder(doc).map(block => ({
+      id: block.id, language: block.language, inputs: Object.values(block.inputs),
+      outputs: isArtifact(block) ? [] : resultNames(block),
+      details: <Output {...results} source={source} block={block} display="graph" />,
+    }))} />;
     const block = find(value);
     return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
       onPreview={result => recordPreview(block.id, result)}

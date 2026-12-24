@@ -32,10 +32,24 @@ async function checkReader(page: Page) {
   await expect(tsx.getByRole("button", { name: "Copy code for swing" })).toBeVisible();
   await tsx.getByRole("button", { name: "Hide code for swing" }).click();
   await expect(tsx.locator(".cm-content")).toBeHidden();
-  await expect(tsx.locator("iframe")).toBeVisible();
+  const viewer = page.getByRole("region", { name: "Content viewer" });
+  await expect(page.locator(".nd-cell iframe")).toHaveCount(0);
+  await expect(viewer.locator("iframe")).toBeVisible();
+  await expect(page.getByRole("separator", { name: "Resize panels" })).toHaveAttribute("aria-valuenow", "67");
   await tsx.getByRole("button", { name: "Details for swing" }).click();
   await tsx.getByRole("button", { name: "Show code for swing" }).click();
   await expect(tsx.locator(".cm-content")).toBeVisible();
+  await viewer.getByRole("button", { name: "Data", exact: true }).click();
+  await expect(viewer.getByRole("table", { name: "counties results" })).toBeVisible();
+  await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  await expect(viewer.locator(".nd-graph")).toBeVisible();
+  await viewer.getByRole("button", { name: "Back to results" }).click();
+  await page.getByRole("button", { name: "Notebook files" }).click();
+  await page.locator(".nb-files button").filter({ hasText: "swing.tsx" }).click();
+  await expect(viewer.locator(".cm-content")).toHaveAttribute("aria-readonly", "true");
+  await viewer.getByRole("button", { name: "Back to results" }).click();
+  await expect(viewer.locator("iframe")).toBeVisible();
 }
 
 test("verify a local notebook, sign in, publish twice and read it without the CLI", async ({ page, browser, baseURL }) => {
@@ -77,6 +91,12 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
 
     await checkReader(page);
+    await page.getByRole("button", { name: "Open results for counties in side panel" }).click();
+    await expect(page.locator(".nb-preview table")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".nb-preview")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show swing", exact: true }).click();
+    await expect(page.locator(".nb-preview iframe")).toBeVisible();
 
     const user = "cli-" + Date.now();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();

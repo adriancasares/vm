@@ -2,7 +2,7 @@ import { Lexer, type Token } from "marked";
 import { createElement, type ReactNode } from "react";
 
 // Untrusted Markdown never loads a resource by itself.
-type Follow = ((href: string) => void) | "link";
+type Follow = (href: string) => void;
 function children(t: Token, follow?: Follow) {
   return "tokens" in t && t.tokens ? render(t.tokens, follow) : t.raw;
 }
@@ -11,8 +11,7 @@ function render(tokens: Token[], follow?: Follow): ReactNode {
   return tokens.map((t, i): ReactNode => {
     switch (t.type) {
       case "link":
-        if (follow === "link") return /^(?:https?:\/\/|\/[a-z])/i.test(t.href)
-          ? <a key={i} href={t.href} rel="noreferrer">{children(t)}</a> : children(t);
+        if (follow && /^\/[a-z]/i.test(t.href)) return <a key={i} href={t.href}>{children(t)}</a>;
         return follow && /^(?:https?:\/\/|[\w./@+-]+$)/i.test(t.href)
           ? <button type="button" key={i} className="nd-link" onClick={() => follow(t.href)}>{children(t)}</button>
           : children(t);
@@ -36,12 +35,12 @@ function render(tokens: Token[], follow?: Follow): ReactNode {
   });
 }
 
-export function Prose({ content, follow, pageTitle }: { content: string; follow?: Follow; pageTitle?: string }) {
+export function Prose({ content, follow, pageTitle, flat }: { content: string; follow?: Follow; pageTitle?: string; flat?: boolean }) {
   const tokens = Lexer.lex(content);
   const first = tokens.find(token => token.type !== "space");
   if (pageTitle && first?.type === "heading" && first.depth === 1 && first.text === pageTitle) {
     tokens.splice(0, tokens.indexOf(first) + 1);
     if (!tokens.length) return null;
   }
-  return follow === "link" ? <>{render(tokens, follow)}</> : <div className="nd-prose">{render(tokens, follow)}</div>;
+  return flat ? <>{render(tokens, follow)}</> : <div className="nd-prose">{render(tokens, follow)}</div>;
 }

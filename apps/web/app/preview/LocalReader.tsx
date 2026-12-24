@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpRight, Play, Upload } from "lucide";
 import type { LocalPreviewTable } from "@models/protocol";
 import { Icon } from "../notebook/Icon";
 import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
-import { Prose } from "../notebook/Prose";
+import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
 import { duration } from "../notebook/RunStatus";
-import { LivePreview } from "../notebook/Output";
+import { LivePreview, type PreviewResult } from "../notebook/Output";
 import { ResultStatus } from "../notebook/ResultFooter";
 import { ReadTable } from "./ReadTable";
 import { preview, run, type Output, type Preview, type Resource } from "./client";
@@ -46,14 +46,16 @@ function usePreview(path?: string) {
   return { value, error };
 }
 
-function Artifact({ path, frame }: { path: string; frame: string | null }) {
+function Artifact({ path, frame, report }: {
+  path: string; frame: string | null; report?: (result: PreviewResult) => void;
+}) {
   const { value, error } = usePreview(path);
   if (!frame) return <p role="alert">Configure the sandbox to preview this artifact.</p>;
   return <>
     {error && <p role="alert">{error}</p>}
     {!error && !value && <p role="status">Loading artifact…</p>}
     {(value?.stale || error && value) && <p className="muted">Showing the last successful data.</p>}
-    {value?.source && <LivePreview frame={frame} code={value.source} published="" localTable={value.table} />}
+    {value?.source && <LivePreview frame={frame} code={value.source} published="" onPreview={report} localTable={value.table} />}
   </>;
 }
 
@@ -72,13 +74,21 @@ function Result({ output, table, primary }: { output: Output; table?: LocalPrevi
       {sample && output.status !== "current" && <strong>Last successful result</strong>}
     </div>
     {output.error && <pre role="alert">{output.error}</pre>}
-    {sample && <ReadTable name={output.name} sample={sample} primary={primary} />}
+    {sample && <ReadTable name={output.name} sample={sample} primary={primary} status={{ state: states[output.status] }} />}
   </>;
 }
 
-interface Props { project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
+function TablePanel({ path, output }: { path: string; output?: Output }) {
+  const { value, error } = usePreview(path);
+  if (error) return <p role="alert">{error}</p>;
+  if (value?.table) return <ReadTable name={path.split("/").at(-1)!} sample={value.table} primary />;
+  if (output) return <Result output={output} primary />;
+  return <p className="muted">{value ? "No rows available." : "Loading rows…"}</p>;
+}
 
-export function LocalReader({ project, block, frame, accountId, accountName }: Props) {
+interface Props { account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
+
+export function LocalReader({ project, block, frame, account, accountId, accountName }: Props) {
   const { value, error } = usePreview(project);
   const summary = value?.summary;
   const current = summary?.resources.find(item => item.id === block?.split(".")[0]);
@@ -103,7 +113,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     finally { setPending(""); }
   }
 
-  if (!summary) return <section className="release-body">
+  if (!summary) return <section className="release-body connecting">
     <h1>Local preview</h1>
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}
   </section>;
@@ -151,7 +161,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     </>;
     const toolbar = <>
       <Link to={href} aria-label={"Open " + item.id} title={"Open " + item.id}><Icon shape={ArrowUpRight} /></Link>
-      {actions(href, true, !multiple && item.mode !== "declaration")}
+      {actions(href, !view, !multiple && item.mode !== "declaration")}
     </>;
     if (item.kind === "input") return <ReadInput key={item.id} name={item.id} reference={label} toolbar={toolbar}
       status={selected.find(o => o.status !== "current")?.status}>
@@ -161,33 +171,57 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     return <ReadCode key={item.id} name={item.id} language={item.kind} code={item.source}
       file={published ? undefined : label} published={published} toolbar={toolbar} options={dependencies}>
       {results}
-      {view && <Artifact path={href} frame={frame} />}
     </ReadCode>;
   }
 
   const entries = new Map(summary.resources.map(item => [item.id, item]));
-  return <section className={"release-body" + (block ? current?.mode === "preview" ? " local-artifact" : " dataset-body" : "")}>
-    <title>{title + " · Local preview · Models"}</title>
-    <div className="row local-toolbar">
-      <span className="badge">Local preview</span>
-      {block && <Link to={project}>{summary.title}</Link>}
-      {!block && <span className="muted">{summary.resources.length} blocks</span>}
-      {actions(path, !block || !!current, !block || !!current && current.mode !== "declaration" &&
-        (current.outputs.length <= 1 || block.includes(".")), true)}
-    </div>
-    <h1>{title}</h1>
+  const controls = actions(path, !block || !!current, !block || !!current && current.mode !== "declaration" &&
+    (current.outputs.length <= 1 || block.includes(".")), true);
+  const notices = <>
     {verified && <p role="status">The verification run matched the original results.</p>}
     {!summary.canRun && !summary.canPublish && <p className="muted">To run and publish here, start <code>models dev --allow-run --allow-publish</code>.</p>}
     {block && !current && <p role="alert">This block is no longer available.</p>}
     {error && <p role="alert">{error} Showing the last preview while reconnecting.</p>}
     {detail.error && <p role="alert">{detail.error}</p>}
     {(failure || summary.run.error) && <pre role="alert">{failure || summary.run.error}</pre>}
-    {block ? current && cell(current) : <Reader>{summary.blocks.map((b, i) => {
-      if ("markdown" in b) return <Prose follow="link" key={i} content={b.markdown} pageTitle={i === 0 ? summary.title : undefined} />;
-      const item = entries.get(b.id);
-      return item && cell(item);
-    })}</Reader>}
-    {reviewPath && summary.canPublish && <PublishDialog path={reviewPath} notebook={reviewPath === project}
-      account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />}
+  </>;
+  const dialog = reviewPath && summary.canPublish && <PublishDialog path={reviewPath} notebook={reviewPath === project}
+    account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
+  const pageTitle = <title>{title + " · Local preview · Models"}</title>;
+  if (block) return <section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
+    {pageTitle}
+    <div className="row local-toolbar">
+      <span className="badge">Local preview</span>
+      <Link to={project}>{summary.title}</Link>
+      {controls}
+    </div>
+    <h1>{title}</h1>
+    {notices}
+    {current && cell(current)}
+    {dialog}
   </section>;
+
+  const steps: ReadStep[] = summary.resources.filter(item => item.kind !== "input").map(item => ({
+    id: item.id, language: item.kind, inputs: item.inputs, outputs: item.outputs.map(output => output.name),
+    file: item.source !== undefined && item.label !== "Inline" ? item.label : undefined,
+    preview: item.mode === "preview" ? report => <Artifact path={project + "/" + item.id} frame={frame} report={report} /> : undefined,
+  }));
+  const files = Object.fromEntries(steps.flatMap(step => step.file ? [[step.file, entries.get(step.id)!.source!]] : []));
+  return <>
+    {pageTitle}
+    <ReaderWorkspace local title={title} id={project.slice(-12)} source={{ entry: "", files }} steps={steps}
+      tools={<>{account}<div className="local-toolbar">{controls}</div></>}
+      heading={<div className="reader-info"><span className="badge">Local preview</span>
+        <span className="muted">{summary.resources.length} blocks</span>
+        {notices}</div>}
+      table={name => <TablePanel key={name} path={project + "/" + name}
+        output={entries.get(name.split(".")[0])?.outputs.find(output => output.name === name)} />}>
+      {summary.blocks.map((b, i) => {
+        if ("markdown" in b) return <ReaderProse key={i} content={b.markdown} pageTitle={i === 0 ? summary.title : undefined} />;
+        const item = entries.get(b.id);
+        return item && cell(item);
+      })}
+    </ReaderWorkspace>
+    {dialog}
+  </>;
 }

@@ -20,9 +20,37 @@ function Account({ name }: { name: string }) {
   </>;
 }
 
-export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
+export function AccountControls({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
   const { pathname, search } = useLocation();
   const preview = pathname.startsWith("/preview/") && <input type="hidden" name="preview" value={pathname + search} />;
+  return <>
+    {user && <Account name={user.name} />}
+    {google && (
+      <Form method="post" action="/?index" reloadDocument>
+        {preview}
+        <button className="primary" name="intent" value="google">Sign in with Google</button>
+      </Form>
+    )}
+    {devSignIn && <>
+      <button popoverTarget="local-login">Sign in</button>
+      <form id="local-login" popover="auto" className="account-panel local-login" method="post" action="/api/dev/sign-in">
+        {preview}
+        <label>
+          Local user ID
+          <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
+            autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
+            title="Use letters, numbers, underscores or hyphens." />
+        </label>
+        <button className="primary" type="submit">Sign in locally</button>
+        <small id="local-help" className="muted">Anyone on this machine can use this test account.</small>
+      </form>
+    </>}
+    {!user && !google && !devSignIn && <span className="muted">Sign-in isn’t configured.</span>}
+  </>;
+}
+
+export function LibraryHeader(account: ReturnType<typeof libraryAccount>) {
+  const { pathname } = useLocation();
   const inLibrary = /^\/(library|files|notebooks)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
@@ -38,28 +66,7 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
         <Link prefetch="intent" to="/library" aria-current={inLibrary ? "page" : undefined}>My Library</Link>
         <NavLink prefetch="intent" to="/docs">Docs</NavLink>
       </nav>
-      {user && <Account name={user.name} />}
-      {google && (
-        <Form method="post" action="/?index" reloadDocument>
-          {preview}
-          <button className="primary" name="intent" value="google">Sign in with Google</button>
-        </Form>
-      )}
-      {devSignIn && <>
-        <button popoverTarget="local-login">Sign in</button>
-        <form id="local-login" popover="auto" className="account-panel local-login" method="post" action="/api/dev/sign-in">
-          {preview}
-          <label>
-            Local user ID
-            <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
-              autoCapitalize="none" spellCheck={false} aria-describedby="local-help"
-              title="Use letters, numbers, underscores or hyphens." />
-          </label>
-          <button className="primary" type="submit">Sign in locally</button>
-          <small id="local-help" className="muted">Anyone on this machine can use this test account.</small>
-        </form>
-      </>}
-      {!user && !google && !devSignIn && <span className="muted">Sign-in isn’t configured.</span>}
+      <AccountControls {...account} />
     </header>
   );
 }
