@@ -1,5 +1,24 @@
 # examples
 
+## Texas county swing
+
+Import [the weighting notebook](notebooks/texas-swing/weights.notebook.md)
+into [Notebooks](../docs/notebooks.md) and choose **Run all**. It compares
+all 254 Texas counties from 2016 to 2020. Changing just the weights reverses
+the average swing. Inspect the contribution of each county, then try leaving
+one out. This is a SQL reference calculation for evaluating model outputs.
+
+To check it offline from the repo root, save the Arrow downloads for
+`USCounty2024@1`, `USPres2016Co@1` and `USPres2020Co@1` as `units.arrow`,
+`votes16.arrow` and `votes20.arrow` in the same temporary directory.
+Run the [CLI](../packages/cli/README.md) with `dir` set to that directory.
+
+```sh
+node packages/cli/src/main.ts run examples/notebooks/texas-swing/weights.notebook.md \
+  --input units="$dir/units.arrow" --input votes16="$dir/votes16.arrow" \
+  --input votes20="$dir/votes20.arrow" --out "$dir/results" --check
+```
+
 ## County swing clusters
 
 [Open the notebook source](notebooks/county-clusters/clusters.notebook.md)
