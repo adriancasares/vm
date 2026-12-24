@@ -50,7 +50,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   switch (form.get("intent")) {
     case "google":
-      return signInWithGoogle(s, request, afterSignIn(form.get("review")));
+      return signInWithGoogle(s, request, afterSignIn(form.get("review"), form.get("preview")));
     case "sign-out": {
       const res = await s.auth.api.signOut({ headers: request.headers, asResponse: true });
       return redirectWithCookies("/", res);

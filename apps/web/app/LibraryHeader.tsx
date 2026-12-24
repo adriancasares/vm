@@ -22,6 +22,7 @@ function Account({ name }: { name: string }) {
 
 export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
   const { pathname } = useLocation();
+  const preview = pathname.startsWith("/preview/") && <input type="hidden" name="preview" value={pathname} />;
   const inLibrary = /^\/(library|files|notebooks)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
@@ -40,12 +41,14 @@ export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof lib
       {user && <Account name={user.name} />}
       {google && (
         <Form method="post" action="/?index" reloadDocument>
+          {preview}
           <button className="primary" name="intent" value="google">Sign in with Google</button>
         </Form>
       )}
       {devSignIn && <>
         <button popoverTarget="local-login">Sign in</button>
         <form id="local-login" popover="auto" className="account-panel local-login" method="post" action="/api/dev/sign-in">
+          {preview}
           <label>
             Local user ID
             <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}

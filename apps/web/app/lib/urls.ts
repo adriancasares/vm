@@ -45,7 +45,9 @@ export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string
 
 export const editorPath = (id: string, lite = false) => `/edit/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;
 
-/** Only a review ID can influence the post-sign-in destination. */
-export function afterSignIn(review?: FormDataEntryValue | null) {
-  return typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review) ? "/review/" + review : "/";
+/** Only local review and preview paths may influence the post-sign-in destination. */
+export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDataEntryValue | null) {
+  if (typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review)) return "/review/" + review;
+  if (typeof preview === "string" && /^\/preview\/[a-z0-9-]+-[a-f0-9]{12}(?:\/[\w-]+)?$/.test(preview)) return preview;
+  return "/";
 }
