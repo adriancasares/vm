@@ -1,5 +1,47 @@
 # examples
 
+## The last 44 electoral votes
+
+[Open the notebook](notebooks/blue-wall/election.notebook.md) and
+[its interactive map](notebooks/blue-wall/replay.tsx). This scenario uses
+the 2024 MEDSL presidential results for all 222 counties in Wisconsin,
+Michigan and Pennsylvania. The remaining electoral votes stay fixed at
+226 Democratic and 268 Republican, based on the
+[National Archives count](https://www.archives.gov/electoral-college/2024).
+
+From the repository root, follow the [CLI setup](../packages/cli/README.md)
+and start the local web app. Then run
+
+```sh
+cli=./packages/cli/models
+model=examples/notebooks/blue-wall
+"$cli" run "$model" --env local --verify
+"$cli" publish "$model" --env local --target replay --dry-run
+"$cli" dev "$model" --env local --allow-run --allow-publish
+```
+
+Open the **replay** link for the interactive model, or the notebook link to
+inspect the inputs, county join and state totals. Select a county on a map
+or use the dropdown below it. Check the presets against these results.
+
+| Scenario | Harris | Trump | States flipped |
+| --- | ---: | ---: | --- |
+| 2024 result | 226 | 312 | None |
+| D +1.5 pp | 251 | 287 | WI, MI |
+| D +1.8 pp | 270 | 268 | WI, MI, PA |
+| Turnout +20% | 255 | 283 | WI, PA |
+
+The first slider shifts the Democratic minus Republican margin in percentage
+points. The second changes turnout proportionally in the five highest-vote
+counties per state while keeping vote shares fixed. Try both at once.
+Select **2024 result** to reset. These are hypothetical outcomes.
+
+Choose **Publish** to review the files. To open the same review from the
+terminal, remove `--dry-run`. Use `--target counties` for just the data or
+replace `--target replay` with `--mode reproducible` for the verified notebook.
+The default audience is private. To switch to the live site, stop the dev
+command and repeat with `--env production`. There is no staging host.
+
 ## Texas county swing
 
 Open [the weighting notebook](notebooks/texas-swing/weights.notebook.md)
