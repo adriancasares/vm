@@ -30,6 +30,7 @@ export default [
   route("edit/:id/draft", "routes/edit-draft.ts"),
   route("edit/:id", "routes/edit.tsx"),
   route("avatars/:state/:color/:face/:hat/:variant", "routes/avatar.tsx"),
+  route("preview/:project/:block?", "routes/preview.tsx"),
   route("m/:id", "routes/viewer.tsx"),
 
   route("api/v1/library", "routes/api.v1.library.ts"),

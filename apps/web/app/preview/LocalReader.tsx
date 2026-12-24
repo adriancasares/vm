@@ -130,6 +130,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
         <span className="badge">{labels[item.kind] ?? item.kind}</span>
         {actions(href, true, !multiple && item.mode !== "declaration")}
       </div>}
+      {block && view && <Artifact path={href} frame={frame} />}
       <div className="row local-deps">
         {item.label !== "Inline" && <code>{item.label}</code>}
         {!!item.inputs.length && <>Uses {item.inputs.map(input => <Link key={input}
@@ -144,7 +145,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
           table={block && output === selected[0] ? detail.value?.table : undefined} />
       </div>)}
       {block && !selected.length && detail.value?.table && <ReadTable name={item.id} sample={detail.value.table} primary />}
-      {view && <Artifact path={href} frame={frame} />}
+      {!block && view && <Artifact path={href} frame={frame} />}
       {item.mode === "declaration" && !selected.length && <p className="muted">Declaration only</p>}
     </article>;
   }
@@ -167,11 +168,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     {detail.error && <p role="alert">{detail.error}</p>}
     {(failure || summary.run.error) && <pre role="alert">{failure || summary.run.error}</pre>}
     {block ? current && cell(current) : summary.blocks.map((b, i) => {
-      if ("markdown" in b) {
-        const heading = i === 0 && b.markdown.match(/^#\s+(.+)$/m);
-        const content = heading && heading[1].trim() === summary.title ? b.markdown.replace(heading[0], "") : b.markdown;
-        return <Prose key={i} content={content} />;
-      }
+      if ("markdown" in b) return <Prose key={i} content={b.markdown} pageTitle={i === 0 ? summary.title : undefined} />;
       const item = entries.get(b.id);
       return item && cell(item);
     })}

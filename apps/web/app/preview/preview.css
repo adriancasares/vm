@@ -32,6 +32,8 @@
 .local-reader pre[role="alert"] { white-space: pre-wrap; }
 .local-reader .release-body .nb-frame { border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; }
 .local-reader .local-artifact { max-width: none; }
+.local-reader .local-artifact .local-toolbar { margin-bottom: .5rem; }
+.local-reader .local-artifact > h1 { font-size: 1.5rem; margin-block: .5rem; }
 .local-reader .local-artifact .nb-frame { height: max(70vh, 30rem); }
 .local-reader button:disabled { opacity: .6; cursor: default; }
 .local-reader .local-review { width: 34rem; font-family: var(--models-font-sans); font-size: .9rem; }

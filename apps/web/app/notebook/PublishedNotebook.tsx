@@ -118,7 +118,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         <p className="muted">Notebook input <code>datasets/{id}@{version}</code></p>
       </> : <>
       {doc.blocks.map((b, i) => {
-        if (b.language === "markdown") return <Prose key={i} content={b.content} />;
+        if (b.language === "markdown") return <Prose key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
         if (b.language === "clear") return <p key={b.id}>Free up space</p>;
         if (b.language === "input") return <article key={b.id}>
           {b.domain ? <p>Declared domain · {b.domain}</p> : doc.inputs[b.id] ? table(b.id) : b.id}

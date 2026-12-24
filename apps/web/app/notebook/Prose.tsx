@@ -33,6 +33,12 @@ function render(tokens: Token[], follow?: Follow): ReactNode {
   });
 }
 
-export function Prose({ content, follow }: { content: string; follow?: Follow }) {
-  return <div className="nd-prose">{render(Lexer.lex(content), follow)}</div>;
+export function Prose({ content, follow, pageTitle }: { content: string; follow?: Follow; pageTitle?: string }) {
+  const tokens = Lexer.lex(content);
+  const first = tokens.find(token => token.type !== "space");
+  if (pageTitle && first?.type === "heading" && first.depth === 1 && first.text === pageTitle) {
+    tokens.splice(0, tokens.indexOf(first) + 1);
+    if (!tokens.length) return null;
+  }
+  return <div className="nd-prose">{render(tokens, follow)}</div>;
 }
