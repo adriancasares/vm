@@ -704,7 +704,8 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
 test("clear a heading, insert a query with slash and save inline edits", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_slash" } });
   await page.goto("/notebooks");
-  await page.getByRole("button", { name: "New notebook" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Blank notebook" }).click();
   await expect(page.locator(".tiptap > h1")).toHaveCount(0);
   await expect(page.locator(".tiptap")).toBeFocused();
   expect(await page.locator(".tiptap > p").evaluate(p => getComputedStyle(p, "::before").content)).toBe("none");
@@ -780,7 +781,8 @@ test("writing between cells keeps their actions and edits attached to the right 
 test("rich edits preserve unsupported Markdown and keep its remote content inert", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_markdown" } });
   await page.goto("/notebooks");
-  await page.getByRole("button", { name: "New notebook" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Blank notebook" }).click();
   const requests: string[] = [];
   await page.route("https://example.invalid/**", route => {
     requests.push(route.request().url());
