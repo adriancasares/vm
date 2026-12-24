@@ -1,5 +1,6 @@
 import { createRequestHandler, RouterContextProvider } from "react-router";
 import { cloudflareContext } from "../app/server/context";
+import { canonicalRedirect } from "./canonical";
 import { connectEvents, EVENTS_PATH, runEvents } from "./run-events";
 
 export { RunEvents } from "./run-events";
@@ -11,6 +12,8 @@ const requestHandler = createRequestHandler(
 
 export default {
   fetch(request, env, ctx) {
+    const moved = canonicalRedirect(request, env.BETTER_AUTH_URL);
+    if (moved) return moved;
     // WebSocket upgrades bypass React Router, which would wrap the 101 response.
     if (new URL(request.url).pathname === EVENTS_PATH) return connectEvents(request, env);
     // RR8: load context is always a RouterContextProvider. Only the raw

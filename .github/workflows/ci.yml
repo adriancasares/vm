@@ -73,7 +73,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the isolated model sandbox
         env:
-          MODELS_HOST_ORIGIN: https://models-web.adrianfcasares.workers.dev
+          MODELS_HOST_ORIGIN: https://votermodels.com
         run: pnpm run usercontent:build
       - run: pnpm exec wrangler d1 migrations apply models --remote --env production
       - run: pnpm run build

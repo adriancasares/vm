@@ -683,12 +683,16 @@ Pushes to `main` deploy both the [static playground](playground/README.md#deploy
 and the authenticated host. To redeploy only the host, run the CI workflow on
 `main` with target `models-web`. The host deploy runs remote D1 migrations, builds with
 `CLOUDFLARE_ENV=production` and deploys the sandbox followed by the host with its production bindings
-to `https://models-web.adrianfcasares.workers.dev`.
+to `https://votermodels.com`.
+Page visits to `www` and the old workers.dev host redirect there. API, OAuth and
+MCP requests don't redirect, so those clients must use the new origin.
+The CI token also needs Workers Routes edit on the votermodels.com zone. CI has
+no generated district boundaries, so its sandbox deploy leaves them out.
 
 GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, R2
 read), `BETTER_AUTH_SECRET`, and optionally `GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET` (prod redirect URI
-`https://models-web.adrianfcasares.workers.dev/api/auth/callback/google`).
+`https://votermodels.com/api/auth/callback/google`).
 Without Google, production has no sign-in. Dev sign-in only runs on localhost.
 Set the optional `POLYMARKET_OWNER_EMAIL` secret to the one verified Google
 email allowed to look up events and use live prices.

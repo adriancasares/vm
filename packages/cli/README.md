@@ -37,7 +37,7 @@ preview and publication terminals before switching environments.
 | Flag | Browser, dataset downloads and publication |
 | --- | --- |
 | `--env local` | `http://localhost:2700` with a local account and local storage |
-| `--env production` | `https://models-web.adrianfcasares.workers.dev` with Google sign-in and live storage |
+| `--env production` | `https://votermodels.com` with Google sign-in and live storage |
 
 There is no separate staging deployment. The CLI rejects `--env staging`.
 Omitting the flag uses `MODELS_ORIGIN` if set to either URL, otherwise

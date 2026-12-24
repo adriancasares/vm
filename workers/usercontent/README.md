@@ -18,7 +18,7 @@ database bindings or auth cookies.
 
 ```sh
 pnpm install --frozen-lockfile
-MODELS_HOST_ORIGIN=https://models-web.adrianfcasares.workers.dev pnpm --filter web usercontent:build
+MODELS_HOST_ORIGIN=https://votermodels.com pnpm --filter web usercontent:build
 pnpm --filter web exec playwright install chromium
 pnpm --filter web usercontent:test
 pnpm --filter web exec wrangler deploy --config ../../workers/usercontent/wrangler.jsonc --dry-run

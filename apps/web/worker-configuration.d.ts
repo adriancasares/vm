@@ -5,7 +5,7 @@ interface __BaseEnv_Env {
 	ARTIFACTS: R2Bucket;
 	DB: D1Database;
 	USERCONTENT_ORIGIN: "https://models-usercontent.adrianfcasares.workers.dev" | "http://127.0.0.1:8788";
-	BETTER_AUTH_URL: "https://models-web.adrianfcasares.workers.dev" | "http://localhost:2700";
+	BETTER_AUTH_URL: "https://votermodels.com" | "http://localhost:2700";
 	MODEL_MARKET_PROVIDER: string;
 	RUN_EVENTS: DurableObjectNamespace<import("./workers/app").RunEvents>;
 }
@@ -18,7 +18,7 @@ declare namespace Cloudflare {
 		ARTIFACTS: R2Bucket;
 		DB: D1Database;
 		USERCONTENT_ORIGIN: "https://models-usercontent.adrianfcasares.workers.dev";
-		BETTER_AUTH_URL: "https://models-web.adrianfcasares.workers.dev";
+		BETTER_AUTH_URL: "https://votermodels.com";
 		MODEL_MARKET_PROVIDER: string;
 		RUN_EVENTS: DurableObjectNamespace<import("./workers/app").RunEvents>;
 	}

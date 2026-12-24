@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { snapshot, table as runTable, type Output } from "./runner/index.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
 
-const hosted = "https://models-web.adrianfcasares.workers.dev";
+const hosted = "https://votermodels.com";
 const local = "http://localhost:2700";
 
 export function resolveOrigin(env?: string, fallback = process.env.MODELS_ORIGIN) {

@@ -37,6 +37,13 @@
   "env": {
     "production": {
       "name": "models-web",
+      // The sign-in, API and MCP origin is votermodels.com. Page visits to the other hosts redirect there.
+      "routes": [
+        { "pattern": "votermodels.com", "custom_domain": true },
+        { "pattern": "www.votermodels.com", "custom_domain": true }
+      ],
+      // Routes turn this off by default. Keep old workers.dev links working.
+      "workers_dev": true,
       "d1_databases": [
         {
           "binding": "DB",
@@ -58,7 +65,7 @@
         // Hosted access also requires a matching verified POLYMARKET_OWNER_EMAIL.
         "MODEL_MARKET_PROVIDER": "polymarket",
         "USERCONTENT_ORIGIN": "https://models-usercontent.adrianfcasares.workers.dev",
-        "BETTER_AUTH_URL": "https://models-web.adrianfcasares.workers.dev"
+        "BETTER_AUTH_URL": "https://votermodels.com"
       }
     }
   }

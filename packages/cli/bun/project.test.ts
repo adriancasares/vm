@@ -121,7 +121,7 @@ test("public pins download anonymously once per cache and again during a clean r
 
 test("environment selection overrides the other valid host and never aliases staging to production", () => {
   const local = "http://localhost:2700";
-  const production = "https://models-web.adrianfcasares.workers.dev";
+  const production = "https://votermodels.com";
   expect(resolveOrigin(undefined, "")).toBe(production);
   expect(resolveOrigin(undefined, local)).toBe(local);
   expect(resolveOrigin("local", production)).toBe(local);
