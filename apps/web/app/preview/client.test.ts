@@ -1,0 +1,65 @@
+import { afterEach, expect, test, vi } from "vitest";
+import type { CliReview } from "@models/protocol";
+import { prior, publish, review } from "./client";
+
+const path = "/preview/votes-0123456789ab";
+const local = "http://127.0.0.1:47834";
+const value: CliReview = {
+  title: "Votes", id: "digest", kind: "notebook", mode: "full", visibility: "private",
+  source: { entry: "test.notebook.md", files: { "test.notebook.md": "# Vote" } },
+  tables: [{ name: "votes", bytes: 5, sha256: "hash" }], totalBytes: 11, excluded: [], warnings: [],
+};
+const receipt = { notebookId: "notebook", revision: "revision", id: "release", version: 2, url: "/m/votes-release" };
+
+function setup(changed = false) {
+  const storage = new Map();
+  vi.stubGlobal("localStorage", { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    calls.push(url);
+    expect(init.redirect).toBe("error");
+    if (url.startsWith(local)) {
+      expect(init.credentials).toBe("omit");
+      if (url === local + "/pair") return new Response("pair");
+      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer pair");
+      if (url === local + "/plan") return Response.json(changed ? { ...value, id: "different" } : value);
+      expect(url).toBe(local + "/part");
+      expect(JSON.parse(String(init.body))).toMatchObject({ id: value.id, name: "votes", offset: 2, length: 3 });
+      return new Response("123");
+    }
+    expect(init.credentials).toBe("same-origin");
+    expect(new Headers(init.headers).has("Authorization")).toBe(false);
+    if (url === "/api/v1/cli/plan") {
+      expect(JSON.parse(String(init.body))).toEqual({ review: value });
+      return Response.json({ plan: "plan", parts: [{ name: "votes", offset: 2, length: 3 }] });
+    }
+    if (url === "/api/v1/cli/part?plan=plan&name=votes&offset=2") {
+      expect(init.method).toBe("PUT");
+      expect(new TextDecoder().decode(init.body as ArrayBuffer)).toBe("123");
+      return new Response(null, { status: 204 });
+    }
+    expect(url).toBe("/api/v1/cli/finalize");
+    return Response.json(receipt);
+  });
+  return calls;
+}
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+test("review stays local and a confirmed upload reads only the requested range", async () => {
+  const calls = setup();
+  const approved = await review(path, { mode: "full", visibility: "private" });
+  expect(calls.every(url => url.startsWith(local))).toBe(true);
+  expect(await publish("owner", path, approved, undefined, () => {})).toEqual({ receipt, saved: true });
+  expect(prior("owner", path, "full")).toEqual(receipt);
+  expect(prior("owner", path, "presentation")).toBeUndefined();
+  expect(prior("other", path, "full")).toBeUndefined();
+  expect(prior("owner", path + "/more", "full")).toBeUndefined();
+});
+
+test("a changed local plan stops finalization", async () => {
+  const calls = setup(true);
+  await expect(publish("owner", path, value, undefined, () => {})).rejects.toThrow("Files changed");
+  expect(calls).not.toContain("/api/v1/cli/finalize");
+  expect(prior("owner", path, "full")).toBeUndefined();
+});
