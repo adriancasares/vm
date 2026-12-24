@@ -1,0 +1,97 @@
+import { afterEach, expect, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { discover, origin, outputs, resource } from "./project";
+import { execute, verify } from "./execution.ts";
+
+const dirs: string[] = [];
+function directory() {
+  const dir = mkdtempSync(join(tmpdir(), "models-test-"));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+test("titles, headings and filenames generate stable distinct URLs", () => {
+  const dir = directory();
+  const a = join(dir, "a.notebook.md");
+  writeFileSync(a, '+++\ntitle = "Élection Night!"\n+++\n# Ignored');
+  writeFileSync(join(dir, "b.notebook.md"), "# Election night");
+  writeFileSync(join(dir, "County Map.notebook.md"), "No heading");
+  const projects = discover(dir);
+  expect(projects[0].path).toMatch(/^\/preview\/county-map-[a-f0-9]{12}$/);
+  for (const project of projects.slice(1)) expect(project.path).toMatch(/^\/preview\/election-night-[a-f0-9]{12}$/);
+  expect(projects[1].path).not.toBe(projects[2].path);
+  writeFileSync(a, "# New title");
+  expect(discover(dir)).toEqual(projects);
+  expect(discover(a)).toEqual([projects[1]]);
+});
+
+test("slug migration and copied caches keep simultaneous projects distinct", () => {
+  const dir = directory();
+  mkdirSync(join(dir, ".models"));
+  writeFileSync(join(dir, ".models/preview.json"), '{"one.notebook.md":"original"}');
+  writeFileSync(join(dir, "one.notebook.md"), "# Renamed");
+  const first = discover(dir);
+  expect(first[0].path).toMatch(/^\/preview\/original-[a-f0-9]{12}$/);
+  expect(discover(dir, first)).toEqual(first);
+  const copy = directory();
+  cpSync(dir, copy, { recursive: true });
+  const second = discover(copy, first);
+  expect(second[0].path).not.toBe(first[0].path);
+  expect(discover(copy)).toEqual(second);
+});
+
+test("every reported block has a route, including declarations and named dependencies", () => {
+  const dir = directory();
+  writeFileSync(join(dir, "study.notebook.md"), [
+    '```input id="raw" ref="datasets/example@1"', '```',
+    '```python id="calc" inputs=["raw"] outputs=["totals"]', 'raise Exception()', '```',
+    '```tsx id="chart" inputs=["calc.totals"] src="./chart.tsx"', '```',
+  ].join("\n"));
+  const projects = discover(dir);
+  const report = outputs(projects);
+  expect(report).toContain("← calc.totals");
+  for (const id of ["raw", "calc", "chart"]) {
+    const path = projects[0].path + "/" + id;
+    expect(report).toContain(origin + path);
+    if (id === "chart") expect(() => resource(projects, path)).toThrow("chart.tsx");
+    else expect(resource(projects, path)).toMatchObject({item:{outputs:[{status:"blocked"}]}});
+  }
+  expect(resource(projects, projects[0].path + "/missing")).toBeUndefined();
+  expect(resource(projects, "/preview/other/chart")).toBeUndefined();
+});
+
+test("preview files cannot escape the notebook directory", () => {
+  const dir = directory();
+  const file = join(dir, "one.notebook.md");
+  const source = (path: string) => '```tsx id="view" src="' + path + '"\n```';
+  writeFileSync(file, source("../outside.tsx"));
+  const projects = discover(dir);
+  const read = () => resource(projects, projects[0].path + "/view");
+  expect(read).toThrow("escapes");
+  symlinkSync(import.meta.path, join(dir, "link.tsx"));
+  writeFileSync(file, source("./link.tsx"));
+  expect(read).toThrow("Expected a local");
+});
+
+test("replay rejects undeclared dependencies and non-portable inputs", async () => {
+  const dir = directory();
+  const file = join(dir, "study.notebook.md");
+  writeFileSync(file, [
+    '```input id="votes" ref="local/data.json"', '```',
+    '```python id="calc" inputs=["votes"] src="./calc.py"', '```',
+  ].join("\n"));
+  writeFileSync(join(dir,"data.json"), '[{"value":42}]');
+  writeFileSync(join(dir,"calc.py"), 'output(inputs["votes"])');
+  const [project] = discover(dir);
+  await execute(project);
+  await verify(project, () => {});
+  writeFileSync(join(dir,"secret"),"secret");
+  writeFileSync(join(dir,"calc.py"), 'open("secret").read()\noutput(inputs["votes"])');
+  await execute(project);
+  await expect(verify(project, () => {})).rejects.toThrow("secret");
+}, 15000);
