@@ -6,12 +6,15 @@
   "bin": { "models": "./src/main.ts" },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run test/",
+    "test:preview": "bun test ./bun"
   },
   "dependencies": {
     "@models/notebook": "workspace:*"
   },
   "devDependencies": {
+    "@models/protocol": "workspace:*",
+    "@types/bun": "^1.5.0",
     "@types/node": "^22.10.0",
     "typescript": "^5.9.3",
     "vitest": "3.2.7"
