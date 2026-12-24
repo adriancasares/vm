@@ -2,8 +2,22 @@
 
 ## Texas county swing
 
-Import [the weighting notebook](notebooks/texas-swing/weights.notebook.md)
-into [Notebooks](../docs/notebooks.md) and choose **Run all**. It compares
+Open [the weighting notebook](notebooks/texas-swing/weights.notebook.md)
+with [its map](notebooks/texas-swing/swing.tsx) in the same directory.
+Start the [local web app](../apps/web/README.md), then run from the repo root
+
+```sh
+pnpm --filter @models/cli compile
+MODELS_ORIGIN=http://localhost:2700 ./packages/cli/models dev examples/notebooks/texas-swing --allow-run --allow-publish
+```
+
+Open the notebook link and choose **Verify**. The CLI fetches the three
+pinned tables, runs the SQL locally and repeats it in a clean directory.
+Change **Weight by** from **Equal counties** (R +3.22 pp) to **2016 votes**
+(D +2.86 pp). Choose **Publish** on the notebook, the **swing** map or
+the **counties** table to review exactly what the web app will receive.
+
+The notebook compares
 all 254 Texas counties from 2016 to 2020. Changing just the weights reverses
 the average swing. Inspect the contribution of each county, then try leaving
 one out. This is a SQL reference calculation for evaluating model outputs.

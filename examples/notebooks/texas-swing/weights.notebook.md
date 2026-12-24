@@ -30,6 +30,11 @@ WHERE u.parent = '48'
 ORDER BY u.id
 ```
 
+Switch **Weight by** from equal counties to 2016 votes. The map shows the same counties each time. Watch what happens to the direction of the average.
+
+```tsx id="swing" inputs=["counties"] src="./swing.tsx"
+```
+
 Compare the same counties three ways. Hold each set of weights fixed across both years. Check the number of matched counties before interpreting the averages.
 
 ```sql id="comparison" inputs=["counties"]

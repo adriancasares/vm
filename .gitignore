@@ -7,3 +7,6 @@ dist/
 test-results/
 playwright-report/
 __pycache__/
+
+# Local notebook identities, runs and cached inputs
+.models/
