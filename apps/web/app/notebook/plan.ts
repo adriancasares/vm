@@ -78,7 +78,10 @@ export function intermediates(doc: Notebook, boundary?: string): string[] {
 
 /** A targeted run includes its dependencies, never its consumers or unrelated steps. */
 export function computation(source: NotebookFiles, target?: string): Pick<RunPlan, "inputs" | "steps" | "omit"> {
-  const doc = parseNotebook(source.files[source.entry]);
+  return plan(source, parseNotebook(source.files[source.entry]), target);
+}
+
+function plan(source: NotebookFiles, doc: Notebook, target?: string) {
   const order = executionOrder(doc);
   const required = new Set(target ? [target] : []);
   if (target && !Object.hasOwn(doc.inputs, target) && !order.some(block => block.id === target)) throw Error("Unknown block " + target);
@@ -143,8 +146,13 @@ export interface Freshness { label: "Blocked" | "Uncomputed" | "Current" | "Stal
  */
 export function freshness(source: NotebookFiles, run: Run | undefined, base: NotebookFiles | undefined,
   target: string, status: InputStatus): Freshness {
-  let now;
-  try { now = computation(source, target); }
+  let now, doc;
+  try {
+    doc = parseNotebook(source.files[source.entry]);
+    // Only the local CLI can check raw files or verify results for a local notebook.
+    if (doc.run === "local") return { label: run ? "Stale" : "Uncomputed" };
+    now = plan(source, doc, target);
+  }
   catch (e) { return { label: "Blocked", error: (e as Error).message }; }
   const unavailable = inputRefs(now.inputs).filter(ref => status[ref] === null);
   if (unavailable.length) return { label: "Blocked", error: "Unavailable input " + unavailable.join(", ") };
@@ -155,7 +163,7 @@ export function freshness(source: NotebookFiles, run: Run | undefined, base: Not
     });
     // A visualization consumes one table. Its own name can change or be
     // introduced after the run without invalidating the underlying data.
-    const cell = parseNotebook(source.files[source.entry]).blocks.find(b => b.language !== "markdown" && b.id === target);
+    const cell = doc.blocks.find(b => b.language !== "markdown" && b.id === target);
     const upstream = cell && "source" in cell && isArtifact(cell)
       ? resultNames(cell)[0]?.split(".")[0] : target;
     if (base && sameVersions && upstream && sameComputation(computation(base, upstream), now)) {

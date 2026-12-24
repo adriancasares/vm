@@ -51,6 +51,14 @@ it("accepts file references and rejects other paths or versions", () => {
   }
 });
 
+it("leaves raw inputs to the local CLI without treating them as missing hosted datasets", () => {
+  const source = { entry, files: { [entry]: '+++\nrun = "local"\n+++\n\n' +
+    '```input id="source" ref="raw/votes.csv"\n```\n\n' +
+    '```python id="rows" inputs=["source"]\noutput(1)\n```' } };
+  expect(freshness(source, undefined, undefined, "rows", {})).toEqual({ label: "Uncomputed" });
+  expect(() => computation(source, "rows")).toThrow("Unavailable dataset raw/votes.csv");
+});
+
 it("materializes a directly bound dataset once for two views", () => {
   const source = { entry, files: {
     [entry]: '+++\n[inputs]\nrows = "files/12aBc3456789@1"\n+++\n\n' +
