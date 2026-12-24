@@ -79,6 +79,14 @@
 .compact h3 { font-size: .94rem; margin: 0; }
 .compact .byline { display: block; margin-top: .22rem; line-height: 1.4; font-size: .73rem; font-weight: 520; min-height: 0; }
 .compact .byline svg { display: none; }
+.library .find-previews {
+  display: flex; align-items: center; gap: .8rem; min-height: 5.9rem; padding: .75rem .85rem;
+  color: inherit; text-align: left; font-family: var(--models-font-sans); cursor: pointer;
+}
+.find-previews:disabled { cursor: progress; }
+.find-copy { min-width: 0; }
+.find-copy strong { display: block; font-size: .94rem; font-weight: 730; line-height: 1.36; letter-spacing: -.025em; }
+.find-copy [role="status"] { display: block; margin-top: .22rem; color: var(--muted); font-size: .73rem; font-weight: 520; line-height: 1.4; }
 .book-row {
   display: grid; grid-template-columns: minmax(12rem, 1fr) 1.2fr auto auto; align-items: center;
   border-top: 1px solid var(--line); gap: 1.6rem; padding: 1.15rem .35rem; font-size: .8rem; color: var(--muted);

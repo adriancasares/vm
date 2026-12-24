@@ -38,6 +38,10 @@ test("one server keeps independent previews until their last client exits", asyn
     const [a, b, duplicate] = await Promise.all([open("A"), open("B"), open("A")]);
     expect(a.path).toBe(duplicate.path);
     expect(a.path).not.toBe(b.path);
+    const list = (host = origin, method = "GET") => fetch(new URL("/projects", http.url), { method, headers:{ Origin:host } });
+    expect((await (await list()).json() as string[]).sort()).toEqual([a.path, b.path].sort());
+    expect((await list("https://example.org")).status).toBe(403);
+    expect((await list(origin, "POST")).status).toBe(405);
     async function pair({ path, code }: typeof a) {
       const response = await fetch(new URL("/pair?path=" + path, http.url), {
         method: "POST", headers: { Origin: origin, Authorization: "Bearer " + code },
@@ -73,6 +77,7 @@ test("one server keeps independent previews until their last client exits", asyn
     expect((await (await get(a.path)).json() as {source:string}).source).toContain('"A"');
     duplicate.socket.destroy();
     for (let i = 0; i < 50 && projects.length > 1; i++) await Bun.sleep(10);
+    expect(await (await list()).json()).toEqual([b.path]);
     expect((await get(a.path)).status).toBe(403);
     expect((await (await get(b.path, headersB)).json() as {source:string}).source).toContain('"B"');
     expect((await open("A")).path).toBe(a.path);

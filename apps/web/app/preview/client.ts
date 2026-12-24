@@ -60,6 +60,17 @@ export class PairingRequired extends Error {
   constructor() { super("Pair this browser to view the notebook."); }
 }
 
+/** Finds previews running on this computer, including unpaired ones. Call only
+ * from a click because the browser may ask for local network access. */
+export async function findPreviews(): Promise<string[]> {
+  const response = await fetch(daemon + "/projects", { ...options, signal: AbortSignal.timeout(20_000) })
+    .catch(() => { throw Error("No previews found. Start or restart models dev and allow local network access."); });
+  const paths: unknown = await (await checked(response)).json();
+  if (!Array.isArray(paths)) throw Error("Unexpected response from the preview service.");
+  // Another process may own this port, so only accept preview routes.
+  return paths.filter(path => typeof path === "string" && /^\/preview\/[a-z0-9-]+-[a-f0-9]{12}$/.test(path));
+}
+
 export async function requestPairingCode(project: string) {
   const response = await fetch(daemon + "/pair-code?" + new URLSearchParams({ path: project }), {
     ...options, method: "POST", signal: AbortSignal.timeout(20_000),

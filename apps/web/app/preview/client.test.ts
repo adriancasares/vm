@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { CliReview } from "@models/protocol";
-import { prior, publish, review } from "./client";
+import { findPreviews, prior, publish, review } from "./client";
 
 const path = "/preview/votes-0123456789ab";
 const local = "http://127.0.0.1:47834";
@@ -64,4 +64,15 @@ test("a changed local plan stops finalization", async () => {
   await expect(publish("owner", path, value, undefined, () => {})).rejects.toThrow("Files changed");
   expect(calls).not.toContain("/api/v1/cli/finalize");
   expect(prior("owner", path, "full")).toBeUndefined();
+});
+
+test("finding previews accepts only preview routes and explains a missing CLI", async () => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    expect(url).toBe(local + "/projects");
+    expect(init.credentials).toBe("omit");
+    return Response.json([path, "https://example.org", "//example.org" + path, path + "/block", 1]);
+  });
+  expect(await findPreviews()).toEqual([path]);
+  vi.stubGlobal("fetch", async () => { throw TypeError("Failed to fetch"); });
+  await expect(findPreviews()).rejects.toThrow("Start or restart models dev");
 });

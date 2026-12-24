@@ -19,7 +19,7 @@ export function serve(projects: Project[], port = 47834) {
     fetch(request, server) {
       const url = new URL(request.url);
       if (request.headers.get("origin") !== origin || url.host !== server.url.host ||
-          !["/artifact","/pair","/pair-code","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
+          !["/projects","/artifact","/pair","/pair-code","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
 
       const headers = {
         "Access-Control-Allow-Origin": origin,
@@ -31,6 +31,12 @@ export function serve(projects: Project[], port = 47834) {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
       const path = url.searchParams.get("path") ?? "";
       const auth = request.headers.get("authorization");
+      // Lets the site find running previews. Routes include a slug of the
+      // title. File paths and contents still require pairing.
+      if (url.pathname === "/projects") {
+        if (request.method !== "GET") return new Response(null, { status:405, headers });
+        return Response.json(projects.map(p => p.path), { headers });
+      }
       if (url.pathname === "/pair-code") {
         if (request.method !== "POST") return new Response(null, { status:405, headers });
         const terminal = projects.find(p => p.path === path)?.access?.terminal;

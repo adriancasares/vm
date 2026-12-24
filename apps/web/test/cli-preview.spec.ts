@@ -187,3 +187,35 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("find running previews from recent work only after a click", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "find-" + Date.now() } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Artifact", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create" });
+  await dialog.getByLabel("Title").fill("Example chart");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/notebooks\//);
+
+  let requests = 0, running = true;
+  await page.route("http://127.0.0.1:47834/projects", route => {
+    requests++;
+    return running ? route.fulfill({ json: ["/preview/texas-swing-0123456789ab"], headers: { "Access-Control-Allow-Origin": "*" } })
+      : route.abort();
+  });
+  await page.goto("/");
+  const strip = page.locator(".recent-strip");
+  const find = strip.locator("> *").first();
+  await expect(find).toContainText("Find preview environments");
+  await expect(strip.locator("article")).not.toHaveCount(0);
+  expect(requests).toBe(0);
+  await find.click();
+  await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveAttribute("href", "/preview/texas-swing-0123456789ab");
+  await page.screenshot({ path: test.info().outputPath("found.png") });
+  running = false;
+  await find.click();
+  await expect(find).toContainText("Start or restart models dev");
+  await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("missing.png") });
+});

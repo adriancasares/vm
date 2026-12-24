@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronLeft, ChevronRight, Search } from "lucide";
+import { ChevronLeft, ChevronRight, Search, SquareTerminal } from "lucide";
 import { StarButton } from "../Activity";
 import { thumbnailPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
+import { findPreviews } from "../preview/client";
 import type { Item } from "../server/library";
 import { Toolbar, types } from "./Toolbar";
 
@@ -43,6 +44,21 @@ function Recent({ items }: { items: Item[] }) {
   const [atStart, setStart] = useState(true);
   const [atEnd, setEnd] = useState(false);
   const [overflow, setOverflow] = useState(false);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [finding, setFinding] = useState(false);
+  const [note, setNote] = useState("");
+  async function find() {
+    setFinding(true);
+    setNote("");
+    try {
+      const found = await findPreviews();
+      setPreviews(found);
+      setNote(found.length ? found.length + " running on this computer" : "No previews are running");
+    } catch (e) {
+      setPreviews([]);
+      setNote((e as Error).message);
+    } finally { setFinding(false); }
+  }
   function scroll(direction: number) {
     const list = strip.current!;
     list.scrollBy({ left: direction * list.clientWidth * .85, behavior: "smooth" });
@@ -57,7 +73,7 @@ function Recent({ items }: { items: Item[] }) {
     const observer = new ResizeObserver(() => measure(node));
     observer.observe(node);
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [items.length, previews.length]);
   return <section className="recent" aria-label="Your recent work">
     <div className="browse-heading"><h2>Your recent work</h2>
       {overflow && <div className="stepper">
@@ -66,6 +82,20 @@ function Recent({ items }: { items: Item[] }) {
       </div>}
     </div>
     <div className="recent-strip" onScroll={e => measure(e.currentTarget)} ref={strip}>
+      <button type="button" className="content-item compact find-previews" disabled={finding} onClick={find}>
+        <span className="cover"><Icon shape={SquareTerminal} /></span>
+        <span className="find-copy"><strong>{finding ? "Looking for previews…" : "Find preview environments"}</strong>
+          <span role="status">{note || "Notebooks served from this computer"}</span></span>
+      </button>
+      {previews.map(path => <article key={path} className="content-item compact" data-kind="preview">
+        <Link to={path} prefetch="none">
+          <div className="cover"><Icon shape={SquareTerminal} /></div>
+          <div className="card-copy">
+            <div className="byline"><Icon shape={SquareTerminal} /><span>Local preview</span></div>
+            <h3>{path.slice("/preview/".length, -13).replaceAll("-", " ")}</h3>
+          </div>
+        </Link>
+      </article>)}
       {items.map(item => <Card key={item.id} item={item} signedIn compact />)}
     </div>
   </section>;
