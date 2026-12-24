@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { discover, origin } from "./project.ts";
+import { discover, origin, selectEnvironment } from "./project.ts";
 import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
@@ -10,6 +10,8 @@ models run [file.notebook.md] [--input alias=file] [--target block] [--force] [-
 models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
   [--visibility unlisted|private|public] [--dry-run] [--json]
 
+All commands accept --env local or --env production (default).
+An explicit --env overrides MODELS_ORIGIN. There is no staging host.
 Only run trusted code. Dev is read-only unless you explicitly enable local actions.
 Publish opens a browser review and waits for you to confirm there. Ctrl+C disconnects.`;
 
@@ -25,7 +27,7 @@ export async function command(argv:string[]) {
   const {positionals:[op,arg,...extra],values:v} = parseArgs({args:argv,allowPositionals:true,options:{
     "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
-    target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
+    env:{type:"string"},target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
     input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},
   }});
   if (v.help || op === "help" || !op) return console.log(usage);
@@ -34,7 +36,8 @@ export async function command(argv:string[]) {
     run:["input","target","force","verify","json"],
     publish:["target","mode","visibility","dry-run","json"],
   };
-  if (extra.length || !Object.hasOwn(flags,op) || Object.keys(v).some(key => !flags[op].includes(key))) throw Error(usage);
+  if (extra.length || !Object.hasOwn(flags,op) || Object.keys(v).some(key => key !== "env" && !flags[op].includes(key))) throw Error(usage);
+  selectEnvironment(v.env);
   if (op === "dev") {
     return register({ entry:resolve(arg ?? "."), canRun:v["allow-run"], canPublish:v["allow-publish"] },
       report => console.log(report));
@@ -43,6 +46,7 @@ export async function command(argv:string[]) {
   if (projects.length !== 1) throw Error("Choose one .notebook.md entry.");
   const project = projects[0];
   const log = (line:string) => { if (!v.json) console.log(line); };
+  log((op === "run" ? "Dataset host  " : "Publication host  ") + origin);
   if (op === "run") {
     if (v.verify && v.target) throw Error("Verification requires the whole notebook.");
     const inputs = Object.fromEntries((v.input ?? []).map(pair => {

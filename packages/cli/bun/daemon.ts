@@ -49,10 +49,10 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
     }
     projects.splice(0, projects.length, ...active.values());
   }
-  const idle = () => setTimeout(() => {
+  function shutdown() {
     server.close();
     stop();
-  }, 2000);
+  }
   const server = createServer(socket => {
     clearTimeout(timer);
     sessions.set(socket, []);
@@ -60,14 +60,14 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
     socket.on("close", () => {
       sessions.delete(socket);
       refresh();
-      if (!sessions.size) timer = idle();
+      if (!sessions.size) shutdown();
     });
     const reader = createInterface({ input: socket });
     reader.on("error", () => socket.destroy());
     reader.once("line", line => {
       try {
         const { entry, canRun, canPublish, host }: Registration & {host:string} = JSON.parse(line);
-        if (host !== origin) throw Error("Stop the existing " + origin + " preview before switching MODELS_ORIGIN.");
+        if (host !== origin) throw Error("Stop the existing " + origin + " preview with Ctrl+C before switching to " + host + ".");
         const selected = discover(entry, projects).map(p => ({ ...p, canRun, canPublish, access: access(p, dirname(path)) }));
         const report = outputs(selected);
         sessions.set(socket, selected);
@@ -78,7 +78,7 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
       }
     });
   });
-  let timer = idle();
+  const timer = setTimeout(shutdown, 2000);
   return server.listen(path);
 }
 
@@ -101,6 +101,7 @@ export async function register(request: Registration, ready:(report:string, path
       if (!attempt) {
         const script = Bun.main.startsWith("/$bunfs/") ? [] : [Bun.main];
         const daemon = Bun.spawn([process.execPath, ...script, "--daemon"], {
+          env: { ...process.env, MODELS_ORIGIN: origin },
           detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore",
         });
         daemon.unref();

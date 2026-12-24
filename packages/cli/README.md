@@ -10,12 +10,11 @@ In a second terminal run
 
 ```sh
 pnpm --filter @models/cli compile
-export MODELS_ORIGIN=http://localhost:2700
 cli=./packages/cli/models
 file=examples/notebooks/texas-swing/weights.notebook.md
-"$cli" run "$file" --verify
-"$cli" publish "$file" --mode reproducible --dry-run
-"$cli" dev "$file" --allow-run --allow-publish
+"$cli" run "$file" --env local --verify
+"$cli" publish "$file" --env local --mode reproducible --dry-run
+"$cli" dev "$file" --env local --allow-run --allow-publish
 ```
 
 Open a printed notebook or block link to pair this browser. Keep these
@@ -29,9 +28,25 @@ Only share the published release URL.
 Run and Verify execute code on your device with your access to the filesystem
 and network. Omit both flags for a read-only preview. Keep the command open
 while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
-The default origin is `https://models-web.adrianfcasares.workers.dev` and
-requires a deployment of the matching host and sandbox. Stop all dev sessions
-before changing origins. The current daemon uses a per-user Unix socket
+
+### Choose a destination
+
+Use the same flag for `run`, `dev` and `publish`. Press Ctrl+C in all open
+preview and publication terminals before switching environments.
+
+| Flag | Browser, dataset downloads and publication |
+| --- | --- |
+| `--env local` | `http://localhost:2700` with a local account and local storage |
+| `--env production` | `https://models-web.adrianfcasares.workers.dev` with Google sign-in and live storage |
+
+There is no separate staging deployment. The CLI rejects `--env staging`.
+Omitting the flag uses `MODELS_ORIGIN` if set to either URL, otherwise
+production. Computation always runs on your machine. The folder keeps
+the last run across environments, so rerun with the destination flag to
+resolve its dataset pins before publishing. Browser pairing, sign-in and
+release history are separate for each site.
+
+The current daemon uses a per-user Unix socket
 and one loopback port, 47834. Allow local network access in the browser.
 Pairing is tied to the browser profile and the local file, independent of
 the signed-in Models account. To revoke all remembered pairings, stop

@@ -4,9 +4,21 @@ import { snapshot, table as runTable, type Output } from "./runner/index.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
 
 const hosted = "https://models-web.adrianfcasares.workers.dev";
-export const origin = process.env.MODELS_ORIGIN || hosted;
-if (origin !== hosted && origin !== "http://localhost:2700")
-  throw Error("Use " + hosted + " or http://localhost:2700 for MODELS_ORIGIN.");
+const local = "http://localhost:2700";
+
+export function resolveOrigin(env?: string, fallback = process.env.MODELS_ORIGIN) {
+  if (env === "local") return local;
+  if (env === "production") return hosted;
+  if (env !== undefined) throw Error("Choose --env local or --env production. No separate staging host is configured.");
+  if (!fallback || fallback === hosted || fallback === local) return fallback || hosted;
+  throw Error("Use " + hosted + " or " + local + " for MODELS_ORIGIN.");
+}
+
+// One command per process. The daemon receives the resolved origin at spawn.
+export let origin = resolveOrigin();
+export function selectEnvironment(env?: string) {
+  origin = resolveOrigin(env);
+}
 
 export function datasetRef(ref: string) {
   const match = /^datasets\/([a-zA-Z0-9]{12})@([1-9][0-9]*)$/.exec(ref);
@@ -191,7 +203,7 @@ export function invitation(project: Project) {
 }
 
 export function outputs(projects: Project[]) {
-  const lines = ["Models dev", "", "Hosted preview  " + origin];
+  const lines = ["Models dev", "", "Preview and publication host  " + origin];
   for (const project of projects) {
     const { summary } = describe(project);
     lines.push("", "Notebook  " + summary.title.replace(/\s+/g, " ") + "  (" + basename(project.file) + ")", "  " + origin + project.path + invitation(project), "",

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { discover, origin, outputs, resource } from "./project";
+import { discover, origin, outputs, resource, resolveOrigin } from "./project";
 import { execute, verify } from "./execution.ts";
 
 const dirs: string[] = [];
@@ -118,3 +118,16 @@ test("public pins download anonymously once per cache and again during a clean r
     expect(calls).toEqual(Array(2).fill(origin + "/api/v1/publications/USPres2024Co/download?version=1"));
   } finally { globalThis.fetch = original; }
 }, 15000);
+
+test("environment selection overrides the other valid host and never aliases staging to production", () => {
+  const local = "http://localhost:2700";
+  const production = "https://models-web.adrianfcasares.workers.dev";
+  expect(resolveOrigin(undefined, "")).toBe(production);
+  expect(resolveOrigin(undefined, local)).toBe(local);
+  expect(resolveOrigin("local", production)).toBe(local);
+  expect(resolveOrigin("production", local)).toBe(production);
+  for (const invalid of ["staging", "prodution", "", "https://example.org"]) {
+    expect(() => resolveOrigin(invalid, production)).toThrow(/--env/);
+  }
+  expect(() => resolveOrigin(undefined, "https://example.org")).toThrow(/MODELS_ORIGIN/);
+});
