@@ -111,9 +111,12 @@ interface Plan { plan: string; parts: { name: string; offset: number; length: nu
  * Stream one requested range at a time and recheck the local digest before commit. */
 export async function publish(account: string, path: string, approved: CliReview, base: CliReceipt | undefined,
   progress: (label: string) => void) {
-  const { mode, visibility, id } = approved;
+  const { mode, visibility, id, title, kind, source, target, tables } = approved;
+  // Excluded names, warnings and local digests stay on this computer.
+  const projection = { mode, visibility, title, kind, source, target, tables };
+  const previous = base && { notebookId: base.notebookId, revision: base.revision, id: base.id, version: base.version };
   progress("Checking release…");
-  const { plan, parts } = await (await host("plan", { account, review: approved, base })).json() as Plan;
+  const { plan, parts } = await (await host("plan", { account, review: projection, base: previous })).json() as Plan;
   for (const [index, { name, offset, length }] of parts.entries()) {
     const table = approved.tables.find(t => t.name === name);
     if (!table || offset < 0 || length <= 0 || offset + length > table.bytes) throw Error("Unexpected table range.");

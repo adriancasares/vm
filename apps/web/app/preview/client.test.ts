@@ -7,7 +7,7 @@ const local = "http://127.0.0.1:47834";
 const value: CliReview = {
   title: "Votes", id: "digest", kind: "notebook", mode: "full", visibility: "private",
   source: { entry: "test.notebook.md", files: { "test.notebook.md": "# Vote" } },
-  tables: [{ name: "votes", bytes: 5, sha256: "hash" }], totalBytes: 11, excluded: [], warnings: [],
+  tables: [{ name: "votes", bytes: 5, sha256: "hash" }], totalBytes: 11, excluded: ["private_source"], warnings: ["local only"],
 };
 const receipt = { notebookId: "notebook", revision: "revision", id: "release", version: 2, url: "/m/votes-release" };
 
@@ -30,7 +30,8 @@ function setup(changed = false) {
     expect(init.credentials).toBe("same-origin");
     expect(new Headers(init.headers).has("Authorization")).toBe(false);
     if (url === "/api/v1/cli/plan") {
-      expect(JSON.parse(String(init.body))).toEqual({ account: "owner", review: value });
+      const { mode, visibility, title, kind, source, tables } = value;
+      expect(JSON.parse(String(init.body))).toEqual({ account: "owner", review: { mode, visibility, title, kind, source, tables } });
       return Response.json({ plan: "plan", parts: [{ name: "votes", offset: 2, length: 3 }] });
     }
     if (url === "/api/v1/cli/part?plan=plan&name=votes&offset=2") {
