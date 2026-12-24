@@ -19,10 +19,19 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 
 Open a printed notebook or block link to pair this browser. Keep these
 links private. Each notebook has one invitation per command, shared by
-its block links. It is single-use and expires after ten minutes. Start
-another dev command for a new invitation. The browser removes the
-invitation from the address bar and remembers the notebook on this device.
-Only share the published release URL.
+its block links. It is single-use and expires after ten minutes. The browser
+removes the invitation from the address bar and remembers this notebook.
+
+If you open a bookmark on an unpaired browser profile, or the invitation has
+expired, select **Request pairing code**. Look in the terminal running
+`models dev` for this notebook. Check the site and project, enter the eight
+digits in that browser, and select **Connect**. The code works once, expires
+after two minutes and allows five guesses. You can request a new code after
+30 seconds. The latest code replaces the previous one. The terminal prints
+the code on stderr. Ignore requests you didn't initiate.
+
+Keep the CLI running on the same computer as the browser. A preview URL
+doesn't share your notebook with other people. Share the published release URL.
 
 **Only use trusted notebooks.**
 Run and Verify execute code on your device with your access to the filesystem

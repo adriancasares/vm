@@ -9,7 +9,8 @@ import { duration } from "../notebook/RunStatus";
 import { LivePreview, type PreviewResult } from "../notebook/Output";
 import { ResultStatus } from "../notebook/ResultFooter";
 import { ReadTable } from "./ReadTable";
-import { preview, run, type Output, type Preview, type Resource } from "./client";
+import { PairingPrompt } from "./PairingPrompt";
+import { PairingRequired, preview, run, type Output, type Preview, type Resource } from "./client";
 import { PublishDialog, bytes } from "./PublishDialog";
 
 const states = {
@@ -18,6 +19,9 @@ const states = {
 } as const;
 
 function usePreview(path?: string) {
+  const [needsPairing, setNeedsPairing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const resume = () => setAttempt(previous => previous + 1);
   const [value, setValue] = useState<Preview>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -32,18 +36,29 @@ function usePreview(path?: string) {
         if (controller.signal.aborted) return;
         if (result?.error) throw Error(result.error);
         if (result) { setValue(result); since = result.id; }
+        setNeedsPairing(false);
         setError("");
       } catch (e) {
         if (controller.signal.aborted) return;
+        if (e instanceof PairingRequired) {
+          setNeedsPairing(true);
+          window.addEventListener("storage", stored, { signal: controller.signal });
+          window.addEventListener("hashchange", resume, { signal: controller.signal });
+          return;
+        }
+        setNeedsPairing(false);
         setError((e as Error).message);
         delay = 4000;
       }
       timer = window.setTimeout(poll, delay);
     }
+    function stored(event: StorageEvent) {
+      if (event.key === "models:preview:" + path && event.newValue) resume();
+    }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [path]);
-  return { value, error };
+  }, [path, attempt]);
+  return { value, error, needsPairing, resume };
 }
 
 function Artifact({ path, frame, report }: {
@@ -89,7 +104,7 @@ function TablePanel({ path, output }: { path: string; output?: Output }) {
 interface Props { account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
 
 export function LocalReader({ project, block, frame, account, accountId, accountName }: Props) {
-  const { value, error } = usePreview(project);
+  const { value, error, needsPairing, resume } = usePreview(project);
   const summary = value?.summary;
   const current = summary?.resources.find(item => item.id === block?.split(".")[0]);
   const path = block ? project + "/" + block : project;
@@ -113,6 +128,7 @@ export function LocalReader({ project, block, frame, account, accountId, account
     finally { setPending(""); }
   }
 
+  if (needsPairing) return <PairingPrompt project={project} connected={resume} />;
   if (!summary) return <section className="release-body connecting">
     <h1>Local preview</h1>
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}

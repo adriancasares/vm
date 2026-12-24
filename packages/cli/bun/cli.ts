@@ -19,7 +19,7 @@ export function serve(projects: Project[], port = 47834) {
     fetch(request, server) {
       const url = new URL(request.url);
       if (request.headers.get("origin") !== origin || url.host !== server.url.host ||
-          !["/artifact","/pair","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
+          !["/artifact","/pair","/pair-code","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
 
       const headers = {
         "Access-Control-Allow-Origin": origin,
@@ -31,10 +31,21 @@ export function serve(projects: Project[], port = 47834) {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
       const path = url.searchParams.get("path") ?? "";
       const auth = request.headers.get("authorization");
+      if (url.pathname === "/pair-code") {
+        if (request.method !== "POST") return new Response(null, { status:405, headers });
+        const terminal = projects.find(p => p.path === path)?.access?.terminal;
+        if (!terminal) return new Response(null, { status:404, headers });
+        const issued = terminal.pairing.request(terminal.print);
+        return new Response(null, { status: issued ? 204 : 429, headers });
+      }
       if (url.pathname === "/pair") {
         if (request.method !== "POST") return new Response(null, { status: 405, headers });
         if (!auth) return Response.json({ nonce }, { headers });
         const access = projects.find(p => p.path === path)?.access;
+        if (access?.terminal && /^Bearer [0-9]{8}$/.test(auth)) {
+          if (!access.terminal.pairing.redeem(auth.slice(7))) return new Response(null, { status:403, headers });
+          return Response.json({ nonce, grant:access.token }, { headers });
+        }
         const invite = access?.invitations.find(i => i.code && auth === "Bearer " + i.code);
         if (!access || !invite || invite.expires < Date.now()) return new Response(null, { status: 403, headers });
         invite.code = "";

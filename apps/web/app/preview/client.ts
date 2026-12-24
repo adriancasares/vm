@@ -56,38 +56,56 @@ async function checked(response: Response) {
 
 const options = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" } as const;
 const pairing = new Map<string, Promise<string>>();
-const openLink = "Open a fresh private link printed by models dev to pair this browser.";
+export class PairingRequired extends Error {
+  constructor() { super("Pair this browser to view the notebook."); }
+}
+
+export async function requestPairingCode(project: string) {
+  const response = await fetch(daemon + "/pair-code?" + new URLSearchParams({ path: project }), {
+    ...options, method: "POST", signal: AbortSignal.timeout(20_000),
+  }).catch(() => { throw Error("Check that models dev is running for this site and allow local network access. Older CLIs need a restart after updating."); });
+  if (response.status === 429) throw Error("A code was just printed. Use that code or wait 30 seconds before requesting another.");
+  if (response.status !== 204) throw Error("Start models dev for this notebook on this computer, then request a code.");
+}
+
+export async function enterPairingCode(project: string, code: string) {
+  if (!/^\d{8}$/.test(code)) throw Error("Enter the eight digits from the terminal.");
+  const token = await pair(project, code);
+  pairing.set(project, Promise.resolve(token));
+}
 
 async function pair(project: string, code?: string) {
   const key = "models:preview:" + project;
   let grant: string | null = null;
   try { grant = localStorage.getItem(key); } catch { /* Pairing can still work for this page. */ }
-  if (!grant && !code) throw Error(openLink);
+  if (!grant && !code) throw new PairingRequired();
   const request = (invite?: string) => fetch(daemon + "/pair?" + new URLSearchParams({ path: project }), {
     ...options, method: "POST", signal: AbortSignal.timeout(20_000),
     headers: invite ? { Authorization: "Bearer " + invite } : {},
   }).catch(() => { throw Error(disconnected); });
   let response = await request(code);
+  if (response.status === 403 && code?.length === 8) throw Error("Incorrect or expired code. Check your terminal or request another code.");
   // Terminal links for different blocks share a single-use invitation.
   if (response.status === 403 && code && grant) response = await request();
-  if (response.status === 403) throw Error(openLink);
+  if (response.status === 403) throw new PairingRequired();
   const reply = await (await checked(response)).json() as { nonce: string; grant?: string };
   if (code && reply.grant) {
     grant = reply.grant;
     try { localStorage.setItem(key, grant); } catch { /* Session only. */ }
   }
-  if (!grant || !/^[a-f0-9-]{36}$/.test(reply.nonce)) throw Error(openLink);
+  if (!grant || !/^[a-f0-9-]{36}$/.test(reply.nonce)) throw new PairingRequired();
   const bytes = new TextEncoder();
   const secret = await crypto.subtle.importKey("raw", bytes.encode(grant), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const proof = await crypto.subtle.sign("HMAC", secret, bytes.encode(reply.nonce));
   return Array.from(new Uint8Array(proof), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function local(path: string, route: string, body?: unknown, signal?: AbortSignal) {
+async function local(path: string, route: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const project = path.split("/").slice(0, 3).join("/");
   const code = location.hash.match(/^#pair=([a-f0-9-]{36})$/)?.[1];
   if (code) history.replaceState(history.state, "", location.pathname + location.search);
   let session = pairing.get(project);
+  const reused = !!session && !code;
   if (!session || code) {
     session = pair(project, code);
     pairing.set(project, session);
@@ -104,7 +122,9 @@ async function local(path: string, route: string, body?: unknown, signal?: Abort
   });
   if (response.status === 403 && session === pairing.get(project)) {
     pairing.delete(project);
-    if (!body) throw Error(disconnected + " " + openLink);
+    // After a daemon restart, refresh the session once. Never replay a mutation.
+    if (!body && reused) return local(path, route, body, signal);
+    if (!body) throw new PairingRequired();
   }
   return checked(response);
 }

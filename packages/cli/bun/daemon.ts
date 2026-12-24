@@ -3,6 +3,7 @@ import { createConnection, createServer, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import { TerminalPairing } from "./pairing.ts";
 import { sha } from "./runner/plan.ts";
 import { discover, invitation, origin, outputs, type Project } from "./project.ts";
 
@@ -37,17 +38,19 @@ function access(project: Project, dir: string) {
 export function listen(projects: Project[], stop: () => void, path = socketPath()) {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSocket()) rmSync(path);
   const sessions = new Map<Socket, Project[]>();
+  const challenges = new Map<string, TerminalPairing>();
   function refresh() {
     // A second terminal can opt into running or publishing the same notebook.
     // Drop those permissions immediately when that terminal disconnects.
     const active = new Map<string,Project>();
     for (const group of sessions.values()) for (const p of group) {
       const prior = active.get(p.path);
-      const access = p.access && { token: p.access.token,
+      const access = p.access && { token: p.access.token, terminal: p.access.terminal ?? prior?.access?.terminal,
         invitations: [...p.access.invitations, ...(prior?.access?.invitations ?? [])] };
       active.set(p.path, { ...p, access, canRun:p.canRun || prior?.canRun, canPublish:p.canPublish || prior?.canPublish });
     }
     projects.splice(0, projects.length, ...active.values());
+    for (const key of challenges.keys()) if (!active.has(key)) challenges.delete(key);
   }
   function shutdown() {
     server.close();
@@ -66,10 +69,17 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
     reader.on("error", () => socket.destroy());
     reader.once("line", line => {
       try {
-        const { entry, canRun, canPublish, host }: Registration & {host:string} = JSON.parse(line);
+        const { entry, canRun, canPublish, host, codes }: Registration & {host:string; codes?:boolean} = JSON.parse(line);
         if (host !== origin) throw Error("Stop the existing " + origin + " preview with Ctrl+C before switching to " + host + ".");
-        const selected = discover(entry, projects).map(p => ({ ...p, canRun, canPublish, access: access(p, dirname(path)) }));
+        const selected: Project[] = discover(entry, projects).map(p => ({ ...p, canRun, canPublish, access: access(p, dirname(path)) }));
         const report = outputs(selected);
+        if (codes) for (const project of selected) {
+          const pairing = challenges.get(project.path) ?? new TerminalPairing();
+          challenges.set(project.path, pairing);
+          project.access!.terminal = { pairing, print: code => {
+            socket.write(JSON.stringify({ code, path:project.path }) + "\n");
+          } };
+        }
         sessions.set(socket, selected);
         refresh();
         socket.write(JSON.stringify({ report, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
@@ -116,8 +126,13 @@ export async function register(request: Registration, ready:(report:string, path
     });
     const reader = createInterface({ input: socket });
     reader.on("error", () => socket.destroy());
-    reader.once("line", line => {
-      const { report, error, path, fragment } = JSON.parse(line);
+    reader.on("line", line => {
+      const { report, error, path, fragment, code } = JSON.parse(line);
+      if (code) {
+        console.error("\nPairing requested for " + origin + path +
+          "\nPairing code  " + code + "\nExpires in 2 minutes. Only enter it on " + origin + " if you requested it.\n");
+        return;
+      }
       if (error) {
         console.error(error);
         process.exit(1);
@@ -125,7 +140,7 @@ export async function register(request: Registration, ready:(report:string, path
       if (!fragment) throw Error("Stop the old Models preview daemon and try again.");
       ready(report,path,fragment);
     });
-    socket.write(JSON.stringify({ ...request, host:origin }) + "\n");
+    socket.write(JSON.stringify({ ...request, host:origin, codes:true }) + "\n");
     return;
   }
   throw Error("Could not start the preview service. Check whether port 47834 is already in use.");

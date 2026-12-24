@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import type { TerminalPairing } from "./pairing.ts";
 import { snapshot, table as runTable, type Output } from "./runner/index.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
 
@@ -41,7 +42,11 @@ function notebook(file: string) {
 
 export type Project = {
   file: string; path: string; canRun?: boolean; canPublish?: boolean;
-  access?: { token: string; invitations: { code: string; expires: number }[] };
+  access?: {
+    token: string;
+    invitations: { code: string; expires: number }[];
+    terminal?: { pairing: TerminalPairing; print: (code: string) => void };
+  };
 };
 
 type Identity = { slug: string; id: string };

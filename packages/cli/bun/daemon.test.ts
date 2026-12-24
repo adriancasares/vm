@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { TerminalPairing } from "./pairing";
 import { listen } from "./daemon";
 import { serve } from "./cli";
 import { origin, type Project } from "./project";
@@ -21,7 +22,7 @@ test("one server keeps independent previews until their last client exits", asyn
   async function open(name: string) {
     const socket = createConnection(socketPath);
     clients.push(socket);
-    socket.write(JSON.stringify({ entry: join(dir, name), host:origin }) + "\n");
+    socket.write(JSON.stringify({ entry: join(dir, name), host:origin, codes:true }) + "\n");
     const [data] = await once(socket, "data");
     const { report } = JSON.parse(data.toString());
     const url = new URL(report.split("\n").find((line:string) => line.includes("/preview/")).trim());
@@ -51,6 +52,24 @@ test("one server keeps independent previews until their last client exits", asyn
     expect((await get(a.path, headersB)).status).toBe(403);
     a.socket.destroy();
     await Bun.sleep(20);
+    const request = (path: string, host = origin) => fetch(new URL("/pair-code?path=" + path, http.url),
+      { method:"POST", headers:{ Origin:host } });
+    expect((await request(a.path, "https://example.org")).status).toBe(403);
+    expect((await request(a.path + "/view")).status).toBe(404);
+    const message = once(duplicate.socket, "data");
+    const issued = await request(a.path);
+    expect(issued.status).toBe(204);
+    expect(await issued.text()).toBe("");
+    const { code, path } = JSON.parse((await message)[0].toString());
+    expect(path).toBe(a.path);
+    expect(code).toMatch(/^\d{8}$/);
+    expect((await request(a.path)).status).toBe(429);
+    const redeem = (project: string) => fetch(new URL("/pair?path=" + project, http.url),
+      { method:"POST", headers:{ Origin:origin, Authorization:"Bearer " + code } });
+    expect((await redeem(b.path)).status).toBe(403);
+    expect((await redeem(a.path)).status).toBe(200);
+    expect((await redeem(a.path)).status).toBe(403);
+    expect(await pair(duplicate)).toEqual(headersA);
     expect((await (await get(a.path)).json() as {source:string}).source).toContain('"A"');
     duplicate.socket.destroy();
     for (let i = 0; i < 50 && projects.length > 1; i++) await Bun.sleep(10);
@@ -63,4 +82,20 @@ test("one server keeps independent previews until their last client exits", asyn
     await once(control, "close");
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("terminal codes expire, throttle requests and cap failed attempts", () => {
+  const pairing = new TerminalPairing();
+  let code = "";
+  const print = (value: string) => { code = value; };
+  expect(pairing.request(print, 0)).toBe(true);
+  expect(pairing.request(print, 29_999)).toBe(false);
+  expect(pairing.redeem(code, 120_000)).toBe(false);
+  expect(pairing.request(print, 120_000)).toBe(true);
+  const wrong = code === "00000000" ? "11111111" : "00000000";
+  for (let i = 0; i < 5; i++) expect(pairing.redeem(wrong, 120_001)).toBe(false);
+  expect(pairing.redeem(code, 120_002)).toBe(false);
+  expect(pairing.request(print, 150_000)).toBe(true);
+  expect(pairing.redeem(code, 150_001)).toBe(true);
+  expect(pairing.redeem(code, 150_002)).toBe(false);
 });

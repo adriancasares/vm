@@ -59,7 +59,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
   const dir = mkdtempSync(join(tmpdir(), "models-preview-"));
   for (const file of ["weights.notebook.md", "swing.tsx"]) copyFileSync(new URL(file, example), join(dir, file));
   const cli = spawn(binary, ["dev", dir, "--allow-run", "--allow-publish"], {
-    env: { ...process.env, MODELS_ORIGIN: baseURL }, stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, MODELS_ORIGIN: baseURL }, stdio: ["ignore", "pipe", "pipe"],
   });
   const exited = once(cli, "exit");
   const stop = async () => {
@@ -79,12 +79,35 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     const link = new URL(preview);
     expect(link.hash).toMatch(/^#pair=/);
     const bare = link.origin + link.pathname;
-    await page.goto(bare);
-    await expect(page.getByText(/Open a fresh private link/)).toBeVisible();
+    let code = "";
+    const terminal = createInterface({ input: cli.stderr });
+    terminal.on("line", line => {
+      const match = /^Pairing code +([0-9]{8})$/.exec(line);
+      if (match) code = match[1];
+    });
     await page.goto(preview);
 
     const title = "Which way did Texas counties swing?";
     await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
+    await expect(page).toHaveURL(bare);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    const request = page.getByRole("button", { name: "Request pairing code" });
+    await expect(request).toBeVisible();
+    expect(code).toBe("");
+    await request.click();
+    await expect.poll(() => code.length).toBe(8);
+    const input = page.getByLabel("Pairing code", { exact: true });
+    const connect = page.getByRole("button", { name: "Connect", exact: true });
+    await input.fill(code === "00000000" ? "11111111" : "00000000");
+    await connect.click();
+    await expect(page.getByRole("alert")).toContainText("Incorrect or expired code");
+    await input.fill(code);
+    await connect.click();
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(page).toHaveURL(bare);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     page.on("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page.getByText("The verification run matched the original results.")).toBeVisible({ timeout: 60000 });

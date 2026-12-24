@@ -27,7 +27,13 @@ separate domain — never folded in here).
 `/preview/:project/:block?` from its report. The main Worker supplies the
 session, page, compiler and sandbox URL. The browser pairs directly with
 the local daemon. A preview ID only routes requests. First use exchanges a
-ten-minute, single-use URL fragment on loopback. Each notebook has a private
+ten-minute, single-use URL fragment on loopback. Opening a clean URL in a
+new profile shows **Request pairing code**. A user-initiated POST to
+`/pair-code` prints an eight-digit code in the matching terminal via its
+registration socket. The response has no code. The browser redeems the code
+via the same loopback `/pair` endpoint as the fragment. This requires the
+updated CLI and daemon. Stop older preview commands and restart after upgrading.
+Each notebook has a private
 grant stored in the browser and outside the checkout in a user-only directory.
 The browser derives a bearer token for the current daemon using HMAC-SHA256
 over its random nonce. The host API never receives these credentials.
