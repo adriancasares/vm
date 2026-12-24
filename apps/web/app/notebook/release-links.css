@@ -1,0 +1,12 @@
+.release-links { font: 500 .85rem/1.45 var(--models-font-sans); overflow-wrap: anywhere; }
+.release-links p { margin: .5rem 0; color: var(--muted); }
+.release-links > div { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .55rem 0; }
+.release-links > div + div { border-top: 1px solid var(--line); }
+.release-links a { display: grid; flex: 1; min-width: 4rem; text-decoration: none; }
+.release-links a:hover strong { text-decoration: underline; }
+.release-links small { color: var(--muted); font-size: .77rem; }
+.release-links small:first-child { text-transform: capitalize; }
+button.release-copy { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .82rem; }
+.release-links input { width: 100%; min-width: 0; }
+.release-menu { flex-basis: 100%; }
+.release-menu summary { color: var(--accent); cursor: pointer; }

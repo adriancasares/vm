@@ -116,7 +116,8 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebooks/:id` | Private notebook editor, optionally focused on an artifact block |
-| `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs, older titles and `/p/:id` links redirect here. |
+| `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |
+| `/m/:name-:id` | Open an artifact or table by its exact name in a published notebook. |
 | `/datasets`, `/notebooks`, `/files` | Redirects to Explore or the matching library section |
 | `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Redirects to the owning notebook. Older unbound artifacts retain their original editor. |
@@ -577,10 +578,18 @@ The dev command builds the sandbox and demo data before starting both servers. R
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
-Only the final ID identifies the content. After checking access, the host
-redirects old titles and bare IDs to the current path, preserving
-query parameters. Titles without letters or numbers use the bare ID.
-The canonical link and Open Graph URL omit query parameters. Editor and API
+The final ID identifies the release. After checking access, the host
+matches the prefix against the notebook snapshot's artifact IDs and table
+names, including named outputs like `counts.by_state`. Matching is case
+sensitive. **Share links** in the reader lists these destinations. They all
+have the notebook's audience. A standalone dataset or artifact retains its
+own ID and permissions.
+
+The notebook title takes priority in a tie. An item link then includes
+`?view=artifact` or `?view=dataset` to distinguish it. Unmatched prefixes
+and bare IDs redirect to the current title, preserving query parameters.
+Titles without letters or numbers use the bare ID. Canonical links omit
+unrelated query parameters. Editor and API
 links still use the ID alone.
 
 Maps in the viewer and editor start as interactive SVG. After the host

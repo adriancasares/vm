@@ -12,3 +12,6 @@
 .dataset-body .release-table a { margin-left: auto; }
 .dataset-body .table-scroll { max-height: 60vh; }
 .dataset-body th { position: sticky; top: 0; }
+
+.release-artifact .nb-frame { flex: 1; }
+.release-artifact .chrome, .release-page .chrome { overflow-wrap: anywhere; }

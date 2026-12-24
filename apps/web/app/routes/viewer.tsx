@@ -2,12 +2,15 @@ import { StarButton, useRecordView } from "../Activity";
 import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
+import { parseNotebook } from "@models/notebook";
+import { notebookItems } from "../notebook/targets";
+import { CopyLink } from "../notebook/ReleaseLinks";
 import PublishedNotebook from "../notebook/PublishedNotebook";
 import { artifactBinding } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarLabel, avatarPath } from "../publish/options";
-import { editorPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
+import { editorPath, notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
 import { discoveryHeaders, markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
 import { canRead } from "../server/api/artifacts";
@@ -44,9 +47,12 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       const query = url.searchParams;
       const { p, snapshot, version } = await visibleRelease(s, id, caller?.user.id,
         query.has("version") ? Number(query.get("version")) : undefined);
-      const path = viewerPath(p);
-      if (url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
-      return data({ page: "release" as const, favicon: undefined, starred, pageUrl: url.origin + path,
+      const { source, tables } = snapshot;
+      const items = p.kind === "notebook" ? notebookItems(parseNotebook(source.files[source.entry]), Object.keys(tables)) : [];
+      const item = notebookItem(p, items, params.id, query.get("view"));
+      const path = item ? notebookItemPath(p, item) : viewerPath(p);
+      if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
+      return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
     } catch (e) {
@@ -115,7 +121,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · models" }];
   if (loaderData.page === "release") return [
-    { title: loaderData.title + " · Models" },
+    { title: (loaderData.item ? loaderData.item.name + " · " : "") + loaderData.title + " · Models" },
     { name: "description", content: loaderData.description },
     { tagName: "link", rel: "canonical", href: loaderData.pageUrl },
   ];
@@ -143,7 +149,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Viewer({ loaderData }: Route.ComponentProps) {
   const owner = loaderData.page === "release" ? !!loaderData.notebookId : loaderData.canEdit;
   useRecordView(owner ? loaderData.id : undefined);
-  if (loaderData.page === "release") return <PublishedNotebook key={loaderData.id + loaderData.version} loaderData={loaderData} />;
+  if (loaderData.page === "release") return <PublishedNotebook key={loaderData.pageUrl + loaderData.version} loaderData={loaderData} />;
   const { title, frameSrc, isDraft, preview, editing } = loaderData;
   return (
     <div className="viewer">
@@ -156,6 +162,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           <h1>{title}</h1>
           {loaderData.signedIn && (owner || loaderData.visibility === "public") &&
             <StarButton id={loaderData.id} title={title} saved={loaderData.starred} />}
+          {!isDraft && loaderData.hash && <CopyLink path={viewerPath(loaderData)} label="artifact" />}
           {!!loaderData.version && <Link to="?view=notebook">View notebook</Link>}
           {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
           {editing && <span className="agent-link">

@@ -1,6 +1,6 @@
 import { wantsMarkdown } from "../app/server/agent-viewer";
 import { expect, it } from "vitest";
-import { viewerId, viewerPath } from "../app/lib/urls";
+import { notebookItem, notebookItemPath, viewerId, viewerPath } from "../app/lib/urls";
 
 const id = "a8Kx3mPq9zRt";
 
@@ -30,4 +30,19 @@ it("opts into Markdown only when the client explicitly prefers it", () => {
     "text/html; q=0.1, text/markdown; q=0.8", "text/html;q=0, text/markdown, */*"]) {
     expect(wantsMarkdown(value), value).toBe(true);
   }
+});
+
+it("resolves exact block names before the last hyphen and reserves the notebook title", () => {
+  const release = { id, title: "US map" };
+  const map = { kind: "artifact", name: "us-map" } as const;
+  const table = { kind: "dataset", name: "US_counts.by-state" } as const;
+  const items = [map, table];
+  expect(notebookItemPath(release, table)).toBe(`/m/US_counts.by-state-${id}`);
+  expect(notebookItem(release, items, "US_counts.by-state-" + id, null)).toEqual(table);
+  expect(notebookItemPath(release, map)).toBe(`/m/us-map-${id}?view=artifact`);
+  expect(notebookItem(release, items, "us-map-" + id, "artifact")).toEqual(map);
+  for (const prefix of ["us-map-", "us_counts.by-state-", "old-title-", ""]) {
+    expect(notebookItem(release, items, prefix + id, null)).toBeUndefined();
+  }
+  expect(notebookItem(release, items, "US_counts.by-state-" + id, "notebook")).toBeUndefined();
 });

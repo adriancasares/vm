@@ -1431,3 +1431,52 @@ test("review and clear a saved intermediate without running a worker", async ({ 
   await expect(page.getByRole("table", { name: "total results" })).toBeVisible();
   await expect(page.locator(".nb-head .nb-storage")).toContainText("25 MiB");
 });
+
+test("notebook link hints open one released artifact or dataset with the notebook's access", async ({ page, browser }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "links_" + Date.now() } });
+  const entry = "demo.notebook.md";
+  const book = await (await page.request.post("/api/v1/notebooks", { data: {
+    title: "Field report", entry, files: { [entry]: [
+      '# Report notes',
+      '```sql id="counts"\nselect 42 as votes\n```',
+      '```tsx id="first"\nexport default function First(){return <p>First chart</p>}\n```',
+      '```tsx id="us-map" inputs=["counts"]\nimport {selectedTable} from "@models/data";\n' +
+        'const table = await selectedTable();\nexport default function MapView(){return <p>{table?.rows[0]?.votes} votes</p>}\n```',
+    ].join("\n\n") },
+  } })).json();
+  const { worker, token } = await (await page.request.post("/api/v1/workers", { data: { name: "Test" } })).json();
+  const headers = { authorization: "Bearer " + token };
+  await page.request.post("/api/v1/notebooks/" + book.id + "/run", { data: { workerId: worker.id, revision: book.revision } });
+  const job = await (await page.request.post("/api/v1/workers", { headers, data: { action: "claim" } })).json();
+  expect((await page.request.post("/api/v1/workers", { headers, data: {
+    action: "complete", id: job.id, lease: job.lease, outputs: { counts: Buffer.from(arrow({ votes: [42] })).toString("base64") },
+  } })).status()).toBe(204);
+  const published = await page.request.post("/api/v1/publications", { data: {
+    notebookId: book.id, revision: book.revision, kind: "notebook", name: "Entire notebook",
+    title: book.title, visibility: "unlisted", sharing: "full", confirmed: true, tables: ["counts"], runId: job.id,
+  } });
+  expect(published.status()).toBe(201);
+  const { id, version } = await published.json();
+  const visitor = await browser.newPage();
+  try {
+    const path = "/m/field-report-" + id;
+    await visitor.goto("/m/old-title-" + id + "?lite");
+    await expect(visitor).toHaveURL(url => url.pathname === path && url.searchParams.has("lite"));
+    await visitor.getByText("Share links").click();
+    const map = "/m/us-map-" + id;
+    const table = "/m/counts-" + id;
+    await expect(visitor.getByRole("link", { name: "View artifact us-map" })).toHaveAttribute("href", map);
+    await expect(visitor.getByRole("link", { name: "View dataset counts" })).toHaveAttribute("href", table);
+    await visitor.goto(map);
+    await expect(visitor.frameLocator("iframe").getByText("42 votes")).toBeVisible();
+    await expect(visitor.locator('link[rel=canonical]')).toHaveAttribute("href", new URL(map, visitor.url()).href);
+    await visitor.getByRole("link", { name: /Field report/ }).click();
+    await expect(visitor.getByRole("heading", { name: "Report notes" })).toBeVisible();
+    await visitor.goto(table);
+    await expect(visitor.getByRole("cell", { name: "42" })).toBeVisible();
+    await expect(visitor.locator("iframe")).toHaveCount(0);
+    expect((await visitor.request.get(map + "?version=99")).status()).toBe(404);
+    expect((await page.request.post("/api/v1/publications/" + id + "/withdraw", { data: { version } })).status()).toBe(204);
+    for (const url of [map, table]) expect((await visitor.request.get(url)).status()).toBe(404);
+  } finally { await visitor.close(); }
+});

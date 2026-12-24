@@ -5,7 +5,8 @@ import type { ArrowTable } from "@models/data";
 import { ReadTable } from "../preview/ReadTable";
 import { AccountControls, LibraryHeader } from "../LibraryHeader";
 import { StarButton } from "../Activity";
-import { viewerPath } from "../lib/urls";
+import { notebookItemPath, viewerPath } from "../lib/urls";
+import { CopyLink, ReleaseLinks } from "./ReleaseLinks";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
@@ -91,6 +92,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   const table = (name: string, primary = false) => <Table key={name} name={name} primary={primary}
     auto={small.has(name)} path={download} />;
   const robots = (historical || visibility !== "public") && <meta name="robots" content="noindex" />;
+  const { item, items } = loaderData;
   const info = <>
       <div className="row"><span className="badge">{kind} · v{version}</span>
         <span className="muted">{visibility} · {sharing === "full" ? "Entire notebook" : "Final result only"}</span>
@@ -113,6 +115,11 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {notebookId && <Link to={"/notebooks/" + notebookId}>Edit notebook</Link>}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
+      {!historical && kind === "notebook" && <details className="release-menu">
+        <summary>Share links</summary>
+        <ReleaseLinks release={loaderData} items={items} />
+      </details>}
+      {!historical && dataset && <CopyLink path={path} label="dataset" />}
       {error && <p role="alert">{error}</p>}
   </>;
   if (dataset && loaderData.primary) return <main className="library datasets release-page">
@@ -138,6 +145,26 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         : <p role="alert">Configure the sandbox to preview this artifact.</p> : undefined,
     };
   });
+  if (item) {
+    const back = path + (historical ? "?version=" + version : "");
+    const header = <header className="chrome">
+      <div className="row">
+        <Link to={back}>← {title}</Link>
+        <span className="badge">{item.kind} · v{version} · {visibility}</span>
+        <h1>{item.name}</h1>
+      </div>
+      {!historical && <CopyLink path={notebookItemPath(loaderData, item)} label={item.kind + " " + item.name} />}
+    </header>;
+    if (item.kind === "dataset") return <div className="release-page">
+      {robots}{header}
+      <main className="release-body dataset-body">{table(item.name, true)}</main>
+    </div>;
+    const preview = steps.find(step => step.id === item.name)?.preview;
+    return <div className="viewer release-artifact">
+      {robots}{header}
+      {preview ? preview(() => {}) : <p role="alert">Artifact unavailable.</p>}
+    </div>;
+  }
   return <main className="nb nb-editor">
     {robots}
     <ReaderWorkspace id={notebookId ?? id} title={title} source={source} steps={steps} table={name => table(name, true)}

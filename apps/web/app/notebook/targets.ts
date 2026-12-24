@@ -1,4 +1,5 @@
 import type { ExecutableBlock, Notebook, Run, Visibility } from "@models/protocol";
+import type { NotebookItem } from "../lib/urls";
 import { isArtifact, resultNames } from "./plan";
 
 export type Sharing = "full" | "final";
@@ -58,4 +59,13 @@ export function exposedTables(doc: Notebook, target: Target, sharing: Sharing) {
 
 export function selectedRun(runs: Run[], tables: string[]) {
   if (tables.length) return runs.find(run => run.status === "completed" && tables.every(t => run.outputs.includes(t)));
+}
+
+// Include referenced visualizations too. They can be viewed inside the release
+// even though they can't be republished as standalone artifacts.
+export function notebookItems(doc: Notebook, tables: string[]): NotebookItem[] {
+  return [
+    ...doc.blocks.flatMap(b => "source" in b && isArtifact(b) ? [{ kind: "artifact" as const, name: b.id }] : []),
+    ...tables.map(name => ({ kind: "dataset" as const, name })),
+  ];
 }

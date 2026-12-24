@@ -55,3 +55,23 @@ export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDa
   }
   return "/";
 }
+
+export interface NotebookItem {
+  kind: "artifact" | "dataset";
+  name: string;
+}
+
+type Release = Pick<ArtifactMeta, "id" | "title">;
+
+// Block IDs are case-sensitive. Slugifying them would merge e.g. total_us and total-us.
+export function notebookItemPath(release: Release, item: NotebookItem) {
+  const path = `/m/${encodeURIComponent(item.name)}-${release.id}`;
+  return path === viewerPath(release) ? path + "?view=" + item.kind : path;
+}
+
+export function notebookItem(release: Release, items: NotebookItem[], segment: string, view: string | null) {
+  if (view === "notebook") return;
+  const item = items.find(i => segment === i.name + "-" + release.id);
+  // Preserve the notebook's existing title URL even when a block has the same name.
+  if (item && (view === item.kind || "/m/" + encodeURIComponent(segment) !== viewerPath(release))) return item;
+}

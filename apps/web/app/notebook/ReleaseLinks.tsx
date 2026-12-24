@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { ChartNoAxesColumn, Check, Database, Link2, NotebookText } from "lucide";
+import { notebookItemPath, viewerPath, type NotebookItem } from "../lib/urls";
+import { Icon } from "./Icon";
+import type { Listing } from "./targets";
+import "./release-links.css";
+
+export const releaseIcons = { notebook: NotebookText, artifact: ChartNoAxesColumn, dataset: Database };
+
+export function CopyLink({ path, label }: { path: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const [fallback, setFallback] = useState("");
+  async function copy() {
+    const url = new URL(path, location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setFallback("");
+    } catch { setFallback(url); }
+  }
+  return <>
+    <button type="button" className="release-copy" aria-label={copied ? "Copied " + label + " link" : "Copy " + label + " link"}
+      onClick={copy} onBlur={() => setCopied(false)}>
+      <Icon shape={copied ? Check : Link2} /><span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+    </button>
+    {fallback && <input readOnly aria-label={label + " URL"} value={fallback} onFocus={e => e.target.select()} />}
+  </>;
+}
+
+export function ReleaseLinks({ release, items }: { release: Listing; items: NotebookItem[] }) {
+  const links = [{ kind: release.kind, name: release.title, path: viewerPath(release) },
+    ...items.map(item => ({ ...item, path: notebookItemPath(release, item) }))];
+  return <div className="release-links">
+    {items.length > 0 && <p>Each link opens one view. Readers can access the entire published notebook.</p>}
+    {links.map(({ kind, name, path }) => <div key={path}>
+      <Icon shape={releaseIcons[kind]} />
+      <a href={path} target="_blank" rel="noopener" aria-label={`View ${kind} ${name}`}>
+        <small>{kind}</small><strong>{name} ↗</strong>
+        <small className="release-path">{path}</small>
+      </a>
+      <CopyLink path={path} label={kind + " " + name} />
+    </div>)}
+  </div>;
+}
