@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { parseNotebook } from "@models/notebook";
 import type { ArrowTable } from "@models/data";
+import { ReadTable } from "../preview/ReadTable";
 import { LibraryHeader } from "../LibraryHeader";
 import { StarButton } from "../Activity";
 import { viewerPath } from "../lib/urls";
@@ -13,48 +14,41 @@ import { LivePreview } from "./Output";
 import type { Route } from "../routes/+types/viewer";
 import "../routes/datasets.css";
 import "../routes/publication.css";
-function Table({ name, path, primary }: { name: string; path: string; primary: boolean }) {
+
+function Table({ name, path, primary, auto }: { name: string; path: string; primary: boolean; auto: boolean }) {
   const [sample, setSample] = useState<ArrowTable>();
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(false);
   const url = path + "&table=" + encodeURIComponent(name);
-  async function load() {
+  async function load(signal?: AbortSignal) {
+    setLoading(true);
     setError("");
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) throw Error();
       const { readArrowTable } = await import("@models/data");
-      setSample(readArrowTable(new Uint8Array(await response.arrayBuffer()), primary ? 50000 : 10));
-    } catch { setError("Couldn’t load the table. Refresh to check for an updated release."); }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!signal?.aborted) setSample(readArrowTable(bytes, primary ? 50000 : 10));
+    } catch {
+      if (!signal?.aborted) setError("Couldn’t load the table. Refresh to check for an updated release.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
   }
-  useEffect(() => { if (primary) void load(); }, [primary, url]);
-  const rows = sample && (query ? sample.rows.filter(row =>
-    Object.values(row).some(value => String(value).toLowerCase().includes(query.toLowerCase()))) : sample.rows);
-  return <div className="release-table" id={primary ? "published-table" : undefined}>
-    <div className="row"><strong>{name}</strong>
-      {primary && sample && <input type="search" aria-label="Search rows" placeholder="Search rows"
-        value={query} onChange={e => { setQuery(e.target.value); setOffset(0); }} />}
-      <a href={url} download>Download Arrow</a>
-      {!sample && (!primary || error) && <button onClick={load}>Preview rows</button>}
-    </div>
+  useEffect(() => {
+    const abort = new AbortController();
+    if (primary || auto) void load(abort.signal);
+    return () => abort.abort();
+  }, [primary, auto, url]);
+  return <ReadTable name={name} primary={primary} sample={sample} actions={<>
+    <a href={url} download>Download Arrow</a>
+    {!sample && !loading && <button onClick={() => load()}>Preview rows</button>}
+  </>}>
     {error && <p role="alert">{error}</p>}
-    {!sample && primary && !error && <p className="muted">Loading rows…</p>}
-    {sample && rows && <div className="table-scroll">
-      <table><caption>{rows.length ? (offset + 1) + "–" + Math.min(offset + 25, rows.length) + " of " : ""}{rows.length.toLocaleString("en-US")} {query ? "matches" : "rows"}
-        {sample.total > sample.rows.length && " · Preview of " + sample.total.toLocaleString("en-US") + " rows"}</caption>
-        <thead><tr>{sample.columns.map(key => <th key={key}>{key}</th>)}</tr></thead>
-        <tbody>{rows.slice(offset, offset + 25).map((row, i) => <tr key={i}>
-          {sample.columns.map(key => <td key={key}>{String(row[key] ?? "—")}</td>)}
-        </tr>)}</tbody>
-      </table>
-    </div>}
-    {rows && rows.length > 25 && <div className="pagination">
-      <button disabled={!offset} onClick={() => setOffset(offset - 25)}>Previous</button>
-      <button disabled={offset + 25 >= rows.length} onClick={() => setOffset(offset + 25)}>Next</button>
-    </div>}
-  </div>;
+    {loading && <p className="muted">Loading rows…</p>}
+  </ReadTable>;
 }
+
 export default function PublishedNotebook({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { page: "release" }> }) {
   const { source, title, version, id, kind, visibility, sharing, account, frame, notebookId } = loaderData;
   const location = useLocation();
@@ -83,8 +77,16 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       await navigate("/notebooks/" + copy.id);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
+  // The download endpoint serves complete Arrow files. Bound the automatic
+  // previews per table and per page, leaving larger results one click away.
+  let remaining = 4 * 1024 * 1024;
+  const small = new Set(Object.entries(loaderData.tableBytes ?? {}).flatMap(([name, bytes]) => {
+    if (bytes > 1024 * 1024 || bytes > remaining || bytes <= 0) return [];
+    remaining -= bytes;
+    return [name];
+  }));
   const table = (name: string) => <Table key={id + version + name} name={name} primary={kind === "dataset" && name === loaderData.primary}
-    path={"/api/v1/publications/" + id + "/download?version=" + version} />;
+    auto={small.has(name)} path={"/api/v1/publications/" + id + "/download?version=" + version} />;
   return <main className="library datasets release-page">
     {(historical || visibility !== "public") && <meta name="robots" content="noindex" />}
     <LibraryHeader {...account} />

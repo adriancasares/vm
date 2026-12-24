@@ -1,0 +1,12 @@
+.read-table { min-width: 0; font: .875rem var(--models-font-sans); }
+.read-table .table-scroll {
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  font: .9375rem var(--models-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.read-table .table-scroll :is(th, td) { padding: .5rem .75rem; }
+.read-table tbody tr:last-child td { border-bottom: none; }
+.read-table tbody tr:hover { background: var(--chrome); }
+.read-table .counts { justify-content: space-between; margin-top: .55rem; color: var(--muted); font-size: .8rem; }
+.read-table input { min-width: 0; max-width: 100%; }
