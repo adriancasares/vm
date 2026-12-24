@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,15 +17,23 @@ test("paired browser gets only registered previews, with explicit run and review
   writeFileSync(join(dir,"votes.json"), '[{"n":3}]');
   const projects = discover(dir);
   const project = projects[0];
+  const code = crypto.randomUUID();
+  project.access = { token: crypto.randomUUID(), invitations: [
+    { code, expires: Date.now() + 60000 }, { code: "old", expires: Date.now() - 1 },
+  ] };
   const server = serve(projects, 0);
   try {
-    const pair = (host:string,path = project.path) => fetch(new URL("/pair?path=" + path, server.url),
-      { method:"POST", headers:{ Origin:host } });
+    const pair = (host:string,path = project.path, invite: string = code) => fetch(new URL("/pair?path=" + path, server.url),
+      { method:"POST", headers:{ Origin:host, ...(invite ? { Authorization:"Bearer " + invite } : {}) } });
     expect((await pair("https://example.org")).status).toBe(403);
-    expect((await pair(origin,"/unknown")).status).toBe(503);
+    expect((await pair(origin,"/unknown")).status).toBe(403);
+    expect((await pair(origin,project.path,"old")).status).toBe(403);
+    expect(await (await pair(origin,project.path,"")).json()).toEqual({nonce:expect.any(String)});
     const response = await pair(origin);
     expect(response.status).toBe(200);
-    const headers = { Origin:origin, Authorization:"Bearer " + await response.text() };
+    expect((await pair(origin)).status).toBe(403);
+    const { nonce, grant } = await response.json() as {nonce:string; grant:string};
+    const headers = { Origin:origin, Authorization:"Bearer " + createHmac("sha256",grant).update(nonce).digest("hex") };
     const endpoint = new URL("/artifact?path=" + project.path + "/view", server.url);
     const preflight = await fetch(endpoint, { method:"OPTIONS", headers:{ Origin:origin } });
     expect(preflight.status).toBe(204);

@@ -34,7 +34,13 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       }
     }
     expect(preview).toBeTruthy();
+    const link = new URL(preview);
+    expect(link.hash).toMatch(/^#pair=/);
+    const bare = link.origin + link.pathname;
+    await page.goto(bare);
+    await expect(page.getByText(/Open a fresh private link/)).toBeVisible();
     await page.goto(preview);
+
     const title = "Which way did Texas counties swing?";
     await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
     page.on("dialog", dialog => dialog.accept());
@@ -47,7 +53,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     await page.getByLabel("Local user ID").fill(user);
     await page.getByRole("button", { name: "Sign in locally" }).click();
     await expect(page.getByText(user, { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(preview);
+    await expect(page).toHaveURL(bare);
 
     const dialog = page.getByRole("dialog");
     async function publish(version: number, separate = false) {

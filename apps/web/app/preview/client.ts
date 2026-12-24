@@ -54,33 +54,72 @@ async function checked(response: Response) {
   throw Error(message || (response.status === 503 ? disconnected : "Request failed (HTTP " + response.status + ")."));
 }
 
-/** The pairing token lives only in this page and is never used with the host API. */
-let pairing: Promise<string> | undefined;
-async function local(route: string, body?: unknown, signal?: AbortSignal) {
-  const options = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" } as const;
-  pairing ??= fetch(daemon + "/pair", { ...options, method: "POST", signal: AbortSignal.timeout(20_000) })
-    .then(checked).then(res => res.text()).catch(() => { pairing = undefined; throw Error(disconnected); });
-  const session = pairing;
-  const token = await session;
+const options = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" } as const;
+const pairing = new Map<string, Promise<string>>();
+const openLink = "Open a fresh private link printed by models dev to pair this browser.";
+
+async function pair(project: string, code?: string) {
+  const key = "models:preview:" + project;
+  let grant: string | null = null;
+  try { grant = localStorage.getItem(key); } catch { /* Pairing can still work for this page. */ }
+  if (!grant && !code) throw Error(openLink);
+  const request = (invite?: string) => fetch(daemon + "/pair?" + new URLSearchParams({ path: project }), {
+    ...options, method: "POST", signal: AbortSignal.timeout(20_000),
+    headers: invite ? { Authorization: "Bearer " + invite } : {},
+  }).catch(() => { throw Error(disconnected); });
+  let response = await request(code);
+  // Terminal links for different blocks share a single-use invitation.
+  if (response.status === 403 && code && grant) response = await request();
+  if (response.status === 403) throw Error(openLink);
+  const reply = await (await checked(response)).json() as { nonce: string; grant?: string };
+  if (code && reply.grant) {
+    grant = reply.grant;
+    try { localStorage.setItem(key, grant); } catch { /* Session only. */ }
+  }
+  if (!grant || !/^[a-f0-9-]{36}$/.test(reply.nonce)) throw Error(openLink);
+  const bytes = new TextEncoder();
+  const secret = await crypto.subtle.importKey("raw", bytes.encode(grant), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const proof = await crypto.subtle.sign("HMAC", secret, bytes.encode(reply.nonce));
+  return Array.from(new Uint8Array(proof), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function local(path: string, route: string, body?: unknown, signal?: AbortSignal) {
+  const project = path.split("/").slice(0, 3).join("/");
+  const code = location.hash.match(/^#pair=([a-f0-9-]{36})$/)?.[1];
+  if (code) history.replaceState(history.state, "", location.pathname + location.search);
+  let session = pairing.get(project);
+  if (!session || code) {
+    session = pair(project, code);
+    pairing.set(project, session);
+  }
+  let token: string;
+  try { token = await session; }
+  catch (error) {
+    if (session === pairing.get(project)) pairing.delete(project);
+    throw error;
+  }
   const response = await fetch(daemon + route, {
     ...options, signal, method: body ? "POST" : "GET", body: JSON.stringify(body),
     headers: { Authorization: "Bearer " + token, ...(!!body && { "Content-Type": "application/json" }) },
   });
-  if (response.status === 403 && session === pairing) pairing = undefined;
+  if (response.status === 403 && session === pairing.get(project)) {
+    pairing.delete(project);
+    if (!body) throw Error(disconnected + " " + openLink);
+  }
   return checked(response);
 }
 
 export async function preview(path: string, since: string, signal: AbortSignal): Promise<Preview | null> {
-  const res = await local("/artifact?" + new URLSearchParams({ path, since }), undefined, signal);
+  const res = await local(path, "/artifact?" + new URLSearchParams({ path, since }), undefined, signal);
   return res.status === 204 ? null : res.json();
 }
 
 export async function run(path: string, verify = false) {
-  await local("/run", { path, verify });
+  await local(path, "/run", { path, verify });
 }
 
 export async function review(path: string, options: Options, signal?: AbortSignal): Promise<CliReview> {
-  const value = await (await local("/plan", { path, ...options }, signal)).json() as CliReview;
+  const value = await (await local(path, "/plan", { path, ...options }, signal)).json() as CliReview;
   if (value.mode !== options.mode || value.visibility !== options.visibility) throw Error("Unexpected publication settings.");
   return value;
 }
@@ -121,7 +160,7 @@ export async function publish(account: string, path: string, approved: CliReview
     const table = approved.tables.find(t => t.name === name);
     if (!table || offset < 0 || length <= 0 || offset + length > table.bytes) throw Error("Unexpected table range.");
     progress("Uploading " + name + " · " + (index + 1) + " of " + parts.length);
-    const bytes = await (await local("/part", { path, mode, visibility, id, name, offset, length })).arrayBuffer();
+    const bytes = await (await local(path, "/part", { path, mode, visibility, id, name, offset, length })).arrayBuffer();
     if (bytes.byteLength !== length) throw Error("Incomplete table. Review the release again.");
     await host("part?" + new URLSearchParams({ plan, name, offset: String(offset) }), undefined, bytes);
   }

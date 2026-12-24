@@ -71,8 +71,9 @@ export async function command(argv:string[]) {
     if (v.json) console.log(JSON.stringify(review));
     return;
   }
-  return register({ entry:project.file, canPublish:true }, (_,path) => {
+  return register({ entry:project.file, canPublish:true }, (_,path,fragment) => {
     const url = new URL(path + (v.target ? "/" + v.target : ""), origin);
+    url.hash = fragment;
     url.searchParams.set("review", review.mode);
     url.searchParams.set("visibility", review.visibility);
     console.log(v.json ? JSON.stringify({review,url:url.href}) : "Review in your browser. Press Ctrl+C to stop.\n" + url.href);

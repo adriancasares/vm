@@ -18,7 +18,14 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" dev "$file" --allow-run --allow-publish
 ```
 
-Open the printed notebook or block URLs. **Only use trusted notebooks.**
+Open a printed notebook or block link to pair this browser. Keep these
+links private. Each notebook has one invitation per command, shared by
+its block links. It is single-use and expires after ten minutes. Start
+another dev command for a new invitation. The browser removes the
+invitation from the address bar and remembers the notebook on this device.
+Only share the published release URL.
+
+**Only use trusted notebooks.**
 Run and Verify execute code on your device with your access to the filesystem
 and network. Omit both flags for a read-only preview. Keep the command open
 while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
@@ -26,6 +33,10 @@ The default origin is `https://models-web.adrianfcasares.workers.dev` and
 requires a deployment of the matching host and sandbox. Stop all dev sessions
 before changing origins. The current daemon uses a per-user Unix socket
 and one loopback port, 47834. Allow local network access in the browser.
+Pairing is tied to the browser profile and the local file, independent of
+the signed-in Models account. To revoke all remembered pairings, stop
+all CLI sessions and delete the `.grant` files in `~/.models/preview/`.
+Use separate profiles on shared machines.
 
 - `dev` also accepts a directory of notebooks. Stable preview IDs live in
   `.models/preview.json`. Ignore the whole `.models/` directory in Git. It

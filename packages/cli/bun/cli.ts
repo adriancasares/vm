@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { command } from "./commands.ts";
 import { action } from "./actions.ts";
 import { listen } from "./daemon.ts";
@@ -5,7 +6,10 @@ import { origin, resource, type Project } from "./project.ts";
 export { origin };
 
 export function serve(projects: Project[], port = 47834) {
-  const token = crypto.randomUUID();
+  // Reconnect with a daemon-specific credential. The browser never sends the
+  // persistent grant to a process that takes this port after the daemon exits.
+  const nonce = crypto.randomUUID();
+  const bearer = (key: string) => "Bearer " + createHmac("sha256", key).update(nonce).digest("hex");
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -25,27 +29,28 @@ export function serve(projects: Project[], port = 47834) {
         "Cache-Control": "no-store",
       };
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+      const path = url.searchParams.get("path") ?? "";
+      const auth = request.headers.get("authorization");
       if (url.pathname === "/pair") {
-        const path = url.searchParams.get("path");
-        if (path && !projects.some(p => path === p.path || path.startsWith(p.path + "/")))
-          return new Response(null, { status: 503, headers });
-        return request.method === "POST"
-          ? new Response(token, { headers })
-          : new Response(null, { status: 405, headers });
+        if (request.method !== "POST") return new Response(null, { status: 405, headers });
+        if (!auth) return Response.json({ nonce }, { headers });
+        const access = projects.find(p => p.path === path)?.access;
+        const invite = access?.invitations.find(i => i.code && auth === "Bearer " + i.code);
+        if (!access || !invite || invite.expires < Date.now()) return new Response(null, { status: 403, headers });
+        invite.code = "";
+        return Response.json({ nonce, grant: access.token }, { headers });
       }
-      if (request.headers.get("authorization") !== "Bearer " + token)
-        return new Response(null, { status: 403, headers });
-
+      const project = projects.find(p => p.access && auth === bearer(p.access.token));
+      if (!project) return new Response(null, { status: 403, headers });
       if (url.pathname !== "/artifact") {
         server.timeout(request,0);
-        return action(request, url.pathname, projects, headers);
+        return action(request, url.pathname, [project], headers);
       }
       if (request.method !== "GET") return new Response(null, {status:405, headers});
-      const path = url.searchParams.get("path") ?? "/";
+      if (path !== project.path && !path.startsWith(project.path + "/"))
+        return new Response(null, { status: 403, headers });
       try {
-        const project = projects.find(p => path === p.path || path.startsWith(p.path + "/"));
-        if (!project) return new Response(null, { status: 503, headers });
-        const result = resource(projects, path);
+        const result = resource([project], path);
         if (!result) return new Response(null, { status: 404, headers });
         const id = Bun.hash(JSON.stringify(result)).toString(16);
         if (id === url.searchParams.get("since")) return new Response(null, { status: 204, headers });

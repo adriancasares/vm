@@ -12,7 +12,8 @@ const value: CliReview = {
 const receipt = { notebookId: "notebook", revision: "revision", id: "release", version: 2, url: "/m/votes-release" };
 
 function setup(changed = false) {
-  const storage = new Map();
+  const storage = new Map([["models:preview:" + path, "grant"]]);
+  vi.stubGlobal("location", { hash: "" });
   vi.stubGlobal("localStorage", { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -20,8 +21,8 @@ function setup(changed = false) {
     expect(init.redirect).toBe("error");
     if (url.startsWith(local)) {
       expect(init.credentials).toBe("omit");
-      if (url === local + "/pair") return new Response("pair");
-      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer pair");
+      if (url.startsWith(local + "/pair?")) return Response.json({ nonce: "a".repeat(36) });
+      expect(new Headers(init.headers).get("Authorization")).toMatch(/^Bearer [0-9a-f]{64}$/);
       if (url === local + "/plan") return Response.json(changed ? { ...value, id: "different" } : value);
       expect(url).toBe(local + "/part");
       expect(JSON.parse(String(init.body))).toMatchObject({ id: value.id, name: "votes", offset: 2, length: 3 });

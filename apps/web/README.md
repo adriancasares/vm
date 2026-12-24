@@ -26,7 +26,13 @@ separate domain — never folded in here).
 [Build the CLI](../../packages/cli/README.md) and open
 `/preview/:project/:block?` from its report. The main Worker supplies the
 session, page, compiler and sandbox URL. The browser pairs directly with
-the local daemon. A preview ID only routes requests. The untrusted frame
+the local daemon. A preview ID only routes requests. First use exchanges a
+ten-minute, single-use URL fragment on loopback. Each notebook has a private
+grant stored in the browser and outside the checkout in a user-only directory.
+The browser derives a bearer token for the current daemon using HMAC-SHA256
+over its random nonce. The host API never receives these credentials.
+Run and publish permissions last only while a terminal opts in.
+The untrusted frame
 gets the selected table via the existing preview channel. It receives
 neither the pairing token nor the session. Deployed previews require a matching
 [usercontent build](../../workers/usercontent/README.md).

@@ -1,9 +1,10 @@
-import { lstatSync, mkdirSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection, createServer, type Socket } from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { discover, origin, outputs, type Project } from "./project.ts";
+import { sha } from "./runner/plan.ts";
+import { discover, invitation, origin, outputs, type Project } from "./project.ts";
 
 type Registration = { entry: string; canRun?:boolean; canPublish?:boolean };
 
@@ -14,6 +15,21 @@ function socketPath() {
   if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077))
     throw Error("Expected a private directory owned by this user at " + dir);
   return join(dir, "models-47834.sock");
+}
+
+// Never put a pairing credential in the checkout. Copying a project and its
+// preview ID must not copy access to the original project's daemon.
+function access(project: Project, dir: string) {
+  const file = join(dir, sha([origin, project.file, project.path]) + ".grant");
+  if (!lstatSync(file, { throwIfNoEntry: false })) {
+    writeFileSync(file, crypto.randomUUID(), { flag: "wx", mode: 0o600 });
+  }
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) || stat.size !== 36)
+    throw Error("Invalid private pairing file.");
+  const token = readFileSync(file, "utf8");
+  if (!/^[a-f0-9-]{36}$/.test(token)) throw Error("Invalid pairing token.");
+  return { token, invitations: [{ code: crypto.randomUUID(), expires: Date.now() + 600_000 }] };
 }
 
 // Called only after acquiring the one loopback port. A crashed daemon may
@@ -27,7 +43,9 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
     const active = new Map<string,Project>();
     for (const group of sessions.values()) for (const p of group) {
       const prior = active.get(p.path);
-      active.set(p.path, { ...p, canRun:p.canRun || prior?.canRun, canPublish:p.canPublish || prior?.canPublish });
+      const access = p.access && { token: p.access.token,
+        invitations: [...p.access.invitations, ...(prior?.access?.invitations ?? [])] };
+      active.set(p.path, { ...p, access, canRun:p.canRun || prior?.canRun, canPublish:p.canPublish || prior?.canPublish });
     }
     projects.splice(0, projects.length, ...active.values());
   }
@@ -50,11 +68,11 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
       try {
         const { entry, canRun, canPublish, host }: Registration & {host:string} = JSON.parse(line);
         if (host !== origin) throw Error("Stop the existing " + origin + " preview before switching MODELS_ORIGIN.");
-        const selected = discover(entry, projects).map(p => ({ ...p,canRun,canPublish }));
+        const selected = discover(entry, projects).map(p => ({ ...p, canRun, canPublish, access: access(p, dirname(path)) }));
         const report = outputs(selected);
         sessions.set(socket, selected);
         refresh();
-        socket.write(JSON.stringify({ report, path:selected[0].path }) + "\n");
+        socket.write(JSON.stringify({ report, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
       } catch (error) {
         socket.end(JSON.stringify({ error: String(error) }) + "\n");
       }
@@ -72,7 +90,7 @@ function connect(path: string) {
   });
 }
 
-export async function register(request: Registration, ready:(report:string, path:string)=>void) {
+export async function register(request: Registration, ready:(report:string, path:string, fragment:string)=>void) {
   const path = socketPath();
   for (let attempt = 0; attempt < 40; attempt++) {
     let socket;
@@ -98,12 +116,13 @@ export async function register(request: Registration, ready:(report:string, path
     const reader = createInterface({ input: socket });
     reader.on("error", () => socket.destroy());
     reader.once("line", line => {
-      const { report, error, path } = JSON.parse(line);
+      const { report, error, path, fragment } = JSON.parse(line);
       if (error) {
         console.error(error);
         process.exit(1);
       }
-      ready(report,path);
+      if (!fragment) throw Error("Stop the old Models preview daemon and try again.");
+      ready(report,path,fragment);
     });
     socket.write(JSON.stringify({ ...request, host:origin }) + "\n");
     return;
