@@ -64,6 +64,7 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<CliReview>();
   const [base, setBase] = useState<CliReceipt>();
+  const [separate, setSeparate] = useState(false);
   const [retry, setRetry] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
@@ -76,6 +77,7 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
     setPlan(undefined);
     setError("");
     setConfirmed(false);
+    setSeparate(false);
     setBase(account ? prior(account, path, mode) : undefined);
     review(path, { mode, visibility }, controller.signal).then(value => {
       if (!controller.signal.aborted) setPlan(value);
@@ -85,7 +87,7 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
 
   async function submit() {
     if (!account || !plan || progress || !confirmed || plan.mode !== mode || plan.visibility !== visibility) return;
-    try { setResult(await publish(account, path, plan, base, setProgress)); }
+    try { setResult(await publish(account, path, plan, separate ? undefined : base, setProgress)); }
     catch (e) { setError((e as Error).message); setPlan(undefined); }
     finally { setProgress(""); }
   }
@@ -120,7 +122,12 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
       {error ? <><p role="alert">{error}</p><button onClick={() => setRetry(retry + 1)}>Review again</button></> :
         plan ? <>
           <strong>{plan.title}</strong>
-          <p className="muted">{base ? "Updates version " + base.version : "New " + plan.kind + " release"}</p>
+          <p className="muted">{base && !separate ? "Updates version " + base.version : "New " + plan.kind + " release"}</p>
+          {base && <label className="local-confirm">
+            <input type="checkbox" disabled={!!progress} checked={separate}
+              onChange={e => { setSeparate(e.target.checked); setConfirmed(false); }} />
+            Create a separate notebook and release. Future updates from this browser will use the new link.
+          </label>}
           <Contents plan={plan} />
           {account ? <label className="local-confirm">
             <input type="checkbox" disabled={!!progress} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />

@@ -1,0 +1,97 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+const binary = fileURLToPath(new URL("../../../packages/cli/models", import.meta.url));
+const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.url);
+
+test("verify a local notebook, sign in, publish twice and read it without the CLI", async ({ page, browser, baseURL }) => {
+  test.skip(!existsSync(binary), "Build the Bun CLI with pnpm --filter @models/cli compile first");
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  const dir = mkdtempSync(join(tmpdir(), "models-preview-"));
+  for (const file of ["weights.notebook.md", "swing.tsx"]) copyFileSync(new URL(file, example), join(dir, file));
+  const cli = spawn(binary, ["dev", dir, "--allow-run", "--allow-publish"], {
+    env: { ...process.env, MODELS_ORIGIN: baseURL }, stdio: ["ignore", "pipe", "inherit"],
+  });
+  const exited = once(cli, "exit");
+  const stop = async () => {
+    if (!cli.killed) cli.kill();
+    await exited;
+  };
+  try {
+    const lines = createInterface({ input: cli.stdout });
+    let preview = "";
+    for await (const line of lines) {
+      if (line.trim().startsWith(baseURL + "/preview/")) {
+        preview = line.trim();
+        break;
+      }
+    }
+    expect(preview).toBeTruthy();
+    await page.goto(preview);
+    const title = "Which way did Texas counties swing?";
+    await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
+    page.on("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Verify", exact: true }).click();
+    await expect(page.getByText("The verification run matched the original results.")).toBeVisible({ timeout: 60000 });
+    await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
+
+    const user = "cli-" + Date.now();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByLabel("Local user ID").fill(user);
+    await page.getByRole("button", { name: "Sign in locally" }).click();
+    await expect(page.getByText(user, { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(preview);
+
+    const dialog = page.getByRole("dialog");
+    async function publish(version: number, separate = false) {
+      await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      await dialog.getByRole("combobox", { name: "Include" }).selectOption("reproducible");
+      await dialog.getByRole("combobox", { name: "Visibility" }).selectOption("unlisted");
+      await expect(dialog.getByText("units · Arrow", { exact: true })).toBeVisible();
+      if (version > 1) await expect(dialog.getByText("Updates version 1")).toBeVisible();
+      if (separate) {
+        await dialog.getByRole("checkbox", { name: /Create a separate/ }).check();
+        await expect(dialog.getByText("New notebook release")).toBeVisible();
+      }
+      await dialog.getByRole("checkbox", { name: /I reviewed/ }).check();
+      await dialog.getByRole("button", { name: "Confirm publish" }).click();
+      await expect(dialog.getByText("Version " + version + " is ready.")).toBeVisible();
+      const url = await dialog.getByLabel("Release URL").inputValue();
+      await expect(dialog.getByRole("link", { name: "Edit private notebook" })).toHaveAttribute("href", /^\/notebooks\//);
+      await dialog.getByRole("button", { name: "Done" }).click();
+      return url;
+    }
+    const release = await publish(1);
+    expect(await publish(2)).toBe(release);
+    expect(await publish(1, true)).not.toBe(release);
+    await page.close();
+    await stop();
+
+    const guest = await browser.newPage();
+    try {
+      const local: string[] = [];
+      guest.on("request", req => { if (new URL(req.url()).port === "47834") local.push(req.url()); });
+      await guest.goto(release);
+      await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
+      const frame = guest.frameLocator("iframe").first();
+      await expect(frame.getByText("R +3.22 pp")).toBeVisible();
+      await guest.getByRole("combobox", { name: "Weight by" }).click();
+      await guest.getByRole("option", { name: "2016 votes" }).click();
+      await expect(frame.getByText("D +2.86 pp")).toBeVisible();
+      await expect(frame.getByLabel("Texas county swing")).toBeVisible();
+      expect(local).toEqual([]);
+    } finally {
+      await guest.close();
+    }
+  } finally {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
