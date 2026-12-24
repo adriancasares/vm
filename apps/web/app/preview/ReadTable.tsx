@@ -23,11 +23,11 @@ export function ReadTable({ name, sample, primary, actions, children }: {
   const start = rows && rows.length > offset ? offset : 0;
   const end = Math.min(start + pageSize, rows?.length ?? 0);
   return <div className="release-table read-table" id={primary ? "published-table" : undefined}>
-    <div className="row"><strong>{name}</strong>
+    {(actions || primary) && <div className="row"><strong>{name}</strong>
       {primary && sample && <input type="search" aria-label="Search rows" placeholder="Search rows"
         value={query} onChange={e => { setQuery(e.target.value); setOffset(0); }} />}
       {actions}
-    </div>
+    </div>}
     {children}
     {sample && rows && <>
       <div className="table-scroll" tabIndex={0}>

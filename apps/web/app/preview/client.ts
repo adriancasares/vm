@@ -75,8 +75,8 @@ export async function preview(path: string, since: string, signal: AbortSignal):
   return res.status === 204 ? null : res.json();
 }
 
-export async function run(path: string) {
-  await local("/run", { path });
+export async function run(path: string, verify = false) {
+  await local("/run", { path, verify });
 }
 
 export async function review(path: string, options: Options, signal?: AbortSignal): Promise<CliReview> {
