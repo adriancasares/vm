@@ -17,7 +17,7 @@ reporting units aligned. See [coverage](/docs/data-availability) for gaps.
 
 ## Try county clustering
 
-1. Open [Notebooks](/notebooks), sign in and choose **Try county clustering**.
+1. Sign in, open [Import notebook](/notebooks?import) and choose **Try county clustering**.
 2. Open **Notebook options** (… beside the title), then **Worker setup**.
    Choose Docker or native Python and follow the setup instructions from the repository root.
    Choose **Register worker** and copy the token. Run the command shown

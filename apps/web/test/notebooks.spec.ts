@@ -2,6 +2,7 @@ import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { execFileSync } from "node:child_process";
+import { viewerId } from "../app/lib/urls";
 import type { Run } from "@models/protocol";
 import { arrow } from "../../../packages/data/test/fixture";
 
@@ -29,7 +30,7 @@ async function openFile(page: Page, file: string) {
 test("save a private notebook, edit a source and reopen its graph", async ({ page }) => {
   const response = await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_author" } });
   expect(response.ok()).toBeTruthy();
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
@@ -105,7 +106,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
 test("personal worker runs county SQL and Python and promotes a standalone map", async ({ page, browser }) => {
   test.skip(!process.env.NOTEBOOK_DOCKER, "Requires the local compute image.");
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const play = page.getByRole("button", { name: "Run features" });
   await expect(page.locator(".nd-rail .nd-play svg")).toHaveCount(3);
@@ -158,14 +159,14 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const dialog = page.getByRole("dialog", { name: "Publications" });
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Publish dataset" }).click();
   await dialog.getByRole("button", { name: "Save private release" }).click();
-  await expect(dialog.getByRole("link", { name: /View release/ })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: /View dataset/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
   await (await blockOptions(page, "map")).getByRole("button", { name: "Publish artifact" }).click();
   await dialog.getByLabel("Visibility").selectOption("public");
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Publish", exact: true }).click();
-  const draft = await dialog.getByRole("link", { name: /Edit artifact/ }).getAttribute("href");
-  const artifactId = draft!.split("/").at(-1);
+  const release = await dialog.getByRole("link", { name: /View artifact/ }).getAttribute("href");
+  const artifactId = viewerId(release!.split("/").at(-1)!);
   await dialog.getByRole("button", { name: "Close" }).click();
   const visitor = await browser.newPage();
   let boots = 0;
@@ -181,8 +182,8 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(groups.first()).toHaveAttribute("aria-pressed", "true");
   await visitor.goto("/p/" + artifactId);
   await expect(visitor.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
-  await visitor.getByRole("button", { name: "Preview rows" }).click();
-  await expect(visitor.getByText("Showing 10 of 3,104 rows")).toBeVisible();
+  await expect(visitor.getByText(/10 rows · Sample of 3,104 rows/)).toBeVisible();
+  await expect(visitor.locator(".read-table tbody tr")).toHaveCount(10);
   await visitor.close();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Open cluster.py" }).click();
   await page.getByRole("textbox", { name: "cluster.py" }).fill("raise ValueError('test failure')");
@@ -527,16 +528,13 @@ test("a saved artifact opens its working notebook", async ({ page }) => {
   } });
   const { id } = await response.json();
   await page.goto("/edit/" + id);
-  await page.getByRole("link", { name: "Open notebook" }).click();
-  await page.waitForURL("**/notebooks/*");
+  await expect(page).toHaveURL(/\/notebooks\/\w+\?focus=\w+$/);
   const cell = page.locator(".nd-cell");
   const show = cell.getByRole("button", { name: "Show main" });
   const open = cell.getByRole("button", { name: "Open results for main in side panel" });
   const right = page.getByRole("region", { name: "Content viewer" });
   await expect(show).toBeVisible();
-  await expect(page.getByText("Not shown", { exact: true })).toBeVisible();
-  await expect(page.locator("iframe")).toHaveCount(0);
-  await show.press("Enter");
+  // A saved artifact now opens directly on its focused, rendered cell.
   await expect(open.locator(".nd-result-status[data-state=Current] svg")).toBeVisible();
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await expect(cell.locator("iframe")).toHaveCount(0);
@@ -642,7 +640,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
 
 test("Bubble edits and dragging a live cell preserve files, connections and execution order", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_drag" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const heading = page.locator(".tiptap > h1");
   await heading.dblclick({ position: { x: 18, y: 14 } });
@@ -806,7 +804,7 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
 
 test("Python keeps its indentation, highlighting and file through collapse and reload", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_python" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Open cluster.py" }).click();
   const python = page.getByRole("textbox", { name: "cluster.py", exact: true });
@@ -1029,7 +1027,7 @@ test("the viewer keeps the selected file while focus moves between code cells", 
 
 test("dragging a viewer tab beside the notebook and back keeps both drafts", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_move_tab" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const left = page.getByRole("tablist", { name: "Notebook tabs" });
   const right = page.getByRole("region", { name: "Content viewer" });
@@ -1089,7 +1087,7 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
 
 test("consecutive drags grab the input beside the grip after cells remount", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_grips" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const inputs = page.locator(".nd-binding");
   const names = inputs.locator(".nd-identity");
@@ -1115,7 +1113,7 @@ test("consecutive drags grab the input beside the grip after cells remount", asy
 test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
   await page.setViewportSize({ width: 1050, height: 520 });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await page.getByRole("button", { name: "Execution graph" }).click();
   const pane = page.locator("[data-notebook-scroll]");
@@ -1135,7 +1133,7 @@ test("a drag scrolls the notebook panel and Escape cancels without changing the 
 
 test("the notebook heading wraps and its state avatar survives a rename", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_heading" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const heading = page.getByRole("heading", { name: "County swing clusters", level: 1 });
   const title = page.getByLabel("Notebook title");
@@ -1166,7 +1164,7 @@ test("the notebook heading wraps and its state avatar survives a rename", async 
 
 test("customize a notebook avatar without creating a source revision", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_avatar" } });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const trigger = page.getByRole("button", { name: "Change notebook avatar" });
   const image = trigger.locator("img");
@@ -1253,7 +1251,7 @@ test("an imported notebook lists files that differ from GitHub", async ({ page }
       tree: Object.entries(blobs).map(([sha, path]) => ({ path, sha, size: files[path].length, mode: "100644", type: "blob" })) } });
     return route.fulfill({ body: files[blobs[url.split("/").at(-1)!]] });
   });
-  await page.goto("/notebooks");
+  await page.goto("/notebooks?import");
   await page.getByText("Import from GitHub or a folder").click();
   await page.getByLabel("Public GitHub repository").fill("team/research");
   await page.getByRole("button", { name: "Find notebooks" }).click();
@@ -1304,7 +1302,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     await dialog.getByLabel("Visibility").selectOption("unlisted");
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", { name: label, exact: true }).click();
-    return (await dialog.getByRole("link", { name: /View release/ }).getAttribute("href"))!;
+    return (await dialog.getByRole("link", { name: /View notebook/ }).getAttribute("href"))!;
   };
   const url = await publish("Publish");
   const next = await page.request.put(path + "/" + first.id, { data: { ...first, files: {

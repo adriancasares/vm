@@ -13,7 +13,7 @@ The [standalone swingometer](apps/web/playground/README.md#standalone-sample)
 shows a map before JavaScript runs, hydrates the SVG controls and optionally
 loads deck.gl for animated zoom and continuous updates.
 
-Open [local notebooks](http://localhost:2700/notebooks) on the web host
+Open [the notebook importer](http://localhost:2700/notebooks?import) on the web host
 and choose **Try county clustering** to run DuckDB and Python on your
 computer, map the result and save a standalone artifact. See the
 [notebook guide](docs/notebooks.md) for setup and examples.
