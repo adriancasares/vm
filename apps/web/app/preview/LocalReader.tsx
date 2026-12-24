@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { ArrowUpRight, Play, Upload } from "lucide";
 import type { LocalPreviewTable } from "@models/protocol";
 import { Icon } from "../notebook/Icon";
+import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { Prose } from "../notebook/Prose";
 import { duration } from "../notebook/RunStatus";
 import { LivePreview } from "../notebook/Output";
@@ -15,7 +16,6 @@ const states = {
   current: "Current", running: "Running", stale: "Stale", failed: "Failed", blocked: "Blocked",
   cleared: "Cleared", uncomputed: "Not run",
 } as const;
-const labels: Record<string, string> = { sql: "SQL", python: "Python", input: "Input", artifact: "Artifact", tsx: "Artifact" };
 
 function usePreview(path?: string) {
   const [value, setValue] = useState<Preview>();
@@ -124,19 +124,7 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     const multiple = item.outputs.length > 1;
     const view = item.mode === "preview";
     const selected = block?.includes(".") ? item.outputs.filter(o => o.name === block) : item.outputs;
-    return <article id={"block-" + item.id} key={item.id}>
-      {!block && <div className="row local-heading">
-        <h2><Link to={href}>{item.id} <Icon shape={ArrowUpRight} /></Link></h2>
-        <span className="badge">{labels[item.kind] ?? item.kind}</span>
-        {actions(href, true, !multiple && item.mode !== "declaration")}
-      </div>}
-      {block && view && <Artifact path={href} frame={frame} />}
-      <div className="row local-deps">
-        {item.label !== "Inline" && <code>{item.label}</code>}
-        {!!item.inputs.length && <>Uses {item.inputs.map(input => <Link key={input}
-          to={project + "#block-" + input.split(".")[0]}>{input}</Link>)}</>}
-      </div>
-      {item.source && <details><summary>View source</summary><pre>{item.source}</pre></details>}
+    const results = <>
       {selected.map(output => <div key={output.name}>
         {multiple && !block?.includes(".") && <div className="row">
           <Link to={project + "/" + output.name}>{output.name}</Link>{actions(project + "/" + output.name, false, true)}
@@ -145,9 +133,36 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
           table={block && output === selected[0] ? detail.value?.table : undefined} />
       </div>)}
       {block && !selected.length && detail.value?.table && <ReadTable name={item.id} sample={detail.value.table} primary />}
-      {!block && view && <Artifact path={href} frame={frame} />}
       {item.mode === "declaration" && !selected.length && <p className="muted">Declaration only</p>}
-    </article>;
+    </>;
+    const dependencies = !!item.inputs.length && <div className="row local-deps">
+      Uses {item.inputs.map(input => <Link key={input}
+        to={project + "#block-" + input.split(".")[0]}>{input}</Link>)}
+    </div>;
+    const label = item.label === "Inline" ? undefined : item.label;
+    if (block) return <>
+      {view && <Artifact path={href} frame={frame} />}
+      {label && !item.source && <code>{label}</code>}
+      {dependencies}
+      {results}
+      {item.source && <Reader>
+        <ReadCode name={item.id} language={item.kind} code={item.source} file={label} />
+      </Reader>}
+    </>;
+    const toolbar = <>
+      <Link to={href} aria-label={"Open " + item.id} title={"Open " + item.id}><Icon shape={ArrowUpRight} /></Link>
+      {actions(href, true, !multiple && item.mode !== "declaration")}
+    </>;
+    if (item.kind === "input") return <ReadInput key={item.id} name={item.id} reference={label} toolbar={toolbar}
+      status={selected.find(o => o.status !== "current")?.status}>
+      {results}
+    </ReadInput>;
+    const published = label && item.source === undefined && /^[a-zA-Z0-9]{12}@[a-f0-9]{64}$/.test(label) ? label : undefined;
+    return <ReadCode key={item.id} name={item.id} language={item.kind} code={item.source}
+      file={published ? undefined : label} published={published} toolbar={toolbar} options={dependencies}>
+      {results}
+      {view && <Artifact path={href} frame={frame} />}
+    </ReadCode>;
   }
 
   const entries = new Map(summary.resources.map(item => [item.id, item]));
@@ -167,11 +182,11 @@ export function LocalReader({ project, block, frame, accountId, accountName }: P
     {error && <p role="alert">{error} Showing the last preview while reconnecting.</p>}
     {detail.error && <p role="alert">{detail.error}</p>}
     {(failure || summary.run.error) && <pre role="alert">{failure || summary.run.error}</pre>}
-    {block ? current && cell(current) : summary.blocks.map((b, i) => {
-      if ("markdown" in b) return <Prose key={i} content={b.markdown} pageTitle={i === 0 ? summary.title : undefined} />;
+    {block ? current && cell(current) : <Reader>{summary.blocks.map((b, i) => {
+      if ("markdown" in b) return <Prose follow="link" key={i} content={b.markdown} pageTitle={i === 0 ? summary.title : undefined} />;
       const item = entries.get(b.id);
       return item && cell(item);
-    })}
+    })}</Reader>}
     {reviewPath && summary.canPublish && <PublishDialog path={reviewPath} notebook={reviewPath === project}
       account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />}
   </section>;

@@ -2,7 +2,7 @@ import { Lexer, type Token } from "marked";
 import { createElement, type ReactNode } from "react";
 
 // Untrusted Markdown never loads a resource by itself.
-type Follow = (href: string) => void;
+type Follow = ((href: string) => void) | "link";
 function children(t: Token, follow?: Follow) {
   return "tokens" in t && t.tokens ? render(t.tokens, follow) : t.raw;
 }
@@ -10,9 +10,12 @@ function children(t: Token, follow?: Follow) {
 function render(tokens: Token[], follow?: Follow): ReactNode {
   return tokens.map((t, i): ReactNode => {
     switch (t.type) {
-      case "link": return follow && /^(?:https?:\/\/|[\w./@+-]+$)/i.test(t.href)
-        ? <button type="button" key={i} className="nd-link" onClick={() => follow(t.href)}>{children(t)}</button>
-        : children(t);
+      case "link":
+        if (follow === "link") return /^(?:https?:\/\/|\/[a-z])/i.test(t.href)
+          ? <a key={i} href={t.href} rel="noreferrer">{children(t)}</a> : children(t);
+        return follow && /^(?:https?:\/\/|[\w./@+-]+$)/i.test(t.href)
+          ? <button type="button" key={i} className="nd-link" onClick={() => follow(t.href)}>{children(t)}</button>
+          : children(t);
       case "heading": return createElement("h" + t.depth, { key: i }, children(t, follow));
       case "paragraph": return <p key={i}>{children(t, follow)}</p>;
       case "blockquote": return <blockquote key={i}>{children(t, follow)}</blockquote>;
@@ -40,5 +43,5 @@ export function Prose({ content, follow, pageTitle }: { content: string; follow?
     tokens.splice(0, tokens.indexOf(first) + 1);
     if (!tokens.length) return null;
   }
-  return <div className="nd-prose">{render(tokens, follow)}</div>;
+  return follow === "link" ? <>{render(tokens, follow)}</> : <div className="nd-prose">{render(tokens, follow)}</div>;
 }

@@ -1,0 +1,63 @@
+import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Database, Globe } from "lucide";
+import { Icon } from "./Icon";
+import { hostedInput } from "./plan";
+import "./rich.css";
+import "./reader.css";
+
+const CellCode = lazy(() => import("./CellCode"));
+
+export function Reader({ children }: { children: ReactNode }) {
+  return <div className="nd notebook-reader">
+    <div className="notebook-editor"><div className="tiptap">{children}</div></div>
+  </div>;
+}
+
+export function ReadCode({ name, language, code, file, published, toolbar, options, children }: {
+  name: string; language: string; code?: string; file?: string; published?: string;
+  toolbar?: ReactNode; options?: ReactNode; children?: ReactNode;
+}) {
+  // CodeMirror needs the browser. Keep results (especially live frames) mounted
+  // independently of the editor chunk and the source's fold state.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const fallback = <div className="nd-source">
+    <div className="nd-eyebrow">{language} {name}</div>
+    {code !== undefined && <pre className="nd-fade">{code}</pre>}
+  </div>;
+  return <section id={"block-" + name} className="cell nd-cell" aria-label={name}>
+    <Suspense fallback={fallback}>
+      {mounted ? <CellCode readOnly name={name} language={language} code={code} file={file}
+        published={published} toolbar={toolbar}>{options}</CellCode> : fallback}
+    </Suspense>
+    <div className="nd-result">{children}</div>
+  </section>;
+}
+
+export function ReadInput({ name, reference, domain, toolbar, initialOpen, status, children }: {
+  name: string; reference?: string; domain?: string; toolbar?: ReactNode; initialOpen?: boolean; status?: string; children?: ReactNode;
+}) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(!!initialOpen);
+  const hosted = reference ? hostedInput(reference) : undefined;
+  const label = domain ? "Allowed domain" : hosted?.kind === "frozen" ? "Frozen table"
+    : hosted?.kind === "datasets" ? "Published dataset" : "Source";
+  const heading = <><span className="nd-language">input</span><span className="nd-identity">{name}</span></>;
+  return <section id={"block-" + name} className="cell nd-cell nd-binding" aria-label={"Input " + name}>
+    <div className="nd-source">
+      {children ? <button className="nd-eyebrow" type="button" aria-controls={id} aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>
+        {heading}<Icon shape={expanded ? ChevronDown : ChevronRight} />
+      </button> : <div className="nd-eyebrow">{heading}</div>}
+      {toolbar && <div className="nd-rail">{toolbar}</div>}
+      <div className="nd-input-summary">
+        <Icon shape={domain ? Globe : Database} />
+        <span><span className="muted">{label} · </span>
+          {domain ?? (hosted?.kind === "frozen" ? "Saved snapshot" : reference ?? "Unconfigured")}
+          {status && <span className="muted"> · {status === "uncomputed" ? "Not run" : status}</span>}
+        </span>
+      </div>
+    </div>
+    {children && <div className="nd-result" id={id} hidden={!expanded}>{expanded && children}</div>}
+  </section>;
+}

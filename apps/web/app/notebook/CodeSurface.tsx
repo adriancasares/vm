@@ -42,6 +42,7 @@ export default function CodeSurface({ code, change, label, language, run, runnin
       doc: latest.current.code,
       extensions: [
         EditorView.editable.of(editable),
+        EditorState.readOnly.of(!editable),
         file ? [lineNumbers(), foldGutter(), highlightActiveLine(), highlightActiveLineGutter(), search({ top: true }), fileTheme] : [],
         languageSupport(language),
         indentUnit.of(language === "python" ? "    " : "  "),
@@ -53,7 +54,7 @@ export default function CodeSurface({ code, change, label, language, run, runnin
           } },
           ...(file ? fileKeymap : cellKeymap),
         ])] : [],
-        EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", ...(editable ? {} : { "aria-readonly": "true" }) }),
+        EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", ...(editable ? {} : { "aria-readonly": "true", tabindex: "0" }) }),
         EditorView.updateListener.of(update => {
           if (update.docChanged) {
             const text = update.state.doc.toString();

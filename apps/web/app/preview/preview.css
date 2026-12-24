@@ -8,15 +8,14 @@
 }
 .local-reader .local-toolbar a { flex: 1; }
 .local-reader .release-body > h1 { font-size: clamp(1.9rem, 4vw, 2.65rem); letter-spacing: -.035em; line-height: 1.12; }
-.local-reader .nd-prose { margin: 1.75rem 0; font-size: 1.1rem; line-height: 1.65; }
-.local-reader .nd-prose :is(h1, h2) { font-size: 1.4rem; line-height: 1.25; letter-spacing: -.02em; }
-.local-reader .nd-prose code { font-size: .9em; }
 .local-reader .local-actions { margin-left: auto; }
 .local-reader .local-actions button { display: inline-flex; align-items: center; gap: .4rem; }
-.local-reader .local-heading h2 { margin: 0; }
-.local-reader .local-heading a { display: inline-flex; gap: .25rem; align-items: center; text-decoration: none; }
-.local-reader .local-heading a:hover { text-decoration: underline; }
-.local-reader .local-heading, .local-reader .local-deps:not(:empty), .local-reader .local-stats { margin-block: .5rem; }
+.local-reader .local-deps:not(:empty), .local-reader .local-stats { margin-block: .5rem; }
+.local-reader .nd-rail .local-actions { gap: .15rem; }
+.local-reader .nd-rail .local-actions button { padding-inline: .45rem; font-size: .75rem; font-weight: 450; }
+.local-reader .nd-rail .local-actions svg { width: .8rem; height: .8rem; }
+.local-reader .nd-result .local-stats { padding-inline: .75rem; }
+.local-reader .nd-result > div > .row:not(.local-stats) { padding: .45rem .75rem; }
 .local-reader .local-deps, .local-reader .local-stats {
   font: .8125rem/1.55 var(--models-font-sans);
   color: var(--muted);
@@ -49,8 +48,7 @@
 .local-review input[readonly] { width: 100%; box-sizing: border-box; margin-bottom: 1rem; }
 .local-review .row span { margin-right: auto; }
 @media (max-width: 34rem) {
+  .local-reader .nd-rail .local-actions svg { display: none; }
   .local-reader .local-toolbar .local-actions { width: 100%; }
   .local-reader .local-toolbar button { flex: 1; justify-content: center; }
-  .local-reader article .local-actions button { padding: .4rem .6rem; font-size: .8rem; }
-  .local-reader .local-heading .local-actions svg { display: none; }
 }

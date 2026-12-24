@@ -5,10 +5,38 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const binary = fileURLToPath(new URL("../../../packages/cli/models", import.meta.url));
 const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.url);
+
+async function checkReader(page: Page) {
+  const sql = page.getByRole("region", { name: "counties", exact: true });
+  const code = sql.locator(".cm-content");
+  await expect(code).toHaveAttribute("aria-readonly", "true");
+  await expect(code).toHaveAttribute("contenteditable", "false");
+  await expect(code.locator(".cm-line span").first()).toHaveText("SELECT");
+  await expect(sql.locator(".nd-fade")).toBeVisible();
+  await sql.getByRole("button", { name: "Expand code for counties" }).click();
+  await expect(sql.locator(".nd-fade")).toHaveCount(0);
+  await sql.getByRole("button", { name: "Collapse code for counties" }).click();
+  await expect(sql.getByRole("table")).toBeVisible();
+  const input = page.getByRole("region", { name: "Input units" });
+  const toggle = input.getByRole("button", { name: /input units/i });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(input.getByRole("table")).toBeVisible();
+  await toggle.click();
+  const tsx = page.getByRole("region", { name: "swing", exact: true });
+  await tsx.getByRole("button", { name: "Details for swing" }).click();
+  await expect(tsx.getByRole("button", { name: "Copy code for swing" })).toBeVisible();
+  await tsx.getByRole("button", { name: "Hide code for swing" }).click();
+  await expect(tsx.locator(".cm-content")).toBeHidden();
+  await expect(tsx.locator("iframe")).toBeVisible();
+  await tsx.getByRole("button", { name: "Details for swing" }).click();
+  await tsx.getByRole("button", { name: "Show code for swing" }).click();
+  await expect(tsx.locator(".cm-content")).toBeVisible();
+}
 
 test("verify a local notebook, sign in, publish twice and read it without the CLI", async ({ page, browser, baseURL }) => {
   test.skip(!existsSync(binary), "Build the Bun CLI with pnpm --filter @models/cli compile first");
@@ -47,6 +75,8 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page.getByText("The verification run matched the original results.")).toBeVisible({ timeout: 60000 });
     await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
+
+    await checkReader(page);
 
     const user = "cli-" + Date.now();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -90,6 +120,8 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       await expect(frame.getByText("R +3.22 pp")).toBeVisible();
       await guest.getByRole("combobox", { name: "Weight by" }).click();
       await guest.getByRole("option", { name: "2016 votes" }).click();
+      await expect(frame.getByText("D +2.86 pp")).toBeVisible();
+      await checkReader(guest);
       await expect(frame.getByText("D +2.86 pp")).toBeVisible();
       await expect(frame.getByLabel("Texas county swing")).toBeVisible();
       expect(local).toEqual([]);

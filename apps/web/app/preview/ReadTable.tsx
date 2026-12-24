@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { LocalPreviewTable } from "@models/protocol";
+import { ResultRows } from "../notebook/ResultRows";
 import "./table.css";
 
 const pageSize = 25;
@@ -17,17 +18,28 @@ export function ReadTable({ name, sample, primary, actions, children }: {
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const columns = sample?.columns ?? Object.keys(sample?.rows[0] ?? {});
+  const sampleLabel = sample && sample.total > sample.rows.length && " · Sample of " + count.format(sample.total) + " rows";
+  const columnLabel = " · " + columns.length + (columns.length === 1 ? " column" : " columns");
+  if (!primary) return <div className="read-table nb-grid">
+    {children}
+    {sample && <ResultRows name={name} data={{ ...sample, columns }} full={false} />}
+    <div className="nb-footer nd-table-footer">
+      {actions && <span className="nd-table-name">{name}</span>}
+      {sample && <span>{count.format(sample.rows.length)} {sample.rows.length === 1 ? "row" : "rows"}{sampleLabel}{columnLabel}</span>}
+      {actions}
+    </div>
+  </div>;
   const filter = query.toLowerCase();
   const rows = sample && (filter ? sample.rows.filter(row => Object.values(row).some(value =>
     cell(value).toLowerCase().includes(filter))) : sample.rows);
   const start = rows && rows.length > offset ? offset : 0;
   const end = Math.min(start + pageSize, rows?.length ?? 0);
-  return <div className="release-table read-table" id={primary ? "published-table" : undefined}>
-    {(actions || primary) && <div className="row"><strong>{name}</strong>
-      {primary && sample && <input type="search" aria-label="Search rows" placeholder="Search rows"
+  return <div className="release-table read-table" id="published-table">
+    <div className="row"><strong>{name}</strong>
+      {sample && <input type="search" aria-label="Search rows" placeholder="Search rows"
         value={query} onChange={e => { setQuery(e.target.value); setOffset(0); }} />}
       {actions}
-    </div>}
+    </div>
     {children}
     {sample && rows && <>
       <div className="table-scroll" tabIndex={0}>
@@ -42,8 +54,7 @@ export function ReadTable({ name, sample, primary, actions, children }: {
         <span aria-live="polite">
           {rows.length > pageSize && count.format(start + 1) + "–" + count.format(end) + " of "}
           {count.format(rows.length)} {query ? "matches" : rows.length === 1 ? "row" : "rows"}
-          {sample.total > sample.rows.length && " · Sample of " + count.format(sample.total) + " rows"}
-          {" · "}{columns.length} {columns.length === 1 ? "column" : "columns"}
+          {sampleLabel}{columnLabel}
         </span>
         {rows.length > pageSize && <div className="pagination">
           <button disabled={!start} onClick={() => setOffset(start - pageSize)}>Previous</button>

@@ -1,7 +1,8 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ArrowTable, openArrowTable } from "@models/data";
+import type { openArrowTable } from "@models/data";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, PanelRightOpen } from "lucide";
+import { ResultRows } from "./ResultRows";
 import { Icon } from "./Icon";
 import { ResultFooter, type ResultStatusProps } from "./ResultFooter";
 import { PromoteTable } from "./Promote";
@@ -9,35 +10,6 @@ import { duration, type RunActivity } from "./RunStatus";
 
 type Reader = ReturnType<typeof openArrowTable>;
 const count = new Intl.NumberFormat("en-US");
-const decimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-
-const Rows = memo(function Rows({ data, name, full }: { data: ArrowTable; name: string; full: boolean }) {
-  const fields = data.columns.map(key => ({
-    key,
-    fractional: !full && data.rows.some(row => typeof row[key] === "number" && !Number.isInteger(row[key])),
-  }));
-  return <div className="nb-table" tabIndex={0}>
-    <table aria-label={name + " results"}>
-      <thead><tr>{fields.map(({ key }) => <th scope="col" key={key}>{key}</th>)}</tr></thead>
-      <tbody>{data.rows.map((row, i) => <tr key={i}>{fields.map(({ key, fractional }) => {
-        const value = row[key];
-        const text = !full && typeof value === "number"
-          ? (fractional ? decimal : count).format(value) : String(value ?? "—");
-        const exact = String(value ?? "Missing value");
-        return <td key={key}
-          title={full || exact !== text ? exact : undefined}
-          onMouseEnter={full || exact !== text ? undefined : event => {
-            const cell = event.currentTarget;
-            if (cell.scrollWidth > cell.clientWidth) cell.title = exact;
-            else cell.removeAttribute("title");
-          }}>
-          {text}
-        </td>;
-      })}</tr>)}</tbody>
-    </table>
-    {!data.total && <p className="muted">No rows returned</p>}
-  </div>;
-});
 
 export function ResultTable({ id, name, menu, took, multiple, inspect, status, activity }: {
   multiple: boolean; status?: ResultStatusProps; activity?: RunActivity;
@@ -81,7 +53,7 @@ export function ResultTable({ id, name, menu, took, multiple, inspect, status, a
     <a href={url(shown.id)} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
     <PromoteTable key={shown.id} runId={shown.id} name={name} />
   </>;
-  const rows = <Rows key={start} data={data} full={full} name={name} />;
+  const rows = <ResultRows key={start} data={data} full={full} name={name} />;
   return <div className="nb-grid">
     {menu ? <>
       {rows}

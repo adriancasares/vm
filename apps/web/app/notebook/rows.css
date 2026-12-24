@@ -1,0 +1,7 @@
+.nb-table { overflow: auto; }
+.nb-table table {
+  border-collapse: separate; border-spacing: 0; width: 100%;
+  font: .85rem/1.45 var(--models-font-body); font-variant-numeric: tabular-nums;
+}
+.nb-table :is(th, td) { border-bottom: 1px solid var(--line); padding: .33rem .75rem; white-space: nowrap; text-align: left; }
+.nb-table th { background: var(--bg); position: sticky; top: 0; color: var(--muted); }

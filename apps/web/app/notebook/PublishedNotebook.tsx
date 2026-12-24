@@ -9,6 +9,7 @@ import { viewerPath } from "../lib/urls";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
+import { ReadCode, ReadInput, Reader } from "./Reader";
 import { Prose } from "./Prose";
 import { LivePreview } from "./Output";
 import type { Route } from "../routes/+types/viewer";
@@ -85,7 +86,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     remaining -= bytes;
     return [name];
   }));
-  const table = (name: string) => <Table key={id + version + name} name={name} primary={kind === "dataset" && name === loaderData.primary}
+  const table = (name: string) => <Table key={id + version + name} name={name} primary={dataset && name === loaderData.primary}
     auto={small.has(name)} path={"/api/v1/publications/" + id + "/download?version=" + version} />;
   return <main className="library datasets release-page">
     {(historical || visibility !== "public") && <meta name="robots" content="noindex" />}
@@ -117,22 +118,24 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {table(loaderData.primary)}
         <p className="muted">Notebook input <code>datasets/{id}@{version}</code></p>
       </> : <>
-      {doc.blocks.map((b, i) => {
-        if (b.language === "markdown") return <Prose key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
-        if (b.language === "clear") return <p key={b.id}>Free up space</p>;
-        if (b.language === "input") return <article key={b.id}>
-          {b.domain ? <p>Declared domain · {b.domain}</p> : doc.inputs[b.id] ? table(b.id) : b.id}
-        </article>;
-        const published = b.source.type === "published" ? b.source.reference : "";
-        const code = published ? "" : blockCode(source, b);
-        const names = resultNames(b);
-        return <article key={b.id}>
-          <h2>{b.id} <span className="badge">{b.language}</span></h2>
-          <details><summary>{b.source.type === "file" ? b.source.path : "View source"}</summary><pre>{published || code}</pre></details>
-          {isArtifact(b) ? frame && <LivePreview code={code} published={published} frame={frame}
-            release={names.length ? { publication: id, version, table: names[0] } : undefined} /> : names.map(table)}
-        </article>;
-      })}
+      <Reader>
+        {doc.blocks.map((b, i) => {
+          if (b.language === "markdown") return <Prose follow="link" key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
+          if (b.language === "clear") return <p key={b.id}>Free up space</p>;
+          if (b.language === "input") return <ReadInput key={b.id} name={b.id} domain={b.domain}
+            reference={doc.inputs[b.id]} initialOpen={kind !== "notebook"}>
+            {!b.domain && doc.inputs[b.id] && table(b.id)}
+          </ReadInput>;
+          const published = b.source.type === "published" ? b.source.reference : "";
+          const code = published ? "" : blockCode(source, b);
+          const names = resultNames(b);
+          return <ReadCode key={b.id} name={b.id} language={b.language} published={published}
+            code={published ? undefined : code} file={b.source.type === "file" ? b.source.path : undefined}>
+            {isArtifact(b) ? frame && <LivePreview code={code} published={published} frame={frame}
+              release={names.length ? { publication: id, version, table: names[0] } : undefined} /> : names.map(table)}
+          </ReadCode>;
+        })}
+      </Reader>
       <details><summary>Notebook source</summary><pre>{source.files[source.entry]}</pre></details>
       </>}
     </section>

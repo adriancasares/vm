@@ -157,3 +157,13 @@ one table through `selectedTable()`. Disconnect consumers before deleting a
 table input. Older notebooks show their header inputs as blocks after the
 opening text. Saving writes those blocks into the Markdown file. Use **Files**
 for named outputs and TOML settings.
+
+## Reading a notebook
+
+The CLI project preview and published notebook share the editor’s code cells
+in read-only mode. Expand a language and block name to read past the first
+four lines. The block menu offers **Copy code** and **Hide code**. Expand an
+input to inspect its saved sample. Folding code leaves the results and any
+interactive artifact mounted. For a standalone release, use **View notebook**
+to read the source included in that release. To change a published notebook,
+fork it or open your own working copy.

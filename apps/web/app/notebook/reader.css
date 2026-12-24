@@ -1,0 +1,22 @@
+@import "@fontsource-variable/inter";
+
+.release-body:not(.local-artifact, .dataset-body):has(> .notebook-reader) { max-width: 47rem; }
+.library .release-body:not(.local-artifact, .dataset-body):has(> .notebook-reader) h1 {
+  font: 750 clamp(1.8rem, 5vw, 2.5rem)/1.15 var(--models-font-body); letter-spacing: -.035em;
+}
+.notebook-reader {
+  --models-font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  container-type: inline-size; margin-block: 1.65rem;
+}
+.notebook-reader .nd-source pre.nd-fade { margin: 0; padding: .15rem 0 0; overflow: clip; }
+.notebook-reader .nd-result:not(:empty) { max-height: none; }
+.library .notebook-reader .nd-result .nb-frame { border: none; border-radius: 0; }
+.notebook-reader .nb-frame .controls:not(:empty) { padding: .75rem; }
+.notebook-reader .nd-settings .row { padding: .35rem .55rem; }
+.notebook-reader .nd-settings .row a { padding: 0; color: var(--accent); }
+.notebook-reader .nd-result .nd-table-footer { display: flex; box-sizing: border-box; }
+.notebook-reader .nd-table-footer a { margin-left: auto; }
+.notebook-reader .nd-table-footer button { font: inherit; padding: .25rem .5rem; }
+.notebook-reader .nd-table-footer .nd-table-name { font-weight: 600; color: var(--fg); }
+.notebook-reader .nb-table tr:hover td { background: var(--chrome); }
+.notebook-reader .nd-result .nb-table { max-height: min(11.75rem, 30vh); }
