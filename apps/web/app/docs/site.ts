@@ -5,7 +5,7 @@ import { Marked, type Token } from "marked";
 // Each page has one source, served verbatim at `.md` apart from link
 // rewriting, and rendered to HTML for the browser.
 
-export const repoUrl = "https://github.com/adriancasares/models";
+export const repoUrl = "https://github.com/adriancasares/vm";
 const branch = "main";
 
 export type Heading = { depth: number; text: string; id: string };
