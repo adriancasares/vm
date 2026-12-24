@@ -114,8 +114,19 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
 
     await checkReader(page);
+    // Hold the full table until the user has searched the initial five rows.
+    const search = page.locator(".nb-preview").getByRole("searchbox", { name: "Search rows" });
+    let releaseRows!: () => void;
+    const waiting = new Promise<void>(resolve => { releaseRows = resolve; });
+    await page.route(url => url.pathname === "/artifact" && url.searchParams.get("path") === link.pathname + "/counties",
+      async route => { await waiting; await route.continue(); }, { times: 1 });
     await page.getByRole("button", { name: "Open results for counties in side panel" }).click();
-    await expect(page.locator(".nb-preview table")).toBeVisible();
+    try {
+      await search.fill("Harris County");
+      await expect(page.locator(".nb-preview tbody tr")).toHaveCount(0);
+    } finally { releaseRows(); }
+    await expect(page.locator(".nb-preview").getByRole("cell", { name: "Harris County", exact: true })).toBeVisible();
+    await expect(search).toHaveValue("Harris County");
     await page.keyboard.press("Escape");
     await expect(page.locator(".nb-preview")).toHaveCount(0);
     await page.getByRole("button", { name: "Show swing", exact: true }).click();

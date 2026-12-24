@@ -96,8 +96,9 @@ function Result({ output, table, primary }: { output: Output; table?: LocalPrevi
 function TablePanel({ path, output }: { path: string; output?: Output }) {
   const { value, error } = usePreview(path);
   if (error) return <p role="alert">{error}</p>;
+  // Keep the search field mounted as the full table replaces the inline sample.
+  if (output) return <Result output={output} table={value?.table} primary />;
   if (value?.table) return <ReadTable name={path.split("/").at(-1)!} sample={value.table} primary />;
-  if (output) return <Result output={output} primary />;
   return <p className="muted">{value ? "No rows available." : "Loading rows…"}</p>;
 }
 
