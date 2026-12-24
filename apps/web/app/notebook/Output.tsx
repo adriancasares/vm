@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import type { ExecutableBlock, LocalPreviewTable, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
+import type { ViewerToolbar } from "./NotebookPanels";
 import { PlayButton } from "./PlayButton";
 import { ResultFooter, ResultStatus, type ResultStatusProps } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
@@ -66,14 +67,11 @@ export function LivePreview({ frame, code, published, id, name, onPreview, relea
   </>;
 }
 
-type Toolbar = { target: HTMLElement; hidden: boolean };
-
 function Artifact({ frame, source, block, id, name, display, menu, inspect, toolbar, details, status, activity, preview, onPreview }: PreviewProps & {
   frame: string | null; source: NotebookFiles; block: ExecutableBlock; id?: string; name?: string;
   display: "inline" | "panel"; menu?: HTMLElement; inspect?: (key: string) => void;
-  toolbar?: Toolbar; details?: ReactNode; status: ResultStatusProps; activity?: RunActivity;
+  toolbar?: ViewerToolbar; details?: ReactNode; status: ResultStatusProps; activity?: RunActivity;
 }) {
-  const [showData, setShowData] = useState(false);
   const published = block.source.type === "published" ? block.source.reference : "";
   const code = published ? "" : blockCode(source, block);
   const save = code && <PromoteArtifact title={block.id} />;
@@ -90,13 +88,20 @@ function Artifact({ frame, source, block, id, name, display, menu, inspect, tool
     </>;
   }
 
-  const data = !!name && !!id;
+  return <ArtifactView toolbar={toolbar} details={details} save={save}
+    data={name && id && <ResultTable id={id} name={name} multiple={false} />}>
+    {frame ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} onPreview={onPreview} />
+      : <p className="muted">Configure the sandbox to preview.</p>}
+  </ArtifactView>;
+}
+
+export function ArtifactView({ toolbar, data, details, save, children }: {
+  toolbar?: ViewerToolbar; data?: ReactNode; details?: ReactNode; save?: ReactNode; children: ReactNode;
+}) {
+  const [showData, setShowData] = useState(false);
   return <>
-    {data && showData && <ResultTable id={id} name={name} multiple={false} />}
-    <div className="nb-artifact-view" hidden={data && showData}>
-      {frame ? <LivePreview frame={frame} code={code} published={published} id={id} name={name} onPreview={onPreview} />
-        : <p className="muted">Configure the sandbox to preview.</p>}
-    </div>
+    {showData && data}
+    <div className="nb-artifact-view" hidden={!!data && showData}>{children}</div>
     {toolbar && (save || details || data) && createPortal(
       <div className="nb-footer" hidden={toolbar.hidden}>
         {data && <div className="nb-switch" role="group" aria-label="Artifact view">
@@ -151,7 +156,7 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   inspect?: (key: string) => void;
   selection?: string;
   shown?: boolean;
-  toolbar?: Toolbar;
+  toolbar?: ViewerToolbar;
 }) {
   const visual = isArtifact(block);
   const names = resultNames(block);

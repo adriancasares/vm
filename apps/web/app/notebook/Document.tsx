@@ -9,9 +9,8 @@ import { Output, type PreviewResult, type Results } from "./Output";
 import type { RunActivity } from "./RunStatus";
 import { ResultFooter } from "./ResultFooter";
 import { Prose } from "./Prose";
-import { Panels } from "../editor/Panels";
-import { FileCode, NotebookText, Network, ChartNoAxesCombined, Table2, Link2 } from "lucide";
-import { DropZone, Tabs, type Side, type Tab, type Viewer } from "./Tabs";
+import type { Tab, Viewer } from "./Tabs";
+import { NotebookPanels, type ViewerToolbar } from "./NotebookPanels";
 import "./document.css";
 
 const CellCode = lazy(() => import("./CellCode"));
@@ -57,10 +56,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
-  const [leftTools, setLeftTools] = useState<HTMLDivElement | null>(null);
-  const [rightTools, setRightTools] = useState<HTMLDivElement | null>(null);
-  const { left, right, dragging, dismiss } = viewer;
-  const tabbed = left.tabs.length > 1;
+  const { left, right } = viewer;
   const showingNotebook = left.active?.kind === "notebook";
   // Rebuild rich content only when the raw Markdown changes in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
@@ -164,19 +160,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     setIssue("Could not find this file in the notebook.");
   }
 
-  useEffect(() => {
-    if (!right.active || dragging) return;
-    function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-        document.querySelector(":popover-open, dialog[open], .notebook-editor.dragging")) return;
-      dismiss();
-    }
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
-  }, [right.active, dragging, dismiss]);
-
-  function content(tab: Tab, side: Side) {
-    const tools = side === "left" ? leftTools : rightTools;
+  function content(tab: Tab, toolbar?: ViewerToolbar) {
     const { kind, value } = tab;
     if (kind === "file") {
       return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
@@ -185,107 +169,66 @@ export function Document({ focus, header, renderClear, heading, source, onChange
           write(changeFile(source, value, code));
         }} />;
     }
-    if (kind === "link") return <>
-      <a href={value} target="_blank" rel="noopener noreferrer">Open {new URL(value).host} in browser ↗</a>
-      <iframe src={value} sandbox="" referrerPolicy="no-referrer" title={value} />
-    </>;
     if (!doc) return <p className="muted">{error}</p>;
     if (kind === "graph") return <div className="nd"><Graph doc={doc} source={source} results={results} /></div>;
     const block = find(value);
     return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
       onPreview={result => recordPreview(block.id, result)}
-      toolbar={tools ? { target: tools, hidden: viewer[side].active !== tab } : undefined} />
+      toolbar={toolbar} />
       : <p className="muted">This block is no longer in the notebook.</p>;
   }
 
-  function strip(side: Side) {
-    return <Tabs viewer={viewer} side={side} describe={({ kind, value }) => {
-      if (kind === "notebook") return [value, NotebookText];
-      if (kind === "file") return [value, FileCode];
-      if (kind === "graph") return [value, Network];
-      if (kind === "link") return [new URL(value).host, Link2];
-      const lang = find(value)?.language;
-      return [value, lang === "tsx" || lang === "artifact" ? ChartNoAxesCombined : Table2];
-    }}>
-      <div className="nb-viewer-tools" ref={side === "left" ? setLeftTools : setRightTools} />
-    </Tabs>;
-  }
-
-  function panels(side: Side) {
-    const { tabs, active } = viewer[side];
-    return <div className="nb-viewer-frame" hidden={active?.kind === "notebook"} onFocus={() => viewer.focus(side)}>
-      {tabs.map(tab => tab.kind !== "notebook" && <div className={tab.kind === "file" ? "nb-file" : "nb-output"}
-        role={side === "right" ? "group" : "tabpanel"} id={viewer.panelId(tab)} aria-label={tab.value}
-        key={tab.kind + ":" + tab.value} hidden={active !== tab}>
-        {content(tab, side)}
-      </div>)}
-    </div>;
-  }
-
-  return <Panels initial={67} max={80} source={
-    <section className="nb-source" aria-label="Notebook">
-      {header}
-      {tabbed && strip("left")}
-      {tabbed && panels("left")}
-      {dragging?.from === "right" && <DropZone viewer={viewer} />}
-      {dragging?.from === "left" && !right.active && <DropZone viewer={viewer} edge />}
-      {showingNotebook && (error || issue) && <div className="nd-warning" role="alert">
-        {error || issue} {right.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
-      </div>}
-      <div className="nb-page" data-notebook-scroll="" hidden={!showingNotebook}
-        role={tabbed ? "tabpanel" : undefined} id={viewer.panelId(left.tabs[0])} aria-label={tabbed ? "Notebook" : undefined}>
-        <div className="nd">
-          {heading}
-          {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
-            ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
-            <RichDocument key={entryVersion} doc={doc} source={source} write={write} report={setIssue}
-              files={openEntry} follow={follow} quick={quick} renderClear={renderClear}
-              renderCell={(block, replace, actions) => {
-                const file = blockFile(source, block);
-                const busy = block.id === runningBlock;
-                const selected = current?.id === block.id;
-                const compute = !isArtifact(block);
-                const savedPreview = previews.get(block.id);
-                const preview = savedPreview?.version === resultsVersion ? savedPreview.result : undefined;
-                const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
-                return <section className="nd-cell" aria-label={block.id}
-                  aria-current={selected || undefined} ref={selected && (right.active?.kind === "file" || block.uid === focus) ? reveal : undefined}
-                  onFocus={event => {
-                    if (event.target.closest(".nd-code")) activate(block.id, event.currentTarget);
-                  }}
-                  onClick={event => {
-                    const result = (event.target as Element).closest<HTMLElement>(".nd-result");
-                    if (result) activate(block.id, result);
-                  }}
-                  data-running={busy || undefined} aria-busy={busy || undefined}>
-                  <Suspense fallback={null}>
-                    <CellCode name={block.id} language={block.language} running={running}
-                      active={activeCode === block.id} deactivate={() => setActiveCode(undefined)}
-                      run={compute ? () => onRun(block.id) : undefined}
-                      file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
-                      renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
-                        display="inline" menu={menu} playSlot={play} inspect={open} preview={preview}
-                        activity={reporting?.id === block.id ? activity : undefined}
-                        shown={!!preview || left.tabs.some(mounted) || right.tabs.some(mounted)} />}
-                      published={block.source.type === "published" ? block.source.reference : undefined}
-                      code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
-                      change={code => file ? write(changeFile(source, file, code))
-                        : replace({ ...block, source: { type: "inline", code } })}>
-                      <Connections block={block} doc={doc} onChange={replace} />
-                    </CellCode>
-                  </Suspense>
-                </section>;
-              }} />
-          </Suspense>}
-        </div>
+  return <NotebookPanels viewer={viewer} header={header} content={content}
+    artifact={name => { const block = find(name); return !!block && isArtifact(block); }}
+    notice={(error || issue) && <div className="nd-warning" role="alert">
+      {error || issue} {right.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
+    </div>}
+    footer={activity?.onCancel && !reporting && <div className="nd-result">
+      <ResultFooter name="Notebook" status={{ state: "Running" }} activity={activity} />
+    </div>}>
+      <div className="nd">
+        {heading}
+        {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
+          ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
+          <RichDocument key={entryVersion} doc={doc} source={source} write={write} report={setIssue}
+            files={openEntry} follow={follow} quick={quick} renderClear={renderClear}
+            renderCell={(block, replace, actions) => {
+              const file = blockFile(source, block);
+              const busy = block.id === runningBlock;
+              const selected = current?.id === block.id;
+              const compute = !isArtifact(block);
+              const savedPreview = previews.get(block.id);
+              const preview = savedPreview?.version === resultsVersion ? savedPreview.result : undefined;
+              const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
+              return <section className="nd-cell" aria-label={block.id}
+                aria-current={selected || undefined} ref={selected && (right.active?.kind === "file" || block.uid === focus) ? reveal : undefined}
+                onFocus={event => {
+                  if (event.target.closest(".nd-code")) activate(block.id, event.currentTarget);
+                }}
+                onClick={event => {
+                  const result = (event.target as Element).closest<HTMLElement>(".nd-result");
+                  if (result) activate(block.id, result);
+                }}
+                data-running={busy || undefined} aria-busy={busy || undefined}>
+                <Suspense fallback={null}>
+                  <CellCode name={block.id} language={block.language} running={running}
+                    active={activeCode === block.id} deactivate={() => setActiveCode(undefined)}
+                    run={compute ? () => onRun(block.id) : undefined}
+                    file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
+                    renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
+                      display="inline" menu={menu} playSlot={play} inspect={open} preview={preview}
+                      activity={reporting?.id === block.id ? activity : undefined}
+                      shown={!!preview || left.tabs.some(mounted) || right.tabs.some(mounted)} />}
+                    published={block.source.type === "published" ? block.source.reference : undefined}
+                    code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
+                    change={code => file ? write(changeFile(source, file, code))
+                      : replace({ ...block, source: { type: "inline", code } })}>
+                    <Connections block={block} doc={doc} onChange={replace} />
+                  </CellCode>
+                </Suspense>
+              </section>;
+            }} />
+        </Suspense>}
       </div>
-      {activity?.onCancel && !reporting && <div className="nd-result">
-        <ResultFooter name="Notebook" status={{ state: "Running" }} activity={activity} />
-      </div>}
-    </section>
-  } preview={right.active && <section className="nb-preview" aria-label="Content viewer">
-    {strip("right")}
-    {panels("right")}
-    {dragging?.from === "left" && <DropZone viewer={viewer} />}
-  </section>} />;
+  </NotebookPanels>;
 }
