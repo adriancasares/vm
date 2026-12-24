@@ -65,6 +65,42 @@ Run the cell again to refresh the download. Upstream URL changes do not
 automatically mark results stale. Publish a new private dataset version
 to update notebooks that follow the latest release.
 
+## Preview and publish from a local folder
+
+Start with the [Bun CLI setup](../packages/cli/README.md). Open the link
+printed by `models dev`. A preview shows your local files and latest results
+alongside the usual Models map, controls and tables. A preview link only
+works on the computer running the command. Keep editing in your own editor.
+
+Enable **Run all** and individual block runs with `--allow-run`. Only run
+code you trust. It runs with your access to files and the network. **Verify**
+repeats the notebook in a clean folder and compares output hashes.
+
+Use `--allow-publish` to enable **Publish**. Sign in to the web app, select
+the notebook, a view or a table, and check the file list and audience.
+Private is the default. Unlisted releases are accessible to anyone with
+the link. All readers can access the included source and complete tables.
+
+| Include | What readers get |
+| --- | --- |
+| Presentation | Notes, view code, the tables behind each view and final results. A standalone view or dataset includes just its own dependencies. |
+| Full notebook | Notebook code, materialized inputs and intermediate results. |
+| Reproducible | The same files as Full notebook, after a matching local verification run. |
+
+Keep large raw inputs local and publish a presentation or derived dataset.
+Raw inputs and cleared results cannot be included in a full release. The
+combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
+most 50 files and 256 KiB per file. A view can bind one table.
+
+After confirmation, the app saves a private notebook with frozen inputs
+and the reviewed results. Open **Edit private notebook** or copy the release
+link. Readers can open that link after you stop the CLI. Each target and
+sharing mode has its own draft. The same account and browser remember the
+last release for that target and mode. A different browser or clearing site
+data can create a new release. Local edits and changes in the web editor
+do not sync automatically. If the hosted version changed, you can choose
+**Create a separate notebook and release** to keep both copies.
+
 ## Run a large notebook locally
 
 Some notebooks clean large raw files or take longer than a worker allows.

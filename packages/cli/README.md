@@ -1,5 +1,53 @@
 # @models/cli
 
+## Preview and publish with Bun
+
+Use Bun to compile the executable and install uv for SQL and Python.
+From the repository root, run `pnpm install --frozen-lockfile`. For local
+development, start the [web host](../../apps/web/README.md) in one terminal
+with `pnpm --filter web db:migrate:local` and `pnpm --filter web dev`.
+In a second terminal run
+
+```sh
+pnpm --filter @models/cli compile
+export MODELS_ORIGIN=http://localhost:2700
+cli=./packages/cli/models
+file=examples/notebooks/texas-swing/weights.notebook.md
+"$cli" run "$file" --verify
+"$cli" publish "$file" --mode reproducible --dry-run
+"$cli" dev "$file" --allow-run --allow-publish
+```
+
+Open the printed notebook or block URLs. **Only use trusted notebooks.**
+Run and Verify execute code on your device with your access to the filesystem
+and network. Omit both flags for a read-only preview. Keep the command open
+while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
+The default origin is `https://models-web.adrianfcasares.workers.dev` and
+requires a deployment of the matching host and sandbox. Stop all dev sessions
+before changing origins. The current daemon uses a per-user Unix socket
+and one loopback port, 47834. Allow local network access in the browser.
+
+- `dev` also accepts a directory of notebooks. Stable preview IDs live in
+  `.models/preview.json`. Ignore the whole `.models/` directory in Git. It
+  includes local input paths, cached data, runs and verification records.
+- `run` resolves pinned public datasets like `datasets/USCounty2024@1`
+  anonymously. Supply other tables with `--input alias=path`. Use
+  `--target counties` to run just that block and its dependencies, `--force`
+  to bypass result reuse, or `--verify` for a fresh whole-notebook replay
+  with declared files. A replay checks local results, without server attestation.
+- `publish --dry-run` lists included files, bytes and omitted tables locally.
+  Remove `--dry-run` to open the browser review. The default is a private
+  presentation. Use `--target swing` for just the view, `--target counties`
+  for its dataset or `--visibility unlisted` for link sharing. The browser
+  uses the signed-in account. No account token is stored by the CLI.
+  Use `--json` for machine-readable output from run or publish.
+
+See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
+limits and versioning. The [Texas example](../../examples/README.md)
+uses real tables, a TSX map and controls from the existing SDK.
+
+## Offline checks with Node
+
 Run a notebook on your computer without the web host or a worker. Use it for
 notebooks marked `run = "local"`, which read large raw files, and to replay
 any other notebook from local tables. It needs Node 22.18+ and uv.

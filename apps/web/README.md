@@ -21,6 +21,30 @@ separate domain — never folded in here).
 | Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min), API-key plugin for agents |
 | Tests | vitest; `Store` contract suite runs on SQLite (better-sqlite3) **and** PGlite |
 
+## Local CLI previews
+
+[Build the CLI](../../packages/cli/README.md) and open
+`/preview/:project/:block?` from its report. The main Worker supplies the
+session, page, compiler and sandbox URL. The browser pairs directly with
+the local daemon. A preview ID only routes requests. The untrusted frame
+gets the selected table via the existing preview channel. It receives
+neither the pairing token nor the session. Deployed previews require a matching
+[usercontent build](../../workers/usercontent/README.md).
+
+After confirmation the signed-in browser calls `/api/v1/cli/plan`, uploads
+missing Arrow ranges to `/api/v1/cli/part` in chunks up to 4 MiB, then calls
+`/api/v1/cli/finalize`. The host checks ownership, revision, byte counts,
+SHA-256 and Arrow framing, saves a notebook and run and uses native publication.
+On retry, the same owner can reuse uploaded parts and completed tables.
+Plans expire after an hour. Configure a one-day R2 lifecycle rule for
+`staging/cli/` to remove abandoned uploads and expired plans. Keep
+`releases/cli/` durable for retained results, forks and published versions.
+
+Run `pnpm --filter web local:test cli-preview.spec.ts` with the compiled
+binary, uv and Playwright Chromium. This uses the local sign-in form,
+creates unlisted test versions in local storage and checks the reader in a
+fresh browser context after closing the CLI.
+
 ## Notebook development
 
 See the [notebook guide](../../docs/notebooks.md) and

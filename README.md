@@ -18,6 +18,10 @@ and choose **Try county clustering** to run DuckDB and Python on your
 computer, map the result and save a standalone artifact. See the
 [notebook guide](docs/notebooks.md) for setup and examples.
 
+Or open a local folder with the [Bun CLI](packages/cli/README.md).
+Run the [Texas notebook](examples/README.md#texas-county-swing) on your
+machine, preview it in the web app and sign in to publish a notebook, map or table.
+
 Browse [public datasets](http://localhost:2700/datasets) or fork their
 [notebooks](datasets/README.md). The same guide covers private imports
 of the historical, Minnesota and national election collections.
