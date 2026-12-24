@@ -21,8 +21,8 @@ function Account({ name }: { name: string }) {
 }
 
 export function LibraryHeader({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
-  const { pathname } = useLocation();
-  const preview = pathname.startsWith("/preview/") && <input type="hidden" name="preview" value={pathname} />;
+  const { pathname, search } = useLocation();
+  const preview = pathname.startsWith("/preview/") && <input type="hidden" name="preview" value={pathname + search} />;
   const inLibrary = /^\/(library|files|notebooks)(\/|$)/.test(pathname);
   return (
     <header className="masthead">

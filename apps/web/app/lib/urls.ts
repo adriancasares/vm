@@ -48,6 +48,10 @@ export const editorPath = (id: string, lite = false) => `/edit/${encodeURICompon
 /** Only local review and preview paths may influence the post-sign-in destination. */
 export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDataEntryValue | null) {
   if (typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review)) return "/review/" + review;
-  if (typeof preview === "string" && /^\/preview\/[a-z0-9-]+-[a-f0-9]{12}(?:\/[\w-]+)?$/.test(preview)) return preview;
+  if (typeof preview === "string") {
+    const [path, query, extra] = preview.split("?");
+    if (extra !== undefined || !/^\/preview\/[a-z0-9-]+-[a-f0-9]{12}(?:\/[\w-]+(?:\.[\w-]+)?)?$/.test(path)) return "/";
+    if (!query || /^review=(presentation|full|reproducible)(&visibility=(private|public|unlisted))?$/.test(query)) return preview;
+  }
   return "/";
 }

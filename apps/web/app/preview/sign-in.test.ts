@@ -6,6 +6,9 @@ test("sign-in can return to a local preview without accepting arbitrary redirect
   const block = project + "/county_votes";
   expect(afterSignIn(null, project)).toBe(project);
   expect(afterSignIn(null, block)).toBe(block);
+  const publish = block + ".top?review=presentation&visibility=private";
+  expect(afterSignIn(null, publish)).toBe(publish);
+  expect(afterSignIn(null, publish + "&redirect=//other.test")).toBe("/");
   const review = "r".repeat(24);
   expect(afterSignIn(review, block)).toBe("/review/" + review);
   for (const invalid of ["//other.test", "/api/auth", project + "/..", block + "#token", project + "/%2f", block + "?q=x"]) {
