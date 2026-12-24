@@ -1,0 +1,81 @@
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { discover, origin } from "./project.ts";
+import { register } from "./daemon.ts";
+import { execute, verify } from "./execution.ts";
+import { prepare, type Options } from "./publish.ts";
+
+const usage = `models dev [directory|file.notebook.md] [--allow-run] [--allow-publish]
+models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
+models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
+  [--visibility unlisted|private|public] [--dry-run] [--json]
+
+Only run trusted code. Dev is read-only unless you explicitly enable local actions.
+Publish opens a browser review and waits for you to confirm there. Ctrl+C disconnects.`;
+
+function openReview(url:string) {
+  const opener = Bun.which(process.platform === "darwin" ? "open" : "xdg-open");
+  if (!opener) return;
+  try {
+    Bun.spawn([opener,url], { stdin:"ignore", stdout:"ignore", stderr:"ignore" }).unref();
+  } catch { /* The link is also printed for headless terminals. */ }
+}
+
+export async function command(argv:string[]) {
+  const {positionals:[op,arg,...extra],values:v} = parseArgs({args:argv,allowPositionals:true,options:{
+    "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
+    force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
+    target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
+    input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},
+  }});
+  if (v.help || op === "help" || !op) return console.log(usage);
+  const flags: Record<string,string[]> = {
+    dev:["allow-run","allow-publish"],
+    run:["input","target","force","verify","json"],
+    publish:["target","mode","visibility","dry-run","json"],
+  };
+  if (extra.length || !Object.hasOwn(flags,op) || Object.keys(v).some(key => !flags[op].includes(key))) throw Error(usage);
+  if (op === "dev") {
+    return register({ entry:resolve(arg ?? "."), canRun:v["allow-run"], canPublish:v["allow-publish"] },
+      report => console.log(report));
+  }
+  const projects = discover(arg);
+  if (projects.length !== 1) throw Error("Choose one .notebook.md entry.");
+  const project = projects[0];
+  const log = (line:string) => { if (!v.json) console.log(line); };
+  if (op === "run") {
+    if (v.verify && v.target) throw Error("Verification requires the whole notebook.");
+    const inputs = Object.fromEntries((v.input ?? []).map(pair => {
+      const i = pair.indexOf("=");
+      if (i < 1 || i === pair.length-1) throw Error("Expected --input alias=file");
+      return [pair.slice(0,i),resolve(pair.slice(i+1))];
+    }));
+    const result = await execute(project,{target:v.target,force:v.force,inputs,onProgress:log});
+    if (v.verify) await verify(project,log);
+    if (v.json) console.log(JSON.stringify(result));
+    else for (const [name,output] of Object.entries(result.outputs)) {
+      const count = output.rows == null ? "" : " · " + output.rows + " rows";
+      log(name + "  " + output.status + count + (output.cached ? " · cached" : ""));
+    }
+    return;
+  }
+  const options = {target:v.target,mode:v.mode,visibility:v.visibility} as Options;
+  const {review} = await prepare(project,options);
+  log(review.kind + " · " + review.title + " · " + review.mode + " · " + review.visibility);
+  for (const [path,code] of Object.entries(review.source.files)) log("  + " + path + "  " + Buffer.byteLength(code) + " bytes");
+  for (const table of review.tables) log("  + " + table.name + ".arrow  " + table.bytes + " bytes");
+  for (const item of review.excluded) log("  - " + item);
+  for (const warning of review.warnings) log("  ! " + warning);
+  log("Arrow upload " + review.totalBytes + " bytes.");
+  if (v["dry-run"]) {
+    if (v.json) console.log(JSON.stringify(review));
+    return;
+  }
+  return register({ entry:project.file, canPublish:true }, (_,path) => {
+    const url = new URL(path + (v.target ? "/" + v.target : ""), origin);
+    url.searchParams.set("review", review.mode);
+    url.searchParams.set("visibility", review.visibility);
+    console.log(v.json ? JSON.stringify({review,url:url.href}) : "Review in your browser. Press Ctrl+C to stop.\n" + url.href);
+    openReview(url.href);
+  });
+}

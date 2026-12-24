@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run test/",
-    "test:preview": "bun test ./bun"
+    "test:preview": "bun test ./bun",
+    "compile": "bun build --compile bun/cli.ts --outfile models"
   },
   "dependencies": {
     "@models/notebook": "workspace:*"
