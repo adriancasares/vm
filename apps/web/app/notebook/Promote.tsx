@@ -1,3 +1,4 @@
+import { viewerPath } from "../lib/urls";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseNotebook } from "@models/notebook";
 import type { Notebook, NotebookRevision, Run, Visibility } from "@models/protocol";
@@ -159,11 +160,7 @@ function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refre
   if (done) return <section>
     <p role="status"><strong>{done.title}</strong> · v{done.version} · {done.visibility}</p>
     <div className="row">
-      <a href={"/p/" + done.id} target="_blank" rel="noopener">View release ↗</a>
-      {done.kind === "artifact" && <>
-        <a href={"/m/" + done.id} target="_blank" rel="noopener">View artifact ↗</a>
-        <a href={"/edit/" + done.id}>Edit artifact</a>
-      </>}
+      <a href={viewerPath(done)} target="_blank" rel="noopener">View {done.kind} ↗</a>
       <button type="button" onClick={refresh}>All publications</button>
     </div>
   </section>;
@@ -173,7 +170,7 @@ function ReviewForm({ doc, source, runs, list, name, refresh }: Review & { refre
       return <div className="nb-release" key={p.id}>
         <div><strong>{p.title}</strong><br /><span className="muted">{p.kind} · {p.visibility} · {p.version
           ? "v" + p.version + " from revision " + p.revision : "Draft"}</span></div>
-        {!!p.version && <a href={"/p/" + p.id} target="_blank" rel="noopener">View ↗</a>}
+        {!!p.version && <a href={viewerPath(p)} target="_blank" rel="noopener">View ↗</a>}
         {p.visibility !== "private" && <button type="button" disabled={busy} onClick={() => {
           if (confirm("Make " + p.title + " private? Existing copies will still work.")) void submit(p);
         }}>Withdraw</button>}

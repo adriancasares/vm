@@ -1,3 +1,4 @@
+import { StarButton, useRecordView } from "../Activity";
 import { PublicationProvider, Publications } from "./Promote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
@@ -22,6 +23,8 @@ import { useRunSocket } from "./events";
 import { failedStep, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
+  focus?: string | null;
+  starred?: boolean;
   source: NotebookRevision;
   icon: StateIcon;
   host: string;
@@ -31,6 +34,7 @@ interface Props {
 }
 
 export function Workspace(props: Props) {
+  useRecordView(props.source.id);
   const [source, setSource] = useState<NotebookFiles>(props.source);
   const [documentVersion, resetDocument] = useState(0);
   const [title, setTitle] = useState(props.source.title);
@@ -211,13 +215,14 @@ export function Workspace(props: Props) {
 
   const header = <>
     <header className="nb-head nb-tools">
-      <Link className="nb-back" to="/notebooks" aria-label="Notebooks" title="Back to notebooks">
+      <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
         <Icon shape={ArrowLeft} />
       </Link>
       <button type="button" className="nb-caption" title="Edit title" onClick={() => {
         viewer.open("notebook", "Notebook");
         requestAnimationFrame(() => titleField.current?.focus());
       }}><span>{title.trim() || saved.title}</span></button>
+      <StarButton id={saved.id} title={title} saved={!!props.starred} />
       <GithubStatus source={source} />
       {dirty && draft.error && !conflict
         ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
@@ -307,7 +312,7 @@ export function Workspace(props: Props) {
   }}>
     <title>{(title.trim() || saved.title) + " · Models"}</title>
     <InputLookup value={inputs}><PublicationProvider save={save} runs={runs}>
-      <Document header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
+      <Document focus={props.focus} header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
         renderClear={id => doc && <ClearCell id={id} doc={doc} disabled={busy || !!active || conflict}
           submit={review => clear(id, review)} />}
         heading={<header className="nb-heading">

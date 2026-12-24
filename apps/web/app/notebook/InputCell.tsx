@@ -46,7 +46,7 @@ function PublishedPicker({ reference, label, select }: {
     if (/^(?:https?:|\/)/i.test(value)) {
       try {
         const url = new URL(value, window.location.origin);
-        if (url.origin === window.location.origin) id = /^\/p\/([a-zA-Z0-9]{12})\/?$/.exec(url.pathname)?.[1];
+        if (url.origin === window.location.origin) id = /^\/(?:p|m)\/(?:[^/]+-)?([a-zA-Z0-9]{12})\/?$/.exec(url.pathname)?.[1];
       } catch { /* Report malformed links together. */ }
       if (!id) { setMessage("Paste a dataset link from this site."); return; }
     }
@@ -190,7 +190,7 @@ export function InputCell(props: Props) {
       {heading}<Icon shape={expanded ? ChevronDown : ChevronRight} />
     </button> : <div className="nd-eyebrow">{heading}</div>}
     {configured && <div className="nd-rail">
-      {hosted?.kind === "datasets" && <a href={"/p/" + hosted.id} target="_blank" rel="noreferrer"
+      {hosted?.kind === "datasets" && <a href={"/m/" + hosted.id} target="_blank" rel="noreferrer"
         aria-label="Open dataset" title="Open dataset"><Icon shape={ArrowUpRight} /></a>}
       <button type="button" className="nd-change" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
         <Icon shape={Pencil} />Change

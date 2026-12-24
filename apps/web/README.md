@@ -72,19 +72,18 @@ the map, publication on the local test host and recovery from a failed run.
 
 | Route | What |
 |---|---|
-| `/` | **Artifacts** shows **Your artifacts** after sign-in and **All artifacts** for everyone |
-| `/?starred=1#all` | Your starred artifacts, newest star first |
+| `/` | Explore public content and resume your own recent work |
+| `/library` | My Library groups releases by working notebook |
+| `/library?tab=starred` | Saved items including private drafts and uploads |
+| `/library/files` | File uploads, storage and previews |
 | `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
-| `/notebooks` and `/notebooks/:id` | Private library and editor with a county clustering example |
-| `/files` | Private file library and uploads |
-| `/datasets` | Search published notebook tables, including the [Models datasets](../../datasets/README.md) |
-| `/datasets?view=mine` | Your dataset releases |
-| `/p/:id` | Read a released notebook projection, download tables or fork a private copy |
-| `/m/:slug-:id` | Server-rendered metadata and a compiled model inside the isolated `/frame` shell. Bare `/m/:id` links still work. |
+| `/notebooks/:id` | Private notebook editor, optionally focused on an artifact block |
+| `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs, older titles and `/p/:id` links redirect here. |
+| `/datasets`, `/notebooks`, `/files` | Redirects to Explore or the matching library section |
 | `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
-| `/edit/:id` | Owner-only editor with live preview, draft saves and thumbnail capture |
+| `/edit/:id` | Redirects to the owning notebook. Older unbound artifacts retain their original editor. |
 | `/markets` | Private comparison and creation of Polymarket models |
 | `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
 | `/explore` | Data explorer (later) |
@@ -128,28 +127,17 @@ mark for missing thumbnails. After changing the national shapes, regenerate
 the small SVG outlines from `apps/web` with
 `node --experimental-strip-types scripts/state-icons.mjs`.
 
-The public index joins the published revision of each public artifact. It
-excludes unlisted, private and never-published models. Saving a draft does
-not change the public order. **All artifacts** shows 20 items per page
-(`?page=2`). **Your artifacts** shows four items above the public gallery.
-Starring or unstarring updates both copies of a card immediately. Cards
-stay in place until you refresh or navigate, including when removing a
-star in the **Starred** view. On the next load, both galleries put your
-stars first before pagination. Within each group, your own cards sort by
-last update and public cards by publication date. Page through older work
-independently with `?mine=2`. Your own public releases can appear in both sections.
+Explore shows public releases independently. The type selector also filters
+**Your recent work**, a horizontal list of your own viewed or starred notebooks
+and releases. Stars come first, then the last time you opened each item. Opening
+someone else's work never adds it to this strip. **My Library → Starred**
+includes other authors' public releases and your own files too. The notebook
+filters count public and unlisted releases as published.
 
-Cards reserve two lines for the description, including in the publication
-preview. Longer descriptions stay saved in full. Click a card to view it.
-Hover or focus a card to see its actions. On touchscreens, tap **•••**
-on your cards to edit, publish or open settings in either gallery.
-
-Sign in and select the star beside a title to save a card. Switch between
-**All** and **Starred** without losing your scroll position. **Starred**
-includes your saved public cards and your own starred drafts.
-Stars are private to your account. If someone else's artifact leaves the
-public gallery, it also disappears from your starred list. Run the local
-migrations to add the `artifact_star` table.
+Migration `0020_library` copies existing artifact stars. A mounted viewer posts
+a view to `/api/v1/library`. A hover prefetch does not count. The prototype
+filters visible metadata in memory and shows 24 items at a time. Move filtering
+and paging to the database before using it for a large catalog.
 
 Open your account menu to access **Markets**, manage agent access or sign out.
 
@@ -439,15 +427,17 @@ Reusing a spent refresh token invalidates the connection. Reconnect after
 
 ## Publishing
 
-The badge on your card shows **Draft** until the first publication.
-**Published** means a revision has been released with the visibility
-shown below the description. **New draft** means you have saved changes
-since that release. The published version stays available.
+Open **Publications** in the notebook editor. Choose the entire notebook,
+one artifact or a table. Review what will be shared, set the title and
+visibility, and publish. Subsequent edits leave the released version in
+place until you update it. Each release has its own URL and audience.
+See [Share a result](../../docs/notebooks.md#share-a-result) for the review
+and versioning rules.
 
-Choose **Publish** on a saved draft in the editor or in **Your artifacts**.
-Use **Settings** on a published card to update the name, description,
-visibility, thumbnail or state avatar. When a newer draft exists, choose
-**Publish saved draft** to release it. The default keeps the published code.
+### Legacy artifact settings
+
+The following controls are available in the older editor for unbound
+artifacts. The notebook editor preserves existing covers when you publish.
 
 Under **State avatar**, choose a state or DC and a color. Pick a hat and
 a facial expression independently. Either can be left off. Older icons keep
@@ -515,13 +505,12 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 ## Editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
-Open http://localhost:2700 and sign in. Choose **New artifact** to enter
-a title, add an optional description (up to 240 characters), set visibility
-and pick a starter. Options include **State swing**, **County swing** (2016–2024 presidential results),
-[**Election swing**](../../examples/README.md#election-swing) (House, Senate,
-governor and president), **Boundary atlas**, a blank file and your own pasted code.
-**Create** opens the editor. **Edit code** reopens the latest draft from
-the dashboard or viewer. Only the owner can load the editor.
+Open http://localhost:2700 and sign in. Choose **Create → Artifact** or
+**Create → From template**. Opening the new artifact takes you to a notebook
+with its code expanded and preview beside it. **Edit notebook** on a released
+artifact returns the owner to that block. Notebook changes save automatically.
+See the [notebook editing guide](app/notebook/README.md) for the viewer and
+keyboard shortcuts.
 
 For all offices, [build the CSV](../../pipeline/README.md#general-elections-csv)
 and run `pnpm --filter @models/pipeline build:districts` for
@@ -535,7 +524,7 @@ the CSV, restart `dev` to refresh it. Public playground and deployed frame
 builds omit the provisional asset. On a hosted app, choose the CSV under
 **My input** for the current session.
 
-Preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
+In the legacy editor, preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
 **Save draft** (Cmd/Ctrl+S) writes the current single file through the files
 API. It works even with a compile error. Only an explicit publish changes
 what other readers see. Multi-file drafts can be saved by API but cannot
@@ -552,8 +541,8 @@ The dev command builds the sandbox and demo data before starting both servers. R
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
-Only the final ID identifies the artifact. After checking access, the host
-redirects old titles and bare IDs to the current path with a 301, preserving
+Only the final ID identifies the content. After checking access, the host
+redirects old titles and bare IDs to the current path, preserving
 query parameters. Titles without letters or numbers use the bare ID.
 The canonical link and Open Graph URL omit query parameters. Editor and API
 links still use the ID alone.
@@ -748,20 +737,19 @@ The owner can PATCH that URL with `{"status":"public"}` to allow anyone
 to download the file, or `{"status":"private"}` to stop future public reads.
 DELETE removes the file and frees its storage. Existing copies cannot be recalled.
 
-Open **Files** to see your uploads, storage use and a preview of the first
+Open **My Library → Files** to see your uploads, storage use and a preview of the first
 five records. Choose **Use in new notebook** to attach the file privately.
-Publish a table from that notebook to list it under **Datasets**. Legacy
+Publish a table from that notebook to list it under **Explore → Datasets**. Legacy
 file visibility changes are separate from notebook publication.
 
 ### Using a table in the editor and viewer
 
-**Map by state** creates an editable map from a table with at least two
+**Create → From template → State map from a table** creates an editable map from a table with at least two
 columns. Choose a state postal code or FIPS column and a numeric value.
 The slider changes the highlighted share without loading the file again.
 Missing, duplicate and unmatched IDs are reported separately. Zero is valid.
 
-Choose **Use in new model** on a dataset. For a public file, the starter
-imports `publicTable` from `@models/data` and passes its ID. Anyone can use
+To use a public file, import `publicTable` from `@models/data` and pass its ID. Anyone can use
 the same ID while the file stays public. Downloads and model reads check
 visibility each time. Keep a copy if you need the data after unpublishing.
 
@@ -789,7 +777,7 @@ The static playground has neither file helper nor access to these routes.
 
 ## Polymarket model input
 
-Open **Markets** or choose **Blend with Polymarket** on a dataset with a
+Open **Markets** from the account menu. Start with a dataset with a
 state ID and two scenario columns. For example, try this synthetic CSV.
 
 ```csv
@@ -878,3 +866,16 @@ session-only run route. The host computes eligibility from the saved revision.
 Deletion of private `runs/` objects follows the database commit, with retries
 on the next write. Uploaded files and independent release objects, including
 those referenced by forks, are outside this quota.
+
+## Library prototype
+
+In a separate worktree, install with `pnpm install --frozen-lockfile`, then
+run `pnpm --filter web db:migrate:local` and `pnpm --filter web prototype`.
+Open [localhost:2730](http://localhost:2730). The sandbox listens on
+127.0.0.1:8793. The prototype uses separate local session cookies so signing
+in here leaves the usual development host alone.
+
+With the prototype running, use
+`pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
+for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases. Published datasets display 25 rows at a time and search up
+to the first 50,000 rows. Download the Arrow file for the complete data.

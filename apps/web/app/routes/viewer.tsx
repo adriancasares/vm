@@ -1,3 +1,8 @@
+import { StarButton, useRecordView } from "../Activity";
+import { activity } from "../server/library";
+import { visibleRelease, publicView } from "../server/api/publications";
+import { ApiError } from "../server/http";
+import PublishedNotebook from "../notebook/PublishedNotebook";
 import { artifactBinding } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
@@ -9,7 +14,7 @@ import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
-import { getCaller } from "../server/session";
+import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/viewer";
 
 export const headers = ({ loaderHeaders }: Route.HeadersArgs) =>
@@ -30,7 +35,25 @@ export const middleware: Route.MiddlewareFunction[] = [
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const artifact = await s.store.getArtifact(viewerId(params.id));
+  const id = viewerId(params.id);
+  const artifact = await s.store.getArtifact(id);
+  const mark = caller && await activity(s, caller.user.id, id);
+  const starred = !!Number(mark?.starred);
+  if (!artifact || url.searchParams.get("view") === "notebook" || url.searchParams.has("version")) {
+    try {
+      const query = url.searchParams;
+      const { p, snapshot, version } = await visibleRelease(s, id, caller?.user.id,
+        query.has("version") ? Number(query.get("version")) : undefined);
+      const path = viewerPath(p);
+      if (url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
+      return data({ page: "release" as const, favicon: undefined, starred, pageUrl: url.origin + path,
+        ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
+        frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
+    } catch (e) {
+      if (e instanceof ApiError) throw new Response(e.message, { status: e.status });
+      throw e;
+    }
+  }
   // Same rule as the API: private artifacts 404 for everyone but the owner.
   if (!artifact || !canRead(artifact, caller?.user.id)) throw data("Not found", { status: 404 });
 
@@ -67,7 +90,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
   return data({
-    id: artifact.id,
+    page: "artifact" as const, starred, id: artifact.id,
     version: release ? release.version : 0,
     runInput: release && release.hasInput ? { publication: artifact.id, version: release.version } : undefined,
     title: artifact.title,
@@ -91,6 +114,11 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · models" }];
+  if (loaderData.page === "release") return [
+    { title: loaderData.title + " · Models" },
+    { name: "description", content: loaderData.description },
+    { tagName: "link", rel: "canonical", href: loaderData.pageUrl },
+  ];
   const { title, pageUrl, ogImage, visibility } = loaderData;
   const description = loaderData.description || `${title} — an interactive model on models. Model, not results.`;
   return [
@@ -113,6 +141,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
+  const owner = loaderData.page === "release" ? !!loaderData.notebookId : loaderData.canEdit;
+  useRecordView(owner ? loaderData.id : undefined);
+  if (loaderData.page === "release") return <PublishedNotebook key={loaderData.id + loaderData.version} loaderData={loaderData} />;
   const { title, frameSrc, isDraft, preview, editing } = loaderData;
   return (
     <div className="viewer">
@@ -123,8 +154,10 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           {loaderData.icon && <img className="state-avatar" width={38} height={38}
             src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
           <h1>{title}</h1>
-          {!!loaderData.version && <Link to={"/p/" + loaderData.id}>View notebook</Link>}
-          {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit code</Link>}
+          {loaderData.signedIn && (owner || loaderData.visibility === "public") &&
+            <StarButton id={loaderData.id} title={title} saved={loaderData.starred} />}
+          {!!loaderData.version && <Link to="?view=notebook">View notebook</Link>}
+          {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
           {editing && <span className="agent-link">
             <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
             <span role="tooltip" id="agent-instructions">

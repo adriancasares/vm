@@ -463,3 +463,13 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   box-shadow: 0 4px 16px #0001;
 }
 .agent-link:is(:hover, :focus-within) [role="tooltip"] { display: block; }
+
+.save-item { display: inline-flex; align-items: center; position: relative; }
+.save-item button, .library .save-item button {
+  cursor: pointer; color: var(--muted); border: 0; background: transparent;
+  display: grid; padding: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+}
+.save-item button svg { width: 18px; height: 18px; }
+.save-item button:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.save-item [aria-pressed=true] svg { fill: #f7c754; color: #a96b0a; }
+.save-item small { position: absolute; right: 0; top: 100%; width: max-content; background: var(--bg); }

@@ -137,6 +137,7 @@ export interface Database {
   dataset: DatasetTable;
   dataset_input: { ticket: string; owner_id: string; dataset_id: string; expires: Millis };
   artifact: ArtifactTable;
+  library_activity: { user_id: string; content_id: string; starred: Millis; viewed: Millis };
   artifact_star: { user_id: string; artifact_id: string; created_at: Millis };
   revision: RevisionTable;
   revision_file: RevisionFileTable;

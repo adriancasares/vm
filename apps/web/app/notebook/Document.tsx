@@ -18,6 +18,7 @@ const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
 interface DocumentProps {
+  focus?: string | null;
   header: ReactNode;
   renderClear: (id: string) => ReactNode;
   heading: ReactNode;
@@ -52,7 +53,7 @@ function Graph({ doc, source, results }: { doc: Notebook } & Pick<DocumentProps,
   </>;
 }
 
-export function Document({ header, renderClear, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
+export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const { onRun, running } = results;
   const [issue, setIssue] = useState("");
@@ -79,6 +80,14 @@ export function Document({ header, renderClear, heading, source, onChange, runni
     if (pane && !pane.hidden) pane.scrollTop += before.element.getBoundingClientRect().top - before.top;
   }, [activeCode]);
   const blocks = doc?.blocks.filter((b): b is ExecutableBlock => "source" in b) ?? [];
+  useEffect(() => {
+    if (!focus) return;
+    const block = blocks.find(b => b.uid === focus && isArtifact(b));
+    if (block) {
+      setActiveCode(block.id);
+      viewer.inspect(block.id);
+    }
+  }, [focus]);
   const find = (key: string) => blocks.find(b => b.id === key.split(".")[0]);
   // The worker only names a cell during a step. Keep queue and setup progress
   // on the requested cell, or the first executable cell for Run all.
@@ -240,7 +249,7 @@ export function Document({ header, renderClear, heading, source, onChange, runni
                 const preview = savedPreview?.version === resultsVersion ? savedPreview.result : undefined;
                 const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
                 return <section className="nd-cell" aria-label={block.id}
-                  aria-current={selected || undefined} ref={selected && right.active?.kind === "file" ? reveal : undefined}
+                  aria-current={selected || undefined} ref={selected && (right.active?.kind === "file" || block.uid === focus) ? reveal : undefined}
                   onFocus={event => {
                     if (event.target.closest(".nd-code")) activate(block.id, event.currentTarget);
                   }}

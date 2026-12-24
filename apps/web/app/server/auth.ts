@@ -86,7 +86,11 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
     database: { db, type: sqlFamily(db), transaction: false },
     // Each Worker request gets its own adapter. Check migrations in auth.test.ts
     // instead of introspecting D1 on the first auth call of every request.
-    advanced: { database: { validateSchema: false } },
+    advanced: {
+      // Cookies are shared across localhost ports, but the prototype has its own database.
+      cookiePrefix: env.BETTER_AUTH_URL === "http://localhost:2730" ? "models-library" : "better-auth",
+      database: { validateSchema: false },
+    },
     socialProviders: google,
     emailAndPassword: { enabled: isDevSignInEnabled(env) },
     session: {
@@ -135,7 +139,7 @@ export async function getUser(
       .executeTakeFirst();
     return user ?? null;
   }
-  if (request.headers.has("authorization") || !getSessionCookie(request)) return null;
+  if (request.headers.has("authorization") || !(getSessionCookie(request) || getSessionCookie(request, { cookiePrefix: "models-library" }))) return null;
 
   // Better Auth verifies the signed token and its matching encrypted cache.
   // On a cache miss it reads the session and issues a fresh cookie.

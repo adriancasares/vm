@@ -11,6 +11,8 @@ function publicPage(path: string, name: string) {
 
 export default [
   index("routes/home.tsx"),
+  route("library", "routes/home.tsx", { id: "library" }),
+  route("library/files", "routes/datasets.tsx", { id: "library-files" }),
   route(".md", "routes/home-md.ts"),
   route("index.md", "routes/home-md.ts", { id: "index-md" }),
   route("markets", "routes/markets.tsx"),
@@ -30,6 +32,7 @@ export default [
   route("avatars/:state/:color/:face/:hat/:variant", "routes/avatar.tsx"),
   route("m/:id", "routes/viewer.tsx"),
 
+  route("api/v1/library", "routes/api.v1.library.ts"),
   route("api/health", "routes/api.health.ts"),
   route("api/auth/*", "routes/api.auth.ts"),
   route("api/dev/sign-in", "routes/api.dev.sign-in.ts"),

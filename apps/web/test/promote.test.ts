@@ -1,3 +1,4 @@
+import { library, recordActivity } from "../app/server/library";
 import { parseNotebook } from "@models/notebook";
 import type { NotebookRevision } from "@models/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -411,5 +412,25 @@ describe.each(Object.entries(dialects))("notebook publications on %s", (_, creat
       title: source.title, entry, files: { ...source.files, "query.sql": "SELECT 42 AS total" },
     }, source);
     expect((await publish(submit(changed, runId))).status).toBe(400);
+  });
+
+  it("keeps stars private and recents owner-only across drafts, files and releases", async () => {
+    const { source, file } = await book();
+    const runId = await run(source, { rows: raw(), result: totals() });
+    const release = await json<Listing>(await publish(submit(source, runId)), 201);
+    for (const id of [source.id, file, release.id]) await recordActivity(s, owner.id, id, "star");
+    await recordActivity(s, owner.id, source.id, "view");
+    await recordActivity(s, reader.id, release.id, "star");
+    await expect(recordActivity(s, reader.id, release.id, "view")).rejects.toMatchObject({ status: 404 });
+    await expect(recordActivity(s, reader.id, file, "star")).rejects.toMatchObject({ status: 404 });
+    const mine = await library(s, owner.id);
+    expect(mine.filter(i => i.starred).map(i => i.id)).toEqual(expect.arrayContaining([file, source.id, release.id]));
+    expect(mine.find(i => i.id === source.id)?.viewed).toBeGreaterThan(0);
+    const other = await library(s, reader.id);
+    expect(other.find(i => i.id === release.id)).toMatchObject({ viewed: 0, notebookId: undefined });
+    expect(other.some(i => i.id === source.id || i.id === file)).toBe(false);
+    expect((await library(s)).find(i => i.id === release.id)?.starred).toBe(0);
+    await publicationApi(request(owner.cookie, { version: 1 }), s, release.id, "withdraw");
+    expect((await library(s, reader.id)).some(i => i.id === release.id)).toBe(false);
   });
 });
