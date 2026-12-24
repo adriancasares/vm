@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { CliReceipt, CliReview } from "@models/protocol";
-import { prior, publish, review } from "./client";
+import { parseNotebook } from "@models/notebook";
+import { ReleaseLinks } from "../notebook/ReleaseLinks";
+import { notebookItems } from "../notebook/targets";
+import { prior, publish, review, type Resource } from "./client";
 
 type Mode = CliReview["mode"];
 type Visibility = CliReview["visibility"];
@@ -37,29 +40,30 @@ function Contents({ plan }: { plan: CliReview }) {
   </>;
 }
 
-function Success({ receipt, saved }: { receipt: CliReceipt; saved: boolean }) {
-  const [message, setMessage] = useState("");
-  const url = new URL(receipt.url, location.origin).href;
+function Success({ receipt, saved, plan }: { receipt: CliReceipt; saved: boolean; plan: CliReview }) {
+  const { source, kind, title, tables } = plan;
+  const items = kind === "notebook"
+    ? notebookItems(parseNotebook(source.files[source.entry]), tables.map(t => t.name)) : [];
   return <>
-    <p>Version {receipt.version} is ready.</p>
-    <p><Link to={receipt.url}>View release</Link> · <Link to={"/notebooks/" + receipt.notebookId}>Edit private notebook</Link></p>
-    <input aria-label="Release URL" readOnly value={url} onFocus={e => e.target.select()} />
-    <button onClick={() => navigator.clipboard.writeText(url).then(() => setMessage("Copied"),
-      () => setMessage("Select the link above to copy it."))}>Copy link</button>
-    <span role="status">{message}</span>
+    <p role="status">Version {receipt.version} is ready.</p>
+    <p>{audience[plan.visibility]}</p>
+    <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
+    <Link to={"/notebooks/" + receipt.notebookId}>Edit private notebook</Link>
     {!saved && <p role="alert">This browser couldn’t save the published version. The next publish may create a separate release.</p>}
   </>;
 }
 
-export function PublishDialog({ path, notebook, account, accountName, query, close }: {
-  path: string; notebook: boolean; account?: string; accountName?: string; query: URLSearchParams; close: () => void;
+export function PublishDialog({ initialPath, project, resources, account, accountName, query, close }: {
+  initialPath: string; project: string; resources: Resource[]; account?: string; accountName?: string; query: URLSearchParams; close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [path, setPath] = useState(initialPath);
+  const notebook = path === project;
   const requested = query.get("review");
   const access = query.get("visibility");
   const [mode, setMode] = useState<Mode>(notebook && (requested === "full" || requested === "reproducible") ? requested : "presentation");
   const [visibility, setVisibility] = useState<Visibility>(access === "public" || access === "unlisted" ? access : "private");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof publish>>>();
+  const [result, setResult] = useState<Awaited<ReturnType<typeof publish>> & { plan: CliReview }>();
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<CliReview>();
@@ -87,18 +91,36 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
 
   async function submit() {
     if (!account || !plan || progress || !confirmed || plan.mode !== mode || plan.visibility !== visibility) return;
-    try { setResult(await publish(account, path, plan, separate ? undefined : base, setProgress)); }
-    catch (e) { setError((e as Error).message); setPlan(undefined); }
+    try {
+      const result = await publish(account, path, plan, separate ? undefined : base, setProgress);
+      setResult({ ...result, plan });
+      dialog.current?.scrollTo(0, 0);
+    } catch (e) { setError((e as Error).message); setPlan(undefined); }
     finally { setProgress(""); }
   }
 
   return <dialog ref={dialog} className="new-artifact local-review" aria-labelledby="local-review-title"
     onCancel={event => { event.preventDefault(); if (!progress) close(); }}>
-    <h2 id="local-review-title">{result ? "Published" : "Review publication"}</h2>
+    <h2 id="local-review-title">{!result ? "Publish and share"
+      : result.plan.visibility === "private" ? "Private release saved" : "Published"}</h2>
     {result ? <Success {...result} /> : <>
-      {accountName && <p>Publishing as <strong>{accountName}</strong></p>}
-      <p className="muted">Review locally. Upload starts only when you confirm.</p>
+      <p className="muted">{accountName && <>Publishing as <strong>{accountName}</strong>. </>}Upload starts when you confirm.</p>
       <div className="local-options">
+        <label className="local-target">Publish as
+          <select disabled={!!progress} value={path} onChange={event => {
+            setPath(event.target.value);
+            setMode("presentation");
+            setConfirmed(false);
+            setPlan(undefined);
+          }}>
+            <option value={project}>Notebook · Individual links for included results</option>
+            {resources.filter(r => r.mode === "preview").map(r =>
+              <option key={r.id} value={project + "/" + r.id}>Artifact · {r.id}</option>)}
+            {resources.filter(r => r.mode === "table").flatMap(r =>
+              (r.outputs.length > 1 ? r.outputs.map(o => o.name) : [r.id]).map(name =>
+                <option key={name} value={project + "/" + name}>Dataset · {name}</option>))}
+          </select>
+        </label>
         {notebook && <label>Include
           <select disabled={!!progress} value={mode} onChange={event => setMode(event.target.value as Mode)}>
             <option value="presentation">Presentation</option>
@@ -114,10 +136,11 @@ export function PublishDialog({ path, notebook, account, accountName, query, clo
           </select>
         </label>
       </div>
-      {notebook && <p>{mode === "presentation"
+      {notebook ? <p>{mode === "presentation"
         ? "Includes prose, view code, the data behind each view and final tables."
         : "Includes notebook code, inputs and intermediate results."}
-        {mode === "reproducible" && " Requires a matching verification run."}</p>}
+        {mode === "reproducible" && " Requires a matching verification run."}</p>
+        : <p>This result gets its own link and audience. Check the included files and tables below.</p>}
       <p>{audience[visibility]} Readers can access the listed source and data.</p>
       {error ? <><p role="alert">{error}</p><button onClick={() => setRetry(retry + 1)}>Review again</button></> :
         plan ? <>

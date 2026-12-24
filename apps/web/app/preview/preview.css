@@ -38,8 +38,9 @@
 .local-reader .local-review { width: 34rem; font-family: var(--models-font-sans); font-size: .9rem; }
 .local-reader .local-review :is(p, details) { margin-block: .7rem; }
 .local-review .local-options { display: flex; gap: .8rem; flex-wrap: wrap; }
-.local-options label { flex: 1; display: grid; gap: .4rem; font-weight: 650; }
-.local-options select { border: 1px solid var(--line); padding: .5rem; border-radius: .4rem; color: inherit; background: var(--bg); }
+.local-options label { flex: 1 1 10rem; min-width: 0; display: grid; gap: .4rem; font-weight: 650; }
+.local-options .local-target { flex-basis: 100%; }
+.local-options select { width: 100%; min-width: 0; border: 1px solid var(--line); padding: .5rem; border-radius: .4rem; color: inherit; background: var(--bg); }
 .local-files { list-style: none; padding: 0; }
 .local-files li { display: flex; align-items: baseline; justify-content: space-between; padding: .55rem 0; gap: .75rem; border-bottom: 1px solid var(--line); }
 .local-files span { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -76,8 +76,9 @@ Enable **Run all** and individual block runs with `--allow-run`. Only run
 code you trust. It runs with your access to files and the network. **Verify**
 repeats the notebook in a clean folder and compares output hashes.
 
-Use `--allow-publish` to enable **Publish**. Sign in to the web app, select
-the notebook, a view or a table, and check the file list and audience.
+Use `--allow-publish` to enable **Publish**. Sign in to the web app and
+choose a notebook, artifact or dataset under **Publish as**. Review the
+file list and audience.
 Private is the default. Unlisted releases are accessible to anyone with
 the link. All readers can access the included source and complete tables.
 
@@ -93,8 +94,9 @@ combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
 
 After confirmation, the app saves a private notebook with frozen inputs
-and the reviewed results. Open **Edit private notebook** or copy the release
-link. Readers can open that link after you stop the CLI. Each target and
+and the reviewed results. Open **Edit private notebook** or choose **Copy
+link** next to the notebook or an included result. These [links](#share-a-result)
+work after you stop the CLI. Each target and
 sharing mode has its own draft. The same account and browser remember the
 last release for that target and mode. A different browser or clearing site
 data can create a new release. Local edits and changes in the web editor

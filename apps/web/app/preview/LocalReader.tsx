@@ -202,7 +202,7 @@ export function LocalReader({ project, block, frame, account, accountId, account
     {detail.error && <p role="alert">{detail.error}</p>}
     {(failure || summary.run.error) && <pre role="alert">{failure || summary.run.error}</pre>}
   </>;
-  const dialog = reviewPath && summary.canPublish && <PublishDialog path={reviewPath} notebook={reviewPath === project}
+  const dialog = reviewPath && summary.canPublish && <PublishDialog initialPath={reviewPath} project={project} resources={summary.resources}
     account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
   const pageTitle = <title>{title + " · Local preview · Models"}</title>;
   if (block) return <section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>

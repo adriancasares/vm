@@ -142,6 +142,15 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     const dialog = page.getByRole("dialog");
     async function publish(version: number, separate = false) {
       await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      if (version === 1 && !separate) {
+        const target = dialog.getByRole("combobox", { name: "Publish as" });
+        await target.selectOption({ label: "Artifact · swing" });
+        await expect(dialog.getByText("New artifact release")).toBeVisible();
+        await expect(dialog.getByLabel("Include", { exact: true })).toHaveCount(0);
+        await target.selectOption({ label: "Dataset · counties" });
+        await expect(dialog.getByText("New dataset release")).toBeVisible();
+        await target.selectOption({ index: 0 });
+      }
       await dialog.getByRole("combobox", { name: "Include" }).selectOption("reproducible");
       await dialog.getByRole("combobox", { name: "Visibility" }).selectOption("unlisted");
       await expect(dialog.getByText("units · Arrow", { exact: true })).toBeVisible();
@@ -153,7 +162,10 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       await dialog.getByRole("checkbox", { name: /I reviewed/ }).check();
       await dialog.getByRole("button", { name: "Confirm publish" }).click();
       await expect(dialog.getByText("Version " + version + " is ready.")).toBeVisible();
-      const url = await dialog.getByLabel("Release URL").inputValue();
+      const url = (await dialog.getByRole("link", { name: "View notebook " + title }).getAttribute("href"))!;
+      const id = url.split("-").at(-1);
+      await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
+      await expect(dialog.getByRole("link", { name: "View dataset counties" })).toHaveAttribute("href", "/m/counties-" + id);
       await expect(dialog.getByRole("link", { name: "Edit private notebook" })).toHaveAttribute("href", /^\/notebooks\//);
       await dialog.getByRole("button", { name: "Done" }).click();
       return url;

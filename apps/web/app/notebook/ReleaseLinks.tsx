@@ -27,7 +27,7 @@ export function CopyLink({ path, label }: { path: string; label: string }) {
   </>;
 }
 
-export function ReleaseLinks({ release, items }: { release: Listing; items: NotebookItem[] }) {
+export function ReleaseLinks({ release, items }: { release: Pick<Listing, "id" | "kind" | "title">; items: NotebookItem[] }) {
   const links = [{ kind: release.kind, name: release.title, path: viewerPath(release) },
     ...items.map(item => ({ ...item, path: notebookItemPath(release, item) }))];
   return <div className="release-links">
