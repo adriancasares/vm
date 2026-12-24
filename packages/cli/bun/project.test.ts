@@ -95,3 +95,26 @@ test("replay rejects undeclared dependencies and non-portable inputs", async () 
   await execute(project);
   await expect(verify(project, () => {})).rejects.toThrow("secret");
 }, 15000);
+
+test("public pins download anonymously once per cache and again during a clean replay", async () => {
+  const dir = directory();
+  const file = join(dir,"study.notebook.md");
+  writeFileSync(file, '```sql id="counts"\nselect 20 as n\n```');
+  const [project] = discover(dir);
+  const arrow = (await execute(project)).outputs.counts.arrowPath!;
+  const calls:string[] = [];
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (url, init) => {
+      expect(init?.headers).toBeUndefined();
+      expect(init?.redirect).toBe("error");
+      calls.push(String(url));
+      return new Response(Bun.file(arrow), { headers: { "Content-Type":"application/vnd.apache.arrow.file" } });
+    }) as typeof fetch;
+    writeFileSync(file, '```input id="catalog" ref="datasets/USPres2024Co@1"\n```');
+    await execute(project);
+    expect((await execute(project)).outputs.catalog.cached).toBe(true);
+    await verify(project, () => {});
+    expect(calls).toEqual(Array(2).fill(origin + "/api/v1/publications/USPres2024Co/download?version=1"));
+  } finally { globalThis.fetch = original; }
+}, 15000);

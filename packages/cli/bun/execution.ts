@@ -111,7 +111,7 @@ export async function fingerprint(project:Project) {
 export async function verify(project:Project, note: (line:string)=>void) {
   const original = await fingerprint(project);
   const expected = hashes(snapshot(project.file));
-  const dir = mkdtempSync(join(tmpdir(),"models-verify-"));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(),"models-verify-")));
   try {
     for (const [path, file] of portable(project,true)) {
       mkdirSync(dirname(join(dir,path)), { recursive:true });
