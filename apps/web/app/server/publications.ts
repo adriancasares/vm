@@ -14,6 +14,7 @@ export type Publication = Selectable<Database["publication"]>;
 export interface Snapshot {
   source: NotebookFiles;
   tables: Record<string, string>; // public name -> immutable Arrow object, never sent to clients
+  tableBytes?: Record<string, number>;
   primary?: string;
   hash?: string;
   visibility: Visibility;

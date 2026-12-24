@@ -113,7 +113,7 @@ export async function publish(account: string, path: string, approved: CliReview
   progress: (label: string) => void) {
   const { mode, visibility, id } = approved;
   progress("Checking release…");
-  const { plan, parts } = await (await host("plan", { review: approved, base })).json() as Plan;
+  const { plan, parts } = await (await host("plan", { account, review: approved, base })).json() as Plan;
   for (const [index, { name, offset, length }] of parts.entries()) {
     const table = approved.tables.find(t => t.name === name);
     if (!table || offset < 0 || length <= 0 || offset + length > table.bytes) throw Error("Unexpected table range.");

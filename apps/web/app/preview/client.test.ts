@@ -30,7 +30,7 @@ function setup(changed = false) {
     expect(init.credentials).toBe("same-origin");
     expect(new Headers(init.headers).has("Authorization")).toBe(false);
     if (url === "/api/v1/cli/plan") {
-      expect(JSON.parse(String(init.body))).toEqual({ review: value });
+      expect(JSON.parse(String(init.body))).toEqual({ account: "owner", review: value });
       return Response.json({ plan: "plan", parts: [{ name: "votes", offset: 2, length: 3 }] });
     }
     if (url === "/api/v1/cli/part?plan=plan&name=votes&offset=2") {

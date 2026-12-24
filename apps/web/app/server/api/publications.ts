@@ -71,7 +71,7 @@ export async function visibleRelease(s: Services, id: string, viewer?: string, v
 
 export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) {
   return { ...summary(p), source: snapshot.source, tables: Object.keys(snapshot.tables),
-    primary: snapshot.primary, notebookId: p.owner_id === viewer ? p.notebook_id : undefined };
+    primary: snapshot.primary, tableBytes: snapshot.tableBytes, notebookId: p.owner_id === viewer ? p.notebook_id : undefined };
 }
 
 // Validate the exact reviewed run, including the saved transitive computation
@@ -79,6 +79,7 @@ export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) 
 async function freeze(s: Services, owner: string, source: NotebookRevision, runId: unknown,
   names: string[], target?: string, aliasName = "result") {
   const tables: Record<string, string> = {};
+  const tableBytes: Record<string, number> = {};
   if (!names.length) return { tables };
   const queue = executionStore(s.db);
   const run = typeof runId === "string" && await queue.get(owner, runId);
@@ -100,18 +101,26 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
   for (const name of names) {
     const key = await queue.outputKey(owner, run.id, name);
     if (!key) throw badRequest("Missing result " + name + ". Run again.");
+    const alias = target ? aliasName : name;
+    if (run.sizes?.[name] != null) tableBytes[alias] = run.sizes[name];
+    // Verified local imports already have owner-scoped immutable release keys.
+    if (key.startsWith("releases/cli/")) {
+      tables[alias] = key;
+      continue;
+    }
     const copy = "releases/" + key;
     if (!await s.artifacts.head(copy)) {
       const file = await s.artifacts.get(key);
       if (!file) throw badRequest("Missing result " + name + ". Run again.");
       await s.artifacts.put(copy, await file.arrayBuffer());
     }
-    tables[target ? aliasName : name] = copy;
+    tables[alias] = copy;
   }
-  return { tables, runId: run.id };
+  return { tables, tableBytes, runId: run.id };
 }
 
-async function publish(s: Services, owner: string, body: Record<string, unknown>, existing?: Publication) {
+export async function publishNotebook(s: Services, owner: string, body: Record<string, unknown>, existing?: Publication,
+                                      options?: { includeRequirements: boolean }) {
   if (typeof body.notebookId !== "string") throw badRequest("Choose a notebook.");
   const source = await notebooks(s.db, owner).read(body.notebookId);
   if (source.revision !== body.revision || (existing && (existing.notebook_id !== source.id || existing.version !== body.version))) {
@@ -142,6 +151,8 @@ async function publish(s: Services, owner: string, body: Record<string, unknown>
   try {
     computation(source, full ? undefined : target.name.split(".")[0]);
     projection = project(source, full, visual, table);
+    if (options?.includeRequirements && full && doc.run === "local" && Object.hasOwn(source.files, "requirements.txt"))
+      projection.files["requirements.txt"] = source.files["requirements.txt"];
     validateFiles(projection.files, projection.entry);
   } catch (e) { throw badRequest((e as Error).message); }
   const frozen = await freeze(s, owner, source, body.runId, names,
@@ -243,6 +254,6 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       return new Response(null, { status: 204, headers });
     }
     if (operation) throw notFound();
-    return json(await publish(s, user.id, body, existing), existing ? 200 : 201);
+    return json(await publishNotebook(s, user.id, body, existing), existing ? 200 : 201);
   });
 }

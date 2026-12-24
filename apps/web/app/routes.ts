@@ -33,6 +33,7 @@ export default [
   route("m/:id", "routes/viewer.tsx"),
 
   route("api/v1/library", "routes/api.v1.library.ts"),
+  route("api/v1/cli/:operation", "routes/api.v1.cli.ts"),
   route("api/health", "routes/api.health.ts"),
   route("api/auth/*", "routes/api.auth.ts"),
   route("api/dev/sign-in", "routes/api.dev.sign-in.ts"),

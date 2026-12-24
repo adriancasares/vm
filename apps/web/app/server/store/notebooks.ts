@@ -52,11 +52,13 @@ export function notebooks(db: Kysely<Database>, owner: string) {
     async list() {
       return (await listWithDates()).map(({ date, ...item }) => item);
     },
-    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean; skipArtifact?: string }) {
+    async save(source: Omit<NotebookRevision, "id" | "revision">, base?: { id: string; revision: string; replace?: boolean; skipArtifact?: string },
+               reservedId?: string) {
       const current = base && await read(base.id);
       source = ensureBlockIds(source, current);
       if (base && current?.revision !== base.revision) throw new DraftConflict("A newer revision of this notebook was saved.");
-      const id = current?.id ?? newId();
+      // Only the server may reserve an ID. Competing upload finalizations share one version-1 insert.
+      const id = current?.id ?? reservedId ?? newId();
       const version = Number(current?.revision ?? 0) + 1;
       // One immutable insert. Concurrent writes to the same parent compete for the same key.
       const saved = await db.insertInto("notebook_revision").values({

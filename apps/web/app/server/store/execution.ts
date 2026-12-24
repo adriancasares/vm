@@ -162,7 +162,8 @@ export function executionStore(db: Kysely<Database>) {
         .where("id", "=", id).where("status", "=", "completed").executeTakeFirst();
       if (!row?.outputs || !JSON.parse(row.outputs).includes(name)) return;
       const current = await inventory(db, owner, row.notebook_id);
-      if (!current || current.tables.some(t => t.run === id && t.name === name)) return row.output_prefix + name;
+      if (current) return current.tables.find(t => t.run === id && t.name === name)?.key;
+      if (row.output_prefix) return row.output_prefix + name;
     },
 
     async cancel(owner: string, id: string) {

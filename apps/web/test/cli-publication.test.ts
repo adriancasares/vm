@@ -1,0 +1,137 @@
+import { createHash } from "node:crypto";
+import { parseNotebook } from "@models/notebook";
+import type { CliReview, CliReceipt } from "@models/protocol";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arrow } from "../../../packages/data/test/fixture";
+import { cliApi } from "../app/server/api/cli";
+import { devSignIn } from "../app/server/api/dev";
+import { getRunOutput } from "../app/server/api/execution";
+import { publicationApi } from "../app/server/api/publications";
+import { resolveDataset } from "../app/server/publications";
+import { createServices } from "../app/server/services";
+import { executionStore } from "../app/server/store/execution";
+import { migrateToLatest } from "../app/server/store/migrations";
+import { notebooks } from "../app/server/store/notebooks";
+import { dialects } from "./dialects";
+
+const origin = "http://localhost:2700";
+const table = arrow({ id: ["01"], votes: [100] });
+const sha256 = createHash("sha256").update(table).digest("hex");
+const entry = "test.notebook.md";
+const input = '```input id="votes" ref="local/data.csv"\n```';
+const sql = '\n\n```sql id="totals" inputs=["votes"]\nselect * from votes\n```';
+const view = '\n\n```tsx id="map" inputs=["votes"]\nimport { selectedTable } from "@models/data";\n' +
+  'import { typography } from "@models/ui";\nconst t = await selectedTable();\nexport default () => <b style={typography.value}>{t?.total}</b>\n```';
+
+function review(kind: CliReview["kind"]): CliReview {
+  const notebook = kind === "notebook";
+  const tables = (notebook ? ["votes", "totals"] : ["votes"]).map(name => ({ name, bytes: table.byteLength, sha256 }));
+  return { title: "Local election", id: "review", kind, mode: notebook ? "full" : "presentation", visibility: "unlisted",
+    source: { entry, files: { [entry]: input + (notebook ? sql : "") + (kind === "dataset" ? "" : view) } },
+    target: notebook ? undefined : kind === "dataset" ? "votes" : "map",
+    tables, totalBytes: table.byteLength * tables.length, warnings: [], excluded: [] };
+}
+
+describe.each(Object.entries(dialects))("local publication on %s", (_, createDb) => {
+  const db = createDb();
+  const files = new Map<string, ArrayBuffer>();
+  const s = createServices({ BETTER_AUTH_URL: origin, USERCONTENT_ORIGIN: "http://127.0.0.1:8788" }, db, {
+    async get(key) { const data = files.get(key); return data ? { arrayBuffer: async () => data } : null; },
+    async put(key, value) { files.set(key, typeof value === "string" ? new TextEncoder().encode(value).buffer : value); },
+    async head(key) { return files.has(key) || null; },
+    async delete(key) { files.delete(key); },
+  });
+  const login = async (userId: string) => {
+    const r = await devSignIn(new Request(origin, { method: "POST", body: JSON.stringify({ userId }) }), s);
+    const cookie = r.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+    return { cookie, id: (await r.json() as { user: { id: string } }).user.id };
+  };
+  let alice: Awaited<ReturnType<typeof login>>, bob: typeof alice;
+  beforeAll(async () => {
+    await migrateToLatest(db);
+    alice = await login("cli-a");
+    bob = await login("cli-b");
+  });
+  afterAll(() => db.destroy());
+  const post = (op: string, payload: object, cookie = alice.cookie, from = origin) =>
+    cliApi(new Request(origin, { method: "POST", headers: { cookie, origin: from }, body: JSON.stringify(payload) }), s, op);
+  const put = (plan: string, name: string, cookie = alice.cookie) => cliApi(new Request(origin +
+    "/?plan=" + plan + "&name=" + name + "&offset=0", { method: "PUT", headers: { cookie, origin }, body: table.slice().buffer }), s, "part");
+  const start = (r: CliReview, base?: CliReceipt) => post("plan", { account: alice.id, review: r, base });
+  async function plan(r: CliReview, base?: CliReceipt) {
+    const response = await start(r, base);
+    expect(response.status).toBe(200);
+    return await response.json() as { plan: string; parts: { name: string }[] };
+  }
+  async function finish(token: string) {
+    const response = await post("finalize", { plan: token });
+    expect(response.status).toBe(200);
+    return await response.json() as CliReceipt;
+  }
+
+  it("requires the same signed-in account throughout and refuses extra files or wrong outputs", async () => {
+    const r = review("notebook");
+    expect((await post("plan", {}, "")).status).toBe(401);
+    expect((await post("plan", {}, alice.cookie, "https://other.test")).status).toBe(403);
+    expect((await post("plan", { account: bob.id, review: r })).status).toBe(409);
+    expect((await start({ ...r, tables: r.tables.slice(1) })).status).toBe(400);
+    r.source.files["hidden.sql"] = "do not publish";
+    expect((await start(r)).status).toBe(400);
+    delete r.source.files["hidden.sql"];
+    const pending = await plan(r);
+    expect(pending.parts.length).toBe(1);
+    expect((await put(pending.plan, "totals", bob.cookie)).status).toBe(404);
+    expect((await put(pending.plan, "unknown")).status).toBe(400);
+    expect((await post("finalize", { plan: pending.plan }, bob.cookie)).status).toBe(404);
+    expect((await post("finalize", { plan: pending.plan })).status).toBe(400);
+    expect(await notebooks(db, alice.id).list()).toEqual([]);
+  });
+
+  it("saves a notebook, adds a retained run, publishes, forks and rejects stale updates", async () => {
+    const r = review("notebook");
+    const { plan: token, parts } = await plan(r);
+    for (const part of parts) expect((await put(token, part.name)).status).toBe(204);
+    const first = await finish(token);
+    expect(await finish(token)).toEqual(first);
+    expect(first.url).toBe("/m/local-election-" + first.id);
+    const draft = await notebooks(db, alice.id).read(first.notebookId);
+    expect(parseNotebook(draft.files[entry]).inputs.votes).toMatch(/^frozen\/[A-Za-z0-9]{12}@1$/);
+    const [run] = await executionStore(db).list(alice.id, first.notebookId);
+    expect(run.outputs).toEqual(["votes", "totals"]);
+    expect(new Uint8Array(await getRunOutput(s, alice.id, run.id, "totals"))).toEqual(table);
+    expect(await executionStore(db).get(bob.id, run.id)).toBeUndefined();
+    const res = await publicationApi(new Request(origin), s, first.id);
+    expect(await res.json()).toMatchObject({ tableBytes: { votes: table.length, totals: table.length } });
+    const fork = await publicationApi(new Request(origin, { method: "POST", headers: { cookie: bob.cookie },
+      body: JSON.stringify({ version: 1 }) }), s, first.id, "fork");
+    expect(fork.status).toBe(201);
+    expect((await notebooks(db, bob.id).list()).length).toBe(1);
+    const next = await plan(r, first);
+    expect(next.parts).toEqual([]);
+    const updated = await finish(next.plan);
+    expect(updated).toMatchObject({ notebookId: draft.id, id: first.id, version: 2, revision: "2" });
+    expect((await start(r, first)).status).toBe(409);
+    expect((await post("plan", { account: bob.id, review: r, base: updated }, bob.cookie)).status).toBe(404);
+    await notebooks(db, alice.id).save({ entry, files: draft.files, title: "Web edit" }, { id: draft.id, revision: "2" });
+    expect((await start(r, updated)).status).toBe(409);
+  });
+
+  it.each(["artifact", "dataset"] as const)("creates a private native %s and allows an owner update", async kind => {
+    const r = review(kind);
+    r.visibility = "private";
+    const upload = await plan(r);
+    for (const part of upload.parts) expect((await put(upload.plan, part.name)).status).toBe(204);
+    const first = await finish(upload.plan);
+    expect((await publicationApi(new Request(origin), s, first.id)).status).toBe(404);
+    const owned = await publicationApi(new Request(origin, { headers: { cookie: alice.cookie } }), s, first.id);
+    expect(await owned.json()).toMatchObject({ primary: "result", kind, tables: ["result"] });
+    if (kind === "artifact") {
+      expect((await s.store.getArtifact(first.id))?.publishedHash).toBeTruthy();
+      r.source.files[entry] = r.source.files[entry].replace("t?.total", "t?.total + 1");
+    } else expect(await resolveDataset(s, bob.id, first.id, "1")).toBeUndefined();
+    r.visibility = "unlisted";
+    const second = await finish((await plan(r, first)).plan);
+    expect(second).toMatchObject({ id: first.id, version: 2 });
+    if (kind === "dataset") expect(await resolveDataset(s, bob.id, first.id, "2")).toBeDefined();
+  });
+});
