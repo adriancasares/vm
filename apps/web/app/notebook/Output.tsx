@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
-import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
+import type { ExecutableBlock, LocalPreviewTable, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
 import { PlayButton } from "./PlayButton";
 import { ResultFooter, ResultStatus, type ResultStatusProps } from "./ResultFooter";
@@ -18,15 +18,17 @@ interface PreviewProps {
 }
 
 // Live artifacts only mount inside the viewer.
-export function LivePreview({ frame, code, published, id, name, onPreview, release }: PreviewProps & {
+export function LivePreview({ frame, code, published, id, name, onPreview, release, localTable }: PreviewProps & {
   frame: string; code: string; published: string; id?: string; name?: string;
+  localTable?: LocalPreviewTable;
   release?: { publication: string; version: number; table?: string };
 }) {
   const [error, setError] = useState("");
   const source = published || code;
   const report = useEffectEvent((state: PreviewResult["state"]) => onPreview?.({ source, state }));
   const [compiled, setCompiled] = useState<{ source: string; result: CompileResult }>();
-  const binding = useMemo(() => id && name ? { id, output: name } : undefined, [id, name]);
+  const binding = useMemo(() => localTable ? { localTable } : id && name ? { id, output: name } : undefined,
+    [id, name, localTable]);
   useEffect(() => {
     let active = true;
     async function load() {

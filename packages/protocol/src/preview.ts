@@ -1,3 +1,5 @@
+import type { LocalPreviewTable } from "./cli.ts";
+
 /** Editor preview v1. Paths are relative to the artifact root and refer to emitted ES modules. */
 export interface CompiledDraft {
   entry: string;
@@ -24,6 +26,7 @@ export interface MarketSnapshot {
 
 /** Installed on globalThis.__models inside the frame. Functions never cross postMessage. */
 export interface ModelsHost {
+  readonly localTable?: LocalPreviewTable;
   register(schema: ParamSchema): () => void;
   get(name: string): ParamValue | undefined;
   set(name: string, value: ParamValue): void;
@@ -42,7 +45,7 @@ declare global {
 type Envelope = { v: 1; requestId: number };
 
 export type HostToFrame = Envelope & (
-  | { type: "preview"; draft: CompiledDraft; values: Record<string, ParamValue>; mode: Theme }
+  | { type: "preview"; draft: CompiledDraft; localTable?: LocalPreviewTable; values: Record<string, ParamValue>; mode: Theme }
   | { type: "shown" }
   | { type: "params"; values: Record<string, ParamValue> }
   | { type: "market"; name: string; snapshot: MarketSnapshot }

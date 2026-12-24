@@ -25,6 +25,8 @@ export function publicTable(id: string) {
 
 let selected: Promise<TableInput> | undefined;
 export function selectedTable() {
+  const local = globalThis.__models?.localTable;
+  if (local) return Promise.resolve({ columns: local.columns ?? Object.keys(local.rows[0] ?? {}), rows: local.rows, total: local.total });
   const ticket = new URLSearchParams(location.hash.slice(1)).get("input");
   if (!ticket) return Promise.resolve(null);
   return selected ??= load("selected", ticket);

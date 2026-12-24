@@ -31,6 +31,7 @@ export function bridge(preview: Extract<HostToFrame, { type: "preview" }>, send:
   }
 
   const host: ModelsHost = {
+    localTable: preview.localTable,
     get: name => values.get(name),
     set(name, value) {
       if (update(name, value)) send({ v: 1, type: "paramChange", requestId, name, value });

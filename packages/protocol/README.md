@@ -27,7 +27,9 @@ or message handlers exist yet.
    waits for this before sending the latest successfully compiled draft.
 2. On each edit the editor increments a request ID before compiling. Discard
    outdated compiler results. On success send `preview` with the emitted
-   entry path, modules, initial params and theme. A compile failure stays
+   entry path, modules, initial params and theme. A local CLI preview using
+   `selectedTable()` also receives its bound table via the initial private port
+   message. Hosted releases keep using one-use tickets. A compile failure stays
    in the editor and leaves the current frame alone.
 3. The frame imports the draft, mounts its default React export and sends
    `ready` with the complete registered schema. A later schema change may

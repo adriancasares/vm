@@ -10,7 +10,8 @@ const compiled = {
 } satisfies CompileResult;
 
 export const edits = [
-  { v: 1, type: "preview", requestId: 1, draft: compiled.draft, values: {}, mode: "light" },
+  { v: 1, type: "preview", requestId: 1, draft: compiled.draft, values: {}, mode: "light",
+    localTable: { columns: ["id"], rows: [{ id: "001" }], total: 1 } },
   { v: 1, type: "shown", requestId: 1 },
   { v: 1, type: "params", requestId: 1, values: { swing: 2 } },
   { v: 1, type: "market", requestId: 1, name: "weight",
@@ -27,7 +28,7 @@ export const replies = [
   { v: 1, type: "captured", requestId: 1, captureId: 2, image: null },
 ] satisfies FrameToHost[];
 
-// @ts-expect-error The bridge carries parameters, never a dataset.
+// @ts-expect-error Parameter patches cannot replace the selected table.
 const invalid: HostToFrame = { v: 1, type: "params", requestId: 1, values: { votes: [1, 2] } };
 // @ts-expect-error The UI must also work without a runtime in Ladle.
 const requiredHost: ModelsHost = globalThis.__models;

@@ -1,6 +1,6 @@
 import { watchMarket } from "./market";
 import type { CompileResult } from "@models/compile";
-import type { FrameToHost, HostToFrame, ParamSchema, ParamValue } from "@models/protocol";
+import type { FrameToHost, HostToFrame, LocalPreviewTable, ParamSchema, ParamValue } from "@models/protocol";
 
 export type Status = "Editing" | "Compiling" | "Loading" | "Live" | "Error";
 type Values = Record<string, ParamValue>;
@@ -74,7 +74,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
   };
 }
 
-export type PreviewInput = { id: string; output: string } | { publication: string; version: number; table?: string };
+export type PreviewInput = { localTable: LocalPreviewTable } | { id: string; output: string } | { publication: string; version: number; table?: string };
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
@@ -162,14 +162,17 @@ export function playground(container: HTMLElement, status: (value: Status, error
     };
     timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
     let src = frameSrc;
-    if ((inputId || runInput) && result.usedExports.includes("@models/data/selectedTable")) {
+    const wantsTable = result.usedExports.includes("@models/data/selectedTable");
+    const localTable = wantsTable && !inputId && runInput && "localTable" in runInput
+      ? runInput.localTable : undefined;
+    if (wantsTable && (inputId || runInput) && !localTable) {
       try {
         // A personal selection temporarily overrides the frozen publication input.
         const urlPath = inputId ? "/api/v1/datasets/" + inputId + "/input"
           : runInput && "publication" in runInput
             ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
               + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "")
-            : "/api/v1/runs?" + new URLSearchParams(runInput);
+            : "/api/v1/runs?" + new URLSearchParams(runInput && "id" in runInput ? runInput : undefined);
         const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();
         const url = new URL(frameSrc);
@@ -190,7 +193,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
     const candidate = frame(container, src, message => {
       if (!message || message.v !== 1 || (candidate !== current && candidate !== pending)) return;
       if (message.type === "booted") {
-        if (candidate === pending) candidate.send({ v: 1, type: "preview", requestId, draft: result.draft, values, mode: "light" });
+        if (candidate === pending) candidate.send({ v: 1, type: "preview", requestId, draft: result.draft, values, mode: "light", localTable });
         return;
       }
       if (message.requestId !== requestId) return;

@@ -54,3 +54,15 @@ it("keeps quotes separate from controls and ignores stale frames", () => {
   receive({ ...update, requestId: 2 });
   expect(notify).toHaveBeenCalledTimes(1);
 });
+
+it("only exposes the table bound to this preview and never echoes it to the host", () => {
+  const send = vi.fn();
+  const localTable = { rows: [{ id: "001" }], total: 1 };
+  const session = bridge({
+    v: 1, type: "preview", requestId: 7, draft: { files: {}, entry: "" }, values: {}, mode: "light", localTable,
+  }, send);
+  expect(session.host.localTable).toEqual(localTable);
+  session.mounted();
+  expect(send).toHaveBeenCalledWith({ v: 1, type: "ready", requestId: 7, paramsSchema: [] });
+  expect(setup().host.localTable).toBeUndefined();
+});
