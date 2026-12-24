@@ -15,6 +15,7 @@ as Markdown: append `.md` to its path.
   publish a dataset or a standalone artifact.
 - [Edit a model with an agent](/docs/agents.md) — connect Models over MCP
   and edit a model from ChatGPT, Claude or another agent.
+- [Model design guide](model-design.md) — choose a view, style it and test the finding.
 - [Component gallery](/docs/component-gallery.md) — complete TSX examples for
   each map layer and control.
 
