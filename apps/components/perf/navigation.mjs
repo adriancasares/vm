@@ -100,8 +100,8 @@ function install() {
     'cross country': async () => {
       const times = [];
       for (let leg = 0; leg < 4; leg++) {
-        pointer('pointerdown', 240, 0);
-        times.push(...await frames(30, i => pointer('pointermove', 240 - 16 * i, 0)));
+        pointer('pointerdown', -240, 0);
+        times.push(...await frames(30, i => pointer('pointermove', 16 * i - 240, 0)));
         pointer('pointerup', 0, 0);
       }
       return times;
@@ -171,9 +171,12 @@ for (const renderer of renderers) {
   const page = await context.newPage();
   page.on('pageerror', e => failures.push(`${renderer}: ${e.message}`));
   await page.addInitScript(install);
-  await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}`);
-  await page.waitForFunction(() => [...document.querySelectorAll('.free-stage text')].some(t => t.textContent === 'Atlanta'));
-  await page.waitForTimeout(2000);
+  const open = async () => {
+    await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}`);
+    await page.waitForFunction(() => [...document.querySelectorAll('.free-stage text')].some(t => t.textContent === 'Atlanta'));
+    await page.waitForTimeout(2000);
+  };
+  await open();
   const client = await context.newCDPSession(page);
   if (cpu > 1) await client.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   for (const gesture of gestures) {
@@ -188,6 +191,7 @@ for (const renderer of renderers) {
     for (const key of ['storyRenders', 'measured', 'nodes']) over(key, work[key]);
   }
   if (!args.counts) {
+    await open();
     const settle = await page.evaluate(() => window.settle());
     results.push({ renderer, gesture: 'wheel notches', settle });
     if (settle > LIMITS.settle) failures.push(`${renderer}: ${Math.round(settle)} ms to settle after the last wheel notch (limit ${LIMITS.settle})`);
