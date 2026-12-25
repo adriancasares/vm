@@ -106,7 +106,10 @@ function FileList({ children }: { children: ReactNode }) {
   </div>;
 }
 
-export function ReviewContents({ value, unavailable }: { value: Reviewed; unavailable: boolean }) {
+export function ReviewContents({ value, unavailable, children }: {
+  value?: Reviewed; unavailable: boolean; children: ReactNode;
+}) {
+  if (!value) return children;
   const { entries, total, removed, plan } = value;
   const changed = entries.filter(e => e.change !== "Unchanged");
   const count = changed.length + removed.length;
@@ -124,6 +127,7 @@ export function ReviewContents({ value, unavailable }: { value: Reviewed; unavai
         {plan.warnings.map(message => <p key={message}>{message}</p>)}
       </HoverPreview>}
     </div>
+    {children}
     <FileList>
       {changed.map(entry => <FileRow key={entry.kind + entry.name} entry={entry} plan={plan}
         status={unavailable ? "Included" : entry.change} />)}

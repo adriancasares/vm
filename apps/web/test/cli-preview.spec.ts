@@ -321,6 +321,7 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(progress).toHaveText("");
       await expect(dialog).toHaveAccessibleName("Select a page");
       const size = await dialogSize();
+      expect(Math.max(...size)).toBeLessThanOrEqual(544);
       expect(await dialog.evaluate(el => getComputedStyle(el).transformOrigin))
         .toBe(await dialog.evaluate(el => (el as HTMLElement).offsetWidth / 2 + "px " + (el as HTMLElement).offsetHeight / 2 + "px"));
       const headingOffset = () => dialog.getByRole("heading").evaluate(node => {
@@ -390,7 +391,7 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(dialog.getByRole("group", { name: "Page preview" }).getByText("Verified locally")).toBeVisible();
       expect(await dialogSize()).toEqual(size);
       await expect(dialog.getByRole("tab")).toHaveCount(0);
-      await expect(dialog.locator(".pub-included")).toContainText("KB");
+      await expect(dialog.locator("h2 + .pub-included")).toContainText("KB");
       await expect(dialog.locator("details, input[type=checkbox]")).toHaveCount(0);
       const confirm = dialog.getByRole("button", { name: version === 2 ? "Publish unlisted" : "Publish privately" });
       await expect(confirm).toBeEnabled();

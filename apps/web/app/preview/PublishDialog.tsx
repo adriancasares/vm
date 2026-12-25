@@ -280,13 +280,12 @@ export function PublishDialog({ initialPath, project, resources, title, account,
         </div>
       </div>
     </> : <>
-      <div className="pub-summary" role="group" aria-label="Page preview">
-        {target && <div className="pub-page">
+      <ReviewContents value={value} unavailable={!!base && !base.manifest}>
+        {target && <div className="pub-page pub-summary" role="group" aria-label="Page preview">
           <PageCard page={base} kind={target.kind} target={target} title={name.trim()} visibility={visibility} mode={mode} verified={value?.plan.verified} />
         </div>}
-      </div>
+      </ReviewContents>
       {!error && !value && <p role="status">Preparing your local preview…</p>}
-      {value && <ReviewContents value={value} unavailable={!!base && !base.manifest} />}
     </>}
     {error && <div className="pub-error" role="alert"><Icon shape={CircleAlert} /><span>{error}</span>
       <button type="button" onClick={restart}>Start over</button></div>}
