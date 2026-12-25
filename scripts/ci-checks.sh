@@ -8,7 +8,10 @@ names=() pids=()
 
 lane() {
   local name=$1; shift
-  ( SECONDS=0; "$@" >"$logs/$name" 2>&1; code=$?; echo "$SECONDS" >"$logs/$name.time"; exit $code ) &
+  (
+    TIMEFORMAT='%0Rs (%0U s user CPU, %0S s system)'
+    { time "$@" >"$logs/$name" 2>&1; } 2>"$logs/$name.time"
+  ) &
   names+=("$name") pids+=($!)
 }
 
@@ -32,7 +35,7 @@ failed=0
 for i in "${!pids[@]}"; do
   name=${names[$i]}
   if wait "${pids[$i]}"; then
-    echo "::group::$name passed in $(cat "$logs/$name.time")s"; cat "$logs/$name"; echo "::endgroup::"
+    echo "::group::$name passed in $(cat "$logs/$name.time")"; cat "$logs/$name"; echo "::endgroup::"
   else
     failed=1
     cat "$logs/$name"; echo "::error::$name failed"
