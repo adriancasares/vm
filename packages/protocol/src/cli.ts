@@ -1,4 +1,4 @@
-import type { Visibility } from "./artifact.ts";
+import type { StateIcon, Visibility } from "./artifact.ts";
 import type { NotebookFiles } from "./notebook.ts";
 
 /** Only the projected notebook and these Arrow outputs may cross the upload boundary. */
@@ -49,6 +49,7 @@ export interface CliManifest {
 }
 
 export interface CliDestination extends CliReceipt {
+  icon?: StateIcon;
   kind: CliReview["kind"];
   title: string;
   visibility: Visibility;

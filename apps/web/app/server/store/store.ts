@@ -112,7 +112,7 @@ function toArtifact(row: ArtifactRow & { files: string | null }): ArtifactMeta {
   };
 }
 
-function card(json: string | null) {
+export function card(json: string | null) {
   if (!json) return {};
   const presentation = JSON.parse(json) as Presentation;
   if (presentation.icon) {

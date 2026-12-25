@@ -160,6 +160,10 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(await owned.json()).toMatchObject({ primary: "result", kind, tables: ["result"] });
     if (kind === "artifact") {
       expect((await s.store.getArtifact(first.id))?.publishedHash).toBeTruthy();
+      const icon = { state: "TX", face: "Happy", color: "honey", hat: "Cowboy" };
+      await db.updateTable("artifact").set({ presentation: JSON.stringify({ icon }) }).where("id", "=", first.id).execute();
+      const request = new Request(origin + "/?id=" + first.id, { headers: { cookie: alice.cookie } });
+      expect(await (await cliApi(request, s, "destinations")).json()).toMatchObject([{ id: first.id, icon }]);
       r.source.files[entry] = r.source.files[entry].replace("t?.total", "t?.total + 1");
     } else expect(await resolveDataset(s, bob.id, first.id, "1")).toBeUndefined();
     r.visibility = "unlisted";

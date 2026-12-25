@@ -10,8 +10,8 @@ or message handlers exist yet.
   and tables. Optional `verified` reports a matching local replay.
   A receipt names the publication version and source revision. Local samples
   and exclusions stay on loopback. CliBinding maps an entry or output to a
-  publication ID. CliDestination provides its current settings and the last
-  reviewed source and table digests.
+  publication ID. CliDestination provides the current settings, optional
+  page avatar and last reviewed source and table digests.
 - [Notebook, RunPlan, Job and Run](src/notebook.ts) connect the
   [parser](../notebook/README.md), web host and
   [personal worker](../../workers/local/README.md). The worker receives

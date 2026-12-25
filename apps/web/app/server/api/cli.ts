@@ -12,7 +12,7 @@ import { requireUser } from "../session";
 import { newId } from "../store/id";
 import { notebooks } from "../store/notebooks";
 import { storageUpdate, sweep, workingSet } from "../store/retained";
-import { DraftConflict } from "../store/store";
+import { card, DraftConflict } from "../store/store";
 import { planParts, putPart, validateTables, verifyTable } from "./cli-storage";
 import { publishNotebook } from "./publications";
 import { LIMITS, validateFiles, validatePath } from "./validate";
@@ -201,12 +201,14 @@ export function cliApi(request: Request, s: Services, operation: string) {
       if (!ids.success) throw badRequest("Choose valid publication IDs.");
       const rows = await s.db.selectFrom("publication as p").innerJoin("publication_release as r",
         j => j.onRef("p.id", "=", "r.publication_id").onRef("p.version", "=", "r.version"))
-        .selectAll("p").select(["r.snapshot", "r.revision"]).where("p.id", "in", ids.data)
+        .leftJoin("artifact as a", j => j.onRef("p.id", "=", "a.id").onRef("p.owner_id", "=", "a.owner_id"))
+        .selectAll("p").select(["r.snapshot", "r.revision", "a.presentation"]).where("p.id", "in", ids.data)
         .where("p.owner_id", "=", owner).orderBy("p.updated_at", "desc").execute();
       return json(rows.map(p => ({
         id: p.id, notebookId: p.notebook_id.replace(/^local:/, ""), version: p.version,
         revision: localSource(p.notebook_id) ? String(p.version) : p.revision,
         title: p.title, visibility: p.visibility, kind: p.kind, url: viewerPath(p),
+        icon: card(p.presentation).presentation?.icon,
         manifest: (JSON.parse(p.snapshot) as Snapshot).manifest,
       } satisfies CliDestination)));
     }
