@@ -7,7 +7,7 @@ import { TerminalPairing } from "./pairing.ts";
 import { sha } from "./runner/plan.ts";
 import { discover, invitation, origin, outputs, type Project } from "./project.ts";
 
-type Registration = { entry: string; canRun?:boolean; canPublish?:boolean };
+type Registration = { entry: string; canEdit?:boolean; canRun?:boolean; canPublish?:boolean };
 
 function socketPath() {
   const dir = join(homedir(), ".models", "preview");
@@ -40,14 +40,14 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
   const sessions = new Map<Socket, Project[]>();
   const challenges = new Map<string, TerminalPairing>();
   function refresh() {
-    // A second terminal can opt into running or publishing the same notebook.
+    // A second terminal can opt into editing, running or publishing the same notebook.
     // Drop those permissions immediately when that terminal disconnects.
     const active = new Map<string,Project>();
     for (const group of sessions.values()) for (const p of group) {
       const prior = active.get(p.path);
       const access = p.access && { token: p.access.token, terminal: p.access.terminal ?? prior?.access?.terminal,
         invitations: [...p.access.invitations, ...(prior?.access?.invitations ?? [])] };
-      active.set(p.path, { ...p, access, canRun:p.canRun || prior?.canRun, canPublish:p.canPublish || prior?.canPublish });
+      active.set(p.path, { ...p, access, canEdit:p.canEdit || prior?.canEdit, canRun:p.canRun || prior?.canRun, canPublish:p.canPublish || prior?.canPublish });
     }
     projects.splice(0, projects.length, ...active.values());
     for (const key of challenges.keys()) if (!active.has(key)) challenges.delete(key);
@@ -69,9 +69,9 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
     reader.on("error", () => socket.destroy());
     reader.once("line", line => {
       try {
-        const { entry, canRun, canPublish, host, codes }: Registration & {host:string; codes?:boolean} = JSON.parse(line);
+        const { entry, canEdit, canRun, canPublish, host, codes }: Registration & {host:string; codes?:boolean} = JSON.parse(line);
         if (host !== origin) throw Error("Stop the existing " + origin + " preview with Ctrl+C before switching to " + host + ".");
-        const selected: Project[] = discover(entry, projects).map(p => ({ ...p, canRun, canPublish, access: access(p, dirname(path)) }));
+        const selected: Project[] = discover(entry, projects).map(p => ({ ...p, canEdit, canRun, canPublish, access: access(p, dirname(path)) }));
         const report = outputs(selected);
         if (codes) for (const project of selected) {
           const pairing = challenges.get(project.path) ?? new TerminalPairing();
@@ -82,7 +82,7 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
         }
         sessions.set(socket, selected);
         refresh();
-        socket.write(JSON.stringify({ report, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
+        socket.write(JSON.stringify({ report, canEdit, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
       } catch (error) {
         socket.end(JSON.stringify({ error: String(error) }) + "\n");
       }
@@ -127,7 +127,7 @@ export async function register(request: Registration, ready:(report:string, path
     const reader = createInterface({ input: socket });
     reader.on("error", () => socket.destroy());
     reader.on("line", line => {
-      const { report, error, path, fragment, code } = JSON.parse(line);
+      const { report, canEdit, error, path, fragment, code } = JSON.parse(line);
       if (code) {
         console.error("\nPairing requested for " + origin + path +
           "\nPairing code  " + code + "\nExpires in 2 minutes. Only enter it on " + origin + " if you requested it.\n");
@@ -137,7 +137,7 @@ export async function register(request: Registration, ready:(report:string, path
         console.error(error);
         process.exit(1);
       }
-      if (!fragment) throw Error("Stop the old Models preview daemon and try again.");
+      if (!fragment || (request.canEdit && !canEdit)) throw Error("Stop the old Models preview daemon and try again.");
       ready(report,path,fragment);
     });
     socket.write(JSON.stringify({ ...request, host:origin, codes:true }) + "\n");

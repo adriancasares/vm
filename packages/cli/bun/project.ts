@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { editableSource } from "./edit.ts";
 import type { TerminalPairing } from "./pairing.ts";
 import { snapshot, table as runTable, type Output } from "./runner/index.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
@@ -41,7 +42,7 @@ function notebook(file: string) {
 }
 
 export type Project = {
-  file: string; path: string; canRun?: boolean; canPublish?: boolean;
+  file: string; path: string; canEdit?: boolean; canRun?: boolean; canPublish?: boolean;
   access?: {
     token: string;
     invitations: { code: string; expires: number }[];
@@ -183,7 +184,8 @@ export function resource(projects: Project[], path: string) {
   const project = projects.find(p => path === p.path || path.startsWith(p.path + "/"));
   if (!project) return;
   const { doc, summary } = documentFor(project);
-  if (project.path === path) return { name: summary.title, summary };
+  if (project.path === path) return { name: summary.title, summary,
+    ...(project.canEdit && { editable: editableSource(project, summary.title) }) };
   const name = path.slice(project.path.length + 1);
   const item = summary.resources.find(r => r.path === path || r.names.includes(name));
   if (!item) return;
@@ -212,6 +214,7 @@ export function outputs(projects: Project[]) {
   for (const project of projects) {
     const { summary } = describe(project);
     lines.push("", "Notebook  " + summary.title.replace(/\s+/g, " ") + "  (" + basename(project.file) + ")", "  " + origin + project.path + invitation(project), "",
+      ...(project.canEdit ? ["Editing enabled · paired browsers can save changes to this notebook and linked code."] : []),
       "Resources (" + summary.resources.length + ")");
     for (const r of summary.resources) {
       const deps = r.inputs.length ? "  ← " + r.inputs.join(", ") : "";

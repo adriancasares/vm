@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { command } from "./commands.ts";
+import { editRequestLimit } from "./edit.ts";
 import { action } from "./actions.ts";
 import { listen } from "./daemon.ts";
 import { origin, resource, type Project } from "./project.ts";
@@ -15,11 +16,11 @@ export function serve(projects: Project[], port = 47834) {
     port,
     development: false,
     idleTimeout: 120,
-    maxRequestBodySize: 4096,
+    maxRequestBodySize: editRequestLimit,
     fetch(request, server) {
       const url = new URL(request.url);
       if (request.headers.get("origin") !== origin || url.host !== server.url.host ||
-          !["/projects","/artifact","/pair","/pair-code","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
+          !["/projects","/artifact","/pair","/pair-code","/edit","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
 
       const headers = {
         "Access-Control-Allow-Origin": origin,
@@ -60,8 +61,8 @@ export function serve(projects: Project[], port = 47834) {
       const project = projects.find(p => p.access && auth === bearer(p.access.token));
       if (!project) return new Response(null, { status: 403, headers });
       if (url.pathname !== "/artifact") {
-        server.timeout(request,0);
-        return action(request, url.pathname, [project], headers);
+        if (url.pathname !== "/edit") server.timeout(request,0);
+        return action(request, url.pathname, project, headers, () => projects.includes(project));
       }
       if (request.method !== "GET") return new Response(null, {status:405, headers});
       if (path !== project.path && !path.startsWith(project.path + "/"))

@@ -19,10 +19,10 @@ test("one server keeps independent previews until their last client exits", asyn
   const control = listen(projects, () => http.stop(true), socketPath);
   await once(control, "listening");
 
-  async function open(name: string) {
+  async function open(name: string, canEdit = false) {
     const socket = createConnection(socketPath);
     clients.push(socket);
-    socket.write(JSON.stringify({ entry: join(dir, name), host:origin, codes:true }) + "\n");
+    socket.write(JSON.stringify({ entry: join(dir, name), host:origin, codes:true, canEdit }) + "\n");
     const [data] = await once(socket, "data");
     const { report } = JSON.parse(data.toString());
     const url = new URL(report.split("\n").find((line:string) => line.includes("/preview/")).trim());
@@ -35,7 +35,7 @@ test("one server keeps independent previews until their last client exits", asyn
       writeFileSync(join(dir, name, "same.notebook.md"),
         '# Same\n\n```tsx id="view"\nexport default () => "' + name + '";\n```');
     }
-    const [a, b, duplicate] = await Promise.all([open("A"), open("B"), open("A")]);
+    const [a, b, duplicate] = await Promise.all([open("A", true), open("B"), open("A")]);
     expect(a.path).toBe(duplicate.path);
     expect(a.path).not.toBe(b.path);
     const list = (host = origin, method = "GET") => fetch(new URL("/projects", http.url), { method, headers:{ Origin:host } });
@@ -54,8 +54,10 @@ test("one server keeps independent previews until their last client exits", asyn
     const get = (path: string, headers = headersA) => fetch(new URL("/artifact?path=" + path + "/view", http.url), { headers });
     expect((await get(b.path)).status).toBe(403);
     expect((await get(a.path, headersB)).status).toBe(403);
+    expect(projects.find(p => p.path === a.path)?.canEdit).toBe(true);
     a.socket.destroy();
-    await Bun.sleep(20);
+    for (let i = 0; i < 50 && projects.some(p => p.canEdit); i++) await Bun.sleep(10);
+    expect(projects.some(p => p.canEdit)).toBe(false);
     const request = (path: string, host = origin) => fetch(new URL("/pair-code?path=" + path, http.url),
       { method:"POST", headers:{ Origin:host } });
     expect((await request(a.path, "https://example.org")).status).toBe(403);

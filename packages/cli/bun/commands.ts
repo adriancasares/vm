@@ -5,7 +5,7 @@ import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
 
-const usage = `models dev [directory|file.notebook.md] [--allow-run] [--allow-publish]
+const usage = `models dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
 models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
 models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
   [--visibility unlisted|private|public] [--dry-run] [--json]
@@ -25,21 +25,21 @@ function openReview(url:string) {
 
 export async function command(argv:string[]) {
   const {positionals:[op,arg,...extra],values:v} = parseArgs({args:argv,allowPositionals:true,options:{
-    "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
+    "allow-edit":{type:"boolean"}, "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
     env:{type:"string"},target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
     input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},
   }});
   if (v.help || op === "help" || !op) return console.log(usage);
   const flags: Record<string,string[]> = {
-    dev:["allow-run","allow-publish"],
+    dev:["allow-edit","allow-run","allow-publish"],
     run:["input","target","force","verify","json"],
     publish:["target","mode","visibility","dry-run","json"],
   };
   if (extra.length || !Object.hasOwn(flags,op) || Object.keys(v).some(key => key !== "env" && !flags[op].includes(key))) throw Error(usage);
   selectEnvironment(v.env);
   if (op === "dev") {
-    return register({ entry:resolve(arg ?? "."), canRun:v["allow-run"], canPublish:v["allow-publish"] },
+    return register({ entry:resolve(arg ?? "."), canEdit:v["allow-edit"], canRun:v["allow-run"], canPublish:v["allow-publish"] },
       report => console.log(report));
   }
   const projects = discover(arg);

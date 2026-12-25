@@ -14,7 +14,7 @@ cli=./packages/cli/models
 file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" run "$file" --env local --verify
 "$cli" publish "$file" --env local --mode reproducible --dry-run
-"$cli" dev "$file" --env local --allow-run --allow-publish
+"$cli" dev "$file" --env local --allow-edit --allow-run --allow-publish
 ```
 
 Open a printed notebook or block link to pair this browser. Keep these
@@ -40,8 +40,29 @@ doesn't share your notebook with other people. Share the published release URL.
 
 **Only use trusted notebooks.**
 Run and Verify execute code on your device with your access to the filesystem
-and network. Omit both flags for a read-only preview. Keep the command open
+and network. Omit all three permissions for a read-only preview. Keep the command open
 while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
+
+### Edit from the browser
+
+Start `models dev path/to/study.notebook.md --allow-edit` to let paired
+browsers save Markdown and linked SQL, Python and TSX files back to disk.
+A directory grants access to each notebook it serves. Only enable editing
+for a trusted browser profile. A second terminal can add permissions until
+it disconnects. Restart older preview daemons before using this flag.
+
+Editing, running (`--allow-run`) and publishing (`--allow-publish`) are
+independent. Edits use the paired loopback connection. Each save checks
+the contents of the entry and linked sources against the loaded revision.
+If another editor changed them, reload or reconcile the drafts first.
+Each changed file is replaced atomically. A batch of files is not a
+filesystem transaction.
+
+Use a filesystem editor to create or link new files and local inputs.
+Removing a block leaves its linked file on disk. The browser can edit
+up to 50 existing source files totaling 1 MiB, 256 KiB each. Linked
+sources must be inside the notebook directory, outside hidden directories
+and cannot be symlinks or hard links.
 
 ### Choose a destination
 
