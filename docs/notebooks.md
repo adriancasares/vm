@@ -101,20 +101,24 @@ repeats the notebook in a clean folder and compares output hashes.
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
-1. Select a page to update or choose **Create a new page** for a separate
-   link. Updates keep the opening view and existing sharing settings. New
-   pages default to Private with full notebook access unless you specified
-   different settings in the CLI.
-2. Review the page and its audience. New, changed and deleted files and
-   tables appear first, followed by unchanged and excluded items. Deletions
-   affect only this page. Hover over, focus or tap an included item to
-   inspect source or sample rows. Upload starts when you choose **Publish
-   privately**, **Publish unlisted** or **Publish publicly**.
+Start with **Select a page**. The next steps depend on your choice.
 
-To change the title, visibility or full notebook access, open **Sharing
-settings** from review. For new pages, **Show first** also lets you choose
-the notebook, a visualization or a dataset. Choose **Apply changes** to
-refresh the review or use the back arrow to discard your edits.
+- **Create a new page** for a separate link. In **Choose how to share**,
+  set the title, visibility and full notebook access. **Show first** lets
+  you open the notebook, a visualization or a dataset. New pages default
+  to Private with full notebook access unless you specified different
+  settings in the CLI. Choose **Review** to confirm your choices.
+- **Select an existing page** to go straight to confirmation. Updates keep
+  the opening view and current settings. To change the title, visibility or
+  access, open **Sharing settings** and choose **Apply changes**. Back
+  discards those edits. After publishing, the receipt shows the updated
+  page and its link.
+
+At confirmation, check the page and its audience. New, changed and deleted
+files and tables appear first, followed by unchanged and excluded items.
+Deletions affect only this page. Hover over, focus or tap an included item
+to inspect source or sample rows. Upload starts when you choose **Publish
+privately**, **Publish unlisted** or **Publish publicly**.
 
 **Full notebook** lets readers inspect all the code, inputs and calculation
 steps and fork the shared work. For example, select a map under **Show first**

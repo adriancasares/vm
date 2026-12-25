@@ -179,12 +179,11 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveAccessibleName("Select a page");
     await dialog.getByRole("button", { name: "Create a new page" }).click();
-    await expect(dialog).toHaveAccessibleName("All set?");
-    await expect(dialog.locator(".pub-summary strong")).toHaveText("Published study");
+    await expect(dialog).toHaveAccessibleName("Choose how to share");
+    await expect(dialog.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
     await dialog.getByRole("button", { name: "Back" }).click();
     await expect(dialog).toHaveAccessibleName("Select a page");
     await dialog.getByRole("button", { name: "Create a new page" }).click();
-    await dialog.getByRole("button", { name: "Sharing settings" }).click();
     await expect(dialog.getByLabel("Page title", { exact: true })).toHaveValue("Published study");
     await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
     expect(readFileSync(entry, "utf8")).toContain("Published study");
@@ -314,6 +313,8 @@ test("verify, publish, update and create a separate release before reading witho
 
     const dialog = page.getByRole("dialog");
     const settings = dialog.getByRole("button", { name: "Sharing settings" });
+    const review = dialog.getByRole("button", { name: "Review", exact: true });
+    const back = dialog.getByRole("button", { name: "Back" });
     const apply = dialog.getByRole("button", { name: "Apply changes" });
     const uploads: string[] = [];
     page.on("request", req => {
@@ -325,6 +326,7 @@ test("verify, publish, update and create a separate release before reading witho
       uploads.length = 0;
       await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
       const progress = dialog.getByRole("progressbar");
+      await expect(progress).toHaveAttribute("aria-valuemax", "3");
       await expect(progress).toHaveAttribute("aria-valuenow", "1");
       await expect(progress).toHaveText("");
       await expect(dialog).toHaveAccessibleName("Select a page");
@@ -340,6 +342,13 @@ test("verify, publish, update and create a separate release before reading witho
       expect(top).toBeLessThan(80);
       if (version === 1) {
         await dialog.getByRole("button", { name: "Create a new page" }).click();
+        await expect(dialog).toHaveAccessibleName("Choose how to share");
+        await expect(progress).toHaveAttribute("aria-valuenow", "2");
+        await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
+        await expect(dialog.getByRole("checkbox", { name: /full notebook/ })).toBeChecked();
+        await expect(dialog.getByRole("button", { name: /Publish/ })).toHaveCount(0);
+        await review.click();
+        await expect(settings).toHaveCount(0);
       } else {
         const previous = dialog.getByRole("button", { name: /Full notebook Verified locally/ });
         await expect(previous.locator("strong")).toHaveText(title);
@@ -349,15 +358,21 @@ test("verify, publish, update and create a separate release before reading witho
         await page.screenshot({ path: test.info().outputPath("destination.png"), animations: "disabled" });
         await previous.click();
       }
-      await expect(progress).toHaveAttribute("aria-valuemax", "2");
-      await expect(progress).toHaveAttribute("aria-valuenow", "2");
-      await expect(dialog).toHaveAccessibleName("All set?");
+      const confirmStep = version === 2 ? "2" : "3";
+      const heading = version === 2 ? "Update this page?" : "Create this page?";
+      await expect(progress).toHaveAttribute("aria-valuenow", confirmStep);
+      await expect(dialog).toHaveAccessibleName(heading);
       await expect(dialog.locator(".pub-summary .pub-badge")).toHaveText("Private");
       await expect(dialog.getByRole("button", { name: "Publish privately" })).toBeEnabled();
       await expect(dialog.locator("header").getByRole("button", { name: "Back" })).toBeVisible();
-      await expect(settings).toBeVisible();
 
       if (version === 2) {
+        await settings.click();
+        await dialog.getByLabel("Page title", { exact: true }).fill("Discard this title");
+        await dialog.getByRole("radio", { name: "Public" }).check();
+        await back.click();
+        await expect(dialog.locator(".pub-summary strong")).toHaveText(title);
+        await expect(dialog.getByRole("button", { name: "Publish privately" })).toBeEnabled();
         await settings.click();
         await expect(dialog).toHaveAccessibleName("Choose how to share");
         await expect(progress).toHaveAttribute("aria-valuenow", "2");
@@ -392,26 +407,24 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(heart).toHaveCSS("opacity", "1");
         await apply.click();
       } else if (separate) {
-        await settings.click();
+        await back.click();
+        await expect(progress).toHaveAttribute("aria-valuenow", "2");
         const name = dialog.getByLabel("Page title", { exact: true });
         await name.fill("");
-        await expect(apply).toBeDisabled();
-        await name.fill("Discard this title");
+        await expect(review).toBeDisabled();
+        const longTitle = "Texas · " + "A".repeat(180);
+        await name.fill(longTitle);
         await dialog.getByRole("radio", { name: "Public" }).check();
-        await dialog.getByRole("button", { name: "Back" }).click();
-        await expect(dialog.locator(".pub-summary strong")).toHaveText(title);
-        await expect(dialog.getByRole("button", { name: "Publish privately" })).toBeEnabled();
-        await settings.click();
-        await name.fill("Texas · " + "A".repeat(180));
-        await dialog.getByRole("radio", { name: "Public" }).check();
-        await apply.click();
+        await review.click();
         await expect(dialog.getByRole("button", { name: "Publish publicly" })).toBeEnabled();
-        await settings.click();
+        await back.click();
+        await expect(name).toHaveValue(longTitle);
+        await expect(dialog.getByRole("radio", { name: "Public" })).toBeChecked();
         await dialog.getByRole("radio", { name: "Private" }).check();
-        await apply.click();
+        await review.click();
       }
-      await expect(progress).toHaveAttribute("aria-valuenow", "2");
-      await expect(dialog).toHaveAccessibleName("All set?");
+      await expect(progress).toHaveAttribute("aria-valuenow", confirmStep);
+      await expect(dialog).toHaveAccessibleName(heading);
       await expect.poll(headingOffset).toBe(top);
       const table = dialog.getByRole("button", { name: /units/ });
       await expect(dialog.getByRole("group", { name: "Page preview" }).getByText("Verified locally")).toBeVisible();
@@ -461,7 +474,7 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(dialog.getByRole("table", { name: "units results" })).toBeVisible();
         expect(await dialog.locator(".modal-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         await expect(confirm).toBeInViewport();
-        await expect(settings).toBeInViewport();
+        await expect(back).toBeInViewport();
         await page.setViewportSize({ width: 1280, height: 800 });
       }
       await dialog.getByRole("button", { name: /swing.tsx/ }).focus();
@@ -471,6 +484,11 @@ test("verify, publish, update and create a separate release before reading witho
       await confirm.click();
       await expect(dialog.getByText(version === 2 ? "Page updated." : "Your page is live.")).toBeVisible();
       expect(await dialogSize()).toEqual(size);
+      if (version === 2) {
+        await expect(progress).toHaveAttribute("aria-valuenow", "3");
+        await expect(progress).toHaveAttribute("aria-valuetext", "Receipt");
+        await expect(back).toHaveCount(0);
+      } else await expect(progress).toHaveCount(0);
       const avatar = dialog.locator(".pub-success > .pub-celebrate img");
       await expect(avatar).toHaveCSS("width", "112px");
       await expect.poll(() => avatar.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -520,7 +538,6 @@ test("verify, publish, update and create a separate release before reading witho
       await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
       const view = kind === "visualization";
       await dialog.getByRole("button", { name: "Create a new page" }).click();
-      await settings.click();
       const label = view ? "Visualization · swing" : "Dataset · counties";
       const opening = dialog.getByRole("combobox", { name: "Show first" });
       await opening.click();
@@ -535,7 +552,7 @@ test("verify, publish, update and create a separate release before reading witho
       if (!full) await include.uncheck();
       await dialog.getByRole("radio", { name: "Unlisted" }).check();
       if (full && view) await page.screenshot({ path: test.info().outputPath("access.png"), animations: "disabled" });
-      await apply.click();
+      await review.click();
       await expect(dialog.getByRole("group", { name: "Page preview" }).getByText(label)).toBeVisible();
       const files = dialog.locator(".pub-files");
       await expect(files).toBeVisible();

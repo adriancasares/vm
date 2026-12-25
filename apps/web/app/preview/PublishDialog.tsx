@@ -17,7 +17,8 @@ import "./publish.css";
 type Mode = CliReview["mode"];
 type Visibility = CliReview["visibility"];
 type Kind = CliReview["kind"];
-const steps = ["Select a page", "Review"] as const;
+const createSteps = ["Select a page", "Sharing settings", "Confirm creation"];
+const updateSteps = ["Select a page", "Confirm update", "Receipt"];
 type Settings = { path: string; name: string; mode: Mode; visibility: Visibility; base?: Destination };
 const audience = {
   private: { icon: LockKeyhole, label: "Private", note: "Only you can open this page.", action: "Publish privately" },
@@ -123,7 +124,11 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   const fullMode = query.get("review") === "reproducible" ? "reproducible" : "full";
   const cell = project !== initialPath;
   const busy = !!progress;
-  const index = settings ? 1 : 0;
+  const updating = !!settings?.base;
+  const steps = updating ? updateSteps : createSteps;
+  const step = result ? 3 : draft || updating ? 2 : settings ? 3 : 1;
+  // Optional settings on updates slide in separately without advancing progress.
+  const page = result ? 4 : draft && updating ? 3 : step;
 
   function selectPage(next?: Settings) {
     setSettings(next);
@@ -136,11 +141,13 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     const requested = query.get("review");
     const visibility = query.get("visibility");
     // Preserve the page’s current sharing scope or an explicit CLI review.
-    selectPage({
+    const nextSettings = {
       base: existing, path: next.path, name: existing?.title ?? defaultTitle(title, next),
       mode: (existing?.mode ?? requested) === "presentation" ? "presentation" : fullMode,
       visibility: existing?.visibility ?? (visibility === "public" || visibility === "unlisted" ? visibility : "private"),
-    });
+    } satisfies Settings;
+    if (existing) selectPage(nextSettings);
+    else setDraft(nextSettings);
   }
 
   useEffect(() => {
@@ -204,27 +211,35 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     : [...targets.filter(t => t.kind !== "dataset"), ...targets.filter(t => t.kind === "dataset")];
   const choices = new Map(options.map(t => [t.path, t]));
   const hasPages = !!list?.length;
-  const heading = result ? settings?.base ? "Page updated." : "Your page is live."
-    : draft ? "Choose how to share" : settings ? "All set?" : "Select a page";
-  const back = draft ? () => setDraft(undefined) : () => selectPage();
-  return <Modal className="pub" title={heading} page={result ? 3 : draft ? 2 : index} busy={busy} onClose={close}
-    onBack={!result && settings ? back : undefined}
-    progress={!result && <div className="pub-steps" role="progressbar" aria-label="Publishing progress"
-      aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={steps[index]}>
-      {steps.map((s, i) => <span key={s} data-active={i <= index || undefined} />)}
+  const heading = result ? updating ? "Page updated." : "Your page is live."
+    : draft ? "Choose how to share" : updating ? "Update this page?" : settings ? "Create this page?" : "Select a page";
+  function back() {
+    if (draft) setDraft(undefined);
+    else {
+      selectPage();
+      if (!updating) setDraft(settings);
+    }
+  }
+  return <Modal className="pub" title={heading} page={page} busy={busy} onClose={close}
+    onBack={!result && (settings || draft) ? back : undefined}
+    progress={(!result || updating) && <div className="pub-steps" role="progressbar" aria-label="Publishing progress"
+      aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step} aria-valuetext={draft ? "Sharing settings" : steps[step - 1]}>
+      {steps.map((s, i) => <span key={s} data-active={i < step || undefined} />)}
     </div>}
-    footer={!result && settings && (draft ?
+    footer={!result && (draft ?
       <button type="button" className="pub-action" disabled={!draft.name.trim() || draft.name.trim().length > 200 || !draftTarget}
-        onClick={() => selectPage({ ...draft, name: draft.name.trim() })}>Apply changes</button>
-      : <>
+        onClick={() => selectPage({ ...draft, name: draft.name.trim() })}>
+        {updating ? "Apply changes" : <>Review <Icon shape={ArrowRight} /></>}
+      </button>
+      : settings && <>
         <small role="status">{progress || <><Icon shape={access.icon} />{access.note}</>}</small>
-        <button type="button" className="pub-settings" disabled={busy} onClick={() => setDraft(settings)}>
+        {updating && <button type="button" className="pub-settings" disabled={busy} onClick={() => setDraft(settings)}>
           <Icon shape={SlidersHorizontal} />Sharing settings
-        </button>
+        </button>}
         <button type="button" className="pub-action" disabled={!account || busy || !value || !!error}
           onClick={submit}>{busy ? "Publishing…" : access.action}</button>
       </>)}>
-    {result ? <Success result={result} page={settings?.base} target={target} /> : !settings ? <>
+    {result ? <Success result={result} page={settings?.base} target={target} /> : !settings && !draft ? <>
       {!list && !error && <p role="status">Checking your pages…</p>}
       {list && <>
         <p>{hasPages ? "Select one of your pages to update or create a new one." : "Create a page to share your work."}</p>
@@ -284,7 +299,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
           <p id="pub-scope">Share all code, input data and calculation steps so others can build on your work.</p>
         </div>
       </div>
-    </> : <>
+    </> : settings && <>
       <ReviewContents value={value} unavailable={!!settings.base && !settings.base.manifest}>
         {target && <div className="pub-page pub-summary" role="group" aria-label="Page preview">
           <PageCard page={settings.base} kind={target.kind} target={target} title={settings.name}
