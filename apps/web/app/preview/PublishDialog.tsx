@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Eye, Globe, Link2, LockKeyhole, Plus, UserRound, X } from "lucide";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Eye, Globe, Heart, Link2, LockKeyhole, Plus, UserRound, X } from "lucide";
+import { Select, Toggle } from "@models/ui";
 import type { CliReview } from "@models/protocol";
 import { parseNotebook } from "@models/notebook";
 import { viewerPath } from "../lib/urls";
@@ -17,11 +18,6 @@ type Visibility = CliReview["visibility"];
 type Kind = CliReview["kind"];
 const steps = ["Select a page", "Sharing settings", "Review"] as const;
 type Step = typeof steps[number];
-const resultsOnly = {
-  notebook: "Notes, visualizations, their source and data, and final tables. No SQL or Python.",
-  artifact: "Just this visualization, its source code and the data it uses.",
-  dataset: "Just this table, including every row and column.",
-};
 const audience = {
   private: { icon: LockKeyhole, label: "Private", note: "Only you can open this page.", action: "Publish privately" },
   unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view this page and download its files and data.", action: "Publish unlisted" },
@@ -37,7 +33,7 @@ function PageCard({ page, kind, target, title, visibility, mode, verified }: {
   page?: Destination; kind: Kind; target?: Target; title: string; visibility: Visibility; mode: Mode; verified?: boolean;
 }) {
   const access = audience[visibility];
-  const icon = page?.icon ?? (page && kind !== "dataset" ? notebookIcon(page.id) : undefined);
+  const icon = page?.icon ?? (page ? notebookIcon(page.id) : undefined);
   return <>
     <span className="pub-art" aria-hidden="true">
       {icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />}
@@ -45,7 +41,7 @@ function PageCard({ page, kind, target, title, visibility, mode, verified }: {
     <span className="pub-description">
       <strong title={title}>{title}</strong>
       <span className="pub-meta">
-        <span className="pub-badge" data-access={visibility}><Icon shape={access.icon} />{access.label}</span>
+        <span className="pub-badge"><Icon shape={access.icon} />{access.label}</span>
         <span>{accessLabel(mode)}</span>
         {verified && <span className="pub-verified"><Icon shape={Check} />Verified locally</span>}
       </span>
@@ -62,15 +58,23 @@ function defaultTitle(title: string, target: Target) {
 
 type Result = Awaited<ReturnType<typeof publish>> & { plan: CliReview };
 
-function Success({ result }: { result: Result }) {
+function Success({ result, page }: { result: Result; page?: Destination }) {
+  const [ready, setReady] = useState(false);
   const { plan, receipt, saved } = result;
   const { title, kind, visibility, source } = plan;
   const path = viewerPath({ title, id: receipt.id });
   const items = kind === "notebook"
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
   return <div className="pub-success">
-    <span className="pub-seal"><Icon shape={Check} /></span>
-    <h2 id="pub-heading" tabIndex={-1}>Your page is live.</h2>
+    <div className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
+      onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
+      {!page && <div aria-hidden="true" className="pub-confetti">
+        {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ rotate: i * 30 + "deg" }} />)}
+      </div>}
+      <NotebookAvatar icon={page?.icon ?? notebookIcon(receipt.id)} size={112} />
+      <span className="pub-seal"><Icon shape={Check} /></span>
+    </div>
+    <h2 id="pub-heading" tabIndex={-1}>{page ? "Page updated." : "Your page is live."}</h2>
     <p>{audience[visibility].note}</p>
     <div className="pub-link">
       <div><strong>{title}</strong><small>{location.origin}{path}</small></div>
@@ -84,8 +88,8 @@ function Success({ result }: { result: Result }) {
   </div>;
 }
 
-export function PublishDialog({ initialPath, project, resources, title, account, accountName, query, close }: {
-  initialPath: string; project: string; resources: Resource[]; title: string;
+export function PublishDialog({ initialPath, origin, project, resources, title, account, accountName, query, close }: {
+  initialPath: string; origin?: DOMRect; project: string; resources: Resource[]; title: string;
   account?: string; accountName?: string; query: URLSearchParams; close: () => void;
 }) {
   const targets: Target[] = [{ path: project, kind: "notebook", name: title }];
@@ -100,7 +104,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<Step>("Select a page");
-  const [backwards, setBackwards] = useState(false);
   const [list, setList] = useState<Destination[]>();
   const [base, setBase] = useState<Destination>();
   const [path, setPath] = useState(initialPath);
@@ -120,7 +123,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   const index = steps.indexOf(step);
 
   function go(next: Step) {
-    setBackwards(steps.indexOf(next) < index);
     setStep(next);
     setError("");
     setValue(undefined);
@@ -141,30 +143,19 @@ export function PublishDialog({ initialPath, project, resources, title, account,
 
   useLayoutEffect(() => {
     const node = dialog.current!;
+    // The centered dialog can open from a toolbar or a result menu.
+    if (origin) {
+      const x = origin.left + origin.width / 2;
+      const y = origin.top + origin.height / 2;
+      node.style.transformOrigin = `calc(50% + ${x}px - 50vw) calc(50% + ${y}px - 50dvh)`;
+    }
     node.showModal();
     return () => node.close();
-  }, []);
+  }, [origin]);
   useLayoutEffect(() => {
     body.current!.scrollTop = 0;
     body.current!.querySelector("h2")?.focus({ preventScroll: true });
   }, [step, result, list]);
-
-  // Keep the modal centered as content loads, including rapid transitions
-  // from settings through a pending local review to the finished file list.
-  const lastHeight = useRef<number>(0);
-  useLayoutEffect(() => {
-    const node = dialog.current!;
-    const height = node.offsetHeight;
-    const from = lastHeight.current;
-    lastHeight.current = height;
-    if (!from || from === height || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const animation = node.animate([{ height: from + "px" }, { height: height + "px" }],
-      { duration: 230, easing: "cubic-bezier(.2,.75,.25,1)" });
-    return () => {
-      lastHeight.current = node.offsetHeight;
-      animation.cancel();
-    };
-  }, [step, list, value, result, error, path]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -220,6 +211,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
 
   const options = cell ? targets.filter(t => t.path === initialPath)
     : [...targets.filter(t => t.kind !== "dataset"), ...targets.filter(t => t.kind === "dataset")];
+  const choices = new Map(options.map(t => [t.path, t]));
   const hasPages = !!list?.length;
   const changes = base ? [
     base.title !== name.trim() && "Title changed",
@@ -236,8 +228,8 @@ export function PublishDialog({ initialPath, project, resources, title, account,
       <button type="button" className="pub-icon" aria-label="Close" disabled={busy} onClick={close}><Icon shape={X} /></button>
     </header>
     <div ref={body} className="pub-body">
-      <section key={result ? "success" : step} data-back={backwards || undefined}>
-        {result ? <Success result={result} /> : step === "Select a page" ? <>
+      <section key={result ? "success" : step} data-center={!!result || step === "Select a page" || undefined}>
+        {result ? <Success result={result} page={base} /> : step === "Select a page" ? <>
           <h2 id="pub-heading" tabIndex={-1}>Select a page</h2>
           {!list && !error && <p role="status">Checking your pages…</p>}
           {list && <>
@@ -252,7 +244,9 @@ export function PublishDialog({ initialPath, project, resources, title, account,
                 </button>;
               })}
             </div>}
-            {!options.length && <p role="alert">This result is unavailable. Run its inputs and try again.</p>}
+            {options.length ? <button type="button" className="pub-action pub-create" onClick={() => choose(options[0])}>
+              <Icon shape={Plus} />Create a new page
+            </button> : <p role="alert">This result is unavailable. Run its inputs and try again.</p>}
           </>}
         </> : step === "Sharing settings" ? <>
           <h2 id="pub-heading" tabIndex={-1}>Sharing settings</h2>
@@ -264,17 +258,20 @@ export function PublishDialog({ initialPath, project, resources, title, account,
               </div>
               <input id="pub-title" type="text" value={name} onChange={e => setName(e.target.value)} maxLength={200} />
             </div>
-            {!base && options.length > 1 ? <label>Show first
-              <select value={path} onChange={e => {
-                const next = options[e.target.selectedIndex];
+            {!target ? <p role="alert">This result is unavailable. Go back and choose another page.</p>
+              : !base && options.length > 1 ? <Select param={{
+              value: path,
+              schema: { kind: "enum", name: "Show first", default: project, options: [...choices.keys()] },
+              setValue: nextPath => {
+                const next = choices.get(nextPath)!;
                 if (target && name === defaultTitle(title, target)) setName(defaultTitle(title, next));
-                setPath(next.path);
-              }}>
-                {options.map(t => <option key={t.path} value={t.path}>
-                  {t.kind === "notebook" ? labels.notebook : labels[t.kind] + " · " + t.name}
-                </option>)}
-              </select>
-            </label> : target && target.kind !== "notebook" &&
+                setPath(nextPath);
+              },
+            }} format={key => {
+              const t = choices.get(key)!;
+              return t.kind === "notebook" ? labels.notebook : labels[t.kind] + " · " + t.name;
+            }} renderOption={(key, label) => <><Icon shape={releaseIcons[choices.get(key)!.kind]} />{label}</>} />
+              : target.kind !== "notebook" &&
               <p className="pub-target"><Icon shape={releaseIcons[target.kind]} />{labels[target.kind]} · {target.name}</p>}
             <fieldset><legend>Visibility</legend>
               <div className="pub-segments">{(Object.keys(audience) as Visibility[]).map(v =>
@@ -282,11 +279,15 @@ export function PublishDialog({ initialPath, project, resources, title, account,
                   <Icon shape={audience[v].icon} />{audience[v].label}</label>)}</div>
               <p>{access.note}</p>
             </fieldset>
-            <div className="pub-mode">
-              <label><input type="checkbox" checked={mode !== "presentation"} aria-describedby="pub-scope"
-                onChange={e => setMode(e.target.checked ? fullMode : "presentation")} />
-                Allow visitors to view the full notebook</label>
-              <p id="pub-scope">{mode !== "presentation" ? "Includes all code, input data and calculation steps." : target && resultsOnly[target.kind]}</p>
+            <div className="pub-mode" role="group" aria-describedby="pub-scope">
+              <div>
+                <Toggle variant="checkbox" param={{
+                  value: mode !== "presentation", setValue: checked => setMode(checked ? fullMode : "presentation"),
+                  schema: { kind: "boolean", name: "Allow visitors to view the full notebook", default: true },
+                }} />
+                <Icon shape={Heart} />
+              </div>
+              <p id="pub-scope">Share all code, input data and calculation steps so others can build on your work.</p>
             </div>
           </div>
         </> : <>
@@ -307,9 +308,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
         {!account && <p className="pub-hint">Close this dialog and sign in to publish. You can review files locally first.</p>}
       </section>
     </div>
-    {!result && step === "Select a page" && list && !!options.length && <footer>
-      <button type="button" className="pub-action" onClick={() => choose(options[0])}><Icon shape={Plus} />Create a new page</button>
-    </footer>}
     {!result && step !== "Select a page" && <footer>
       <button type="button" className="pub-back" disabled={busy}
         onClick={() => go(step === "Review" ? "Sharing settings" : "Select a page")}><Icon shape={ArrowLeft} />Back</button>

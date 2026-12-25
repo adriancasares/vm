@@ -309,6 +309,8 @@ test("verify, publish, update and create a separate release before reading witho
     page.on("request", req => {
       if (new URL(req.url()).pathname.startsWith("/api/v1/cli/") && req.method() !== "GET") uploads.push(req.url());
     });
+    let firstAvatar: string | null = null;
+    const dialogSize = () => dialog.evaluate(el => [el.clientWidth, el.clientHeight]);
     async function publish(version: number, separate = false) {
       uploads.length = 0;
       await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
@@ -316,7 +318,8 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(progress).toHaveAttribute("aria-valuenow", "1");
       await expect(progress).toHaveText("");
       await expect(dialog).toHaveAccessibleName("Select a page");
-      const width = await dialog.evaluate(el => el.clientWidth);
+      const size = await dialogSize();
+      expect(await dialog.evaluate(el => el.style.transformOrigin)).toBeTruthy();
       if (version === 1) {
         await dialog.getByRole("button", { name: "Create a new page" }).click();
         if (separate) await dialog.getByLabel("Page title", { exact: true }).fill("Texas · " + "A".repeat(180));
@@ -324,7 +327,7 @@ test("verify, publish, update and create a separate release before reading witho
         const previous = dialog.getByRole("button", { name: /Full notebook Verified locally/ });
         await expect(previous.locator("strong")).toHaveText(title);
         await expect(previous.locator(".pub-badge")).toHaveText("Private");
-        await expect(previous.locator("img")).toBeVisible();
+        await expect(previous.locator("img")).toHaveAttribute("src", firstAvatar!);
         await expect(previous).not.toContainText(new URL(bare).origin);
         await page.screenshot({ path: test.info().outputPath("destination.png"), animations: "disabled" });
         await previous.click();
@@ -332,6 +335,7 @@ test("verify, publish, update and create a separate release before reading witho
       }
       await expect(progress).toHaveAttribute("aria-valuenow", "2");
       await expect(dialog).toHaveAccessibleName("Sharing settings");
+      expect(await dialogSize()).toEqual(size);
       await expect(dialog.locator(".pub-field-label")).toContainText(user);
       const include = dialog.getByRole("checkbox", { name: /full notebook/ });
       await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
@@ -339,7 +343,9 @@ test("verify, publish, update and create a separate release before reading witho
       if (version === 2) {
         await dialog.getByRole("radio", { name: "Unlisted" }).check();
         await page.screenshot({ path: test.info().outputPath("settings.png"), animations: "disabled" });
+        const subtitle = await dialog.locator("#pub-scope").innerText();
         await include.uncheck();
+        await expect(dialog.locator("#pub-scope")).toHaveText(subtitle);
         await dialog.getByRole("button", { name: "Review", exact: true }).click();
         await expect(dialog.getByRole("tabpanel")).toContainText("Deleted");
         await expect(dialog.getByRole("tabpanel")).toContainText("Changed");
@@ -361,7 +367,7 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(progress).toHaveAttribute("aria-valuenow", "3");
       const table = dialog.getByRole("button", { name: /units/ });
       await expect(dialog.getByRole("group", { name: "Page preview" }).getByText("Verified locally")).toBeVisible();
-      expect(await dialog.evaluate(el => el.clientWidth)).toBe(width);
+      expect(await dialogSize()).toEqual(size);
       await expect(dialog.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "true");
       await expect(dialog.locator("details, input[type=checkbox]")).toHaveCount(0);
       const confirm = dialog.getByRole("button", { name: version === 2 ? "Publish unlisted" : "Publish privately" });
@@ -398,7 +404,22 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(dialog.locator(".pub-preview pre")).toBeVisible();
       expect(uploads).toEqual([]);
       await confirm.click();
-      await expect(dialog.getByText("Your page is live.")).toBeVisible();
+      await expect(dialog.getByText(version === 2 ? "Page updated." : "Your page is live.")).toBeVisible();
+      expect(await dialogSize()).toEqual(size);
+      const avatar = dialog.locator(".pub-celebrate img");
+      await expect.poll(() => avatar.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect(dialog.locator(".pub-celebrate")).toHaveAttribute("data-ready", "true");
+      await expect(dialog.locator(".pub-seal")).toBeVisible();
+      await expect(dialog.locator(".pub-confetti")).toHaveCount(version === 2 ? 0 : 1);
+      if (version === 2) await expect(avatar).toHaveAttribute("src", firstAvatar!);
+      else if (!separate) {
+        firstAvatar = await avatar.getAttribute("src");
+        await page.screenshot({ path: test.info().outputPath("created.png"), animations: "disabled" });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(avatar).toHaveCSS("animation-name", "none");
+        await expect(dialog.locator(".pub-confetti i").first()).toHaveCSS("animation-name", "none");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
       const url = (await dialog.getByRole("link", { name: "View page" }).getAttribute("href"))!;
       const id = url.split("-").at(-1)!;
       expect(readFileSync(join(dir, "models.toml"), "utf8")).toContain(id);
@@ -421,7 +442,14 @@ test("verify, publish, update and create a separate release before reading witho
       const view = kind === "visualization";
       await dialog.getByRole("button", { name: "Create a new page" }).click();
       const label = view ? "Visualization · swing" : "Dataset · counties";
-      await dialog.getByRole("combobox", { name: "Show first" }).selectOption({ label });
+      const opening = dialog.getByRole("combobox", { name: "Show first" });
+      await opening.click();
+      if (full && view) {
+        await opening.press("Escape");
+        await expect(dialog.getByRole("listbox")).toBeHidden();
+        await opening.click();
+      }
+      await dialog.getByRole("option", { name: label, exact: true }).click();
       const include = dialog.getByRole("checkbox", { name: /full notebook/ });
       await expect(include).toBeChecked();
       if (!full) await include.uncheck();
