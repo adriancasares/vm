@@ -156,6 +156,8 @@ message before trusting it. Private datasets need a local copy from
 `models run --input`. Live market prices show as unavailable. Requests to
 other sites are blocked, as they are after publishing.
 
+See [Releasing the CLI](release/README.md) for signed builds and Homebrew.
+
 ## Offline checks with Node
 
 Run a notebook on your computer without the web host or a worker. Use it for

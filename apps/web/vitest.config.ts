@@ -11,6 +11,8 @@ export default defineConfig({
     isolate: false,
     // Vitest leaves one CPU idle by default, which is half of a hosted runner.
     maxWorkers: process.env.CI ? "100%" : undefined,
+    // Other checks share the hosted runner, so its speed varies. A stuck test still fails.
+    testTimeout: 20_000,
     include: ["app/**/*.test.ts", "test/**/*.test.ts"],
   },
 });

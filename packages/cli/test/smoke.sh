@@ -21,6 +21,8 @@ output([{"rows": inputs["nums"].num_rows}])
 ```
 EOF
 "$models" run smoke.notebook.md --verify
-"$models" run smoke.notebook.md --json | grep -q '"sample":\[{"rows":2}\]'
-"$models" publish smoke.notebook.md --dry-run | grep -q 'total.arrow'
+result=$("$models" run smoke.notebook.md --json)
+grep -q '"sample":\[{"rows":2}\]' <<< "$result"
+review=$("$models" publish smoke.notebook.md --dry-run)
+grep -q 'total.arrow' <<< "$review"
 echo "models $expected works outside the repository"
