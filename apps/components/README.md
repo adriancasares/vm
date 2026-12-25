@@ -62,17 +62,17 @@ each thread. `settle` is the wait from the last wheel notch until the map stops.
 
 ## Metro data
 
-[Free navigation](src/map.free.stories.tsx) uses the national county map
-and four [local extracts](src/fixtures/metros/). Urban footprints and
-highways fade out as the view widens. Outside those areas the national
-map still supports navigation, major city labels and county inspection.
-Each checkbox controls visibility. All four extracts ship with the story.
+[Free navigation](src/map.free.stories.tsx) draws `<MetroDetail>` over the
+standard 2024 county map. The 161 areas are in `public/geo/metros`, built by
+[metro-context](../../pipeline/sources/metro-context/README.md). The panel
+switches the urban style, names, base colors, renderer and coverage. Each
+also reads from the address: `renderer`, `metros` (`all`, `pilot`, `off`),
+`base` (`margins`, `plain`), `urban` (`outline`, `fill`, `off`), `density` and
+`tilt`.
 
-The green area includes both the central city and its suburbs. It is a
-generalized Census urban area, not a political boundary or election data.
-Suburb and neighborhood names are selected points. Labels appear in stages
-with zoom and skip collisions. The [fixed Atlanta story](src/map.atlanta.stories.tsx)
-keeps its original curated choices and three frames.
+The [fixed Atlanta story](src/map.atlanta.stories.tsx) keeps the pilot's curated
+choices and three frames. It uses the Atlanta extract below. The other three
+extracts were the pilot for the generated files and no story uses them now.
 
 | Metro | 2020 urban area ID | Suburbs | Neighborhoods | Highlighted highways |
 | --- | --- | --- | --- | --- |
