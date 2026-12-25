@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -9,6 +9,128 @@ import { expect, test, type Page } from "@playwright/test";
 
 const binary = fileURLToPath(new URL("../../../packages/cli/models", import.meta.url));
 const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.url);
+
+// Exercise a real terminal lease and paired HTTP server without touching a
+// developer's running daemon, browser grants or cached notebook IDs.
+async function start(page: Page, dir: string, flags: string[]) {
+  const home = mkdtempSync(join(tmpdir(), "nb-"));
+  const folder = join(home, ".models", "preview");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const env = { ...process.env, MODELS_ORIGIN: "http://localhost:2700" };
+  const daemon = spawn("bun", ["-e", `
+    import { serve } from "./bun/cli.ts";
+    import { listen } from "./bun/daemon.ts";
+    const projects = [];
+    const http = serve(projects, 0);
+    listen(projects, () => http.stop(true), process.env.TEST_SOCKET)
+      .on("listening", () => process.stdout.write(String(http.port)));
+  `], { cwd: new URL("../../../packages/cli/", import.meta.url),
+    env: { ...env, TEST_SOCKET: join(folder, "models-47834.sock") }, stdio: ["ignore", "pipe", "inherit"] });
+  const [data] = await once(daemon.stdout, "data");
+  const port = Number(data.toString().trim());
+  expect(port).toBeGreaterThan(0);
+  await page.addInitScript(port => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => fetch(typeof input === "string"
+      ? input.replace("http://127.0.0.1:47834/", "http://127.0.0.1:" + port + "/") : input, init);
+  }, port);
+  const cli = spawn(binary, ["dev", dir, ...flags], {
+    env: { ...env, HOME: home }, stdio: ["ignore", "pipe", "pipe"],
+  });
+  const exited = once(cli, "exit");
+  const stop = async () => {
+    if (!cli.killed) cli.kill();
+    await exited;
+    if (!daemon.killed) daemon.kill();
+    rmSync(home, { recursive: true, force: true });
+  };
+  for await (const line of createInterface({ input: cli.stdout })) {
+    if (line.trim().startsWith(env.MODELS_ORIGIN + "/")) return { preview: line.trim(), cli, stop };
+  }
+  await stop();
+  throw Error("CLI did not print a notebook URL");
+}
+
+test("local editing saves Markdown and linked code, reloads clean drafts and protects conflicting edits", async ({ page }) => {
+  test.skip(!existsSync(binary), "Build the Bun CLI first");
+  const dir = mkdtempSync(join(tmpdir(), "models-edit-"));
+  const entry = join(dir, "study.notebook.md");
+  const sql = join(dir, "rows.sql");
+  writeFileSync(entry, ['+++', 'title = "Local study"', '+++', '', 'Notes', '',
+    '```sql id="rows" src="./rows.sql"', '```', '', '```tsx id="view"', 'export default () => <p>Ready</p>', '```'].join("\n"));
+  writeFileSync(sql, "select 1 as n");
+  const { preview, stop } = await start(page, dir, ["--allow-edit"]);
+  const hostWrites: string[] = [];
+  page.on("request", req => {
+    if (new URL(req.url()).port === "2700" && req.method() !== "GET") hostWrites.push(req.url());
+  });
+  try {
+    await page.goto(preview);
+    const title = page.getByLabel("Notebook title");
+    await expect(title).toHaveValue("Local study");
+    await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    await expect(page.frameLocator("iframe").getByText("Ready")).toBeVisible();
+    await page.locator(".tiptap > p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" changed");
+    await title.fill("Updated");
+    await page.getByLabel("view code").fill("export default () => <p>Updated view</p>");
+    await expect(page.frameLocator("iframe").getByText("Updated view")).toBeVisible();
+    await expect.poll(() => readFileSync(entry, "utf8")).toContain("Updated view");
+    expect(readFileSync(entry, "utf8")).toContain("Notes changed");
+    const code = page.getByLabel("rows code");
+    await code.fill("select 2 as n");
+    await code.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(sql, "utf8")).toBe("select 2 as n");
+    await page.reload();
+    await expect(title).toHaveValue("Updated");
+    await expect(code).toHaveText("select 2 as n");
+    writeFileSync(sql, "select 3 as n");
+    await expect(code).toHaveText("select 3 as n");
+    await page.getByRole("button", { name: "Notebook files" }).click();
+    await page.getByRole("button", { name: "rows.sql", exact: true }).click();
+    const file = page.getByLabel("rows.sql", { exact: true }).locator(".cm-content");
+    await file.fill("select 4 as n");
+    await expect(code).toHaveText("select 4 as n");
+    writeFileSync(sql, "select 5 as n");
+    await file.press("ControlOrMeta+s");
+    const reload = page.getByRole("button", { name: "Reload from disk" });
+    await expect(reload).toBeVisible();
+    await expect(code).toHaveText("select 4 as n");
+    expect(readFileSync(sql, "utf8")).toBe("select 5 as n");
+    page.once("dialog", d => d.accept());
+    await reload.click();
+    await expect(code).toHaveText("select 5 as n");
+    expect(hostWrites).toEqual([]);
+  } finally {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("local Run saves the current edit and displays the CLI result", async ({ page }) => {
+  test.skip(!existsSync(binary), "Build the Bun CLI first");
+  const dir = mkdtempSync(join(tmpdir(), "models-run-"));
+  const entry = join(dir, "study.notebook.md");
+  writeFileSync(entry, '```sql id="rows"\nselect 1 as n\n```');
+  const { preview, stop } = await start(page, dir, ["--allow-edit", "--allow-run", "--allow-publish"]);
+  try {
+    await page.goto(preview);
+    await page.getByLabel("rows code").fill("select 42 as n");
+    page.once("dialog", d => d.accept());
+    await page.getByRole("button", { name: "Run rows", exact: true }).click();
+    await expect(page.locator(".nb-preview").getByRole("cell", { name: "42" })).toBeVisible();
+    expect(readFileSync(entry, "utf8")).toContain("select 42 as n");
+    await page.getByLabel("Notebook title").fill("Published study");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Publish and share" })).toBeVisible();
+    expect(readFileSync(entry, "utf8")).toContain("Published study");
+  } finally {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 async function checkReader(page: Page) {
   const sql = page.getByRole("region", { name: "counties", exact: true });
@@ -52,30 +174,14 @@ async function checkReader(page: Page) {
   await expect(viewer.locator("iframe")).toBeVisible();
 }
 
-test("verify a local notebook, sign in, publish twice and read it without the CLI", async ({ page, browser, baseURL }) => {
+test("verify a local notebook, sign in, publish twice and read it without the CLI", async ({ page, browser }) => {
   test.skip(!existsSync(binary), "Build the Bun CLI with pnpm --filter @models/cli compile first");
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
   const dir = mkdtempSync(join(tmpdir(), "models-preview-"));
   for (const file of ["weights.notebook.md", "swing.tsx"]) copyFileSync(new URL(file, example), join(dir, file));
-  const cli = spawn(binary, ["dev", dir, "--allow-run", "--allow-publish"], {
-    env: { ...process.env, MODELS_ORIGIN: baseURL }, stdio: ["ignore", "pipe", "pipe"],
-  });
-  const exited = once(cli, "exit");
-  const stop = async () => {
-    if (!cli.killed) cli.kill();
-    await exited;
-  };
+  const { preview, stop, cli } = await start(page, dir, ["--allow-run", "--allow-publish"]);
   try {
-    const lines = createInterface({ input: cli.stdout });
-    let preview = "";
-    for await (const line of lines) {
-      if (line.trim().startsWith(baseURL + "/preview/")) {
-        preview = line.trim();
-        break;
-      }
-    }
-    expect(preview).toBeTruthy();
     const link = new URL(preview);
     expect(link.hash).toMatch(/^#pair=/);
     const bare = link.origin + link.pathname;
@@ -166,7 +272,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       const id = url.split("-").at(-1);
       await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
       await expect(dialog.getByRole("link", { name: "View dataset counties" })).toHaveAttribute("href", "/m/counties-" + id);
-      await expect(dialog.getByRole("link", { name: "Edit private notebook" })).toHaveAttribute("href", /^\/notebook\//);
+      await expect(dialog.getByRole("link", { name: "Edit hosted copy" })).toHaveAttribute("href", /^\/notebook\//);
       await dialog.getByRole("button", { name: "Done" }).click();
       return url;
     }

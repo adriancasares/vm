@@ -37,7 +37,10 @@ Each notebook has a private
 grant stored in the browser and outside the checkout in a user-only directory.
 The browser derives a bearer token for the current daemon using HMAC-SHA256
 over its random nonce. The host API never receives these credentials.
-Run and publish permissions last only while a terminal opts in.
+Edit, run and publish permissions last only while a terminal opts in.
+With `--allow-edit` the CLI includes the source and its revision in the
+paired response. Browser saves go to the loopback `/edit` endpoint. A 409
+means the files changed on disk. The shared editor keeps the unsaved draft.
 The untrusted frame
 gets the selected table via the existing preview channel. It receives
 neither the pairing token nor the session. Deployed previews require a matching
@@ -52,8 +55,8 @@ Plans expire after an hour. Configure a one-day R2 lifecycle rule for
 `staging/cli/` to remove abandoned uploads and expired plans. Keep
 `releases/cli/` durable for retained results, forks and published versions.
 
-Run `pnpm --filter web local:test cli-preview.spec.ts` with the compiled
-binary, uv and Playwright Chromium. This uses the local sign-in form,
+Run `pnpm --filter web local:test cli-preview.spec.ts` with Bun, the compiled
+binary, uv and Playwright Chromium. It uses an isolated daemon on a temporary port. This uses the local sign-in form,
 creates unlisted test versions in local storage and checks the reader in a
 fresh browser context after closing the CLI.
 

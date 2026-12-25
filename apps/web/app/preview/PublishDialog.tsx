@@ -49,7 +49,7 @@ function Success({ receipt, saved, plan }: { receipt: CliReceipt; saved: boolean
     <p role="status">Version {receipt.version} is ready.</p>
     <p>{audience[plan.visibility]}</p>
     <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
-    <Link to={notebookPath(receipt.notebookId)}>Edit private notebook</Link>
+    <Link to={notebookPath(receipt.notebookId)}>Edit hosted copy</Link>
     {!saved && <p role="alert">This browser couldn’t save the published version. The next publish may create a separate release.</p>}
   </>;
 }

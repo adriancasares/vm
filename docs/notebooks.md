@@ -70,7 +70,27 @@ to update notebooks that follow the latest release.
 Start with the [Bun CLI setup](../packages/cli/README.md). Open the link
 printed by `models dev`. A preview shows your local files and latest results
 alongside the usual Models map, controls and tables. A preview link only
-works on the computer running the command. Keep editing in your own editor.
+works on the computer running the command. The default is read-only.
+
+To edit the folder from the same browser workspace as a private notebook,
+add `--allow-edit`. For example, from the repository root run
+
+```sh
+./packages/cli/models dev examples/notebooks/texas-swing/weights.notebook.md --env local --allow-edit
+```
+
+Use **Files** for the Markdown entry or edit prose and cells in place.
+Changing the title writes the notebook’s TOML title. Editing a linked cell
+updates its SQL, Python or TSX file. The editor saves changes on this computer
+automatically. Cmd/Ctrl + S saves immediately. Rich edits can normalize
+Markdown and TOML formatting. Fix invalid Markdown in **Files** before saving.
+Use a filesystem editor to create files or link new local sources.
+
+Changes made outside the browser load automatically when the draft is clean.
+If both editors changed the notebook, saving pauses. Choose **Files → Download
+source** to keep a ZIP of the browser draft, then **Reload from disk** to use
+the external edits. Restart the CLI if editing is disconnected. Stopping
+the CLI removes the editing permission. Only enable it for trusted browsers.
 
 Enable **Run all** and individual block runs with `--allow-run`. Only run
 code you trust. It runs with your access to files and the network. **Verify**
@@ -94,7 +114,7 @@ combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
 
 After confirmation, the app saves a private notebook with frozen inputs
-and the reviewed results. Open **Edit private notebook** or choose **Copy
+and the reviewed results. Open **Edit hosted copy** or choose **Copy
 link** next to the notebook or an included result. These [links](#share-a-result)
 work after you stop the CLI. Each target and
 sharing mode has its own draft. The same account and browser remember the

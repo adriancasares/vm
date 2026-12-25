@@ -12,6 +12,7 @@ import type { Listing } from "./targets";
 const types = {
   datasets: ["Published dataset", Database],
   files: ["Private file", FileText],
+  local: ["Local file", FileText],
   domain: ["Allowed domain", Globe],
   frozen: ["Frozen table", Database],
 } as const;
@@ -154,7 +155,8 @@ function InputSummary({ source, label }: { source: Selection; label: string }) {
   } else if (kind === "raw") {
     text = value.slice(4);
     detail = "Read by models run";
-  } else if (!hosted) text = "Unknown source";
+  } else if (kind === "local") text = value.slice(6);
+  else if (!hosted) text = "Unknown source";
   return <div className="nd-input-summary">
     <Icon shape={icon} />
     <span>{value && <span className="muted">{type} · </span>}{text}
@@ -166,7 +168,7 @@ function InputSummary({ source, label }: { source: Selection; label: string }) {
 export function InputCell(props: Props) {
   const { block } = props;
   const reference = props.reference && datasetReference(props.reference);
-  const { labels, status } = useContext(InputLookup);
+  const { labels, status, local } = useContext(InputLookup);
   const [panel, setPanel] = useState<"closed" | "open" | "folded">("closed");
   const id = useId();
   const original = {
@@ -198,6 +200,7 @@ export function InputCell(props: Props) {
     </div>}
     <InputSummary source={original} label={label} />
     <div id={id} hidden={!expanded}>
+      {expanded && local?.(block.id)}
       {(!configured || panel !== "closed") && <InputEditor {...props} original={original} label={label}
         resolved={status[lookup]} close={() => setPanel("closed")} />}
     </div>
@@ -207,6 +210,7 @@ export function InputCell(props: Props) {
 function InputEditor({ block, reference, replace, original, label, resolved, close }: Props & {
   original: Selection; label: string; resolved?: string | null; close: () => void;
 }) {
+  const { local } = useContext(InputLookup);
   const [draft, edit] = useState<Selection>(original);
   const originalKind = original.kind;
   const { kind, value, dataset } = draft;
@@ -222,18 +226,20 @@ function InputEditor({ block, reference, replace, original, label, resolved, clo
     const ref = kind === "domain" ? undefined : value;
     if ((id === block.id && next.domain === block.domain && ref === reference) || replace(next, ref)) close();
   }}>
-    <Choice name="Input type" value={kind} options={Object.keys(types).filter(k => k !== "frozen" || originalKind === k)}
+    <Choice name="Input type" value={kind} options={Object.keys(types).filter(k =>
+      k === originalKind || (k !== "frozen" && k !== "local" && (!local || k !== "files")))}
       format={k => types[k as keyof typeof types]?.[0] ?? "Unknown input"}
       renderOption={(k, title) => <><Icon shape={types[k as keyof typeof types]?.[1] ?? Database} />{title}</>}
       setValue={next => edit(next === originalKind ? original : { kind: next, value: "" })} />
     {kind === "datasets" && <PublishedPicker reference={value} label={dataset?.title ?? label}
       select={item => edit({ kind, value: "datasets/" + item.id + "@" + item.version, dataset: item })} />}
-    {kind === "files" && <FilePicker reference={value} label={label} select={change} />}
+    {kind === "local" && <span>{value.slice(6)} · Change the path in your filesystem editor.</span>}
+    {kind === "files" && !local && <FilePicker reference={value} label={label} select={change} />}
     {kind === "domain" && <input aria-label="Domain" placeholder="api.census.gov" required
       value={value} onChange={e => change(e.target.value)} />}
     <div className="nd-bar nd-apply">
       <input name="alias" aria-label="Input name" size={14} required defaultValue={block.id} />
-      {policy && <Choice name="Version policy"
+      {policy && !local && <Choice name="Version policy"
         value={policy} options={pin ? [pin, "latest"] : ["latest"]} setValue={next => change(value.replace(/@[^@]+$/, "@" + next))}
         format={v => v === "latest" ? "Follow latest" : "Pinned · v" + v} />}
       {kind === "domain" && <span className="muted">Records the source only. Network access depends on the worker.</span>}

@@ -68,3 +68,10 @@
 .local-pair :is(input, button) { border: 1px solid var(--line); padding: .65rem .85rem; border-radius: .5rem; }
 .local-pair .primary { background: #245946; color: white; font-weight: 600; }
 .local-pair .muted { font-size: .8rem; }
+
+.nb-head .nb-location {
+  color: var(--accent); background: var(--tint); padding: .2rem .45rem;
+  border-radius: .35rem; font-size: .75rem; font-weight: 600;
+}
+.local-reader .nb-saved { white-space: nowrap; }
+.local-reader .nb-source > [role="status"] { padding: .4rem .8rem; color: var(--accent); }

@@ -1,65 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpRight, Play, Upload } from "lucide";
-import type { LocalPreviewTable } from "@models/protocol";
+import type { NotebookRevision } from "@models/protocol";
 import { Icon } from "../notebook/Icon";
 import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
-import { duration } from "../notebook/RunStatus";
 import { LivePreview, type PreviewResult } from "../notebook/Output";
-import { ResultStatus } from "../notebook/ResultFooter";
+import { LocalEditor } from "./LocalEditor";
+import { Result, TablePanel } from "./LocalResults";
+import { usePreview } from "./usePreview";
 import { ReadTable } from "./ReadTable";
 import { PairingPrompt } from "./PairingPrompt";
-import { PairingRequired, preview, run, type Output, type Preview, type Resource } from "./client";
-import { PublishDialog, bytes } from "./PublishDialog";
-
-const states = {
-  current: "Current", running: "Running", stale: "Stale", failed: "Failed", blocked: "Blocked",
-  cleared: "Cleared", uncomputed: "Not run",
-} as const;
-
-function usePreview(path?: string) {
-  const [needsPairing, setNeedsPairing] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const resume = () => setAttempt(previous => previous + 1);
-  const [value, setValue] = useState<Preview>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!path) return;
-    const controller = new AbortController();
-    let timer: number, since = "";
-    async function poll() {
-      let delay = document.hidden ? 5000 : 1200;
-      try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
-        const result = await preview(path!, since, signal);
-        if (controller.signal.aborted) return;
-        if (result?.error) throw Error(result.error);
-        if (result) { setValue(result); since = result.id; }
-        setNeedsPairing(false);
-        setError("");
-      } catch (e) {
-        if (controller.signal.aborted) return;
-        if (e instanceof PairingRequired) {
-          setNeedsPairing(true);
-          window.addEventListener("storage", stored, { signal: controller.signal });
-          window.addEventListener("hashchange", resume, { signal: controller.signal });
-          return;
-        }
-        setNeedsPairing(false);
-        setError((e as Error).message);
-        delay = 4000;
-      }
-      timer = window.setTimeout(poll, delay);
-    }
-    function stored(event: StorageEvent) {
-      if (event.key === "models:preview:" + path && event.newValue) resume();
-    }
-    void poll();
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [path, attempt]);
-  return { value, error, needsPairing, resume };
-}
+import { run, type Resource } from "./client";
+import { PublishDialog } from "./PublishDialog";
 
 function Artifact({ path, frame, report }: {
   path: string; frame: string | null; report?: (result: PreviewResult) => void;
@@ -74,62 +27,39 @@ function Artifact({ path, frame, report }: {
   </>;
 }
 
-function Result({ output, table, primary }: { output: Output; table?: LocalPreviewTable; primary: boolean }) {
-  const sample = table ?? (output.sample && {
-    rows: output.sample, columns: output.columns, total: output.rows ?? output.sample.length,
-  });
-  return <>
-    <div className="row local-stats">
-      <ResultStatus state={states[output.status]} />
-      {output.status === "current" && "Current"}
-      {output.cached && <span>Cached</span>}
-      {output.durationMs != null && <span>{duration(output.durationMs)}</span>}
-      {output.bytes != null && <span>{bytes(output.bytes)}</span>}
-      {output.finishedAt && <time dateTime={output.finishedAt}>{new Date(output.finishedAt).toLocaleString()}</time>}
-      {sample && output.status !== "current" && <strong>Last successful result</strong>}
-    </div>
-    {output.error && <pre role="alert">{output.error}</pre>}
-    {sample && <ReadTable name={output.name} sample={sample} primary={primary} status={{ state: states[output.status] }} />}
-  </>;
-}
+interface Props { libraryHeader: ReactNode; account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
 
-function TablePanel({ path, output }: { path: string; output?: Output }) {
-  const { value, error } = usePreview(path);
-  if (error) return <p role="alert">{error}</p>;
-  // Keep the search field mounted as the full table replaces the inline sample.
-  if (output) return <Result output={output} table={value?.table} primary />;
-  if (value?.table) return <ReadTable name={path.split("/").at(-1)!} sample={value.table} primary />;
-  return <p className="muted">{value ? "No rows available." : "Loading rows…"}</p>;
-}
-
-interface Props { account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
-
-export function LocalReader({ project, block, frame, account, accountId, accountName }: Props) {
-  const { value, error, needsPairing, resume } = usePreview(project);
+export function LocalReader({ libraryHeader, project, block, frame, account, accountId, accountName }: Props) {
+  const { value, error, needsPairing, resume, saved } = usePreview(project);
+  // Losing the edit lease must never unmount a draft in progress.
+  const [previous, setPrevious] = useState<NotebookRevision>();
+  useEffect(() => { if (value?.editable) setPrevious(value.editable); }, [value?.editable]);
+  const disk = value?.editable ?? previous;
   const summary = value?.summary;
   const current = summary?.resources.find(item => item.id === block?.split(".")[0]);
   const path = block ? project + "/" + block : project;
-  const detail = usePreview(current?.mode === "table" ? path : undefined);
+  const detail = usePreview(!disk && current?.mode === "table" ? path : undefined);
   const { search } = useLocation();
   const query = new URLSearchParams(search);
   const [reviewPath, setReviewPath] = useState(query.has("review") ? path : "");
   const [pending, setPending] = useState("");
   const [verified, setVerified] = useState(false);
+  useEffect(() => setVerified(false), [disk?.revision]);
   const [failure, setFailure] = useState("");
   const busy = !!pending || summary?.run.status === "running";
 
-  async function execute(target: string, verify = false) {
+  async function execute(target: string, verify = false, save?: () => Promise<NotebookRevision>) {
     if (!confirm("Run " + (verify ? "all blocks and repeat in a clean directory to verify results" : target === project ? "all blocks" : target.split("/").at(-1) + " and its inputs") +
-      " on your computer? Only run code you trust. It can access your local files.")) return;
+      " on your computer? Only run code you trust. It can access your local files.")) return false;
     setPending(target);
     setFailure("");
     setVerified(false);
-    try { await run(target, verify); setVerified(verify); }
-    catch (e) { setFailure((e as Error).message); }
+    try { await save?.(); await run(target, verify); setVerified(verify); resume(); return true; }
+    catch (e) { setFailure((e as Error).message); return false; }
     finally { setPending(""); }
   }
 
-  if (needsPairing) return <PairingPrompt project={project} connected={resume} />;
+  if (needsPairing && !disk) return <PairingPrompt project={project} connected={resume} />;
   if (!summary) return <section className="release-body connecting">
     <h1>Local preview</h1>
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}
@@ -195,8 +125,9 @@ export function LocalReader({ project, block, frame, account, accountId, account
   const controls = actions(path, !block || !!current, !block || !!current && current.mode !== "declaration" &&
     (current.outputs.length <= 1 || block.includes(".")), true);
   const notices = <>
+    {needsPairing && <PairingPrompt project={project} connected={resume} />}
     {verified && <p role="status">The verification run matched the original results.</p>}
-    {!summary.canRun && !summary.canPublish && <p className="muted">To run and publish here, start <code>models dev --allow-run --allow-publish</code>.</p>}
+    {!disk && !summary.canRun && !summary.canPublish && <p className="muted">Read-only · To edit here, start <code>models dev --allow-edit</code>.</p>}
     {block && !current && <p role="alert">This block is no longer available.</p>}
     {error && <p role="alert">{error} Showing the last preview while reconnecting.</p>}
     {detail.error && <p role="alert">{detail.error}</p>}
@@ -204,8 +135,14 @@ export function LocalReader({ project, block, frame, account, accountId, account
   </>;
   const dialog = reviewPath && summary.canPublish && <PublishDialog initialPath={reviewPath} project={project} resources={summary.resources}
     account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
+  if (disk) return <>
+    <LocalEditor project={project} block={block} disk={disk} summary={summary} frame={frame}
+      account={account} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
+      saved={saved} execute={execute} review={setReviewPath} />
+    {dialog}
+  </>;
   const pageTitle = <title>{title + " · Local preview · Models"}</title>;
-  if (block) return <section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
+  if (block) return <div className="library datasets release-page">{libraryHeader}<section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
     {pageTitle}
     <div className="row local-toolbar">
       <span className="badge">Local preview</span>
@@ -216,7 +153,7 @@ export function LocalReader({ project, block, frame, account, accountId, account
     {notices}
     {current && cell(current)}
     {dialog}
-  </section>;
+  </section></div>;
 
   const steps: ReadStep[] = summary.resources.filter(item => item.kind !== "input").map(item => ({
     id: item.id, language: item.kind, inputs: item.inputs, outputs: item.outputs.map(output => output.name),

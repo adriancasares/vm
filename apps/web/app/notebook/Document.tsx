@@ -29,6 +29,7 @@ export interface DocumentProps {
   runningBlock?: string;
   activity?: RunActivity;
   renderOutput: (props: OutputProps) => ReactNode;
+  renderInput?: (name: string) => ReactNode;
   runs?: Run[];
   running: boolean;
   onRun?: (target?: string) => void;
@@ -36,7 +37,7 @@ export interface DocumentProps {
   viewer: Viewer;
 }
 
-export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, quick, resultsVersion, viewer,
+export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, renderInput, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const [issue, setIssue] = useState("");
   const { left, right } = viewer;
@@ -146,6 +147,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
   function content(tab: Tab, toolbar?: ViewerToolbar) {
     const { kind, value } = tab;
     if (kind === "file") {
+      if (!Object.hasOwn(source.files, value)) return <p className="muted">This file is no longer linked.</p>;
       return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
         inspect={inspect} change={code => {
           if (value === source.entry) setEntryVersion(v => v + 1);
@@ -158,6 +160,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
       outputs: isArtifact(block) ? [] : resultNames(block),
       details: renderOutput({ source, block, display: "graph" }),
     }))} />;
+    if (renderInput && Object.hasOwn(doc.inputs, value)) return renderInput(value);
     const block = find(value);
     return block ? renderOutput({ source, block, display: "panel", selection: value,
       onPreview: result => recordPreview(block.id, result), toolbar })

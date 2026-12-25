@@ -1,4 +1,4 @@
-import type { CliReceipt, CliReview, LocalPreviewTable } from "@models/protocol";
+import type { CliReceipt, CliReview, LocalPreviewTable, NotebookFiles, NotebookRevision } from "@models/protocol";
 
 export interface Output {
   name: string;
@@ -37,6 +37,7 @@ export interface Preview {
   name: string;
   item?: Resource;
   summary?: Summary;
+  editable?: NotebookRevision;
   table?: LocalPreviewTable;
   source?: string;
   stale?: boolean;
@@ -143,6 +144,12 @@ async function local(path: string, route: string, body?: unknown, signal?: Abort
 export async function preview(path: string, since: string, signal: AbortSignal): Promise<Preview | null> {
   const res = await local(path, "/artifact?" + new URLSearchParams({ path, since }), undefined, signal);
   return res.status === 204 ? null : res.json();
+}
+
+export async function saveLocal(path: string, base: NotebookRevision, next: NotebookFiles) {
+  const changes = Object.fromEntries(Object.entries(next.files).filter(([key, text]) => base.files[key] !== text));
+  const response = await local(path, "/edit", { path, revision: base.revision, changes }, AbortSignal.timeout(15_000));
+  return await response.json() as { revision: string };
 }
 
 export async function run(path: string, verify = false) {

@@ -161,9 +161,21 @@ table input. Older notebooks show their header inputs as blocks after the
 opening text. Saving writes those blocks into the Markdown file. Use **Files**
 for named outputs and TOML settings.
 
+## Editing a local notebook
+
+With `models dev --allow-edit`, [LocalEditor](../preview/LocalEditor.tsx)
+and [Workspace](Workspace.tsx) share [EditorWorkspace](EditorWorkspace.tsx),
+the document, code cells, save queue, viewer and keyboard shortcuts.
+The local editor checks the entire source revision through the paired
+CLI and saves only changed files. It can display a TSX draft over existing
+local results. **Run all**, cell runs and **Verify** need `--allow-run`.
+**Publish** needs `--allow-publish`. Both actions save pending edits first.
+[Local editing](../../../../docs/notebooks.md#preview-and-publish-from-a-local-folder)
+covers external edits and conflicts.
+
 ## Reading a notebook
 
-The CLI project preview and published notebook share the editor’s code cells
+The default read-only CLI preview and published notebook share the editor’s code cells
 and resizable viewer in read-only mode. The first available artifact opens
 beside the notebook, or below it on phones. Use **Show** or **Open results**
 to choose another artifact or table. **Data** shows the input to an artifact

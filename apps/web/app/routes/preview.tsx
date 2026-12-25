@@ -27,9 +27,8 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 export default function PreviewPage({ loaderData }: Route.ComponentProps) {
   const { account, ...props } = loaderData;
-  return <main className={props.block ? "library datasets release-page local-reader" : "nb nb-editor local-reader"}>
+  return <main className="nb nb-editor local-reader">
     <meta name="robots" content="noindex" />
-    {props.block && <LibraryHeader {...account} />}
-    <LocalReader account={<AccountControls {...account} />} accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
+    <LocalReader libraryHeader={<LibraryHeader {...account} />} account={<AccountControls {...account} />} accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
   </main>;
 }

@@ -17,13 +17,13 @@
 .notebook-reader .nb-table tr:hover td { background: var(--chrome); }
 .notebook-reader .nd-result .nb-table { max-height: min(11.75rem, 30vh); }
 
-.nb-reader .nb-head [popovertarget="local-login"],
-.nb-reader .nb-head [popovertarget="account"] { anchor-name: --account-toggle; }
+.nb-work .nb-head [popovertarget="local-login"],
+.nb-work .nb-head [popovertarget="account"] { anchor-name: --account-toggle; }
 .nb-reader .nb-head .local-toolbar { margin: 0; }
 .nb-reader .nb-head .local-actions { width: auto; flex-wrap: nowrap; gap: .2rem; }
 .nb-reader .nb-head a { text-decoration: none; }
-.nb-reader .nb-head .account-toggle { max-width: 10rem; }
-.nb-reader .account-toggle span { overflow: hidden; text-overflow: ellipsis; }
+.nb-work .nb-head .account-toggle { max-width: 10rem; }
+.nb-work .account-toggle span { overflow: hidden; text-overflow: ellipsis; }
 .nb-reader .nd-link { padding: 0; font: inherit; background: transparent; color: var(--accent); text-decoration: underline; border: none; }
 .nb-reader .reader-info {
   display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .75rem;
@@ -34,17 +34,17 @@
 .nb-reader .reader-info button { padding: .24rem .5rem; font: inherit; }
 .nb-reader .nb-heading h1::after { content: none; }
 .nb-reader .nb-avatar { width: fit-content; }
-.nb-reader .nb-output .read-table { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: .75rem; }
-.nb-reader .nb-output .read-table .table-scroll { flex: 1; }
-.nb-reader .nb-output .table-scroll th { position: sticky; top: 0; }
-.nb-reader .nb-output .read-table input { flex: 1; min-width: 6rem; padding: .4rem; }
-.nb-reader .nb-output .read-table .pagination { gap: .25rem; }
-.nb-reader .nb-output .read-table .pagination button { font-size: .75rem; }
-.nb-reader .nb-output .read-table .counts { margin-bottom: 0; }
-.nb-reader .nb-output .local-stats { padding-inline: .75rem; }
+.nb-work .nb-output .read-table { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: .75rem; }
+.nb-work .nb-output .read-table .table-scroll { flex: 1; }
+.nb-work .nb-output .table-scroll th { position: sticky; top: 0; }
+.nb-work .nb-output .read-table input { flex: 1; min-width: 6rem; padding: .4rem; }
+.nb-work .nb-output .read-table .pagination { gap: .25rem; }
+.nb-work .nb-output .read-table .pagination button { font-size: .75rem; }
+.nb-work .nb-output .read-table .counts { margin-bottom: 0; }
+.nb-work .nb-output .local-stats { padding-inline: .75rem; }
 .local-reader .connecting { padding: 2rem; }
 @container notebook (max-width: 620px) {
   .nb-reader .nb-head .local-actions svg { display: none; }
-  .nb-reader .nb-head .account-toggle { max-width: 5rem; }
+  .nb-work .nb-head .account-toggle { max-width: 5rem; }
   .nb-reader .nb-head .primary { padding-inline: .5rem; }
 }
