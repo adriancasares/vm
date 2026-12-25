@@ -104,7 +104,7 @@ test("copy links stay scoped to the publishing account and project and ignore in
 test("review compares source and tables separately and counts UTF-8 bytes", async () => {
   const first = await inventory(value);
   expect(first.total).toBe(11);
-  expect(first.entries.map(e => e.change)).toEqual(["", ""]);
+  expect(first.entries.map(e => e.change)).toEqual(["New", "New"]);
   const updated = await inventory({
     ...value, source: { ...value.source, files: { ...value.source.files, "new.sql": "é" } },
     tables: [{ ...value.tables[0], sha256: "different" }],
@@ -113,6 +113,6 @@ test("review compares source and tables separately and counts UTF-8 bytes", asyn
     tables: { votes: "hash", removed: "old" },
   });
   expect(updated.total).toBe(13);
-  expect(updated.entries.map(e => e.change)).toEqual(["", "Added", "Changed"]);
+  expect(updated.entries.map(e => e.change)).toEqual(["Unchanged", "New", "Changed"]);
   expect(updated.removed).toEqual(["old.sql", "removed"]);
 });

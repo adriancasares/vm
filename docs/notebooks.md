@@ -101,23 +101,27 @@ repeats the notebook in a clean folder and compares output hashes.
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
-1. Choose where the page opens. Start with the notebook, a visualization
-   or a dataset. To update the same link, select an existing page.
-2. Choose **Full notebook** or **Results only**, then set the page title
-   and visibility. New pages in the local editor default to Full notebook
-   and Private. Updates keep the opening view and start with the current
-   access and visibility. An explicit CLI review honors the selected mode.
-3. Choose **Review**. Hover over, focus or tap files and tables to inspect
-   source and sample rows. Check the opening view, access and audience.
+1. Select a page to update or choose **Create a new page** for a separate link.
+2. In **Sharing settings**, check the account beside **Page title** and
+   give the page a name. For a new page, **Show first** lets you open the
+   notebook, a visualization or a dataset. Choose the visibility and whether
+   to **Allow visitors to view the full notebook**. New pages default to
+   Private with full notebook access unless you specified a CLI review mode.
+   Updates keep the opening view and start with the current settings.
+3. Choose **Review**. Check the page preview and the **Changes** tab for
+   new, changed and deleted files and tables. Deleted items disappear from
+   the page only. **All files** also shows unchanged and excluded items.
+   Hover over, focus or tap an included item to inspect source or sample rows.
    Upload starts when you choose **Publish privately**, **Publish unlisted**
    or **Publish publicly**.
 
 **Full notebook** lets readers inspect all the code, inputs and calculation
-steps and fork the shared work. For example, choose a map as the opening
-view and Full notebook for access. Your link opens the map. Readers can
-follow **View notebook** to see how you made it.
+steps and fork the shared work. For example, select a map under **Show first**
+and leave the checkbox checked. Your link opens the map. Readers can follow
+**View notebook** to see how you made it.
 
-**Results only** limits what the page includes based on the opening view.
+Clear the checkbox to share **Results only**. What readers get depends on
+the opening view.
 
 | Opens on | What readers get with Results only |
 | --- | --- |

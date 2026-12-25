@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Globe, Link2, LockKeyhole, Upload, X } from "lucide";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Eye, Globe, Link2, LockKeyhole, Plus, UserRound, X } from "lucide";
 import type { CliReview } from "@models/protocol";
 import { parseNotebook } from "@models/notebook";
 import { viewerPath } from "../lib/urls";
+import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
 import { Icon } from "../notebook/Icon";
 import { CopyLink, ReleaseLinks, releaseIcons } from "../notebook/ReleaseLinks";
 import { notebookItems } from "../notebook/targets";
@@ -14,8 +15,8 @@ import "./publish.css";
 type Mode = CliReview["mode"];
 type Visibility = CliReview["visibility"];
 type Kind = CliReview["kind"];
-type Step = "Opening view" | "Access" | "Review";
-const steps: Step[] = ["Opening view", "Access", "Review"];
+const steps = ["Select a page", "Sharing settings", "Review"] as const;
+type Step = typeof steps[number];
 const resultsOnly = {
   notebook: "Notes, visualizations, their source and data, and final tables. No SQL or Python.",
   artifact: "Just this visualization, its source code and the data it uses.",
@@ -26,28 +27,32 @@ const audience = {
   unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view this page and download its files and data.", action: "Publish unlisted" },
   public: { icon: Globe, label: "Public", note: "Anyone can find this page and download its files and data.", action: "Publish publicly" },
 };
-const labels = { notebook: "Notebook", artifact: "Interactive visualization", dataset: "Dataset" };
-
-function opening(kind: Kind, name?: string) {
-  if (kind === "notebook") return "Opens on the notebook";
-  return "Opens on " + (kind === "artifact" ? "the visualization" : "the dataset") + (name ? " “" + name + "”" : "");
-}
+const labels = { notebook: "Notebook", artifact: "Visualization", dataset: "Dataset" };
 
 function accessLabel(mode: Mode) {
   return mode === "presentation" ? "Results only" : "Full notebook";
 }
 
-function pageDescription(page: Destination, target?: string) {
-  const verified = page.mode === "reproducible" || page.manifest?.verified;
-  const description = page.kind === "notebook"
-    ? page.mode === "presentation" ? "Contains a notebook preview" : "Contains the full notebook"
-    : opening(page.kind, target) + " · " + accessLabel(page.mode);
-  return verified ? description + " · Verified locally" : description;
-}
-
-function VisibilityBadge({ visibility }: { visibility: Visibility }) {
+function PageCard({ page, kind, target, title, visibility, mode, verified }: {
+  page?: Destination; kind: Kind; target?: Target; title: string; visibility: Visibility; mode: Mode; verified?: boolean;
+}) {
   const access = audience[visibility];
-  return <span className="pub-badge" data-access={visibility}><Icon shape={access.icon} />{access.label}</span>;
+  const icon = page?.icon ?? (page && kind !== "dataset" ? notebookIcon(page.id) : undefined);
+  return <>
+    <span className="pub-art" aria-hidden="true">
+      {icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />}
+    </span>
+    <span className="pub-description">
+      <strong title={title}>{title}</strong>
+      <span className="pub-meta">
+        <span className="pub-badge" data-access={visibility}><Icon shape={access.icon} />{access.label}</span>
+        <span>{accessLabel(mode)}</span>
+        {verified && <span className="pub-verified"><Icon shape={Check} />Verified locally</span>}
+      </span>
+      {!target ? <small>Local result unavailable</small> : kind !== "notebook" &&
+        <small>{labels[kind]} · {target.name}</small>}
+    </span>
+  </>;
 }
 
 type Target = { path: string; kind: Kind; name: string };
@@ -65,7 +70,7 @@ function Success({ result }: { result: Result }) {
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
   return <div className="pub-success">
     <span className="pub-seal"><Icon shape={Check} /></span>
-    <h2 tabIndex={-1}>Your page is live.</h2>
+    <h2 id="pub-heading" tabIndex={-1}>Your page is live.</h2>
     <p>{audience[visibility].note}</p>
     <div className="pub-link">
       <div><strong>{title}</strong><small>{location.origin}{path}</small></div>
@@ -94,7 +99,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   }
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<Step>("Opening view");
+  const [step, setStep] = useState<Step>("Select a page");
   const [backwards, setBackwards] = useState(false);
   const [list, setList] = useState<Destination[]>();
   const [base, setBase] = useState<Destination>();
@@ -131,7 +136,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     // default to full access, and updates keep the last published scope.
     setMode((existing?.mode ?? requested) === "presentation" ? "presentation" : fullMode);
     setVisibility(existing?.visibility ?? (visibility === "public" || visibility === "unlisted" ? visibility : "private"));
-    go("Access");
+    go("Sharing settings");
   }
 
   useLayoutEffect(() => {
@@ -145,7 +150,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   }, [step, result, list]);
 
   // Keep the modal centered as content loads, including rapid transitions
-  // from Access through a pending local review to the finished file list.
+  // from settings through a pending local review to the finished file list.
   const lastHeight = useRef<number>(0);
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -209,106 +214,107 @@ export function PublishDialog({ initialPath, project, resources, title, account,
 
   function restart() {
     setList(undefined);
-    go("Opening view");
+    go("Select a page");
     setRetry(n => n + 1);
   }
 
   const options = cell ? targets.filter(t => t.path === initialPath)
     : [...targets.filter(t => t.kind !== "dataset"), ...targets.filter(t => t.kind === "dataset")];
   const hasPages = !!list?.length;
-  return <dialog className="pub" ref={dialog} aria-label="Publish to Models" data-review={step === "Review" && !result || undefined}
+  const changes = base ? [
+    base.title !== name.trim() && "Title changed",
+    base.visibility !== visibility && audience[base.visibility].label + " → " + access.label,
+    accessLabel(base.mode) !== accessLabel(mode) && accessLabel(base.mode) + " → " + accessLabel(mode),
+  ].filter(Boolean) : [];
+  return <dialog className="pub" ref={dialog} aria-labelledby="pub-heading"
     onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <header>
-      <span><Icon shape={Upload} />{result ? "Published" : step === "Review" ? "Review page" : "Publish to Models"}</span>
-      {accountName && <small>{accountName}</small>}
+      {!result && <div className="pub-steps" role="progressbar" aria-label="Publishing progress"
+        aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={step}>
+        {steps.map((s, i) => <span key={s} data-active={i <= index || undefined} />)}
+      </div>}
       <button type="button" className="pub-icon" aria-label="Close" disabled={busy} onClick={close}><Icon shape={X} /></button>
     </header>
-    {!result && <div className="pub-steps" role="progressbar" aria-label="Publishing progress"
-      aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={step}>
-      {steps.map((s, i) => <span key={s} data-active={i <= index || undefined} />)}
-    </div>}
     <div ref={body} className="pub-body">
       <section key={result ? "success" : step} data-back={backwards || undefined}>
-        {result ? <Success result={result} /> : step === "Opening view" ? <>
-          <h2 tabIndex={-1}>{!list ? "Your pages" : "Where should this page open?"}</h2>
+        {result ? <Success result={result} /> : step === "Select a page" ? <>
+          <h2 id="pub-heading" tabIndex={-1}>Select a page</h2>
           {!list && !error && <p role="status">Checking your pages…</p>}
           {list && <>
-            <p>Choose what visitors see first. You’ll decide what they can access next.</p>
-            {hasPages && <>
-              <h3>Update an existing page</h3>
-              <div className="pub-choices">
-                {list.map(item => {
-                  const t = targets.find(t => t.path === item.path && t.kind === item.kind);
-                  return <button key={item.id} className="pub-page" type="button" disabled={!t} onClick={() => t && choose(t, item)}>
-                    <strong>{item.title}</strong>
-                    <VisibilityBadge visibility={item.visibility} />
-                    <span>{pageDescription(item, t?.name)}{!t && " · Local result unavailable"}</span>
-                    <small>{location.origin}{viewerPath(item)}</small>
-                  </button>;
-                })}
-              </div>
-              <h3>Create a new page</h3>
-            </>}
-            <div className="pub-choices">
-              {options.map(t => <button key={t.path} className={t.kind === "notebook" ? "pub-whole" : "pub-result"} type="button" onClick={() => choose(t)}>
-                <span className="pub-symbol"><Icon shape={releaseIcons[t.kind]} /></span>
-                <span><strong>{t.kind === "notebook" ? "Notebook" : t.name}</strong>
-                  <small>{t.kind === "notebook" ? title : labels[t.kind]}</small></span>
-                <Icon shape={ChevronRight} />
-              </button>)}
-            </div>
+            <p>{hasPages ? "Select one of your pages to update or create a new one." : "Create a page to share your work."}</p>
+            {hasPages && <div className="pub-choices">
+              {list.map(item => {
+                const t = targets.find(t => t.path === item.path && t.kind === item.kind);
+                return <button key={item.id} className="pub-page" type="button" disabled={!t} onClick={() => t && choose(t, item)}>
+                  <PageCard page={item} kind={item.kind} target={t} title={item.title} visibility={item.visibility} mode={item.mode}
+                    verified={item.mode === "reproducible" || item.manifest?.verified} />
+                  <Icon shape={ChevronRight} />
+                </button>;
+              })}
+            </div>}
             {!options.length && <p role="alert">This result is unavailable. Run its inputs and try again.</p>}
           </>}
-        </> : step === "Access" ? <>
-          <h2 tabIndex={-1}>What can visitors access?</h2>
-          {target && <p className="pub-opening"><Icon shape={releaseIcons[target.kind]} />{opening(target.kind, target.name)}</p>}
+        </> : step === "Sharing settings" ? <>
+          <h2 id="pub-heading" tabIndex={-1}>Sharing settings</h2>
           <div className="pub-fields">
-            <fieldset aria-label="Visitor access" className="pub-access">
-              <label className="pub-mode">
-                <input type="radio" name="include" checked={mode !== "presentation"} onChange={() => setMode(fullMode)} />
-                <span><strong>Full notebook</strong><em>Recommended</em>
-                  <small>Visitors can use all the code, inputs and calculation steps to build on your work.</small>
-                </span>
-              </label>
-              <label className="pub-mode">
-                <input type="radio" name="include" checked={mode === "presentation"} onChange={() => setMode("presentation")} />
-                <span><strong>Results only</strong><small>{target && resultsOnly[target.kind]}</small></span>
-              </label>
-            </fieldset>
-            <label>Page title<input value={name} onChange={e => setName(e.target.value)} maxLength={200} /></label>
+            <div>
+              <div className="pub-field-label">
+                <label htmlFor="pub-title">Page title</label>
+                {accountName && <small><Icon shape={UserRound} />{accountName}</small>}
+              </div>
+              <input id="pub-title" type="text" value={name} onChange={e => setName(e.target.value)} maxLength={200} />
+            </div>
+            {!base && options.length > 1 ? <label>Show first
+              <select value={path} onChange={e => {
+                const next = options[e.target.selectedIndex];
+                if (target && name === defaultTitle(title, target)) setName(defaultTitle(title, next));
+                setPath(next.path);
+              }}>
+                {options.map(t => <option key={t.path} value={t.path}>
+                  {t.kind === "notebook" ? labels.notebook : labels[t.kind] + " · " + t.name}
+                </option>)}
+              </select>
+            </label> : target && target.kind !== "notebook" &&
+              <p className="pub-target"><Icon shape={releaseIcons[target.kind]} />{labels[target.kind]} · {target.name}</p>}
             <fieldset><legend>Visibility</legend>
               <div className="pub-segments">{(Object.keys(audience) as Visibility[]).map(v =>
                 <label key={v}><input type="radio" name="visibility" checked={visibility === v} onChange={() => setVisibility(v)} />
                   <Icon shape={audience[v].icon} />{audience[v].label}</label>)}</div>
               <p>{access.note}</p>
             </fieldset>
+            <div className="pub-mode">
+              <label><input type="checkbox" checked={mode !== "presentation"} aria-describedby="pub-scope"
+                onChange={e => setMode(e.target.checked ? fullMode : "presentation")} />
+                Allow visitors to view the full notebook</label>
+              <p id="pub-scope">{mode !== "presentation" ? "Includes all code, input data and calculation steps." : target && resultsOnly[target.kind]}</p>
+            </div>
           </div>
         </> : <>
-          <div className="pub-summary">
-            <div><h2 tabIndex={-1}>{name.trim()}</h2><VisibilityBadge visibility={visibility} /></div>
-            {target && <span>{opening(target.kind, target.name)}</span>}
-            <span className="pub-scope">
-              <b>{mode === "presentation" ? "Results only" : "Includes the full notebook"}</b>
-              {value?.plan.verified && <em><Icon shape={Check} />Verified locally</em>}
-            </span>
-            {base && <a className="pub-url" href={viewerPath(base)} target="_blank" rel="noopener">{location.origin}{viewerPath(base)}</a>}
-            {base && accessLabel(base.mode) !== accessLabel(mode) &&
-              <p><b>Access changes from {accessLabel(base.mode).toLowerCase()} to {accessLabel(mode).toLowerCase()}.</b></p>}
-            <p>{base && base.visibility !== visibility && <b>{audience[base.visibility].label} → {access.label}. </b>}{access.note}</p>
+          <h2 id="pub-heading" tabIndex={-1}>{base ? "Review changes" : "Review page"}</h2>
+          <div className="pub-summary" role="group" aria-label="Page preview">
+            <span><Icon shape={Eye} />Page preview</span>
+            {target && <div className="pub-page">
+              <PageCard page={base} kind={target.kind} target={target} title={name.trim()} visibility={visibility} mode={mode} verified={value?.plan.verified} />
+            </div>}
+            {!!changes.length && <p><strong>{changes.join(" · ")}</strong></p>}
+            <p>{access.note}</p>
           </div>
           {!error && !value && <p role="status">Preparing your local preview…</p>}
-          {value && <ReviewContents value={value} updating={!!base} comparable={!!base?.manifest} />}
+          {value && <ReviewContents value={value} unavailable={!!base && !base.manifest} />}
         </>}
         {error && <div className="pub-error" role="alert"><Icon shape={CircleAlert} /><span>{error}</span>
           <button type="button" onClick={restart}>Start over</button></div>}
         {!account && <p className="pub-hint">Close this dialog and sign in to publish. You can review files locally first.</p>}
       </section>
     </div>
-    {!result && <footer>
-      {step !== "Opening view" && <button type="button" className="pub-back" disabled={busy}
-        onClick={() => go(step === "Review" ? "Access" : "Opening view")}><Icon shape={ArrowLeft} />Back</button>}
-      <small role="status">{progress || (step === "Opening view" ? "Files stay on this computer until you publish." : "")}</small>
-      {step === "Access" && <button type="button" className="pub-action" disabled={!name.trim() || name.trim().length > 200 || !target}
+    {!result && step === "Select a page" && list && !!options.length && <footer>
+      <button type="button" className="pub-action" onClick={() => choose(options[0])}><Icon shape={Plus} />Create a new page</button>
+    </footer>}
+    {!result && step !== "Select a page" && <footer>
+      <button type="button" className="pub-back" disabled={busy}
+        onClick={() => go(step === "Review" ? "Sharing settings" : "Select a page")}><Icon shape={ArrowLeft} />Back</button>
+      <small role="status">{progress}</small>
+      {step === "Sharing settings" && <button type="button" className="pub-action" disabled={!name.trim() || name.trim().length > 200 || !target}
         onClick={() => go("Review")}>Review <Icon shape={ArrowRight} /></button>}
       {step === "Review" && <button type="button" className="pub-action" disabled={!account || busy || !value || !!error}
         onClick={submit}>{busy ? "Publishing…" : access.action}</button>}

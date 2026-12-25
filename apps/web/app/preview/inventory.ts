@@ -18,7 +18,7 @@ export async function inventory(plan: CliReview, previous?: CliManifest) {
     ...plan.tables.map(table => ({ ...table, kind: "tables" as const })),
   ].map(item => {
     const before = previous?.[item.kind][item.name];
-    const change = !previous || before === item.sha256 ? "" : before ? "Changed" : "Added";
+    const change = before === undefined ? "New" : before === item.sha256 ? "Unchanged" : "Changed";
     return { ...item, change };
   });
   const removed = previous ? (["files", "tables"] as const).flatMap(kind =>
