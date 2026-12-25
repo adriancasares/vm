@@ -29,6 +29,24 @@ function Rows({ table: { columns, rows } }: { table: NonNullable<Capture["table"
   </table>;
 }
 
+/** The avatar shown on the item's own page. Datasets and files have none. */
+function Avatar({ item, size }: { item: Item; size: number }) {
+  // An owner's notebook page takes its avatar from the working copy.
+  const id = item.kind === "notebook" ? item.notebookId ?? item.id : item.id;
+  return <NotebookAvatar icon={item.icon ?? notebookIcon(id)} size={size} />;
+}
+
+const hasAvatar = (item: Item) => item.kind === "notebook" || item.kind === "artifact";
+
+/** Sits beside a card's title. Shows the type instead when the avatar already fills the cover. */
+export function CardIcon({ item }: { item: Item }) {
+  const { image, text, table } = captures[item.id] ?? {};
+  const covered = item.thumbnail || image || (item.kind === "notebook" && (text || table));
+  return <span className="card-icon" aria-hidden="true">
+    {hasAvatar(item) && covered ? <Avatar item={item} size={34} /> : <Icon shape={types[item.kind]} />}
+  </span>;
+}
+
 /**
  * The cover for a card, or a square mark for rows and compact cards.
  * `source` borrows the preview of a release, e.g. for the notebook it came from.
@@ -43,7 +61,7 @@ export function ContentPreview({ item, source = item, small = false }: { item: I
     {...(!small && src === image && sizes && { srcSet: sizes, sizes: `auto, ${book ? 230 : 350}px` })} />;
 
   if (small && picture) return <span className="preview-mark" aria-hidden="true">
-    {picture}{book && <span><Icon shape={types.notebook} /></span>}
+    {picture}{hasAvatar(item) && <span><Avatar item={item} size={24} /></span>}
   </span>;
   if (!small && book && (picture || table || text)) return <div className="preview-sheet" aria-hidden="true">
     {text && <div className="preview-text" data-alone={!picture && !table || undefined}>{text}</div>}
@@ -51,8 +69,6 @@ export function ContentPreview({ item, source = item, small = false }: { item: I
   </div>;
   if (!small && picture) return picture;
   if (!small && table) return <div className="preview-rows" aria-hidden="true"><Rows table={table} /></div>;
-  if (book || item.kind === "artifact") {
-    return <NotebookAvatar icon={item.icon ?? notebookIcon(item.id)} size={78} />;
-  }
+  if (hasAvatar(item)) return <Avatar item={item} size={78} />;
   return <Icon shape={types[item.kind]} />;
 }

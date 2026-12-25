@@ -29,11 +29,20 @@
 :is(.preview-rows, .preview-sheet) [data-number] { text-align: right; }
 
 .preview-mark { display: block; position: relative; width: 100%; height: 100%; }
+.preview-mark > .preview-image { border-radius: .65rem; box-sizing: border-box; border: 1px solid var(--line); }
 .preview-mark > span {
-  position: absolute; right: 0; bottom: 0; display: grid; padding: .14rem;
-  background: #f6ead8; border-radius: .35rem 0 0 0;
+  position: absolute; right: -.4rem; bottom: -.35rem; display: grid; padding: .1rem;
+  background: light-dark(white, #1e211f); border-radius: .5rem;
 }
-.library .preview-mark svg { width: .8rem; height: .8rem; stroke-width: 2; color: #7a5520; }
+.library .preview-mark .state-avatar { width: 1.4rem; height: 1.4rem; }
+.compact .cover:has(.preview-mark) { overflow: visible; background: none; }
+
+.content-item:not(.compact) .card-copy { display: grid; grid-template-columns: 2.15rem minmax(0, 1fr); column-gap: .75rem; }
+.content-item:not(.compact) .card-copy > :not(.card-icon) { grid-column: 2; }
+.card-copy > .card-icon { grid-area: 1 / 1 / span 2; display: grid; place-items: center; align-self: start; height: 2.6rem; }
+.card-icon .state-avatar { width: 2.15rem; height: 2.15rem; }
+.card-icon svg { width: 1.4rem; height: 1.4rem; color: var(--muted); }
+
 .book-mark { flex: none; display: grid; place-items: center; width: 3.15rem; height: 3.15rem; }
+.book-mark .preview-mark > span { background: var(--bg); }
 .book-mark > svg { width: 1.55rem; height: 1.55rem; color: #537e9d; }
-.book-mark .preview-mark { border-radius: .65rem; overflow: hidden; box-sizing: border-box; border: 1px solid var(--line); }

@@ -6,7 +6,7 @@ import { localNotebookPath, notebookPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { findPreviews } from "../preview/client";
 import type { Item } from "../server/library";
-import { ContentPreview } from "./ContentPreview";
+import { CardIcon, ContentPreview } from "./ContentPreview";
 import { Toolbar, types } from "./Toolbar";
 
 function target(item: Item) {
@@ -19,7 +19,8 @@ function Card({ item, signedIn, compact = false }: { item: Item; signedIn: boole
     <Link to={target(item)} prefetch={item.visibility === "public" ? "intent" : "none"}>
       <div className="cover"><ContentPreview item={item} small={compact} /></div>
       <div className="card-copy">
-        <div className="byline"><Icon shape={types[item.kind]} /><span>{item.kind}</span>
+        {!compact && <CardIcon item={item} />}
+        <div className="byline"><span>{item.kind}</span>
           {compact ? item.draft ? " · Working copy" : item.visibility && " · " + item.visibility
             : item.owned ? "· You" : item.author && "· " + item.author}
         </div>
