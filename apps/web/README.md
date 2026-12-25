@@ -49,7 +49,7 @@ neither the pairing token nor the session. Deployed previews require a matching
 The local Publish dialog looks up pages by release ID from the project’s
 `models.toml` and older browser receipts. Updates keep the same target and
 prefill the title, visibility and access. New pages can choose the opening
-view under **Sharing settings** independently of full notebook access.
+view under **Choose how to share** independently of full notebook access.
 Full and reproducible plans retain the complete notebook even when the
 link opens a visualization or dataset. A presentation shares the CLI's
 projected report or just the requested result. Review reads the local

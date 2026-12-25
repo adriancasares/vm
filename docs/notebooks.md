@@ -102,7 +102,7 @@ Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
 1. Select a page to update or choose **Create a new page** for a separate link.
-2. In **Sharing settings**, check the account beside **Page title** and
+2. In **Choose how to share**, check the account beside **Page title** and
    give the page a name. For a new page, **Show first** lets you open the
    notebook, a visualization or a dataset. Choose the visibility and whether
    to **Allow visitors to view the full notebook**. New pages default to

@@ -29,7 +29,7 @@ interface Props {
   writable: boolean;
   saved: (next: NotebookRevision) => void;
   execute: (target: string, verify: boolean, save: () => Promise<NotebookRevision>) => Promise<boolean>;
-  review: (request: { path: string; origin: DOMRect }) => void;
+  review: (path: string) => void;
 }
 
 export function LocalEditor({ project, block, disk, summary, frame, account, notices, disabled, writable, saved, execute, review }: Props) {
@@ -75,10 +75,9 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
       if (last) viewer.inspect(last);
     }
   }
-  function publish(button: HTMLButtonElement, target?: string) {
+  function publish(target?: string) {
     if (!running && summary.canPublish) {
-      const origin = button.getBoundingClientRect();
-      save().then(() => review({ path: target ? project + "/" + target : project, origin }), () => {});
+      save().then(() => review(target ? project + "/" + target : project), () => {});
     }
   }
   const onRun = summary.canRun ? run : undefined;
@@ -95,7 +94,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
     <EditorWorkspace local documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
       title={title} setTitle={rename} options={options} viewer={viewer} resultsVersion={0}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
-      publishing={<>{account}{summary.canPublish && <button disabled={running} onClick={e => publish(e.currentTarget)}>Publish</button>}</>}
+      publishing={<>{account}{summary.canPublish && <button disabled={running} onClick={() => publish()}>Publish</button>}</>}
       tools={summary.canRun && <button disabled={running} onClick={() => run(undefined, true)}>Verify</button>}
       onRun={onRun} running={running}
       renderClear={() => <p className="muted">Run all clears earlier intermediate tables after their last use.</p>}
@@ -120,7 +119,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
 type LocalOutputProps = OutputProps & Pick<Props, "frame" | "project"> & {
   outputs: Map<string, Output>;
   run?: (id: string) => void;
-  publish?: (button: HTMLButtonElement, id: string) => void;
+  publish?: (id: string) => void;
   running: boolean;
 };
 
@@ -143,8 +142,8 @@ function LocalOutput(props: LocalOutputProps) {
     {playSlot && (visual || run) && createPortal(<PlayButton action={visual ? "Show" : "Run"} name={block.id}
       disabled={!visual && running} onClick={() => visual ? inspect?.(block.id) : run?.(block.id)} />, playSlot)}
     {menu && publish && createPortal(visual
-      ? <button disabled={running} onClick={e => publish(e.currentTarget, block.id)}>Publish artifact</button>
-      : names.map(name => <button disabled={running} key={name} onClick={e => publish(e.currentTarget, names.length > 1 ? name : block.id)}>Publish dataset{names.length > 1 && " " + name}</button>), menu)}
+      ? <button disabled={running} onClick={() => publish(block.id)}>Publish artifact</button>
+      : names.map(name => <button disabled={running} key={name} onClick={() => publish(names.length > 1 ? name : block.id)}>Publish dataset{names.length > 1 && " " + name}</button>), menu)}
     {visual ? <ResultFooter name={block.id} input={input} status={{ state: status }} open={() => inspect?.(block.id)} />
       : names.map(name => <Result key={name} output={outputs.get(name) ?? { name, status: "uncomputed" }} primary={false} inspect={inspect} />)}
   </>;

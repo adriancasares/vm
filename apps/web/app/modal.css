@@ -1,0 +1,34 @@
+@import "@fontsource-variable/inter";
+
+body:has(.models-modal[open]) { overflow: hidden; }
+dialog.models-modal {
+  --models-font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --models-font-body: var(--models-font-sans);
+  --pad: clamp(1rem, 5vw, 2.25rem);
+  margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 1.2rem;
+  width: min(37rem, 100vw - 1.5rem); max-height: calc(100dvh - 2rem); max-width: none;
+  box-sizing: border-box; overflow: hidden; color: var(--fg); background: var(--bg);
+  font: 450 .9rem/1.45 var(--models-font-sans);
+}
+.models-modal[open] { display: flex; flex-direction: column; }
+.models-modal::backdrop { background: #09231f47; }
+.models-modal * { box-sizing: border-box; min-width: 0; }
+.models-modal .modal-nav {
+  display: flex; align-items: center; justify-content: center; position: relative; flex: none; height: 3.6rem;
+}
+.models-modal .modal-nav button {
+  display: grid; place-items: center; position: absolute; left: .6rem; width: 2.25rem; height: 2.25rem;
+  background: none; border: 0; border-radius: .55rem; color: var(--muted); padding: 0; cursor: pointer;
+}
+.models-modal .modal-nav button:last-child { left: auto; right: .6rem; }
+.models-modal .modal-nav button:enabled:hover { color: var(--fg); background: var(--chrome); }
+.models-modal .modal-nav svg { width: 1.125rem; height: 1.125rem; }
+.modal-body { flex: 1; overflow: hidden auto; overscroll-behavior: contain; padding: 0 var(--pad) var(--pad); }
+.modal-body > h2 {
+  margin: 0; text-align: center; font: 665 1.4rem/1.23 var(--models-font-sans); letter-spacing: -.039em; outline: none;
+}
+.models-modal > footer { flex: none; padding: .95rem var(--pad) 1.4rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .models-modal[open] { animation: modal-open .2s cubic-bezier(.18,.8,.25,1); }
+}
+@keyframes modal-open { from { transform: scale(.9); } }

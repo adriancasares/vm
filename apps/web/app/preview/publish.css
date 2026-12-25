@@ -1,28 +1,15 @@
-@import "@fontsource-variable/inter";
-
-body:has(.pub[open]) { overflow: hidden; }
 dialog.pub {
-  --models-font-sans: "Inter Variable", Inter, system-ui, sans-serif;
-  --models-font-body: var(--models-font-sans);
-  --pad: clamp(1rem, 5vw, 2.25rem);
   --wash: color-mix(in srgb, var(--accent) 7%, var(--bg));
-  margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 1.2rem;
-  width: min(37rem, 100vw - 1.5rem); height: min(40rem, 100dvh - 2rem); max-width: none; max-height: none;
-  box-sizing: border-box; overflow: hidden; color: var(--fg); background: var(--bg);
-  font: 450 .9rem/1.45 var(--models-font-sans);
+  height: min(40rem, 100dvh - 2rem);
 }
-.pub[open] { display: flex; flex-direction: column; animation: pub-open .24s cubic-bezier(.18,.8,.25,1); }
-.pub::backdrop { background: #09231f47; }
-.pub * { box-sizing: border-box; min-width: 0; }
-.pub :where(header,footer,.pub-field-label,.pub-included,.pub-link,.pub-preview > div:first-child) {
+.pub .modal-body { text-align: center; }
+.pub :where(footer,.pub-field-label,.pub-included,.pub-link,.pub-preview > div:first-child) {
   display: flex; align-items: center; justify-content: space-between; gap: .6rem;
 }
-.pub header { justify-content: center; position: relative; flex: none; height: 3.6rem; }
 .pub svg { flex: none; width: 1rem; height: 1rem; }
 .pub :is(p,h2,h3,fieldset,ol) { margin: 0; padding: 0; border: none; }
 .pub :is(p,small) { color: var(--muted); overflow-wrap: anywhere; font-weight: 450; }
 .pub small { font-size: .8rem; }
-.pub h2 { font: 665 1.4rem/1.23 var(--models-font-sans); letter-spacing: -.039em; outline: none; }
 .pub h2 + p { margin-top: .45rem; font-size: .85rem; text-wrap: balance; }
 .pub strong { font-weight: 640; overflow-wrap: anywhere; }
 .pub button, .pub a.pub-action {
@@ -30,15 +17,11 @@ dialog.pub {
   padding: .58rem .85rem; border-radius: .55rem; border: 1px solid var(--line);
   text-decoration: none; background: transparent; color: var(--fg);
   font: 580 .86rem/1.4 var(--models-font-sans); cursor: pointer;
-  transition: background .15s, border-color .15s, transform .15s;
 }
 .pub button:enabled:hover { background: var(--wash); border-color: var(--accent); }
-.pub button:enabled:active, .pub-action:active { transform: scale(.985); }
 .pub :is(button,summary,a,input):focus-visible, .pub-segments label:has(:focus-visible) {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-.pub button:is(.pub-icon,.pub-back) { padding: .5rem; border-color: transparent; color: var(--muted); }
-.pub button.pub-icon { position: absolute; right: .55rem; }
 .pub .pub-action, .pub a.pub-action { background: #245946; color: #fff; border-color: transparent; padding-inline: 1rem; }
 .pub .pub-action:enabled:hover, .pub a.pub-action:hover { background: #194432; }
 .pub-steps { display: flex; gap: .28rem; width: 7rem; }
@@ -48,10 +31,6 @@ dialog.pub {
   transform: scaleX(0); transform-origin: left; transition: transform .28s ease;
 }
 .pub-steps [data-active]::after { transform: scaleX(1); }
-.pub-body { display: flex; flex-direction: column; flex: 1; overflow: hidden auto; overscroll-behavior: contain; }
-.pub-body > section { flex: none; text-align: center; padding: 0 var(--pad) .35rem; }
-.pub-body > section:has(.pub-fields) { margin-block: auto; }
-.pub-body > section[data-center] { margin-block: auto; padding-bottom: 3.6rem; }
 .pub-create { margin-top: 1.5rem; }
 .pub-choices { display: grid; gap: .5rem; margin-top: 1.35rem; }
 .pub .pub-page {
@@ -76,8 +55,7 @@ dialog.pub {
 .pub-verified { color: var(--accent); }
 .pub-description small { display: block; margin-top: .35rem; }
 .pub-badge { border-radius: 1rem; padding: .15rem .5rem; font-weight: 500; background: var(--chrome); color: var(--muted); }
-.pub-page > svg { margin-right: .9rem; color: var(--muted); transition: transform .18s; }
-.pub-page:enabled:hover > svg { transform: translateX(.15rem); }
+.pub-page > svg { margin-right: .9rem; color: var(--muted); }
 .pub-fields { margin-top: 1.8rem; display: grid; gap: 1.45rem; text-align: left; }
 .pub-fields label, .pub-fields legend { display: block; font-size: .85rem; font-weight: 600; padding: 0; }
 .pub-field-label label { flex: none; }
@@ -90,14 +68,22 @@ dialog.pub {
 .pub-segments label {
   position: relative; display: flex; flex: 1; gap: .4rem; align-items: center; justify-content: center;
   padding: .47rem .15rem; border-radius: .47rem; color: var(--muted); cursor: pointer; font-size: .83rem;
-  transition: background .18s;
 }
 .pub-segments label:has(:checked) { background: var(--bg); color: var(--accent); outline: 1px solid var(--line); }
 .pub-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pub-fields p, .pub .pub-hint, .pub-summary p { font-size: .79rem; margin-top: .45rem; text-wrap: pretty; }
 .pub .pub-target { margin-top: -.7rem; }
 .pub-mode > div { display: flex; align-items: center; gap: .4rem; }
-.pub-mode > div > svg { width: .9rem; height: .9rem; color: light-dark(#b75865,#ef9faa); fill: currentColor; }
+.pub-mode > div > svg {
+  width: .9rem; height: .9rem; color: light-dark(#b75865,#ef9faa); fill: currentColor;
+  opacity: 0; transition: opacity .45s ease-out;
+}
+.pub-mode [aria-checked=true] + svg { opacity: 1; transition: none; animation: pub-heart .46s ease-out; }
+@keyframes pub-heart {
+  0% { transform: scale(.45); }
+  40% { transform: translateY(-2px) scale(1.35) rotate(10deg); }
+  70% { transform: scale(.93) rotate(-5deg); }
+}
 .pub-mode p { margin: .1rem 0 0 1.75rem; }
 .pub-summary > span { justify-content: center; margin: .95rem 0 .45rem; color: var(--muted); font-size: .78rem; font-weight: 540; }
 .pub-summary p { text-wrap: balance; }
@@ -139,7 +125,6 @@ dialog.pub {
 .pub-preview :is(pre,.nb-table):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pub-list { margin: .95rem 0; font-size: .84rem; color: var(--muted); }
 .pub-list summary { cursor: pointer; font-weight: 580; }
-.pub footer { padding: 1rem var(--pad) 1.4rem; flex: none; justify-content: center; }
 .pub footer small { flex: 1; text-align: center; }
 .pub-error { display: flex; align-items: center; gap: .55rem; overflow-wrap: anywhere; margin-top: 1rem; }
 .pub-error button { flex: none; margin-left: auto; }
@@ -173,7 +158,6 @@ dialog.pub {
 .pub-link:has(input) { flex-wrap: wrap; }
 .pub-success .pub-list { text-align: left; margin-bottom: 0; }
 .pub-success .pub-action { width: 100%; padding: .75rem; }
-@keyframes pub-open { from { transform: scale(.15); } }
 @keyframes pub-bounce {
   0% { transform: scale(.35) rotate(-16deg); }
   45% { transform: translateY(-.75rem) scale(1.09) rotate(7deg); }

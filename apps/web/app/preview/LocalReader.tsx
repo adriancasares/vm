@@ -42,7 +42,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   const detail = usePreview(!disk && current?.mode === "table" ? path : undefined);
   const { search } = useLocation();
   const query = new URLSearchParams(search);
-  const [review, setReview] = useState<{ path: string; origin?: DOMRect } | undefined>(query.has("review") ? { path } : undefined);
+  const [reviewPath, setReviewPath] = useState(query.has("review") ? path : "");
   const [pending, setPending] = useState("");
   const [verified, setVerified] = useState(false);
   useEffect(() => setVerified(false), [disk?.revision]);
@@ -74,7 +74,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
       {target === project && summary?.canRun && <button disabled={busy || !!error}
         title="Run all and repeat in a clean directory to verify results" onClick={() => execute(target, true)}>Verify</button>}
       {allowPublish && summary?.canPublish && <button className={main ? "primary" : ""}
-        disabled={busy || !!error} onClick={e => setReview({ path: target, origin: e.currentTarget.getBoundingClientRect() })}><Icon shape={Upload} />Publish</button>}
+        disabled={busy || !!error} onClick={() => setReviewPath(target)}><Icon shape={Upload} />Publish</button>}
     </div>;
   }
   function cell(item: Resource) {
@@ -136,12 +136,12 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     {detail.error && <p role="alert">{detail.error}</p>}
     {(failure || summary.run.error) && <pre role="alert">{failure || summary.run.error}</pre>}
   </>;
-  const dialog = review && summary.canPublish && <PublishDialog initialPath={review.path} origin={review.origin} project={project} resources={summary.resources} title={disk?.title ?? summary.title}
-    account={accountId} accountName={accountName} query={query} close={() => setReview(undefined)} />;
+  const dialog = reviewPath && summary.canPublish && <PublishDialog initialPath={reviewPath} project={project} resources={summary.resources} title={disk?.title ?? summary.title}
+    account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
   if (disk) return <>
     <LocalEditor project={project} block={block} disk={disk} summary={summary} frame={frame}
       account={account} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
-      saved={saved} execute={execute} review={setReview} />
+      saved={saved} execute={execute} review={setReviewPath} />
     {dialog}
   </>;
   const pageTitle = <title>{title + " · Local notebook · Models"}</title>;
