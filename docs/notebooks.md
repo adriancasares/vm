@@ -96,6 +96,10 @@ Enable **Run all** and individual block runs with `--allow-run`. Only run
 code you trust. It runs with your access to files and the network. **Verify**
 repeats the notebook in a clean folder and compares output hashes.
 
+To check an artifact's appearance from a script or coding agent, try the
+experimental [`models preview`](../packages/cli/README.md#save-a-picture-of-an-artifact)
+command. It saves a PNG of an artifact with your latest local results.
+
 ## Publish from your computer
 
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.

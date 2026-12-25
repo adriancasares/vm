@@ -11,6 +11,7 @@
     "smoke": "pnpm compile && test/smoke.sh ./models"
   },
   "dependencies": {
+    "@models/compile": "workspace:*",
     "@models/notebook": "workspace:*"
   },
   "devDependencies": {

@@ -122,6 +122,40 @@ See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
 limits and versioning. The [Texas example](../../examples/README.md)
 uses real tables, a TSX map and controls from the existing SDK.
 
+### Save a picture of an artifact
+
+**`models preview` is experimental.** Its options and output may change, and
+it relies on a browser API that Bun also marks as experimental.
+
+Use it to check how an artifact looks without opening a browser, for example
+from a coding agent.
+
+```sh
+"$cli" run "$file" --env local
+"$cli" preview "$file" --env local --target swing --param "weights=2016 votes" --json
+```
+
+It compiles the artifact on this computer, opens the chosen host in a hidden
+browser and passes in the code and the one table named in `inputs`. The
+artifact runs in the same sandbox as on the site. Nothing is uploaded and no
+pairing or sign-in is needed. The command needs a connection to the host.
+
+| Option | Meaning |
+| --- | --- |
+| `--target` | The artifact to show. Optional if the notebook has only one. |
+| `--out` | Where to save the PNG. The default is `.models/screenshots/` beside the notebook. |
+| `--size` | The visible area, 900x700 by default. Taller artifacts are cut off. |
+| `--param` | Set a control, such as `year=2024`. Repeat for each one. |
+| `--wait` | Extra seconds before the picture, for data that loads after the artifact appears. |
+| `--browser` | `webkit` is built into macOS and the default there. Other systems use an installed Chrome, Chromium or Edge. |
+| `--json` | Print the path, error, console messages, controls and warnings. |
+
+A failed artifact prints its error, exits with status 1 and saves no picture.
+The command waits for the picture to stop changing, so check for a loading
+message before trusting it. Private datasets need a local copy from
+`models run --input`. Live market prices show as unavailable. Requests to
+other sites are blocked, as they are after publishing.
+
 ## Offline checks with Node
 
 Run a notebook on your computer without the web host or a worker. Use it for

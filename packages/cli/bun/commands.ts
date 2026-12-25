@@ -4,12 +4,16 @@ import { discover, notebookUrl, origin, selectEnvironment } from "./project.ts";
 import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
+import { screenshot } from "./screenshot.ts";
 import { version } from "../package.json";
 
 const usage = `models dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
 models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
 models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
   [--visibility unlisted|private|public] [--dry-run] [--json]
+models preview [file.notebook.md] [--target artifact] [--out file.png] [--size 900x700]
+  [--param name=value] [--wait seconds] [--browser webkit|chrome] [--json]
+  Experimental. Save a picture of an artifact with your latest local results.
 models --version
 
 All commands accept --env local or --env production (default).
@@ -30,6 +34,7 @@ function parse(argv:string[]) {
     "allow-edit":{type:"boolean"}, "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
     env:{type:"string"},target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
+    out:{type:"string"},size:{type:"string"},wait:{type:"string"},browser:{type:"string"},param:{type:"string",multiple:true},
     input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},version:{type:"boolean",short:"v"},
   }});
 }
@@ -45,6 +50,7 @@ export async function command(argv:string[]) {
     dev:["allow-edit","allow-run","allow-publish"],
     run:["input","target","force","verify","json"],
     publish:["target","mode","visibility","dry-run","json"],
+    preview:["target","out","size","param","wait","browser","json"],
   };
   if (!Object.hasOwn(flags,op)) throw Error("Unknown command " + op + ". Run models --help for usage.");
   if (extra.length) throw Error("models " + op + " takes one path. Run models --help for usage.");
@@ -59,6 +65,19 @@ export async function command(argv:string[]) {
   if (projects.length !== 1) throw Error("Choose one notebook to " + op + ": " + projects.map(p => basename(p.file)).join(", "));
   const project = projects[0];
   const log = (line:string) => { if (!v.json) console.log(line); };
+  if (op === "preview") {
+    if (!v.json) console.error("models preview is experimental. Its options and output may change.");
+    const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param});
+    if (v.json) console.log(JSON.stringify(result));
+    else {
+      for (const line of result.console) console.error("  " + line);
+      for (const line of result.warnings) console.error("  ! " + line);
+      if (result.error) console.error(result.target + " failed. No picture was saved.\n" + result.error);
+      else console.log(result.image);
+    }
+    if (result.error) process.exitCode = 1;
+    return;
+  }
   log((op === "run" ? "Dataset host  " : "Publication host  ") + origin);
   if (op === "run") {
     if (v.verify && v.target) throw Error("Verification requires the whole notebook.");
