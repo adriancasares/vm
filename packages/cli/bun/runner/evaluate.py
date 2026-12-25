@@ -114,6 +114,16 @@ def persist(result, path):
     return {"bytes": path.stat().st_size, "hash": digest, "rows": count, "columns": schema.names, "sample": sample}
 
 
+def explain(job, error):
+    """Point at the author's code. Library frames only bury the message."""
+    if job["language"] != "python":
+        return str(error).strip() or type(error).__name__
+    lines = (job.get("code") or "").splitlines()
+    frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == job["id"]]
+    where = [f"line {f.lineno}: {lines[f.lineno - 1].strip()}" for f in frames if f.lineno and f.lineno <= len(lines)]
+    return "\n".join([*where, "".join(traceback.format_exception_only(error)).strip()])
+
+
 def evaluate(job):
     results = {}
 
@@ -155,6 +165,7 @@ if __name__ == "__main__":
     try:
         results = evaluate(job)
         Path(job["result"]).write_text(json.dumps(results, default=str, allow_nan=False))
-    except Exception:
-        traceback.print_exc(limit=-4)
+    except Exception as error:
+        # Stderr also carries uv's install log, so report the error separately.
+        Path(job["result"]).write_text(json.dumps({"error": explain(job, error)[-4096:]}))
         sys.exit(1)

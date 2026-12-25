@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run a compiled models binary from an empty folder, the way an installed copy runs.
+# Usage: test/smoke.sh path/to/models. Needs uv and network access.
+set -euo pipefail
+models=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+expected=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$(dirname "$0")/../package.json")
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+cd "$dir"
+
+[ "$("$models" --version)" = "$expected" ]
+cat > smoke.notebook.md <<'EOF'
+# Smoke
+
+```sql id="nums"
+select 1 as a union all select 2
+```
+
+```python id="total" inputs=["nums"]
+output([{"rows": inputs["nums"].num_rows}])
+```
+EOF
+"$models" run smoke.notebook.md --verify
+"$models" run smoke.notebook.md --json | grep -q '"sample":\[{"rows":2}\]'
+"$models" publish smoke.notebook.md --dry-run | grep -q 'total.arrow'
+echo "models $expected works outside the repository"

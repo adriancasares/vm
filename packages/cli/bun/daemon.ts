@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { TerminalPairing } from "./pairing.ts";
-import { sha } from "./runner/plan.ts";
+import { message, sha } from "./runner/plan.ts";
+import { version } from "../package.json";
 import { discover, invitation, notebookUrl, origin, outputs, type Project } from "./project.ts";
 
 type Registration = { entry: string; canEdit?:boolean; canRun?:boolean; canPublish?:boolean };
@@ -82,9 +83,9 @@ export function listen(projects: Project[], stop: () => void, path = socketPath(
         }
         sessions.set(socket, selected);
         refresh();
-        socket.write(JSON.stringify({ report, canEdit, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
+        socket.write(JSON.stringify({ version, report, canEdit, path:selected[0].path, fragment: invitation(selected[0]) }) + "\n");
       } catch (error) {
-        socket.end(JSON.stringify({ error: String(error) }) + "\n");
+        socket.end(JSON.stringify({ error: message(error) }) + "\n");
       }
     });
   });
@@ -127,7 +128,7 @@ export async function register(request: Registration, ready:(report:string, path
     const reader = createInterface({ input: socket });
     reader.on("error", () => socket.destroy());
     reader.on("line", line => {
-      const { report, canEdit, error, path, fragment, code } = JSON.parse(line);
+      const { version: running, report, canEdit, error, path, fragment, code } = JSON.parse(line);
       if (code) {
         console.error("\nPairing requested for " + notebookUrl(path) +
           "\nPairing code  " + code + "\nExpires in 2 minutes. Only enter it on " + origin + " if you requested it.\n");
@@ -135,6 +136,12 @@ export async function register(request: Registration, ready:(report:string, path
       }
       if (error) {
         console.error(error);
+        process.exit(1);
+      }
+      // An upgrade replaces the binary but not a preview service already running.
+      if (running !== version) {
+        console.error("A different version of models (" + (running ?? "older") + ") is still running. " +
+          "Press Ctrl+C in your other models terminals, then try again.");
         process.exit(1);
       }
       if (!fragment || (request.canEdit && !canEdit)) throw Error("Stop the old Models preview daemon and try again.");

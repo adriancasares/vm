@@ -33,7 +33,8 @@ detect undeclared Python reads, network changes or time-based computations.
 Force a refresh when these matter.
 
 The CLI atomically replaces `.models/runs/<entry>/latest.json` as steps finish.
-Per-run subdirectories keep run metadata and materialized tables. Failed
+Per-run subdirectories keep run metadata and materialized tables. Tables that
+a later run replaced are deleted. Failed
 attempts keep the last good table available for inspection. A `clear` block in
 a full run discards upstream intermediates whose last use preceded the marker.
 Metadata and up to five sample rows (16 KiB budget) remain. A targeted run

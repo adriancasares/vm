@@ -34,6 +34,7 @@ pnpm --filter web exec react-router typegen || exit 1
 lane typecheck pnpm -r --no-sort typecheck
 lane test-web pnpm --filter web test
 lane test-packages pnpm -r --no-sort --filter '!web' test
+lane smoke-cli pnpm --filter @models/cli smoke
 lane build-stories stories
 lane build-apps builds
 

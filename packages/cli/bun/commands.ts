@@ -1,10 +1,11 @@
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { discover, notebookUrl, origin, selectEnvironment } from "./project.ts";
 import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
+import { version } from "../package.json";
 
 const usage = `models dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
 models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
@@ -13,6 +14,7 @@ models publish [file.notebook.md] [--target block] [--mode presentation|full|rep
 models preview [file.notebook.md] [--target artifact] [--out file.png] [--size 900x700]
   [--param name=value] [--wait seconds] [--browser webkit|chrome] [--json]
   Experimental. Save a picture of an artifact with your latest local results.
+models --version
 
 All commands accept --env local or --env production (default).
 An explicit --env overrides MODELS_ORIGIN. There is no staging host.
@@ -27,14 +29,22 @@ function openReview(url:string) {
   } catch { /* The link is also printed for headless terminals. */ }
 }
 
-export async function command(argv:string[]) {
-  const {positionals:[op,arg,...extra],values:v} = parseArgs({args:argv,allowPositionals:true,options:{
+function parse(argv:string[]) {
+  return parseArgs({args:argv,allowPositionals:true,options:{
     "allow-edit":{type:"boolean"}, "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
     env:{type:"string"},target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
     out:{type:"string"},size:{type:"string"},wait:{type:"string"},browser:{type:"string"},param:{type:"string",multiple:true},
-    input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},
+    input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},version:{type:"boolean",short:"v"},
   }});
+}
+
+export async function command(argv:string[]) {
+  let parsed;
+  try { parsed = parse(argv); }
+  catch (error) { throw Error((error as Error).message.split(". ")[0] + ". Run models --help for usage."); }
+  const {positionals:[op,arg,...extra],values:v} = parsed;
+  if (v.version || op === "version") return console.log(version);
   if (v.help || op === "help" || !op) return console.log(usage);
   const flags: Record<string,string[]> = {
     dev:["allow-edit","allow-run","allow-publish"],
@@ -42,14 +52,17 @@ export async function command(argv:string[]) {
     publish:["target","mode","visibility","dry-run","json"],
     preview:["target","out","size","param","wait","browser","json"],
   };
-  if (extra.length || !Object.hasOwn(flags,op) || Object.keys(v).some(key => key !== "env" && !flags[op].includes(key))) throw Error(usage);
+  if (!Object.hasOwn(flags,op)) throw Error("Unknown command " + op + ". Run models --help for usage.");
+  if (extra.length) throw Error("models " + op + " takes one path. Run models --help for usage.");
+  const unused = Object.keys(v).find(key => key !== "env" && !flags[op].includes(key));
+  if (unused) throw Error("models " + op + " doesn't accept --" + unused + ". Run models --help for usage.");
   selectEnvironment(v.env);
   if (op === "dev") {
     return register({ entry:resolve(arg ?? "."), canEdit:v["allow-edit"], canRun:v["allow-run"], canPublish:v["allow-publish"] },
       report => console.log(report));
   }
   const projects = discover(arg);
-  if (projects.length !== 1) throw Error("Choose one .notebook.md entry.");
+  if (projects.length !== 1) throw Error("Choose one notebook to " + op + ": " + projects.map(p => basename(p.file)).join(", "));
   const project = projects[0];
   const log = (line:string) => { if (!v.json) console.log(line); };
   if (op === "preview") {
