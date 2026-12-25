@@ -281,6 +281,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@models/compile':
+        specifier: workspace:*
+        version: link:../compile
       '@models/notebook':
         specifier: workspace:*
         version: link:../notebook

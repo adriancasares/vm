@@ -22,7 +22,12 @@ if (usercontent && (!host || !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(host) |
 // forwards these two paths, and the policy must exclude the rest of the host.
 const sameOrigin = localFrame && process.env.SAME_ORIGIN_PREVIEW === "1";
 const assets = sameOrigin ? `${host}/__preview/` : "'self'";
-const data = sameOrigin ? `${assets} ${host}/data/` : assets;
+// WebKit never matches 'self' for requests from a sandboxed document. Name each
+// origin that serves these static files. The usercontent Worker adds its own.
+const origins = usercontent ? [] : localFrame ? ["http://127.0.0.1:" + (process.env.FRAME_PORT ?? 8788)] : [
+  "http://localhost:2710", "https://models.adrianfcasares.workers.dev", "https://models-playground.adrianfcasares.workers.dev",
+];
+const data = sameOrigin ? `${assets} ${host}/data/` : [assets, ...origins].join(" ");
 const outdir = usercontent ? "../../workers/usercontent/dist" : localFrame ? "playground/local/dist" : "playground/dist";
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
@@ -114,7 +119,7 @@ const pagePolicies = usercontent || sameOrigin ? `
 /
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 /swingometer*
-  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ${data}; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /frame
   Content-Security-Policy: ${framePolicy}`;
 await writeFile(outdir + "/_headers", `/*

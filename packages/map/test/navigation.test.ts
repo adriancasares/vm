@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitBounds, projector, type Camera } from '../src/camera.ts';
 import type { Bounds } from '../src/geometry/types.ts';
 import { FrameStore } from '../src/scene/frames.ts';
@@ -51,8 +51,33 @@ describe('free navigation', () => {
 });
 
 describe('frame store', () => {
-  it('draws every frame but reports rest once, after the last one', () => {
+  /** One display frame every `ms`, shared by everything that asks for one. */
+  function display(ms: number) {
     vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (draw: () => void) => setTimeout(draw, ms - Date.now() % ms));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  }
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('does not mistake slow frames for the end of a gesture', () => {
+    display(140);
+    const store = new FrameStore();
+    const rested = vi.fn();
+    store.onRest(rested);
+    let moves = 0;
+    const move = () => {
+      store.set({ camera: { ...start, zoom: moves }, end: start, progress: 1 });
+      if (++moves < 20) requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+    while (moves < 20) vi.advanceTimersByTime(10);
+    expect(rested).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(rested).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws every frame but reports rest once, after the last one', () => {
+    display(16);
     const store = new FrameStore();
     const drawn = vi.fn(), rested = vi.fn();
     store.subscribe(drawn);
@@ -69,6 +94,5 @@ describe('frame store', () => {
     store.dispose();
     vi.advanceTimersByTime(200);
     expect(rested).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
   });
 });

@@ -19,12 +19,12 @@ database bindings or auth cookies.
 ```sh
 pnpm install --frozen-lockfile
 MODELS_HOST_ORIGIN=https://votermodels.com pnpm --filter web usercontent:build
-pnpm --filter web exec playwright install chromium
+pnpm --filter web exec playwright install chromium webkit
 pnpm --filter web usercontent:test
 pnpm --filter web exec wrangler deploy --config ../../workers/usercontent/wrangler.jsonc --dry-run
 ```
 
-The Chromium test starts the built Worker locally on 127.0.0.1:8798. It
+The Chromium and WebKit tests start the built Worker locally on 127.0.0.1:8798. It
 simulates a trusted HTTPS parent, a compiled module, a public CSV and a
 viewer-selected JSON file. The browser loads the actual SDK, synthetic
 manifest and state geometry through Wrangler.
@@ -56,4 +56,5 @@ has its own output directory and deployment.
   trust. The code runs in the browser and can display every row.
 - Wrangler runs the [request guard](index.mjs) before serving any assets.
   It rejects service worker scripts even on paths for existing modules.
-  The CSP also disables workers.
+  The CSP also disables workers. The Worker names its own origin in
+  `connect-src` because WebKit never matches `'self'` in a sandboxed frame.
