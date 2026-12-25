@@ -96,15 +96,15 @@ export function FileEditor({ file, source, block, change, onRun, running, inspec
   source: NotebookFiles;
   block?: ExecutableBlock;
   change: (code: string) => void;
-  onRun: (id: string) => void;
+  onRun?: (id: string) => void;
   running: boolean;
   inspect: (id: string) => void;
 }) {
   if (file === source.entry) return <textarea aria-label={file} spellCheck={false} value={source.files[file]}
     onChange={e => change(e.target.value)} />;
 
-  const run = block && (block.language === "sql" || block.language === "python") ? () => onRun(block.id) : undefined;
-  const play = run ?? (block && (() => inspect(block.id)));
+  const run = block && onRun && (block.language === "sql" || block.language === "python") ? () => onRun(block.id) : undefined;
+  const play = run ?? (block && (block.language === "tsx" || block.language === "artifact") ? () => inspect(block.id) : undefined);
   return <>
     <Suspense fallback={null}>
       <CodeSurface file label={file} language={block?.language ?? languageOf(file)} code={source.files[file]}

@@ -1165,7 +1165,7 @@ test("the notebook heading wraps and its state avatar survives a rename", async 
   await page.reload();
   await expect(title).toHaveValue(name);
   await expect(avatar).toHaveAttribute("src", src);
-  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  await page.getByRole("link", { name: "My Library", exact: true }).click();
   const item = page.locator('a[href="/notebook/' + id + '"]');
   await expect(item).toContainText(name);
   await expect(item.locator("img")).toHaveAttribute("src", src);
@@ -1197,10 +1197,10 @@ test("customize a notebook avatar without creating a source revision", async ({ 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(image).toHaveAttribute("src", prefix + "header.svg");
-  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  await page.getByRole("link", { name: "My Library", exact: true }).click();
   const item = page.locator('a[href="' + path + '"]');
   await expect(item.locator("img")).toHaveAttribute("src", prefix + "header.svg");
-  await expect(item).toContainText("Revision 1");
+  expect((await (await page.request.get("/api/v1/notebooks/" + path.split("/").at(-1))).json()).revision).toBe("1");
   await item.click();
   await trigger.click();
   await button("Reset").click();
@@ -1239,7 +1239,7 @@ test("autosave groups revisions, retries a failed save and finishes before leavi
 
   // Leaving right after an edit saves it without asking.
   await title.fill("Five");
-  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+  await page.getByRole("link", { name: "My Library", exact: true }).click();
   await expect(page.locator('a[href="/notebook/' + id + '"]')).toContainText("Five");
 });
 

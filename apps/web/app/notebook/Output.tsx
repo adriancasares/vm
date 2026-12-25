@@ -138,7 +138,7 @@ function RunError({ text, step }: { text: string; step: string }) {
   </div>;
 }
 
-export interface Results {
+interface Results {
   frame: string | null;
   runs: Run[];
   active?: Run;
@@ -147,7 +147,7 @@ export interface Results {
   running: boolean;
 }
 
-export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, activity, inspect, selection, toolbar, shown, preview, onPreview }: Results & PreviewProps & {
+export type OutputProps = PreviewProps & {
   source: NotebookFiles; block: ExecutableBlock;
   display: "inline" | "panel" | "graph";
   menu?: HTMLElement;
@@ -157,7 +157,9 @@ export function Output({ source, block, frame, runs, active, missing, onRun, run
   selection?: string;
   shown?: boolean;
   toolbar?: ViewerToolbar;
-}) {
+};
+
+export function Output({ source, block, frame, runs, active, missing, onRun, running, display, menu, playSlot, activity, inspect, selection, toolbar, shown, preview, onPreview }: Results & OutputProps) {
   const visual = isArtifact(block);
   const names = resultNames(block);
   const run = resultRun(runs, block);

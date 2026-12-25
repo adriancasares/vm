@@ -1,7 +1,6 @@
 import { StarButton, useRecordView } from "../Activity";
 import { PublicationProvider, Publications } from "./Promote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useBlocker } from "react-router";
 import { executionOrder } from "@models/notebook";
 import type { NotebookFiles, NotebookRevision, Run, StateIcon, WorkerInfo } from "@models/protocol";
 import { api } from "./client";
@@ -11,11 +10,11 @@ import { GithubStatus } from "./GithubStatus";
 import { readDocument } from "./document-edit";
 import { inputRefs, isArtifact, localRunMessage, type InputDetails } from "./plan";
 import { InputLookup } from "./Inputs";
-import { ArrowLeft, Ellipsis, Network, Play, RotateCcw } from "lucide";
+import { RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { useViewer } from "./Tabs";
-import { Files } from "./Files";
-import { Document } from "./Document";
+import { EditorWorkspace } from "./EditorWorkspace";
+import { Output } from "./Output";
 import { EditNotebookAvatar } from "./NotebookAvatar";
 import { RepositoryImport } from "./RepositoryImport";
 import { Access } from "./Access";
@@ -38,7 +37,6 @@ export function Workspace(props: Props) {
   const [source, setSource] = useState<NotebookFiles>(props.source);
   const [documentVersion, resetDocument] = useState(0);
   const [title, setTitle] = useState(props.source.title);
-  const titleField = useRef<HTMLTextAreaElement>(null);
   const workerVersion = useRef(0);
   const [workers, setWorkers] = useState(props.workers);
   const [selected, setSelected] = useState(() =>
@@ -58,23 +56,11 @@ export function Workspace(props: Props) {
     : runHistory.filter(run => run.createdAt > clearedThrough), [runHistory, clearedThrough]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const quick = useRef<HTMLDivElement>(null);
   const options = useRef<HTMLDivElement>(null);
   const [remoteRevision, setRemoteRevision] = useState(props.source.revision);
   const draft = useDraft(props.source, source, title, remoteRevision);
   const { saved, dirty, conflict, save } = draft;
   const path = "notebooks/" + saved.id;
-  const blocker = useBlocker(dirty);
-  useEffect(() => {
-    if (blocker.state !== "blocked") return;
-    const leave = blocker;
-    function ask() {
-      if (confirm("Discard unsaved notebook changes and leave?")) leave.proceed();
-      else leave.reset();
-    }
-    if (conflict) ask();
-    else save(true).then(() => leave.proceed(), ask);
-  }, [blocker]);
   useEffect(() => {
     // A rejected save may mean another session saved first.
     if (draft.error) api<string>(path + "?head").then(setRemoteRevision, () => {});
@@ -213,44 +199,39 @@ export function Workspace(props: Props) {
     });
   }
 
-  const header = <>
-    <header className="nb-head nb-tools">
-      <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
-        <Icon shape={ArrowLeft} />
-      </Link>
-      <button type="button" className="nb-caption" title="Edit title" onClick={() => {
-        viewer.open("notebook", "Notebook");
-        requestAnimationFrame(() => titleField.current?.focus());
-      }}><span>{title.trim() || saved.title}</span></button>
-      <StarButton id={saved.id} title={title} saved={!!props.starred} />
-      <GithubStatus source={source} />
-      {dirty && draft.error && !conflict
-        ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
-          onClick={() => { save().catch(() => {}); }}>Save</button>
-        : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
-          {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>}
-      <StorageMeter runs={runHistory} />
-      <Publications />
-      <Files source={source} onChange={setSource} viewer={viewer} />
-      <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
-        <Icon shape={Network} />
-      </button>
-      <button type="button" disabled={busy || !!active} aria-label="Reset notebook results"
+  const notices = <>
+    {conflict && <p className="nb-history">
+      A newer revision is available. {dirty && "Autosave is paused. Loading it will discard your unsaved edits."}{" "}
+      <button disabled={busy} onClick={() => {
+        if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
+          const latest = await api<NotebookRevision>(path);
+          draft.load(latest); setSource(latest); viewer.clear(); resetDocument(v => v + 1); setTitle(latest.title); setError("");
+        });
+      }}>Load revision {remoteRevision}</button>
+    </p>}
+    {error && <p role="alert">{error}</p>}
+    {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
+    {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
+      <p role="alert">Run failed · {failure.error}</p>}
+  </>;
+  const running = busy || !!active;
+  return <InputLookup value={inputs}><PublicationProvider save={save} runs={runs}>
+    <EditorWorkspace key={documentVersion} focus={props.focus} parsed={parsed} viewer={viewer} resultsVersion={resultsVersion}
+      draft={draft} source={source} onChange={setSource} title={title} setTitle={setTitle} options={options} notices={notices}
+      avatar={<EditNotebookAvatar id={saved.id} icon={props.icon} />}
+      identity={<><StarButton id={saved.id} title={title} saved={!!props.starred} /><GithubStatus source={source} /></>}
+      publishing={<><StorageMeter runs={runHistory} /><Publications /></>}
+      tools={<button type="button" disabled={busy || !!active} aria-label="Reset notebook results"
         title="Clear results and errors. Keep code, text and run history." onClick={resetResults}>
         <Icon shape={RotateCcw} />
-      </button>
-      <button type="button" className="primary" disabled={busy || !!active} onClick={() => run()}>
-        <Icon shape={Play} /> Run all
-      </button>
-      <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
-        popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>
-    </header>
-    <div className="nb-options" ref={options} id="notebook-options" popover="auto">
-      <div className="notebook-editor nb-edit">
-        <div className="quick" ref={quick} onClick={e => {
-          if ((e.target as Element).closest("button")) options.current?.hidePopover();
-        }} />
-      </div>
+      </button>}
+      renderClear={id => doc && <ClearCell id={id} doc={doc} disabled={running || conflict}
+        submit={review => clear(id, review)} />}
+      runningBlock={runningBlock} running={running} onRun={run} runs={runs}
+      activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
+        onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
+      renderOutput={output => <Output {...output} missing={inputs.status} frame={props.frame}
+        runs={runs} active={active} onRun={run} running={running} />}>
       <div className="nb-tools">
         <select className="nb-worker-selector" value={worker?.id ?? ""} aria-label="Active worker" onChange={e => setSelected(e.target.value)}>
           <option value="">Select a worker</option>
@@ -288,50 +269,6 @@ export function Workspace(props: Props) {
         });
       }} />
       <span className="muted">Private · Revision {saved.revision}</span>
-    </div>
-    {conflict && <p className="nb-history">
-      A newer revision is available. {dirty && "Autosave is paused. Loading it will discard your unsaved edits."}{" "}
-      <button disabled={busy} onClick={() => {
-        if (!dirty || confirm("Replace your unsaved changes with the saved revision?")) void action(async () => {
-          const latest = await api<NotebookRevision>(path);
-          draft.load(latest); setSource(latest); viewer.clear(); resetDocument(v => v + 1); setTitle(latest.title); setError("");
-        });
-      }}>Load revision {remoteRevision}</button>
-    </p>}
-    {(error || (draft.error && !conflict)) && <p role="alert">{error || draft.error}</p>}
-    {/* A cell shows its own error. This is for runs that stopped before reaching one. */}
-    {failure && !doc?.blocks.some(b => b.language !== "markdown" && b.id === failedStep(failure)) &&
-      <p role="alert">Run failed · {failure.error}</p>}
-  </>;
-
-  return <article className="nb-work" onKeyDown={event => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      save().catch(() => {});
-    }
-  }}>
-    <title>{(title.trim() || saved.title) + " · Models"}</title>
-    <InputLookup value={inputs}><PublicationProvider save={save} runs={runs}>
-      <Document focus={props.focus} header={header} parsed={parsed} key={documentVersion} quick={quick} viewer={viewer} resultsVersion={resultsVersion}
-        renderClear={id => doc && <ClearCell id={id} doc={doc} disabled={busy || !!active || conflict}
-          submit={review => clear(id, review)} />}
-        heading={<header className="nb-heading">
-          <EditNotebookAvatar id={saved.id} icon={props.icon} />
-          <h1 aria-label={title || saved.title} data-title={title || "Untitled notebook"}>
-            <textarea ref={titleField} rows={1} className="nb-title" value={title} aria-label="Notebook title" maxLength={200}
-              placeholder="Untitled notebook" onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
-              onBlur={() => { if (!title.trim()) setTitle(saved.title); }}
-              onKeyDown={e => {
-                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                e.currentTarget.closest(".nb-page")?.querySelector<HTMLElement>(".tiptap")?.focus();
-              }} />
-          </h1>
-        </header>}
-        source={source} onChange={setSource} runningBlock={runningBlock}
-        activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
-          onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
-        results={{ missing: inputs.status, frame: props.frame, runs, active, onRun: run, running: busy || !!active }} />
-    </PublicationProvider></InputLookup>
-  </article>;
+    </EditorWorkspace>
+  </PublicationProvider></InputLookup>;
 }

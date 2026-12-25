@@ -1,11 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { ExecutableBlock, NotebookFiles, Run } from "@models/protocol";
 import { executionOrder, resolveFile } from "@models/notebook";
 import { blockFile, changeFile, type readDocument } from "./document-edit";
 import { FileEditor } from "./Files";
 import { Connections } from "./Inputs";
 import { isArtifact, resultNames } from "./plan";
-import { Output, type PreviewResult, type Results } from "./Output";
+import type { PreviewResult, OutputProps } from "./Output";
 import type { RunActivity } from "./RunStatus";
 import { ResultFooter } from "./ResultFooter";
 import { Prose } from "./Prose";
@@ -16,7 +16,7 @@ import "./document.css";
 const CellCode = lazy(() => import("./CellCode"));
 const RichDocument = lazy(() => import("./RichDocument"));
 
-interface DocumentProps {
+export interface DocumentProps {
   focus?: string | null;
   header: ReactNode;
   renderClear: (id: string) => ReactNode;
@@ -28,14 +28,16 @@ interface DocumentProps {
   /** The block the worker is executing now. */
   runningBlock?: string;
   activity?: RunActivity;
-  results: Results;
+  renderOutput: (props: OutputProps) => ReactNode;
+  runs?: Run[];
+  running: boolean;
+  onRun?: (target?: string) => void;
   resultsVersion: number;
   viewer: Viewer;
 }
 
-export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, results, quick, resultsVersion, viewer,
+export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, quick, resultsVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
-  const { onRun, running } = results;
   const [issue, setIssue] = useState("");
   const { left, right } = viewer;
   const showingNotebook = left.active?.kind === "notebook";
@@ -88,7 +90,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
   useEffect(() => {
     const request = viewer.pendingResult.current;
     if (!request) return;
-    const run = results.runs.find(run => run.id === request.id);
+    const run = runs?.find(run => run.id === request.id);
     if (!run || run.status === "queued" || run.status === "running") return;
     viewer.pendingResult.current = undefined;
     if (!doc || run.status !== "completed") return;
@@ -102,14 +104,14 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     if (!block) return;
     if (!isArtifact(block) && left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
     viewer.inspect(block.id);
-  }, [doc, results.runs, viewer]);
+  }, [doc, runs, viewer]);
 
   function inspect(key: string) {
     const block = find(key);
     if (block && isArtifact(block)) {
       const [input] = resultNames(block);
-      if (input && !results.runs.some(run => run.status === "completed" && run.outputs.includes(input))) {
-        if (!running) onRun(block.id);
+      if (input && runs && !runs.some(run => run.status === "completed" && run.outputs.includes(input))) {
+        if (!running) onRun?.(block.id);
         return;
       }
     }
@@ -154,12 +156,11 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     if (kind === "graph") return <ExecutionGraph steps={executionOrder(doc).map(block => ({
       id: block.id, language: block.language, inputs: Object.values(block.inputs),
       outputs: isArtifact(block) ? [] : resultNames(block),
-      details: <Output {...results} source={source} block={block} display="graph" />,
+      details: renderOutput({ source, block, display: "graph" }),
     }))} />;
     const block = find(value);
-    return block ? <Output {...results} source={source} block={block} display="panel" selection={value}
-      onPreview={result => recordPreview(block.id, result)}
-      toolbar={toolbar} />
+    return block ? renderOutput({ source, block, display: "panel", selection: value,
+      onPreview: result => recordPreview(block.id, result), toolbar })
       : <p className="muted">This block is no longer in the notebook.</p>;
   }
 
@@ -198,12 +199,13 @@ export function Document({ focus, header, renderClear, heading, source, onChange
                 <Suspense fallback={null}>
                   <CellCode name={block.id} language={block.language} running={running}
                     active={activeCode === block.id} deactivate={() => setActiveCode(undefined)}
-                    run={compute ? () => onRun(block.id) : undefined}
+                    run={compute && onRun ? () => onRun(block.id) : undefined}
                     file={file} openFile={path => viewer.openFile(path, block.id)} inspect={inspect} actions={actions}
-                    renderOutput={(menu, play, open) => <Output key={resultsVersion} {...results} source={source} block={block}
-                      display="inline" menu={menu} playSlot={play} inspect={open} preview={preview}
-                      activity={reporting?.id === block.id ? activity : undefined}
-                      shown={!!preview || left.tabs.some(mounted) || right.tabs.some(mounted)} />}
+                    renderOutput={(menu, playSlot, inspect) => <Fragment key={resultsVersion}>{renderOutput({
+                      source, block, display: "inline", menu, playSlot, inspect, preview,
+                      activity: reporting?.id === block.id ? activity : undefined,
+                      shown: !!preview || left.tabs.some(mounted) || right.tabs.some(mounted),
+                    })}</Fragment>}
                     published={block.source.type === "published" ? block.source.reference : undefined}
                     code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}
                     change={code => file ? write(changeFile(source, file, code))
