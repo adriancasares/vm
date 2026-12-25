@@ -298,7 +298,8 @@ def build(id, name, population, wkb, places, override, land):
     # Two suburbs can share a neighborhood name. The first one listed is kept.
     neighborhoods = []
     for d in local:
-        if same(d["name"]) not in named:
+        # Makakilo City is Makakilo, which is already listed as a place.
+        if not named & {same(d["name"]), same(d["name"]).removesuffix(" city")}:
             named.add(same(d["name"]))
             neighborhoods.append(dict(name=clean(d["name"]), state=d["region"].removeprefix("US-"), population=d["subtype"] == "macrohood" and d["population"], **at(d["point"].x, d["point"].y)))
 
