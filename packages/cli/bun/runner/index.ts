@@ -125,7 +125,8 @@ export function snapshot(file: string): RunSnapshot {
   return { ...run, outputs };
 }
 
-export function table(file: string, ref: string): { rows: Row[]; total: number } {
+// Check the immutable preview file before deciding whether to read its rows.
+export function tablePreview(file: string, ref: string) {
   const { dir, state } = open(file);
   if (!/^[\w-]+(?:\.[\w-]+)?$/.test(ref) || !Object.hasOwn(state.outputs, ref)) throw Error("Run " + ref + " first");
   const data = state.outputs[ref];
@@ -136,7 +137,16 @@ export function table(file: string, ref: string): { rows: Row[]; total: number }
   }
   const path = pathFor(dir, data, ref) + ".json";
   if (stamp(path) !== data.jsonStamp) throw Error("Cached preview changed. Rerun " + ref + " with --force.");
-  return { rows: JSON.parse(readFileSync(path, "utf8")), total: data.rows };
+  const total = data.rows;
+  return {
+    version: [data.jsonStamp, total, data.columns],
+    read: () => ({ rows: JSON.parse(readFileSync(path, "utf8")) as Row[], total, columns: data.columns }),
+  };
+}
+
+export function table(file: string, ref: string) {
+  const { rows, total } = tablePreview(file, ref).read();
+  return { rows, total };
 }
 
 export async function digestFile(file: string) {

@@ -2,8 +2,10 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { basename, dirname, join } from "node:path";
 import { editableSource } from "./edit.ts";
 import type { TerminalPairing } from "./pairing.ts";
-import { snapshot, table as runTable, type Output } from "./runner/index.ts";
+import { snapshot, tablePreview, type Output } from "./runner/index.ts";
+import { stamp } from "./runner/plan.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
+import type { LocalPreviewTable } from "@models/protocol";
 
 const hosted = "https://votermodels.com";
 const local = "http://localhost:2700";
@@ -119,20 +121,20 @@ export function describe(project: Project) {
   return { doc, summary: { title, path: project.path, resources } };
 }
 
-function liveJSON(project: Project, ref:string) {
+function liveJSON(project: Project, ref:string): LocalPreviewTable {
   const rows = JSON.parse(read(localPath(project, ref.slice(6), ".json")));
   if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== "object" || Array.isArray(row)))
     throw Error("Expected a JSON array of rows.");
   return { rows, total: rows.length };
 }
 
-export function tableFor(project:Project, name:string, refs:Record<string,string>) {
+function tableFor(project:Project, name:string, refs:Record<string,string>) {
   const ref = refs[name];
   if (ref?.startsWith("local/") && ref.endsWith(".json")) {
     const path = localPath(project, ref.slice(6), ".json");
-    if (lstatSync(path).size <= 256 * 1024) return liveJSON(project,ref);
+    if (lstatSync(path).size <= 256 * 1024) return { version: stamp(path), read: () => liveJSON(project, ref) };
   }
-  return { ...runTable(project.file, name), columns: snapshot(project.file).outputs[name]?.columns };
+  return tablePreview(project.file, name);
 }
 
 export function sourceFor(project:Project, id:string, doc = notebook(project.file).doc) {
@@ -180,12 +182,18 @@ export function documentFor(project:Project) {
   return { doc, state, summary: { ...summary, blocks, resources, run, canRun:!!project.canRun, canPublish:!!project.canPublish } };
 }
 
-export function resource(projects: Project[], path: string) {
+export function resource(projects: Project[], path: string, since?: string | null) {
   const project = projects.find(p => path === p.path || path.startsWith(p.path + "/"));
   if (!project) return;
+  // The notebook poll owns prose and run history. Detail polls only need
+  // their own metadata and a validated file version, even for large tables.
+  function reply<T extends object>(metadata: T, table?: ReturnType<typeof tableFor>) {
+    const id = Bun.hash(JSON.stringify([metadata, table?.version])).toString(16);
+    return id === since ? null : { ...metadata, id, table: table?.read() };
+  }
   const { doc, summary } = documentFor(project);
-  if (project.path === path) return { name: summary.title, summary,
-    ...(project.canEdit && { editable: editableSource(project, summary.title) }) };
+  if (project.path === path) return reply({ name: summary.title, summary,
+    ...(project.canEdit && { editable: editableSource(project, summary.title) }) });
   const name = path.slice(project.path.length + 1);
   const item = summary.resources.find(r => r.path === path || r.names.includes(name));
   if (!item) return;
@@ -194,14 +202,13 @@ export function resource(projects: Project[], path: string) {
     if (!source) throw Error("Missing TSX");
     const prior = summary.resources.flatMap(r => r.outputs).find(o => o.name === item.inputs[0]);
     const stale = !!prior && ["blocked","failed","stale","running"].includes(prior.status);
-    return { name:item.id, source, stale, table:item.inputs.length ? tableFor(project,item.inputs[0],doc.inputs) : undefined };
+    return reply({ name:item.id, source, stale }, item.inputs.length ? tableFor(project,item.inputs[0],doc.inputs) : undefined);
   }
-  let table;
   if (item.mode === "table") {
-    try { table = tableFor(project,item.names.includes(name) ? name : item.names[0],doc.inputs); }
+    try { return reply({ name:item.id, item }, tableFor(project,item.names.includes(name) ? name : item.names[0],doc.inputs)); }
     catch { /* Oversized, missing or cleared outputs still have inline metadata. */ }
   }
-  return {name:item.id, summary, item, table};
+  return reply({ name:item.id, item });
 }
 
 // Keep loopback paths stable for browser pairing and publication history.

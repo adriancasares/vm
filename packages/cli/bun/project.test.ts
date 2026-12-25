@@ -65,6 +65,30 @@ test("every reported block has a route, including declarations and named depende
   expect(resource(projects, "/preview/other/chart")).toBeUndefined();
 });
 
+test("table polls follow saved results independently of notebook edits", async () => {
+  const dir = directory();
+  const file = join(dir, "study.notebook.md");
+  const code = '```sql id="counts"\nselect 1 as n\n```';
+  writeFileSync(file, code);
+  const projects = discover(dir);
+  const [project] = projects;
+  const path = project.path + "/counts";
+  await execute(project);
+  const first = resource(projects, path)!;
+  expect(first.table).toEqual({ rows: [{ n: 1 }], total: 1, columns: ["n"] });
+  const notebook = resource(projects, project.path)!;
+  writeFileSync(file, "Notes\n\n" + code);
+  expect(resource(projects, project.path, notebook.id)).toHaveProperty("summary");
+  expect(resource(projects, path, first.id)).toBeNull();
+
+  writeFileSync(file, code.replace("select 1", "select 2"));
+  const next = await execute(project);
+  const updated = resource(projects, path, first.id)!;
+  expect(updated.table?.rows).toEqual([{ n: 2 }]);
+  rmSync(next.outputs.counts.arrowPath!.replace(/\.arrow$/, ".json"));
+  expect(resource(projects, path, updated.id)).toMatchObject({ item: { outputs: [{ status: "stale" }] } });
+}, 15000);
+
 test("preview files cannot escape the notebook directory", () => {
   const dir = directory();
   const file = join(dir, "one.notebook.md");

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CliReview, LocalPreviewTable } from "@models/protocol";
@@ -46,7 +46,16 @@ test("paired browser gets only registered previews, with explicit run and review
     expect(JSON.stringify(payload)).not.toContain(dir);
     endpoint.searchParams.set("since",payload.id);
     expect((await fetch(endpoint,{headers})).status).toBe(204);
+    const input = new URL("/artifact?path=" + project.path + "/votes", server.url);
+    const votes = await (await fetch(input, { headers })).json() as { id:string; table:LocalPreviewTable };
+    expect(votes.table.rows).toEqual([{n:3}]);
+    input.searchParams.set("since", votes.id);
+    const entry = join(dir, "study.notebook.md");
+    writeFileSync(entry, "More context\n\n" + readFileSync(entry, "utf8"));
+    expect((await fetch(input, { headers })).status).toBe(204);
+    expect((await fetch(endpoint, { headers })).status).toBe(204);
     writeFileSync(join(dir,"votes.json"), '[{"n":4}]');
+    expect((await fetch(input, { headers })).status).toBe(200);
     expect((await fetch(endpoint,{headers})).status).toBe(200);
     const post = (route:string, body:unknown = {path:project.path}) => fetch(new URL(route,server.url), {
       method:"POST", headers:{...headers, "Content-Type":"application/json"}, body:JSON.stringify(body),

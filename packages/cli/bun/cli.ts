@@ -68,11 +68,10 @@ export function serve(projects: Project[], port = 47834) {
       if (path !== project.path && !path.startsWith(project.path + "/"))
         return new Response(null, { status: 403, headers });
       try {
-        const result = resource([project], path);
+        const result = resource([project], path, url.searchParams.get("since"));
+        if (result === null) return new Response(null, { status: 204, headers });
         if (!result) return new Response(null, { status: 404, headers });
-        const id = Bun.hash(JSON.stringify(result)).toString(16);
-        if (id === url.searchParams.get("since")) return new Response(null, { status: 204, headers });
-        return Response.json({ ...result, id }, { headers });
+        return Response.json(result, { headers });
       } catch (error) {
         return Response.json({ id: "error", error: String(error) }, { headers });
       }

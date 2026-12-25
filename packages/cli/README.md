@@ -58,6 +58,11 @@ If another editor changed them, reload or reconcile the drafts first.
 Each changed file is replaced atomically. A batch of files is not a
 filesystem transaction.
 
+Editing text or moving paragraphs leaves the current table and artifact
+open. The CLI checks saved result files for changes before reading the
+full rows again. Restart running `models dev` sessions after upgrading
+to use this optimization.
+
 Use a filesystem editor to create or link new files and local inputs.
 Removing a block leaves its linked file on disk. The browser can edit
 up to 50 existing source files totaling 1 MiB, 256 KiB each. Linked
