@@ -35,6 +35,8 @@ function PageCard({ page, kind, target, title, visibility, mode, verified, art }
   art?: ReactNode;
 }) {
   const access = audience[visibility];
+  const previous = page && page.visibility !== visibility ? audience[page.visibility] : undefined;
+  const previousScope = page && accessLabel(page.mode);
   const icon = page?.icon ?? (page ? notebookIcon(page.id) : undefined);
   return <>
     <span className="pub-art" aria-hidden="true">
@@ -43,8 +45,12 @@ function PageCard({ page, kind, target, title, visibility, mode, verified, art }
     <span className="pub-description">
       <strong title={title}>{title}</strong>
       <span className="pub-meta">
-        <span className="pub-badge"><Icon shape={access.icon} />{access.label}</span>
-        <span>{accessLabel(mode)}</span>
+        <span className="pub-badge">
+          {previous && <><Icon shape={previous.icon} />{previous.label} → </>}
+          <Icon shape={access.icon} />{access.label}
+        </span>
+        <span>{previousScope && previousScope !== accessLabel(mode) && previousScope + " → "}{accessLabel(mode)}</span>
+        {page && title !== page.title && <span>Title changed</span>}
         {verified && <span className="pub-verified"><Icon shape={Check} />Verified locally</span>}
       </span>
       {!target ? <small>Local result unavailable</small> : kind !== "notebook" &&
@@ -198,11 +204,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     : [...targets.filter(t => t.kind !== "dataset"), ...targets.filter(t => t.kind === "dataset")];
   const choices = new Map(options.map(t => [t.path, t]));
   const hasPages = !!list?.length;
-  const changes = base ? [
-    base.title !== name.trim() && "Title changed",
-    base.visibility !== visibility && audience[base.visibility].label + " → " + access.label,
-    accessLabel(base.mode) !== accessLabel(mode) && accessLabel(base.mode) + " → " + accessLabel(mode),
-  ].filter(Boolean) : [];
   const heading = result ? base ? "Page updated." : "Your page is live."
     : step === "Review" ? "All set?" : step;
   return <Modal className="pub" title={heading} page={result ? steps.length : index} busy={busy} onClose={close}
@@ -284,7 +285,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
         {target && <div className="pub-page">
           <PageCard page={base} kind={target.kind} target={target} title={name.trim()} visibility={visibility} mode={mode} verified={value?.plan.verified} />
         </div>}
-        {!!changes.length && <p><strong>{changes.join(" · ")}</strong></p>}
       </div>
       {!error && !value && <p role="status">Preparing your local preview…</p>}
       {value && <ReviewContents value={value} unavailable={!!base && !base.manifest} />}

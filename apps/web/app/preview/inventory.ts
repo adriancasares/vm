@@ -2,7 +2,7 @@ import type { CliManifest, CliReview } from "@models/protocol";
 
 export function bytes(n: number) {
   if (n < 1000) return n === 1 ? "1 byte" : n + " bytes";
-  if (n < 1_000_000) return Number((n / 1000).toFixed(1)) + " KB";
+  if (n < 1_000_000) return Math.round(n / 1000) + " KB";
   return Number((n / 1_000_000).toFixed(1)) + " MB";
 }
 

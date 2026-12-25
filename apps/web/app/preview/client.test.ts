@@ -101,8 +101,8 @@ test("copy links stay scoped to the publishing account and project and ignore in
   expect(copies("owner", { project: path + "1" })).toEqual([]);
 });
 
-test("file sizes use decimal units without trailing zeros", () => {
-  expect([1, 999, 1000, 1520, 2_000_000].map(bytes)).toEqual(["1 byte", "999 bytes", "1 KB", "1.5 KB", "2 MB"]);
+test("file sizes round KB to whole numbers and keep one decimal for MB", () => {
+  expect([1, 999, 1000, 1499, 1500, 1_520_000, 2_000_000].map(bytes)).toEqual(["1 byte", "999 bytes", "1 KB", "1 KB", "2 KB", "1.5 MB", "2 MB"]);
 });
 
 test("review compares source and tables separately and counts UTF-8 bytes", async () => {

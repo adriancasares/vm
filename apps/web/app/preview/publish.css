@@ -3,7 +3,7 @@ dialog.pub {
   height: min(40rem, 100dvh - 2rem);
 }
 .pub .modal-body { text-align: center; }
-.pub :where(footer,.pub-field-label,.pub-included,.pub-preview > div:first-child) {
+.pub :where(footer,.pub-field-label,.pub-preview > div:first-child) {
   display: flex; align-items: center; justify-content: space-between; gap: .6rem;
 }
 .pub svg { flex: none; width: 1rem; height: 1rem; }
@@ -71,7 +71,7 @@ dialog.pub {
 }
 .pub-segments label:has(:checked) { background: var(--bg); color: var(--accent); outline: 1px solid var(--line); }
 .pub-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.pub-fields p, .pub .pub-hint, .pub-summary p { font-size: .79rem; margin-top: .45rem; text-wrap: pretty; }
+.pub-fields p, .pub .pub-hint { font-size: .79rem; margin-top: .45rem; text-wrap: pretty; }
 .pub .pub-target { margin-top: -.7rem; }
 .pub-mode > div { display: flex; align-items: center; gap: .4rem; }
 .pub-mode > div > svg {
@@ -86,10 +86,19 @@ dialog.pub {
 }
 .pub-mode p { margin: .1rem 0 0 1.75rem; }
 .pub-summary { margin-top: 1.25rem; }
-.pub-summary p { text-wrap: balance; }
-.pub-summary strong { color: var(--fg); }
-.pub-included { margin: 1.15rem 0 .45rem; font-size: .82rem; }
-.pub-included small { font-size: .75rem; }
+.pub-included { display: flex; align-items: center; justify-content: center; gap: .25rem; margin: 1rem 0 .6rem; font-size: .82rem; }
+.pub-included > div { flex: none; }
+.pub-included button { display: flex; padding: .2rem; border: none; color: var(--muted); }
+.pub-included button svg { width: .9rem; height: .9rem; }
+.pub-included .pub-preview { padding: .75rem; }
+.pub-included .pub-preview p { padding: .25rem; }
+.pub-file-box { position: relative; }
+.pub-more {
+  position: absolute; inset: auto 1px 1px; display: grid; justify-items: center; align-items: end;
+  height: 2.4rem; pointer-events: none; border-radius: 0 0 .7rem .7rem; color: var(--muted);
+  background: linear-gradient(transparent, var(--bg) 90%);
+}
+.pub-more svg { width: 1.2rem; height: 1.2rem; }
 .pub-files {
   max-height: 12rem; overflow-y: auto; overscroll-behavior: contain;
   padding: .25rem; border: 1px solid var(--line); border-radius: .7rem; margin-bottom: .8rem;
@@ -98,14 +107,14 @@ dialog.pub {
   display: flex; align-items: center; width: 100%; gap: .48rem; min-height: 1.85rem; padding: .28rem .45rem; border: none;
   text-align: left; font-weight: 480; font-size: .78rem; overflow-wrap: anywhere;
 }
-.pub-files button[aria-expanded=true] { color: var(--accent); background: var(--wash); }
+.pub-files button { cursor: default; }
+.pub .pub-files button:is(:hover,[aria-expanded=true]) { background: var(--chrome); }
 .pub-files button:focus-visible { outline-offset: -2px; }
 .pub-files :is(button,.pub-missing) span { flex: 1; }
 .pub-files svg { color: var(--muted); width: .9rem; height: .9rem; }
 .pub-files button small { font-variant-numeric: tabular-nums; font-size: .72rem; flex: none; }
-.pub-files em { font: 550 .71rem var(--models-font-sans); color: var(--muted); text-align: right; min-width: 4rem; }
-.pub-files em[data-status=New] { color: var(--accent); }
-.pub-files em[data-status=Changed] { color: light-dark(#85600f,#eac372); }
+.pub-files em { font: 400 .73rem var(--models-font-sans); color: var(--muted); text-align: right; min-width: 4rem; }
+.pub-files em:is([data-status=New],[data-status=Changed]) { color: light-dark(#217448,#7edaa6); }
 .pub-files em[data-status=Deleted] { color: light-dark(#af382c,#fb988b); }
 .pub-preview {
   position: fixed; inset: auto; margin: 0; padding: 0; width: min(22rem, 100vw - 2rem); max-height: min(16rem, 40dvh);
@@ -198,7 +207,7 @@ dialog.pub {
   .pub-meta { gap: .25rem .4rem; font-size: .7rem; }
   .pub-segments label { gap: .2rem; font-size: .75rem; }
   .pub-fields #pub-title { font-size: 1rem; }
-  .pub-included { flex-wrap: wrap-reverse; gap: .1rem; }
+  .pub-included > p { text-wrap: balance; }
   .pub .pub-preview > div:first-child { gap: .25rem; }
   .pub footer:has(small:not(:empty)) { flex-direction: column; align-items: stretch; }
   .pub footer small { font-size: .73rem; }
