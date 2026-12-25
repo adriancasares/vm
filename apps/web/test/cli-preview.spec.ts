@@ -443,7 +443,8 @@ test("verify, publish, update and create a separate release before reading witho
       await confirm.click();
       await expect(dialog.getByText(version === 2 ? "Page updated." : "Your page is live.")).toBeVisible();
       expect(await dialogSize()).toEqual(size);
-      const avatar = dialog.locator(".pub-celebrate img");
+      const avatar = dialog.locator(".pub-success > .pub-celebrate img");
+      await expect(avatar).toHaveCSS("width", "112px");
       await expect.poll(() => avatar.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       await expect(dialog.locator(".pub-celebrate")).toHaveAttribute("data-ready", "true");
       await expect(dialog.locator(".pub-seal")).toBeVisible();
@@ -463,6 +464,7 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(card.getByRole("button", { name: /Copy page .* link/ })).toBeVisible();
       if (separate) {
         await page.setViewportSize({ width: 375, height: 680 });
+        await expect(avatar).toBeInViewport();
         await expect(card.getByRole("button")).toBeInViewport();
         expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         await page.screenshot({ path: test.info().outputPath("mobile-release.png"), animations: "disabled" });

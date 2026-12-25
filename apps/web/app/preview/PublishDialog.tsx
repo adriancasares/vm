@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronRight, CircleAlert, Globe, Heart, Link2, LockKeyhole, Plus, UserRound } from "lucide";
 import { Select, Toggle } from "@models/ui";
 import type { CliReview } from "@models/protocol";
@@ -30,9 +30,8 @@ function accessLabel(mode: Mode) {
   return mode === "presentation" ? "Results only" : "Full notebook";
 }
 
-function PageCard({ page, kind, target, title, visibility, mode, verified, art }: {
+function PageCard({ page, kind, target, title, visibility, mode, verified }: {
   page?: Destination; kind: Kind; target?: Target; title: string; visibility: Visibility; mode: Mode; verified?: boolean;
-  art?: ReactNode;
 }) {
   const access = audience[visibility];
   const previous = page && page.visibility !== visibility ? audience[page.visibility] : undefined;
@@ -40,7 +39,7 @@ function PageCard({ page, kind, target, title, visibility, mode, verified, art }
   const icon = page?.icon ?? (page ? notebookIcon(page.id) : undefined);
   return <>
     <span className="pub-art" aria-hidden="true">
-      {art ?? (icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />)}
+      {icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />}
     </span>
     <span className="pub-description">
       <strong title={title}>{title}</strong>
@@ -73,18 +72,18 @@ function Success({ result, page, target }: { result: Result; page?: Destination;
   const path = viewerPath({ title, id: receipt.id });
   const items = kind === "notebook"
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
-  const avatar = <span className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
-    onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
-    {!page && <span aria-hidden="true" className="pub-confetti">
-      {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ rotate: i * 30 + "deg" }} />)}
-    </span>}
-    <NotebookAvatar icon={page?.icon ?? notebookIcon(receipt.id)} size={64} />
-    <span className="pub-seal"><Icon shape={Check} /></span>
-  </span>;
   return <div className="pub-success">
     <p>{audience[visibility].note}</p>
+    <div className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
+      onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
+      {!page && <span aria-hidden="true" className="pub-confetti">
+        {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ rotate: i * 30 + "deg" }} />)}
+      </span>}
+      <NotebookAvatar icon={page?.icon ?? notebookIcon(receipt.id)} size={112} />
+      <span className="pub-seal"><Icon shape={Check} /></span>
+    </div>
     <div className="pub-page">
-      <PageCard art={avatar} target={target} title={title} kind={kind} visibility={visibility}
+      <PageCard target={target} title={title} kind={kind} visibility={visibility}
         mode={plan.mode} verified={plan.verified} />
       <CopyLink path={path} label={"page " + title} />
     </div>

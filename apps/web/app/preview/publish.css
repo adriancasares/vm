@@ -136,16 +136,16 @@ dialog.pub {
 .pub-error button { flex: none; margin-left: auto; }
 .pub-celebrate {
   position: relative; display: grid; place-items: center; isolation: isolate;
-  margin: .8rem 0; width: 4rem; height: 4rem;
+  margin: 1.75rem auto 1.5rem; width: 8rem; height: 8rem; border-radius: 50%; background: var(--wash);
 }
 .pub-celebrate .state-avatar { animation: pub-nod .54s ease-out; }
 .pub-celebrate[data-new] .state-avatar { animation: pub-bounce .76s cubic-bezier(.2,.8,.25,1); }
 .pub-seal {
-  position: absolute; right: -.25rem; bottom: -.25rem; display: grid; place-items: center;
-  width: 1.45rem; height: 1.45rem; border-radius: 50%; border: 2px solid var(--bg);
+  position: absolute; right: .1rem; bottom: .1rem; display: grid; place-items: center;
+  width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 3px solid var(--bg);
   background: #245946; color: white; animation: pub-check .38s .28s both;
 }
-.pub-seal svg { width: .8rem; height: .8rem; stroke-width: 2.6; }
+.pub-seal svg { width: 1.12rem; height: 1.12rem; stroke-width: 2.6; }
 .pub-confetti { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
 .pub-confetti i {
   position: absolute; left: calc(50% - 2px); top: calc(50% - 5px);
@@ -158,7 +158,6 @@ dialog.pub {
 .pub-celebrate:not([data-ready]) :is(i,.state-avatar,.pub-seal) { animation-play-state: paused; }
 .pub-success > p { margin-top: .45rem; font-size: .85rem; text-wrap: balance; }
 .pub-success .pub-page { margin: 1.5rem 0 1rem; }
-.pub-success .pub-art { width: 6rem; }
 .pub-success .pub-action { width: 100%; padding: .75rem; }
 .pub-success .release-copy { flex: none; padding: .4rem .6rem; font-size: .8rem; }
 .pub-page .release-copy { margin-right: .9rem; }
@@ -189,9 +188,9 @@ dialog.pub {
   65% { transform: scale(1.16); }
 }
 @keyframes pub-burst {
-  0% { transform: translateY(-1.25rem) scale(.5); opacity: 0; }
+  0% { transform: translateY(-3rem) scale(.5); opacity: 0; }
   24%, 60% { opacity: 1; }
-  100% { transform: translateY(-2.5rem) rotate(115deg); opacity: 0; }
+  100% { transform: translateY(-6.5rem) rotate(115deg); opacity: 0; }
 }
 @media (max-height: 700px) {
   .pub-fields { margin-top: 1.15rem; gap: 1rem; }
@@ -199,8 +198,6 @@ dialog.pub {
 }
 @media (max-width: 480px) {
   .pub-art { width: 3.5rem; }
-  .pub-success .pub-art { width: 4.3rem; }
-  .pub-success .pub-celebrate { scale: .8; }
   .pub-success .release-copy span { display: none; }
   .pub-page .release-copy { margin-right: .45rem; }
   .pub-description { padding: .65rem; }
