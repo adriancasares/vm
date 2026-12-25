@@ -22,13 +22,19 @@ builds() {
     CLOUDFLARE_ENV=production pnpm --filter web build
 }
 
+# Counts renders, text measurements and changed nodes per map gesture. Timings vary too much here.
+stories() {
+  pnpm --filter @models/components build &&
+    pnpm --filter @models/components perf --no-build --counts
+}
+
 # Typecheck and build both write the route types. Generate them first.
 pnpm --filter web exec react-router typegen || exit 1
 
 lane typecheck pnpm -r --no-sort typecheck
 lane test-web pnpm --filter web test
 lane test-packages pnpm -r --no-sort --filter '!web' test
-lane build-stories pnpm --filter @models/components build
+lane build-stories stories
 lane build-apps builds
 
 failed=0
