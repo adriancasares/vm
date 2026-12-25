@@ -13,7 +13,6 @@ import { InputLookup } from "./Inputs";
 import { RotateCcw } from "lucide";
 import { Icon } from "./Icon";
 import { useViewer } from "./Tabs";
-import { NotebookLocation } from "./NotebookLocation";
 import { EditorWorkspace } from "./EditorWorkspace";
 import { Output } from "./Output";
 import { EditNotebookAvatar } from "./NotebookAvatar";
@@ -23,7 +22,6 @@ import { useRunSocket } from "./events";
 import { failedStep, RunTimes, useFinished } from "./RunStatus";
 
 interface Props {
-  accountId: string;
   focus?: string | null;
   starred?: boolean;
   source: NotebookRevision;
@@ -221,8 +219,7 @@ export function Workspace(props: Props) {
     <EditorWorkspace key={documentVersion} focus={props.focus} parsed={parsed} viewer={viewer} resultsVersion={resultsVersion}
       draft={draft} source={source} onChange={setSource} title={title} setTitle={setTitle} options={options} notices={notices}
       avatar={<EditNotebookAvatar id={saved.id} icon={props.icon} />}
-      identity={<><NotebookLocation account={props.accountId} notebookId={saved.id} />
-        <StarButton id={saved.id} title={title} saved={!!props.starred} /><GithubStatus source={source} /></>}
+      identity={<><StarButton id={saved.id} title={title} saved={!!props.starred} /><GithubStatus source={source} /></>}
       publishing={<><StorageMeter runs={runHistory} /><Publications /></>}
       tools={<button type="button" disabled={busy || !!active} aria-label="Reset notebook results"
         title="Clear results and errors. Keep code, text and run history." onClick={resetResults}>

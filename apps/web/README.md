@@ -46,6 +46,12 @@ gets the selected table via the existing preview channel. It receives
 neither the pairing token nor the session. Deployed previews require a matching
 [usercontent build](../../workers/usercontent/README.md).
 
+The local Publish dialog has three steps. Destination looks up release IDs
+from the project's `models.toml` and older browser receipts. Settings selects
+the output, title, audience and inclusion mode. Review reads the local plan,
+previews files and sample rows, and compares content digests against the
+selected version. The CLI records the destination after a successful release.
+
 After confirmation the signed-in browser calls `/api/v1/cli/plan`, uploads
 missing Arrow ranges to `/api/v1/cli/part` in chunks up to 4 MiB, then calls
 `/api/v1/cli/finalize`. The host checks ownership, revision, byte counts,

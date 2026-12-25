@@ -1,187 +1,287 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
-import type { CliReceipt, CliReview } from "@models/protocol";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Globe, Link2, LockKeyhole, Plus, Upload, X } from "lucide";
+import type { CliReview } from "@models/protocol";
 import { parseNotebook } from "@models/notebook";
-import { notebookPath } from "../lib/urls";
-import { ReleaseLinks } from "../notebook/ReleaseLinks";
+import { viewerPath } from "../lib/urls";
+import { Icon } from "../notebook/Icon";
+import { CopyLink, ReleaseLinks, releaseIcons } from "../notebook/ReleaseLinks";
 import { notebookItems } from "../notebook/targets";
-import { prior } from "./receipts";
-import { publish, review, type Resource } from "./client";
+import { destinations, publish, review, type Destination, type Resource } from "./client";
+import { inventory, type Reviewed } from "./inventory";
+import { ReviewContents } from "./ReviewContents";
+import "./publish.css";
 
 type Mode = CliReview["mode"];
 type Visibility = CliReview["visibility"];
-
-export function bytes(n: number) {
-  if (n < 1024) return n + " B";
-  if (n < 1048576) return (n / 1024).toFixed(1) + " KiB";
-  return (n / 1048576).toFixed(1) + " MiB";
-}
-
-const audience = {
-  private: "Only you can view this release.",
-  unlisted: "Anyone with the link can view this release.",
-  public: "Anyone can find and view this release.",
+type Kind = CliReview["kind"];
+type Step = "Destination" | "Settings" | "Review";
+const steps: Step[] = ["Destination", "Settings", "Review"];
+const modes = {
+  presentation: ["Presentation", "Notes, views, their data and final tables."],
+  full: ["Full notebook", "All code, inputs and intermediate tables."],
+  reproducible: ["Reproducible", "Full notebook with a verified replay."],
 };
+const audience = {
+  private: { icon: LockKeyhole, label: "Private", note: "Only you can open this publication." },
+  unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view and download the included files and data." },
+  public: { icon: Globe, label: "Public", note: "Anyone can find this publication and download the included files and data." },
+};
+const labels = { notebook: "Notebook", artifact: "Artifact", dataset: "Dataset" };
+type Target = { path: string; kind: Kind; name: string };
+type Result = Awaited<ReturnType<typeof publish>> & { plan: CliReview };
 
-function Contents({ plan }: { plan: CliReview }) {
-  const files = Object.entries(plan.source.files);
-  return <>
-    <h3>Included · {bytes(plan.totalBytes + files.reduce((sum, [, source]) => sum + new TextEncoder().encode(source).length, 0))}</h3>
-    <ul className="local-files">
-      {files.map(([name, source]) => <li key={name}>
-        <code>{name}</code><span>{bytes(new TextEncoder().encode(source).length)}</span>
-      </li>)}
-      {plan.tables.map(table => <li key={"arrow/" + table.name}>
-        <code>{table.name} · Arrow</code><span>{bytes(table.bytes)}</span>
-      </li>)}
-    </ul>
-    {!!plan.excluded.length && <details><summary>Excluded ({plan.excluded.length})</summary>
-      <ul>{plan.excluded.map((name, i) => <li key={i}>{name}</li>)}</ul>
-    </details>}
-    {plan.warnings.map((text, i) => <p className="local-warning" key={i}>{text}</p>)}
-  </>;
-}
-
-function Success({ receipt, saved, plan, close }: { receipt: CliReceipt; saved: boolean; plan: CliReview; close: () => void }) {
-  const { source, kind, title, tables } = plan;
+function Success({ result }: { result: Result }) {
+  const { plan, receipt, saved } = result;
+  const { title, kind, visibility, source } = plan;
+  const path = viewerPath({ title, id: receipt.id });
   const items = kind === "notebook"
-    ? notebookItems(parseNotebook(source.files[source.entry]), tables.map(t => t.name)) : [];
-  return <>
-    <p role="status">Version {receipt.version} is ready.</p>
-    <div className="local-copy">
-      <strong>Where to keep editing</strong>
-      <p>Your private hosted draft contains the files you included. Editing it leaves your local files and this release unchanged.</p>
-      {saved && <p className="muted">Use the Local or Hosted menu to switch copies in this browser.</p>}
-      <div className="row">
-        <button type="button" onClick={close}>Back to local notebook</button>
-        <Link to={notebookPath(receipt.notebookId)}>Edit hosted copy</Link>
-      </div>
+    ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
+  return <div className="pub-success">
+    <span className="pub-seal"><Icon shape={Check} /></span>
+    <h2 tabIndex={-1}>Version {receipt.version} is ready.</h2>
+    <p>{audience[visibility].note}</p>
+    <div className="pub-link">
+      <div><strong>{title}</strong><small>{path}</small></div>
+      <CopyLink path={path} label={labels[kind].toLowerCase() + " " + title} />
     </div>
-    <h3>Release links</h3>
-    <p>{audience[plan.visibility]}</p>
-    <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
-    {!saved && <p role="alert">This browser couldn’t save the published version. The next publish may create a separate release.</p>}
-  </>;
+    <a className="pub-action" href={path} target="_blank" rel="noopener">View publication <Icon shape={ArrowRight} /></a>
+    {!!items.length && <details className="pub-list"><summary>Share individual results ({items.length})</summary>
+      <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
+    </details>}
+    {!saved && <p role="alert">Published successfully, but the CLI couldn’t save this destination in models.toml. Keep the publication link.</p>}
+  </div>;
 }
 
-export function PublishDialog({ initialPath, project, resources, account, accountName, query, close }: {
-  initialPath: string; project: string; resources: Resource[]; account?: string; accountName?: string; query: URLSearchParams; close: () => void;
+export function PublishDialog({ initialPath, project, resources, title, account, accountName, query, close }: {
+  initialPath: string; project: string; resources: Resource[]; title: string;
+  account?: string; accountName?: string; query: URLSearchParams; close: () => void;
 }) {
+  const targets: Target[] = [{ path: project, kind: "notebook", name: title }];
+  for (const r of resources) {
+    if (r.mode === "preview") targets.push({ path: project + "/" + r.id, kind: "artifact", name: r.id });
+    if (r.mode === "table") {
+      for (const name of r.outputs.length > 1 ? r.outputs.map(o => o.name) : [r.id])
+        targets.push({ path: project + "/" + name, kind: "dataset", name });
+    }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState<Step>("Destination");
+  const [backwards, setBackwards] = useState(false);
+  const [list, setList] = useState<Destination[]>();
+  const [base, setBase] = useState<Destination>();
   const [path, setPath] = useState(initialPath);
-  const notebook = path === project;
-  const requested = query.get("review");
-  const access = query.get("visibility");
-  const [mode, setMode] = useState<Mode>(notebook && (requested === "full" || requested === "reproducible") ? requested : "presentation");
-  const [visibility, setVisibility] = useState<Visibility>(access === "public" || access === "unlisted" ? access : "private");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof publish>> & { plan: CliReview }>();
+  const [name, setName] = useState("");
+  const [mode, setMode] = useState<Mode>("presentation");
+  const [visibility, setVisibility] = useState<Visibility>("private");
+  const [value, setValue] = useState<Reviewed>();
+  const [confirmed, setConfirmed] = useState(false);
+  const [result, setResult] = useState<Result>();
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
-  const [plan, setPlan] = useState<CliReview>();
-  const [base, setBase] = useState<CliReceipt>();
-  const [separate, setSeparate] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [confirmed, setConfirmed] = useState(false);
-  useEffect(() => {
+  const target = targets.find(t => t.path === path);
+  const access = audience[visibility];
+  const cell = project !== initialPath;
+  const busy = !!progress;
+  const index = steps.indexOf(step);
+
+  function go(next: Step) {
+    setBackwards(steps.indexOf(next) < index);
+    setStep(next);
+    setError("");
+    setConfirmed(false);
+    setValue(undefined);
+  }
+
+  function choose(next: Target, existing?: Destination) {
+    const requested = query.get("review");
+    const visibility = query.get("visibility");
+    setBase(existing);
+    setPath(next.path);
+    setName(existing?.title ?? (next.kind === "notebook" ? title : title + " · " + next.name));
+    setMode(next.kind === "notebook" ? existing?.mode ?? (requested === "full" || requested === "reproducible" ? requested : "presentation") : "presentation");
+    setVisibility(existing?.visibility ?? (visibility === "public" || visibility === "unlisted" ? visibility : "private"));
+    go("Settings");
+  }
+
+  useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
     return () => node.close();
   }, []);
+  useLayoutEffect(() => {
+    body.current!.scrollTop = 0;
+    body.current!.querySelector("h2")?.focus({ preventScroll: true });
+  }, [step, result, list]);
+
+  // Keep the modal centered as content loads, including rapid transitions
+  // from Settings through a pending local review to the finished file list.
+  const lastHeight = useRef<number>(0);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    const height = node.offsetHeight;
+    const from = lastHeight.current;
+    lastHeight.current = height;
+    if (!from || from === height || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = node.animate([{ height: from + "px" }, { height: height + "px" }],
+      { duration: 230, easing: "cubic-bezier(.2,.75,.25,1)" });
+    return () => {
+      lastHeight.current = node.offsetHeight;
+      animation.cancel();
+    };
+  }, [step, list, value, result, error, path]);
+
   useEffect(() => {
     const controller = new AbortController();
-    setPlan(undefined);
-    setError("");
-    setConfirmed(false);
-    setSeparate(false);
-    setBase(account ? prior(account, path, mode) : undefined);
-    review(path, { mode, visibility }, controller.signal).then(value => {
-      if (!controller.signal.aborted) setPlan(value);
-    }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    const { signal } = controller;
+    async function load() {
+      const all = account ? await destinations(project, account, signal) : [];
+      if (signal.aborted) return;
+      const matches = cell ? all.filter(item => item.path === initialPath) : all;
+      setList(matches);
+      const initial = targets.find(t => t.path === initialPath);
+      if (cell && initial && (matches.length === 0 || (matches.length === 1 && matches[0].kind === initial.kind)))
+        choose(initial, matches[0]);
+    }
+    load().catch(e => {
+      if (!signal.aborted) setError(e instanceof TypeError
+        ? "Couldn’t check publications. Check your connection and restart models dev or models publish with the latest CLI."
+        : e.message);
+    });
     return () => controller.abort();
-  }, [account, mode, path, visibility, retry]);
+  }, [account, project, initialPath, retry]);
+
+  useEffect(() => {
+    if (step !== "Review") return;
+    const controller = new AbortController();
+    async function prepare() {
+      const plan = await review(path, { mode, visibility }, controller.signal);
+      if (plan.kind !== target?.kind) throw Error("This output changed. Reopen Publish to choose the current result.");
+      const files = await inventory(plan, base?.manifest);
+      if (!controller.signal.aborted) setValue({ ...files, plan: { ...plan, title: name.trim() } });
+    }
+    prepare().catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [step, path, mode, visibility, name, base, target?.kind]);
 
   async function submit() {
-    if (!account || !plan || progress || !confirmed || plan.mode !== mode || plan.visibility !== visibility) return;
+    if (!account || !value || busy || !confirmed || result || error) return;
     try {
-      const result = await publish(account, path, plan, separate ? undefined : base, setProgress);
-      setResult({ ...result, plan });
-      dialog.current?.scrollTo(0, 0);
-    } catch (e) { setError((e as Error).message); setPlan(undefined); }
-    finally { setProgress(""); }
+      const response = await publish(account, path, value.plan, base, setProgress);
+      setResult({ ...response, plan: value.plan });
+    } catch (e) {
+      setError((e as Error).message);
+      setConfirmed(false);
+      setValue(undefined);
+    } finally { setProgress(""); }
   }
 
-  return <dialog ref={dialog} className="new-artifact local-review" aria-labelledby="local-review-title"
-    onCancel={event => { event.preventDefault(); if (!progress) close(); }}>
-    <h2 id="local-review-title">{!result ? "Publish and share"
-      : result.plan.visibility === "private" ? "Private release saved" : "Published"}</h2>
-    {result ? <Success {...result} close={close} /> : <>
-      <p className="muted">{accountName && <>Publishing as <strong>{accountName}</strong>. </>}Upload starts when you confirm.</p>
-      <div className="local-options">
-        <label className="local-target">Publish as
-          <select disabled={!!progress} value={path} onChange={event => {
-            setPath(event.target.value);
-            setMode("presentation");
-            setConfirmed(false);
-            setPlan(undefined);
-          }}>
-            <option value={project}>Notebook · Individual links for included results</option>
-            {resources.filter(r => r.mode === "preview").map(r =>
-              <option key={r.id} value={project + "/" + r.id}>Artifact · {r.id}</option>)}
-            {resources.filter(r => r.mode === "table").flatMap(r =>
-              (r.outputs.length > 1 ? r.outputs.map(o => o.name) : [r.id]).map(name =>
-                <option key={name} value={project + "/" + name}>Dataset · {name}</option>))}
-          </select>
-        </label>
-        {notebook && <label>Include
-          <select disabled={!!progress} value={mode} onChange={event => setMode(event.target.value as Mode)}>
-            <option value="presentation">Presentation</option>
-            <option value="full">Full notebook</option>
-            <option value="reproducible">Reproducible</option>
-          </select>
-        </label>}
-        <label>Visibility
-          <select disabled={!!progress} value={visibility} onChange={event => setVisibility(event.target.value as Visibility)}>
-            <option value="private">Private</option>
-            <option value="unlisted">Unlisted</option>
-            <option value="public">Public</option>
-          </select>
-        </label>
-      </div>
-      {notebook ? <p>{mode === "presentation"
-        ? "Includes prose, view code, the data behind each view and final tables."
-        : "Includes notebook code, inputs and intermediate results."}
-        {mode === "reproducible" && " Requires a matching verification run."}</p>
-        : <p>This result gets its own link and audience. Check the included files and tables below.</p>}
-      <p>{audience[visibility]} Readers can access the listed source and data.</p>
-      {error ? <><p role="alert">{error}</p><button onClick={() => setRetry(retry + 1)}>Review again</button></> :
-        plan ? <>
-          <strong>{plan.title}</strong>
-          <p className="muted">{base && !separate ? "Updates version " + base.version : "New " + plan.kind + " release"}</p>
-          <div className="local-copy">
-            <strong>Publishing from this computer</strong>
-            <p>{base && !separate
-              ? <>This updates your <Link to={notebookPath(base.notebookId)}>private hosted draft</Link> and its release.</>
-              : "This saves the included files as a private hosted draft and creates a release for your chosen audience."}
-              {" "}Your local files stay here. The two copies don’t sync. Readers see the released version until you publish an update.</p>
+  function restart() {
+    setList(undefined);
+    go("Destination");
+    setRetry(n => n + 1);
+  }
+
+  const options = cell ? targets.filter(t => t.path === initialPath) : targets;
+  const updating = !!list?.length;
+  return <dialog className="pub" ref={dialog} aria-label="Publish and share"
+    onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
+    <header>
+      <span><Icon shape={Upload} />{result ? "Published" : "Publish"}</span>
+      {accountName && <small>{accountName}</small>}
+      <button type="button" className="pub-icon" aria-label="Close" disabled={busy} onClick={close}><Icon shape={X} /></button>
+    </header>
+    {!result && <ol className="pub-steps" aria-label="Publishing steps">
+      {steps.map((s, i) => <li key={s} aria-current={s === step ? "step" : undefined} data-done={i < index || undefined}>
+        <span>{i < index ? <Icon shape={Check} /> : i + 1}</span>{s}
+      </li>)}
+    </ol>}
+    <div ref={body} className="pub-body">
+      <section key={result ? "success" : step} data-back={backwards || undefined}>
+        {result ? <Success result={result} /> : step === "Destination" ? <>
+          <h2 tabIndex={-1}>{updating ? "Choose a destination" : "What are you publishing?"}</h2>
+          {!list && !error && <p role="status">Checking your publications…</p>}
+          {list && <>
+            <p>{updating ? "Update an existing link or create a separate publication." : "Create a new link for your notebook or a single result."}</p>
+            {updating && <div className="pub-choices">
+              {list.map(item => {
+                const t = targets.find(t => t.path === item.path && t.kind === item.kind);
+                return <button key={item.id} type="button" disabled={!t} onClick={() => t && choose(t, item)}>
+                  <span className="pub-symbol"><Icon shape={releaseIcons[item.kind]} /></span>
+                  <span><strong>{item.title}</strong><small>{labels[item.kind]} · {audience[item.visibility].label} · v{item.version} · {item.id}</small></span>
+                  <b>{t ? "Update" : "Missing target"}</b>{t && <Icon shape={ChevronRight} />}
+                </button>;
+              })}
+            </div>}
+            {updating ? <button type="button" className="pub-new" disabled={!options.length} onClick={() => choose(options[0])}>
+              <Icon shape={Plus} />New publication</button> : <div className="pub-choices">
+              {options.map(t => <button key={t.path} className={t.kind === "notebook" ? "pub-whole" : "pub-result"} type="button" onClick={() => choose(t)}>
+                <span className="pub-symbol"><Icon shape={releaseIcons[t.kind]} /></span>
+                <span><strong>{t.kind === "notebook" ? "Entire notebook" : t.name}</strong>
+                  <small>{t.kind === "notebook" ? title : t.kind === "artifact" ? "Interactive artifact" : "Dataset"}</small></span>
+                <Icon shape={ChevronRight} />
+              </button>)}
+            </div>}
+            {!options.length && <p role="alert">This result is unavailable. Run its inputs and try again.</p>}
+          </>}
+        </> : step === "Settings" ? <>
+          <h2 tabIndex={-1}>{base ? "Update publication" : "New publication"}</h2>
+          {base && <p>Keep the same link and publish version {base.version + 1}.</p>}
+          <div className="pub-fields">
+            <label>Publish as
+              <select value={path} disabled={!!base || cell} onChange={e => choose(targets.find(t => t.path === e.target.value)!)}>
+                {options.map(t => <option key={t.path} value={t.path}>{labels[t.kind]} · {t.name}</option>)}
+              </select>
+            </label>
+            <label>Title<input value={name} onChange={e => setName(e.target.value)} maxLength={200} /></label>
+            <fieldset><legend>Visibility</legend>
+              <div className="pub-segments">{(Object.keys(audience) as Visibility[]).map(v =>
+                <label key={v}><input type="radio" name="visibility" checked={visibility === v} onChange={() => setVisibility(v)} />
+                  <Icon shape={audience[v].icon} />{audience[v].label}</label>)}</div>
+              <p>{access.note}</p>
+            </fieldset>
+            {path === project && <fieldset><legend>Include</legend>
+              {(Object.keys(modes) as Mode[]).map(m => <label key={m} className="pub-mode">
+                <input type="radio" name="include" checked={mode === m} onChange={() => setMode(m)} />
+                <span><strong>{modes[m][0]}</strong><small>{modes[m][1]}</small></span>
+              </label>)}
+            </fieldset>}
           </div>
-          {base && <label className="local-confirm">
-            <input type="checkbox" disabled={!!progress} checked={separate}
-              onChange={e => { setSeparate(e.target.checked); setConfirmed(false); }} />
-            Create a separate notebook and release. Future updates from this browser will use the new link.
-          </label>}
-          <Contents plan={plan} />
-          {account ? <label className="local-confirm">
-            <input type="checkbox" disabled={!!progress} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-            I reviewed the included files and can share them with this audience.
-          </label> : <p>Close this review and sign in above to publish.</p>}
-        </> : <p role="status">Preparing local review…</p>}
-    </>}
-    {!result && <div className="row">
-      {progress && <span role="status">{progress}</span>}
-      <button disabled={!!progress} onClick={close}>Close</button>
-      {account && <button className="primary" disabled={!!progress || !confirmed || !plan} onClick={submit}>
-        {progress ? "Publishing…" : "Confirm publish"}
-      </button>}
-    </div>}
+        </> : <>
+          <h2 tabIndex={-1}>Review publication</h2>
+          {!error && !value && <p role="status">Preparing your local preview…</p>}
+          {value && <div className="pub-review">
+            <div className="pub-summary">
+              <div><Icon shape={releaseIcons[value.plan.kind]} />{labels[value.plan.kind]} · {base ? "v" + base.version + " → " : ""}v{(base?.version ?? 0) + 1}
+                {path === project && " · " + modes[mode][0]}</div>
+              <strong>{value.plan.title}</strong>
+              {base && <a href={viewerPath(base)} target="_blank" rel="noopener">{viewerPath(base)}</a>}
+              <p><Icon shape={access.icon} /><span><b>{access.label}.</b> {access.note}</span></p>
+            </div>
+            {base && (base.title !== value.plan.title || base.visibility !== visibility || base.mode !== mode) &&
+              <p className="pub-hint">Previously {base.title} · {audience[base.visibility].label}{path === project && " · " + modes[base.mode][0]}</p>}
+            <ReviewContents value={value} version={base?.version} comparable={!!base?.manifest} />
+          </div>}
+        </>}
+        {error && <div className="pub-error" role="alert"><Icon shape={CircleAlert} /><span>{error}</span>
+          <button type="button" onClick={restart}>Start over</button></div>}
+        {!account && <p className="pub-hint">Close this dialog and sign in to publish. You can review files locally first.</p>}
+      </section>
+    </div>
+    {!result && <footer>
+      {step === "Review" && value && account && <label className="pub-consent">
+        <input type="checkbox" disabled={busy} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+        I reviewed these files and data and can share them with this audience.
+      </label>}
+      {step !== "Destination" && <button type="button" className="pub-back" disabled={busy}
+        onClick={() => go(step === "Review" ? "Settings" : "Destination")}><Icon shape={ArrowLeft} />Back</button>}
+      <small role="status">{progress || (step === "Destination" ? "Files stay on this computer until you confirm." :
+        step === "Settings" ? "No upload yet" : "")}</small>
+      {step === "Settings" && <button type="button" className="pub-action" disabled={!name.trim() || name.trim().length > 200 || !target}
+        onClick={() => go("Review")}>Review <Icon shape={ArrowRight} /></button>}
+      {step === "Review" && <button type="button" className="pub-action" disabled={!account || !confirmed || busy || !value || !!error}
+        onClick={submit}>{busy ? "Publishing…" : "Publish v" + ((base?.version ?? 0) + 1)}</button>}
+    </footer>}
   </dialog>;
 }

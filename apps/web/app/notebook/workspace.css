@@ -330,30 +330,3 @@ main.nb-editor { max-width: none; padding: 0; }
 @container notebook (max-width: 960px) {
   .nb-head .nb-storage { display: none; }
 }
-
-.nb .nb-location, .nb .nb-head .nb-location {
-  display: inline-flex; gap: .3rem; align-items: center; border: 0; border-radius: .45rem;
-  color: var(--accent); background: var(--tint); padding: .32rem .48rem;
-  font: 600 .76rem/1.45 var(--models-font-sans); anchor-name: --nb-location;
-}
-.nb-location svg:last-child { width: .75rem; }
-.nb-copies {
-  position-anchor: --nb-location; width: min(21rem, 100vw - 2rem);
-  inset: 3rem auto auto 1rem; font: 450 .85rem/1.5 var(--models-font-sans);
-}
-@supports (left: anchor(left)) {
-  .nb-copies { top: calc(anchor(bottom) + .5rem); left: clamp(1rem, anchor(left), 100vw - 22rem); }
-}
-.nb-copies:popover-open { gap: .55rem; }
-.nb .nb-copies p { margin: 0; }
-.nb-copies code { font-size: .8rem; }
-.nb-copy {
-  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem;
-  border-top: 1px solid var(--line); padding-top: .55rem;
-}
-.nb-copy strong { width: 100%; font-size: .77rem; color: var(--muted); }
-.nb .nb-copies .nb-copy a {
-  display: inline-flex; align-items: center; gap: .35rem; color: var(--accent);
-  padding: .2rem 0; font: 600 .82rem/1.5 var(--models-font-sans); text-decoration: none;
-}
-.nb .nb-copies .nb-copy a:hover { text-decoration: underline; }

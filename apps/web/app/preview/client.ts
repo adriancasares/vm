@@ -1,5 +1,5 @@
-import { binding } from "./receipts";
-import type { CliReceipt, CliReview, LocalPreviewTable, NotebookFiles, NotebookRevision } from "@models/protocol";
+import { binding, copies } from "./receipts";
+import type { CliBinding, CliDestination, CliReceipt, CliReview, LocalPreviewTable, NotebookFiles, NotebookRevision } from "@models/protocol";
 
 export interface Output {
   name: string;
@@ -172,6 +172,37 @@ async function host(route: string, json: unknown, bytes?: ArrayBuffer) {
   }));
 }
 
+export interface Destination extends CliDestination { path: string; mode: CliReview["mode"] }
+
+export async function destinations(project: string, account: string, signal: AbortSignal) {
+  const byId = new Map<string, { path: string; mode?: CliReview["mode"] }>();
+  const entries = await (await local(project, "/destinations", { path: project }, signal)).json() as CliBinding[];
+  for (const { id, target } of entries) {
+    if (/^[a-zA-Z0-9]{12}$/.test(id)) byId.set(id, { path: target ? project + "/" + target : project });
+  }
+  // Older publications predate models.toml. Match by release ID so multiple
+  // destinations for the same output never replace one another.
+  for (const item of copies(account, { project })) {
+    if (!byId.has(item.releaseId)) byId.set(item.releaseId, {
+      path: item.target ? project + "/" + item.target : project, mode: item.mode,
+    });
+  }
+  const ids = [...byId.keys()];
+  const result: Destination[] = [];
+  for (let i = 0; i < ids.length; i += 25) {
+    const query = new URLSearchParams();
+    for (const id of ids.slice(i, i + 25)) query.append("id", id);
+    const res = await checked(await fetch("/api/v1/cli/destinations?" + query, {
+      signal, credentials: "same-origin", mode: "same-origin", redirect: "error",
+    }));
+    for (const item of await res.json() as CliDestination[]) {
+      const link = byId.get(item.id);
+      if (link) result.push({ ...item, path: link.path, mode: item.manifest?.mode ?? link.mode ?? "presentation" });
+    }
+  }
+  return result;
+}
+
 interface Plan { plan: string; parts: { name: string; offset: number; length: number }[] }
 
 /** Exactly the projection shown in the dialog crosses to the signed-in host.
@@ -182,6 +213,8 @@ export async function publish(account: string, path: string, approved: CliReview
   // Excluded names, warnings and local digests stay on this computer.
   const projection = { mode, visibility, title, kind, source, target, tables };
   const previous = base && { notebookId: base.notebookId, revision: base.revision, id: base.id, version: base.version };
+  progress("Checking local files…");
+  if ((await review(path, { mode, visibility })).id !== id) throw Error("Files changed. Review the new results before publishing.");
   progress("Checking release…");
   const { plan, parts } = await (await host("plan", { account, review: projection, base: previous })).json() as Plan;
   for (const [index, { name, offset, length }] of parts.entries()) {
@@ -196,8 +229,11 @@ export async function publish(account: string, path: string, approved: CliReview
   if ((await review(path, { mode, visibility })).id !== id) throw Error("Files changed. Review the new results before publishing.");
   progress("Saving release…");
   const receipt = await (await host("finalize", { plan })).json() as CliReceipt;
-  let saved = true;
-  try { localStorage.setItem(binding(account, path, mode), JSON.stringify(receipt)); }
-  catch { saved = false; }
-  return { receipt, saved };
+  // A failed local write must never be reported as a failed publication.
+  try { localStorage.setItem(binding(account, path, mode, receipt.id), JSON.stringify(receipt)); }
+  catch { /* The portable project file is authoritative. */ }
+  try {
+    await local(path, "/remember", { path, id: receipt.id }, AbortSignal.timeout(5000));
+    return { receipt, saved: true };
+  } catch { return { receipt, saved: false }; }
 }

@@ -35,19 +35,6 @@
 .local-reader .local-artifact > h1 { font-size: 1.5rem; margin-block: .5rem; }
 .local-reader .local-artifact .nb-frame { height: max(70vh, 30rem); }
 .local-reader button:disabled { opacity: .6; cursor: default; }
-.local-reader .local-review { width: 34rem; font-family: var(--models-font-sans); font-size: .9rem; }
-.local-reader .local-review :is(p, details) { margin-block: .7rem; }
-.local-review .local-options { display: flex; gap: .8rem; flex-wrap: wrap; }
-.local-options label { flex: 1 1 10rem; min-width: 0; display: grid; gap: .4rem; font-weight: 650; }
-.local-options .local-target { flex-basis: 100%; }
-.local-options select { width: 100%; min-width: 0; border: 1px solid var(--line); padding: .5rem; border-radius: .4rem; color: inherit; background: var(--bg); }
-.local-files { list-style: none; padding: 0; }
-.local-files li { display: flex; align-items: baseline; justify-content: space-between; padding: .55rem 0; gap: .75rem; border-bottom: 1px solid var(--line); }
-.local-files span { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
-.local-files code { font-size: .8rem; }
-.local-confirm { display: flex; align-items: baseline; gap: .5rem; margin-block: 1.25rem; }
-.local-review input[readonly] { width: 100%; box-sizing: border-box; margin-bottom: 1rem; }
-.local-review .row span { margin-right: auto; }
 @media (max-width: 34rem) {
   .local-reader .nd-rail .local-actions svg { display: none; }
   .local-reader .local-toolbar .local-actions { width: 100%; }
@@ -69,10 +56,5 @@
 .local-pair .primary { background: #245946; color: white; font-weight: 600; }
 .local-pair .muted { font-size: .8rem; }
 
-.local-offline { padding: 1rem; }
-.local-copy { padding: .85rem 1rem; border-radius: .65rem; background: var(--chrome); line-height: 1.45; }
-.local-review .local-copy p { margin: .35rem 0 0; }
-.local-copy a { color: var(--accent); }
-.local-copy .row { margin-top: .8rem; gap: .75rem; font-weight: 600; }
 .local-reader .nb-saved { white-space: nowrap; }
 .local-reader .nb-source > [role="status"] { padding: .4rem .8rem; color: var(--accent); }

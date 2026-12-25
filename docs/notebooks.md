@@ -96,11 +96,21 @@ Enable **Run all** and individual block runs with `--allow-run`. Only run
 code you trust. It runs with your access to files and the network. **Verify**
 repeats the notebook in a clean folder and compares output hashes.
 
-Use `--allow-publish` to enable **Publish**. Sign in to the web app and
-choose a notebook, artifact or dataset under **Publish as**. Review the
-file list and audience.
-Private is the default. Unlisted releases are accessible to anyone with
-the link. All readers can access the included source and complete tables.
+## Publish from your computer
+
+Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
+Pending browser edits save to disk first.
+
+1. **Destination**. Choose the whole notebook or a single result. If you’ve
+   published before, choose an existing link to update or **New publication**
+   for an independent version history.
+2. **Settings**. Check the title, what to include and who can open it. New
+   publications default to private. Anyone with the link can open an unlisted
+   publication. Public publications can also appear in discovery.
+3. **Review**. Check the audience, file sizes and changes since the previous
+   version. Expand files to inspect the exact source and tables to preview
+   sample rows. Readers can download the full included tables. Check the
+   confirmation box and choose **Publish v1** (or the next version) to upload.
 
 | Include | What readers get |
 | --- | --- |
@@ -113,26 +123,23 @@ Raw inputs and cleared results cannot be included in a full release. The
 combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
 
-## Switch between local files, a hosted draft and a release
+### Update a published notebook
 
-| Where you are | Where edits go | How to switch |
-| --- | --- | --- |
-| Local | Files on this computer, when you start `models dev` with `--allow-edit`. | Open **Local** and choose **Edit hosted copy** or **View release** after publishing. |
-| Hosted | A private draft in your account with the files you included and frozen inputs. | Open **Hosted** and choose **Open local notebook** with `models dev` running on this computer. |
-| Release | A read-only version for the audience you chose. | As the owner, choose **Edit notebook · Hosted** to edit the draft. Publish an update when you want readers to see changes. |
+The publication is a read-only snapshot that works after you stop the CLI.
+Use **View publication** or copy its link. Keep editing the original files
+locally. To edit in the browser, run `models dev` with `--allow-edit` and
+click the prose. For unsupported formatting, use **Edit Markdown** in place.
 
-In either editor, click prose to edit it. For sections with unsupported formatting,
-choose **Edit Markdown** to edit the source in place. On a read-only local preview,
-choose **How to edit locally** for instructions.
+After publishing, the CLI records the destination in `models.toml` beside the
+notebook. Keep this file with your project to reuse links across computers.
+Each `[[publications]]` entry identifies the notebook filename, site, release
+ID and optional result. Keep unlisted IDs private. A private preview and
+a public report can use the same notebook with different settings and links.
+Publishing an update to one leaves the other unchanged.
 
-Only the [release links](#share-a-result) are for readers. Releases and hosted
-drafts work after you stop the CLI. The switcher uses the latest publication
-for each target and inclusion mode remembered by this browser and account.
-Clearing site data or changing browsers can break that shortcut. You can still
-open hosted drafts from My Library.
-
-Local and hosted edits don’t sync automatically. If the hosted version changed, you can choose
-**Create a separate notebook and release** to keep both copies.
+In the browser you used to publish, **Open local notebook** takes you back
+to the local preview while the CLI is running. Older publications may still
+have a separate hosted draft in My Library.
 
 ## Run a large notebook locally
 

@@ -115,7 +115,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
         {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? "View notebook" : "Open dataset"}</Link>}
         {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook · Hosted</Link>}
-        {notebookId && loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} notebookId={notebookId} />}
+        {loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} releaseId={id} />}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
       {owner && <p className="muted">{notebookId

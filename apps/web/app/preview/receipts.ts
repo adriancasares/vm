@@ -1,15 +1,8 @@
 import type { CliReceipt, CliReview } from "@models/protocol";
 
 const prefix = "models:publication:";
-export function binding(account: string, path: string, mode: string) {
-  return prefix + JSON.stringify([account, path, mode]);
-}
-
-export function prior(account: string, path: string, mode: string): CliReceipt | undefined {
-  try {
-    const text = localStorage.getItem(binding(account, path, mode));
-    if (text) return JSON.parse(text);
-  } catch { /* Storage may be disabled. */ }
+export function binding(account: string, path: string, mode: string, id?: string) {
+  return prefix + JSON.stringify(id ? [account, path, mode, id] : [account, path, mode]);
 }
 
 export interface Copy {
@@ -20,9 +13,9 @@ export interface Copy {
   releaseId: string;
 }
 
-// Use only receipts from this account in this browser. Neither opening the
-// switcher nor viewing a hosted copy should contact the local daemon.
-export function copies(account: string, location: { project: string } | { notebookId: string }): Copy[] {
+// Use only receipts from this account in this browser. Opening a
+// publication should never contact the local daemon.
+export function copies(account: string, location: { project: string } | { releaseId: string }): Copy[] {
   const result: Copy[] = [];
   let keys: string[];
   try { keys = Object.keys(localStorage); } catch { return result; }
@@ -33,9 +26,9 @@ export function copies(account: string, location: { project: string } | { notebo
       if (owner !== account || typeof path !== "string" || !["presentation", "full", "reproducible"].includes(mode)) continue;
       const match = /^(\/preview\/[a-z0-9-]+-[a-f0-9]{12})(?:\/([\w-]+(?:\.[\w-]+)?))?$/.exec(path);
       if (!match || ("project" in location && match[1] !== location.project)) continue;
-      const receipt = prior(account, path, mode);
+      const receipt = JSON.parse(localStorage.getItem(key) ?? "null") as CliReceipt | null;
       if (!receipt || !/^[a-zA-Z0-9]{12}$/.test(receipt.id) || !/^[a-zA-Z0-9]{12}$/.test(receipt.notebookId)) continue;
-      if ("notebookId" in location && receipt.notebookId !== location.notebookId) continue;
+      if ("releaseId" in location && receipt.id !== location.releaseId) continue;
       result.push({ project: match[1], target: match[2], mode, notebookId: receipt.notebookId, releaseId: receipt.id });
     } catch { /* Ignore malformed keys without hiding the remaining copies. */ }
   }

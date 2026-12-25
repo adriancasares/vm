@@ -3,7 +3,7 @@ import { duration } from "../notebook/RunStatus";
 import { ResultStatus } from "../notebook/ResultFooter";
 import { ReadTable } from "./ReadTable";
 import type { Output } from "./client";
-import { bytes } from "./PublishDialog";
+import { bytes } from "./inventory";
 import { usePreview } from "./usePreview";
 
 export const states = {
