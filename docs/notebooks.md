@@ -108,9 +108,9 @@ Pending browser edits save to disk first.
    to **Allow visitors to view the full notebook**. New pages default to
    Private with full notebook access unless you specified a CLI review mode.
    Updates keep the opening view and start with the current settings.
-3. Choose **Review**. Check the page preview and the **Changes** tab for
-   new, changed and deleted files and tables. Deleted items disappear from
-   the page only. **All files** also shows unchanged and excluded items.
+3. Choose **Review**. Check the page preview and scroll through the files
+   and tables. New, changed and deleted items appear first, followed by
+   unchanged and excluded items. Deleted items disappear from the page only.
    Hover over, focus or tap an included item to inspect source or sample rows.
    Upload starts when you choose **Publish privately**, **Publish unlisted**
    or **Publish publicly**.

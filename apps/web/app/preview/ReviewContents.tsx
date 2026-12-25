@@ -52,11 +52,23 @@ function FileRow({ entry, plan, status }: { entry: Entry; plan: Reviewed["plan"]
     };
   }, [open]);
 
-  return <div onPointerEnter={e => { if (e.pointerType === "mouse") show(); }}
-    onPointerLeave={e => {
-      if (e.pointerType === "mouse") timer.current = window.setTimeout(() => preview.current?.hidePopover(), 160);
+  return <div onPointerEnter={e => {
+      if (e.pointerType !== "mouse") return;
+      window.clearTimeout(timer.current);
+      if (!open) timer.current = window.setTimeout(show, 350);
     }}
-    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) preview.current?.hidePopover(); }}>
+    onPointerLeave={e => {
+      if (e.pointerType !== "mouse") return;
+      window.clearTimeout(timer.current);
+      // Leave time to cross the gap between the row and its preview.
+      if (open) timer.current = window.setTimeout(() => preview.current?.hidePopover(), 150);
+    }}
+    onBlur={e => {
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        window.clearTimeout(timer.current);
+        preview.current?.hidePopover();
+      }
+    }}>
     <button type="button" onClick={show} onFocus={show} aria-expanded={open}>
       <Icon shape={kind === "tables" ? Table2 : name.endsWith(".md") ? FileText : FileCode} />
       <span>{name}</span><small>{bytes(entry.bytes)}</small><em data-status={status}>{status}</em>
@@ -75,41 +87,25 @@ function FileRow({ entry, plan, status }: { entry: Entry; plan: Reviewed["plan"]
 
 export function ReviewContents({ value, unavailable }: { value: Reviewed; unavailable: boolean }) {
   const { entries, total, removed, plan } = value;
-  const [tab, setTab] = useState(unavailable ? "All files" : "Changes");
-  const all = tab === "All files";
   const changed = entries.filter(e => e.change !== "Unchanged");
   const count = changed.length + removed.length;
   const excluded = [...new Set(plan.excluded)].filter(name => !removed.includes(name));
 
   return <>
     <div className="pub-included">
-      <div role="tablist" aria-label="Review files">
-        {["Changes", "All files"].map(label =>
-          <button key={label} type="button" role="tab" aria-selected={tab === label}
-            aria-controls="pub-files" tabIndex={tab === label ? 0 : -1} disabled={label === "Changes" && unavailable}
-            onClick={() => setTab(label)} onKeyDown={e => {
-              if (unavailable || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-              e.preventDefault();
-              const other = all ? e.currentTarget.previousElementSibling : e.currentTarget.nextElementSibling;
-              if (other instanceof HTMLButtonElement) {
-                other.focus();
-                other.click();
-              }
-            }}>{label}</button>)}
-      </div>
+      <strong>{unavailable ? "Files" : !count ? "No file changes" : count === 1 ? "1 file change" : count + " file changes"}</strong>
       <small>{entries.length} included · {bytes(total)}</small>
     </div>
     {unavailable && <p className="pub-hint">Comparison unavailable for this page.</p>}
-    <div key={tab} id="pub-files" className="pub-files" role="tabpanel" aria-label={tab}>
-      {!all && !count && <p>No file changes</p>}
+    <div className="pub-files" role="group" aria-label="Files and tables">
       {changed.map(entry => <FileRow key={entry.kind + entry.name} entry={entry} plan={plan}
         status={unavailable ? "Included" : entry.change} />)}
       {removed.map((name, i) => <div key={i} className="pub-missing">
         <Icon shape={FileX2} /><span>{name}</span><em data-status="Deleted">Deleted</em>
       </div>)}
-      {all && entries.filter(e => e.change === "Unchanged").map(entry =>
+      {entries.filter(e => e.change === "Unchanged").map(entry =>
         <FileRow key={entry.kind + entry.name} entry={entry} plan={plan} status={entry.change} />)}
-      {all && excluded.map(name => <div key={name} className="pub-missing">
+      {excluded.map(name => <div key={name} className="pub-missing">
         <Icon shape={FileX2} /><span>{name}</span><em>Excluded</em>
       </div>)}
     </div>

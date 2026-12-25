@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, ChevronRight, CircleAlert, Eye, Globe, Heart, Link2, LockKeyhole, Plus, UserRound } from "lucide";
+import { ArrowRight, Check, ChevronRight, CircleAlert, Globe, Heart, Link2, LockKeyhole, Plus, UserRound } from "lucide";
 import { Select, Toggle } from "@models/ui";
 import type { CliReview } from "@models/protocol";
 import { parseNotebook } from "@models/notebook";
@@ -209,7 +209,9 @@ export function PublishDialog({ initialPath, project, resources, title, account,
       {steps.map((s, i) => <span key={s} data-active={i <= index || undefined} />)}
     </div>}
     footer={!result && index > 0 && <>
-      <small role="status">{progress}</small>
+      <small role="status">{progress || (step === "Review" && <>
+        <Icon shape={access.icon} />{access.note}
+      </>)}</small>
       {step === "Choose how to share" ? <button type="button" className="pub-action" disabled={!name.trim() || name.trim().length > 200 || !target}
         onClick={() => go("Review")}>Review <Icon shape={ArrowRight} /></button>
         : <button type="button" className="pub-action" disabled={!account || busy || !value || !!error}
@@ -276,12 +278,10 @@ export function PublishDialog({ initialPath, project, resources, title, account,
       </div>
     </> : <>
       <div className="pub-summary" role="group" aria-label="Page preview">
-        <span><Icon shape={Eye} />Page preview</span>
         {target && <div className="pub-page">
           <PageCard page={base} kind={target.kind} target={target} title={name.trim()} visibility={visibility} mode={mode} verified={value?.plan.verified} />
         </div>}
         {!!changes.length && <p><strong>{changes.join(" · ")}</strong></p>}
-        <p>{access.note}</p>
       </div>
       {!error && !value && <p role="status">Preparing your local preview…</p>}
       {value && <ReviewContents value={value} unavailable={!!base && !base.manifest} />}

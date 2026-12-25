@@ -1,9 +1,9 @@
 import type { CliManifest, CliReview } from "@models/protocol";
 
 export function bytes(n: number) {
-  if (n < 1024) return n + " B";
-  if (n < 1048576) return (n / 1024).toFixed(1) + " KiB";
-  return (n / 1048576).toFixed(1) + " MiB";
+  if (n < 1000) return n === 1 ? "1 byte" : n + " bytes";
+  if (n < 1_000_000) return Number((n / 1000).toFixed(1)) + " KB";
+  return Number((n / 1_000_000).toFixed(1)) + " MB";
 }
 
 export async function inventory(plan: CliReview, previous?: CliManifest) {

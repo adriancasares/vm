@@ -53,8 +53,8 @@ view under **Choose how to share** independently of full notebook access.
 Full and reproducible plans retain the complete notebook even when the
 link opens a visualization or dataset. A presentation shares the CLI's
 projected report or just the requested result. Review reads the local
-plan and compares content digests against the current page. **Changes**
-shows new, changed and deleted files and tables. **All files** adds
+plan and compares content digests against the current page. The file list
+shows new, changed and deleted files and tables first, followed by
 unchanged and excluded items. Included rows preview source or sample data
 on hover, focus or tap. The final button names the audience and confirms the
 upload. The CLI records the destination after a successful release.
