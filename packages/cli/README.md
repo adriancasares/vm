@@ -122,6 +122,8 @@ See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
 limits and versioning. The [Texas example](../../examples/README.md)
 uses real tables, a TSX map and controls from the existing SDK.
 
+See [Releasing the CLI](release/README.md) for signed builds and Homebrew.
+
 ## Offline checks with Node
 
 Run a notebook on your computer without the web host or a worker. Use it for
