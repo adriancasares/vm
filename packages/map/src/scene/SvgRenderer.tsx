@@ -34,13 +34,13 @@ function stateParts(mesh: Mesh) {
 }
 
 interface Pattern { id: string; fg: string; bg: string }
-interface Group { parts: number[]; paint: string; element: ReactElement | null; paths: ReactElement[]; patterns: Pattern[] }
+interface Group { parts: number[]; paint: string; element: ReactElement | null; patterns: Pattern[] }
 
 /**
  * One group of paths per state. A group with the same paint keeps its element, so
  * React skips it. Loading detail for one state leaves the other 3,000 counties alone.
  */
-function drawFills(fills: FillLayer[], previous: Map<string, Group>) {
+export function drawFills(fills: FillLayer[], previous: Map<string, Group>) {
   const groups = new Map<string, Group>();
   for (const { id, mesh, colors, backgrounds } of fills) {
     const g = mesh.geometry;
@@ -59,9 +59,8 @@ function drawFills(fills: FillLayer[], previous: Map<string, Group>) {
         continue;
       }
       if (!visible) {
-        // Replaced by its detail. Keep the paths, since leaving restores them.
-        const paths = before?.paths ?? [];
-        groups.set(key, { parts, paint, paths, patterns: [], element: paths.length ? <g key={key} display="none">{paths}</g> : null });
+        // Replaced by its detail. Hidden copies would give each unit two paths with one data-id.
+        groups.set(key, { parts, paint, patterns: [], element: null });
         continue;
       }
       const shapes = featurePaths(g), patterns = new Map<string, Pattern>();
@@ -77,7 +76,7 @@ function drawFills(fills: FillLayer[], previous: Map<string, Group>) {
         return [<path key={f} d={shapes[f]} fill={fill} cursor="pointer"
           data-layer={id} data-index={i} data-level={g.level} data-id={g.ids[f]} />];
       });
-      groups.set(key, { parts, paint, paths, patterns: [...patterns.values()], element: <g key={key}>{paths}</g> });
+      groups.set(key, { parts, paint, patterns: [...patterns.values()], element: <g key={key}>{paths}</g> });
     }
   }
   return groups;
