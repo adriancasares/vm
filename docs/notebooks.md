@@ -101,19 +101,20 @@ repeats the notebook in a clean folder and compares output hashes.
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
-1. Select a page to update or choose **Create a new page** for a separate link.
-2. In **Choose how to share**, check the account beside **Page title** and
-   give the page a name. For a new page, **Show first** lets you open the
-   notebook, a visualization or a dataset. Choose the visibility and whether
-   to **Allow visitors to view the full notebook**. New pages default to
-   Private with full notebook access unless you specified a CLI review mode.
-   Updates keep the opening view and start with the current settings.
-3. Choose **Review**. Check the page preview and scroll through the files
-   and tables. New, changed and deleted items appear first, followed by
-   unchanged and excluded items. Deleted items disappear from the page only.
-   Hover over, focus or tap an included item to inspect source or sample rows.
-   Upload starts when you choose **Publish privately**, **Publish unlisted**
-   or **Publish publicly**.
+1. Select a page to update or choose **Create a new page** for a separate
+   link. Updates keep the opening view and existing sharing settings. New
+   pages default to Private with full notebook access unless you specified
+   different settings in the CLI.
+2. Review the page and its audience. New, changed and deleted files and
+   tables appear first, followed by unchanged and excluded items. Deletions
+   affect only this page. Hover over, focus or tap an included item to
+   inspect source or sample rows. Upload starts when you choose **Publish
+   privately**, **Publish unlisted** or **Publish publicly**.
+
+To change the title, visibility or full notebook access, open **Sharing
+settings** from review. For new pages, **Show first** also lets you choose
+the notebook, a visualization or a dataset. Choose **Apply changes** to
+refresh the review or use the back arrow to discard your edits.
 
 **Full notebook** lets readers inspect all the code, inputs and calculation
 steps and fork the shared work. For example, select a map under **Show first**

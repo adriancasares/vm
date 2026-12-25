@@ -47,9 +47,11 @@ neither the pairing token nor the session. Deployed previews require a matching
 [usercontent build](../../workers/usercontent/README.md).
 
 The local Publish dialog looks up pages by release ID from the project’s
-`models.toml` and older browser receipts. Updates keep the same target and
-prefill the title, visibility and access. New pages can choose the opening
-view under **Choose how to share** independently of full notebook access.
+`models.toml` and older browser receipts. Selecting a page goes straight to
+review with its current title, visibility and access. **Sharing settings**
+opens an optional draft. Applying it refreshes the local review. New pages
+can choose the opening view independently of full notebook access, while
+updates keep the same target.
 Full and reproducible plans retain the complete notebook even when the
 link opens a visualization or dataset. A presentation shares the CLI's
 projected report or just the requested result. Review reads the local
