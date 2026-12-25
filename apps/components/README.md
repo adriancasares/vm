@@ -6,11 +6,10 @@ connects the local map and UI packages. Try a keyboard swing adjustment,
 change the geography, focus a state, hover a unit or turn borders off.
 
 - [Free navigation](http://localhost:61000/?story=map--free-navigation)
-  opens in Atlanta. Drag, scroll or pinch anywhere on the US map. With the
+  opens in Atlanta. Drag, scroll or pinch anywhere on the US map. Point at a
+  metro's name to see its detail, or click to hold it. With the
   map focused, use arrow keys to pan, + and − to zoom, and Home for the US.
-  Checkboxes control which metros show extra detail when nearby. Each ↗
-  visits its metro regardless of the checkbox. Try a city close-up and
-  toggle county names to see how labels compete for space.
+  Try a city close-up and toggle county names to see how labels compete for space.
 - [Atlanta](http://localhost:61000/?story=map--atlanta) compares the full urban
   footprint, the I-285 perimeter and central Atlanta. Switch highways, suburban
   labels, neighborhoods and the urban area independently. Hover or tap for
@@ -52,8 +51,9 @@ Google Chrome. Close other heavy work first, and don't run two at once.
 | `--renderer svg` | Measure one renderer |
 | `--cpu 4` | Slow the CPU down to stand in for weaker hardware |
 | `--phone` | Use a phone-sized screen |
-| `--tour` | Pan through the Northeast, Southern California, Hawaii and the Great Plains, there and back |
-| `--query metros=off` | Pass options to the story, to compare all areas, four or none |
+| `--tour` | Pan through the Northeast, Southern California, Hawaii and the Great Plains, there and back, with every area's detail on |
+| `--query metros=off` | Pass options to the story, to compare on hover (the default), `metros=always` or none |
+| `--gesture 'point at names'` | Run one gesture |
 | `--counts` | Check only amounts of work, without timings or a GPU. CI runs this. |
 | `--no-build` | Reuse the last build |
 | `--report` | Print results without failing |
@@ -68,8 +68,8 @@ and the second is warm. `settle` is the wait from the last wheel notch until the
 [Free navigation](src/map.free.stories.tsx) draws `<MetroDetail>` over the
 standard 2024 county map. The 161 areas are in `public/geo/metros`, built by
 [metro-context](../../pipeline/sources/metro-context/README.md). The panel
-switches the urban style, names, base colors, renderer and coverage. Each
-also reads from the address: `renderer`, `metros` (`all`, `pilot`, `off`),
+switches when detail shows, the urban style, names, base colors and renderer. Each
+also reads from the address: `renderer`, `metros` (`hover`, `always`, `off`),
 `base` (`margins`, `plain`), `urban` (`outline`, `fill`, `off`), `density` and
 `tilt`.
 

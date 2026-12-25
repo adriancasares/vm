@@ -21,6 +21,8 @@ const { values: args } = parseArgs({ options: {
   phone: { type: 'boolean', default: false },
   // Pan through regions with many metros, or few, at a scale that shows their detail.
   tour: { type: 'boolean', default: false },
+  // Run one gesture, such as 'point at names'.
+  gesture: { type: 'string' },
   // Extra story parameters, such as metros=off.
   query: { type: 'string', default: '' },
   json: { type: 'string' },
@@ -143,6 +145,24 @@ function install() {
   const gestures = {
     tour: legs => drags(legs),
     'drag in metro': () => circle(90, 180, 120),
+    // Shows and hides one area after another, as a pointer crossing names does.
+    'point at names': async () => {
+      const names = [...map().querySelectorAll('[data-metro]')].slice(0, 4), times = [];
+      for (const name of [...names, ...names]) {
+        const at = target => target.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, pointerType: 'mouse', bubbles: true }));
+        times.push(...await paced(350, () => at(name.isConnected ? name : map())));
+        times.push(...await paced(450, () => at(map())));
+      }
+      return times;
+    },
+    // Atlanta stays on show, and everything around it dim, while the map moves.
+    'drag held metro': async () => {
+      map().querySelector('[aria-label="Show the Atlanta area"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await pause(400);
+      const times = await circle(90, 180, 120);
+      map().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return times;
+    },
     'zoom out': () => frames(70, () => wheel(16)),
     'drag region': () => circle(90, 220, 140),
     // Crosses state lines, so shapes and metros load and unload on the way.
@@ -231,7 +251,9 @@ const tours = args.tour ? await (async () => {
     return { place, bounds: [x - reach, y - reach * 0.7, x + reach, y + reach * 0.7], forward, back: [...forward].reverse().map(leg => leg.map(d => -d)) };
   });
 })() : [];
-const gestures = ['drag in metro', 'zoom out', 'drag region', 'cross country', 'zoom in', 'pinch'];
+const pointing = !/metros=(always|off)/.test(args.query);
+const gestures = ['drag in metro', ...(pointing ? ['drag held metro'] : []), 'zoom out', 'drag region', 'cross country', 'zoom in', 'pinch', ...(pointing ? ['point at names'] : [])].filter(g => !args.gesture || g === args.gesture);
+const NORTHEAST = [1680000, 400000, 2000000, 680000];
 for (const renderer of renderers) {
   const context = await browser.newContext(screen);
   const page = await context.newPage();
@@ -240,7 +262,7 @@ for (const renderer of renderers) {
   page.on('pageerror', e => failures.push(`${renderer}: ${e.message}`));
   await page.addInitScript(install);
   const open = async bounds => {
-    await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}${bounds ? `&bounds=${bounds}` : ''}`);
+    await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.tour && pointing ? 'metros=always&' : ''}${args.query}${bounds ? `&bounds=${bounds}` : ''}`);
     await page.waitForFunction(any => [...document.querySelectorAll('.free-stage text')].some(t => any || t.textContent === 'Atlanta'), Boolean(bounds));
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(400);
@@ -250,7 +272,7 @@ for (const renderer of renderers) {
   if (cpu > 1) await client.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const measure = async (gesture, name = gesture, options) => {
     // A trace of real time is mostly idle and very large.
-    const traced = !args.counts && !options;
+    const traced = !args.counts && !options && gesture !== 'point at names';
     const trace = join(scratch, 'trace.json');
     if (traced) await browser.startTracing(page, { path: trace, categories: ['toplevel'] });
     const before = areas;
@@ -267,8 +289,12 @@ for (const renderer of renderers) {
     await measure(place, 'tour', forward);
     await measure(`${place}, again`, 'tour', back);
   }
-  if (!tours.length) for (const gesture of gestures) await measure(gesture);
-  if (!args.counts && !tours.length) {
+  if (!tours.length) for (const gesture of gestures) {
+    // The largest areas, with many names in view.
+    if (gesture === 'point at names') await open(NORTHEAST);
+    await measure(gesture);
+  }
+  if (!args.counts && !tours.length && !args.gesture) {
     await open();
     const settle = await page.evaluate(() => window.settle());
     results.push({ renderer, gesture: 'wheel notches', settle });
