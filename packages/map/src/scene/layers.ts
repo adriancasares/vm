@@ -1,7 +1,8 @@
 import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core';
 import { FillStyleExtension } from '@deck.gl/extensions';
 import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers';
-import type { BorderLayer, FillLayer } from './compile.ts';
+import type { Lines } from '../geometry/types.ts';
+import type { BorderGroup, BorderLayer, FillLayer } from './compile.ts';
 
 // Shapes are pre-projected Albers USA in meters, y pointing north.
 const common = { coordinateSystem: COORDINATE_SYSTEM.CARTESIAN, parameters: { depthCompare: 'always' as const } };
@@ -29,17 +30,29 @@ const fromBuffer = (buffer: Uint8Array) => (_: unknown, { index, target }: Objec
   return target as [number, number, number, number];
 };
 
+const flat = new WeakMap<readonly BorderGroup[], { data: Lines; keys: string[] }>();
+/** One path list per set of groups, so swapping a state's detail only recolors lines. */
+function flatten(groups: readonly BorderGroup[]) {
+  let paths = flat.get(groups);
+  if (!paths) {
+    paths = { data: groups.flatMap(g => g.lines), keys: groups.flatMap(g => g.lines.map(() => g.key)) };
+    flat.set(groups, paths);
+  }
+  return paths;
+}
+
 /**
  * deck.gl layers for one map, bottom to top: fills, borders, water, then state
  * borders, which stay visible where a state line runs down a river. Ids come from
  * the compiled layers, so they stay stable and deck.gl matches them across renders.
- * Hidden borders leave the array (freeing GPU memory) rather than going invisible.
+ * `matrix` turns a tilted map.
  */
-export function deckLayers(fills: readonly FillLayer[], borders: readonly BorderLayer[], zoom: number, water: readonly FillLayer[] = []): Layer[] {
+export function deckLayers(fills: readonly FillLayer[], borders: readonly BorderLayer[], water: readonly FillLayer[] = [], matrix?: Float64Array): Layer[] {
   const out: Layer[] = [];
+  const base = matrix ? { ...common, modelMatrix: matrix } : common;
   for (const f of fills) {
     const props = {
-      ...common,
+      ...base,
       id: f.id,
       data: f.mesh.data as never,
       positionFormat: 'XY' as const,
@@ -63,24 +76,24 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
       updateTriggers: { getFillColor: versionOf(f.colors), getFillPatternBackgroundColor: versionOf(f.backgrounds) },
     } as never));
   }
-  const lines = (b: BorderLayer) => {
-    if (zoom < b.reg.minZoom || !b.lines.length) return;
-    out.push(new PathLayer<number[][]>({
-      ...common,
-      id: b.id,
-      data: b.lines,
-      getPath: d => d as never,
-      getColor: b.reg.color,
-      getWidth: b.reg.width,
-      widthUnits: 'pixels',
-      jointRounded: true,
-      pickable: false,
+  const lines = ({ id, reg, groups, hidden, detail }: BorderLayer) => {
+    const props = {
+      ...base, getPath: ((d: unknown) => d) as never, getWidth: reg.width, widthUnits: 'pixels' as const, jointRounded: true, pickable: false,
+    };
+    const { data, keys } = flatten(groups);
+    if (data.length) out.push(new PathLayer<number[][]>({
+      ...props, id, data,
+      getColor: (_, { index }) => (hidden.has(keys[index]) ? [0, 0, 0, 0] : reg.color),
+      updateTriggers: { getColor: [...hidden, reg.color].join() },
     }));
+    for (const g of detail) if (g.lines.length) {
+      out.push(new PathLayer<number[][]>({ ...props, id: `${id}-${g.key}`, data: g.lines, getColor: reg.color }));
+    }
   };
   for (const b of borders) if (b.reg.level !== 'state') lines(b);
   for (const w of water) {
     out.push(new SolidPolygonLayer({
-      ...common,
+      ...base,
       id: w.id,
       data: w.mesh.data as never,
       positionFormat: 'XY' as const,

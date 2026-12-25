@@ -9,6 +9,7 @@ export default { title: 'Map' };
 
 const halo = '#fffffc';
 const countyName = (_: string, name: string) => name.replace(/ County$/, '');
+const renderer = (new URLSearchParams(location.search).get('renderer') ?? 'progressive') as 'progressive' | 'webgl' | 'svg';
 const density = { Minimal: -2, Balanced: 0, Detailed: 2 };
 
 function Roads({ roads, belt }: typeof metros[number]) {
@@ -58,7 +59,7 @@ export const FreeNavigation: Story = () => {
       </header>
       <div className="free-layout">
         <div className="free-stage">
-          <MapRendererContext.Provider value="svg">
+          <MapRendererContext.Provider value={renderer}>
             <Map geography="county" navigation="free" navigationRef={nav} initialBounds={metros[0].bounds}
               onViewChange={updateView} aria-label="Explore US metros" padding={16}
               style={{ height: 'clamp(360px, min(74vh, 118cqw), 750px)', backgroundColor: '#daebef' }}

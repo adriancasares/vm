@@ -1,17 +1,22 @@
 import { OrthographicView } from '@deck.gl/core';
 import DeckGL from '@deck.gl/react';
 import { useMemo, useRef } from 'react';
+import { turned } from '../camera.ts';
 import { deckLayers } from './layers.ts';
 import type { RendererProps } from './renderer.ts';
 
-export function DeckRenderer({ id, size, camera, zoom, fills, borders, water, onHover, onClick, onFirstDraw, onError }: RendererProps) {
-  const layers = useMemo(() => deckLayers(fills, borders, zoom, water), [fills, borders, zoom, water]);
-  const view = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
+export function DeckRenderer({ id, size, camera, fills, borders, water, onHover, onClick, onFirstDraw, onError }: RendererProps) {
+  const { camera: view, matrix } = turned(camera);
+  // The matrix is rebuilt every frame. It only changes with the tilt.
+  const turn = useRef(matrix);
+  if (turn.current?.join() !== matrix?.join()) turn.current = matrix;
+  const layers = useMemo(() => deckLayers(fills, borders, water, turn.current), [fills, borders, water, turn.current]);
+  const views = useMemo(() => new OrthographicView({ id, flipY: false }), [id]);
   const drawn = useRef(false);
   return (
     <DeckGL
-      views={view}
-      viewState={camera}
+      views={views}
+      viewState={view}
       controller={false}
       layers={layers}
       onHover={onHover}

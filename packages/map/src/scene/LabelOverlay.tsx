@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import type { Camera } from '../camera.ts';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { projector, type Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
 import { canonicalId } from '../values.ts';
@@ -7,7 +7,7 @@ import { layerSources, type FillLayer, type SceneCache, type SceneInput } from '
 import type { RendererProps } from './renderer.ts';
 import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
 
-interface Label {
+export interface Label {
   key: string;
   x: number;
   y: number;
@@ -72,7 +72,7 @@ export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
   return labels;
 }
 
-interface View {
+export interface View {
   camera: Camera;
   size: { width: number; height: number };
   zoom: number;
@@ -81,8 +81,10 @@ interface View {
 }
 
 interface Box { left: number; right: number; top: number; bottom: number }
-interface Placed {
+export interface Placed {
   label: Label;
+  /** Which side of its dot a city's name is on, or undefined for other labels. */
+  side?: number;
   text: string;
   x: number;
   y: number;
@@ -106,6 +108,7 @@ const STATE_OFFSETS: Record<string, [number, number]> = {
 };
 
 const SUBTITLE_SIZE = 0.86;
+const [RIGHT, LEFT, BELOW, ABOVE] = [0, 1, 2, 3];
 
 interface BoxPaint {
   fill: string;
@@ -133,13 +136,28 @@ export function stateBoxPaint(fills: readonly FillLayer[]) {
   return paint;
 }
 
-export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View, measure: (text: string, size: number) => number) {
+export interface Placement {
+  /** Pixels beyond each edge to fill, so names are ready when they pan into view. */
+  overscan?: number;
+  /** Sides chosen by an earlier layout, kept where they still fit. */
+  sides?: ReadonlyMap<string, number>;
+}
+
+/**
+ * Earlier labels win. A label keeps `key`, so the same place from two lists is
+ * drawn once.
+ */
+export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View, measure: (text: string, size: number) => number,
+  { overscan = 0, sides }: Placement = {}) {
   const scale = 2 ** camera.zoom;
+  const project = projector(camera, size);
+  // National callouts sit at fixed places on an upright map.
   const projectX = (x: number) => size.width / 2 + (x - camera.target[0]) * scale;
   const projectY = (y: number) => size.height / 2 - (y - camera.target[1]) * scale;
+  const [minX, minY, maxX, maxY] = [-overscan, -overscan, size.width + overscan, size.height + overscan];
   const placed: Placed[] = [], boxes: Box[] = [];
   const fits = ({ left, right, top, bottom }: Box) =>
-    left >= 0 && right <= size.width && top >= 0 && bottom <= size.height &&
+    left >= minX && right <= maxX && top >= minY && bottom <= maxY &&
     !boxes.some(b => left < b.right && right > b.left && top < b.bottom && bottom > b.top);
   const compactMap = scale * 4600000 < 600;
   const stateFont = (size: number) => compactMap ? Math.min(size, 10) : size;
@@ -184,8 +202,8 @@ export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View
     const { reg, key, postal } = label;
     if (zoom < reg.minZoom || seen.has(key)) continue;
     seen.add(key);
-    const x = projectX(label.x), y = projectY(label.y);
-    if (!(x >= 0 && y >= 0 && x <= size.width && y <= size.height)) continue;
+    const [x, y] = project(label.x, label.y);
+    if (!(x >= minX && y >= minY && x <= maxX && y <= maxY)) continue;
     const font = postal ? stateFont(reg.fontSize) : reg.fontSize;
     const slot = postal ? CALLOUTS.indexOf(postal) : -1;
     const text = label.text === undefined && postal
@@ -204,14 +222,19 @@ export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View
       // Near viewport edges prefer the inside, to keep coastal names over land.
       const dx = (x > size.width * 0.72 ? -1 : 1) * (half + 7);
       const dy = (y > size.height / 2 ? -1 : 1) * (height + 5);
-      const horizontal = [[x + dx, y], [x - dx, y]];
-      const vertical = [[x, y + dy], [x, y - dy]];
+      const horizontal = [dx > 0 ? RIGHT : LEFT, dx > 0 ? LEFT : RIGHT];
+      const vertical = [dy > 0 ? BELOW : ABOVE, dy > 0 ? ABOVE : BELOW];
       const nearEdge = y < size.height * 0.1 || y > size.height * 0.78;
-      for (const [cx, cy] of nearEdge ? vertical.concat(horizontal) : horizontal.concat(vertical)) {
+      const order = nearEdge ? vertical.concat(horizontal) : horizontal.concat(vertical);
+      const kept = sides?.get(key);
+      if (kept !== undefined) order.unshift(kept);
+      for (const side of order) {
+        const cx = x + (side === RIGHT ? half + 7 : side === LEFT ? -half - 7 : 0);
+        const cy = y + (side === BELOW ? height + 5 : side === ABOVE ? -height - 5 : 0);
         const bounds = box(cx, cy);
         if (!fits(bounds)) continue;
         boxes.push(marker, bounds);
-        placed.push({ label, font, text, x: cx, y: cy, dot: { x, y } });
+        placed.push({ label, font, text, x: cx, y: cy, dot: { x, y }, side });
         break;
       }
       continue;
@@ -251,11 +274,13 @@ export function labelFrame(progress: number, outgoing: LabelFrame | undefined, d
 
 /** Transform a whole layout from its fitted camera into the moving viewport. */
 export function labelTransform(layout: Camera, current: Camera, size: View['size']) {
-  const scale = 2 ** current.zoom;
   const ratio = 2 ** (current.zoom - layout.zoom);
-  const x = (1 - ratio) * size.width / 2 + (layout.target[0] - current.target[0]) * scale;
-  const y = (1 - ratio) * size.height / 2 + (current.target[1] - layout.target[1]) * scale;
-  return { x, y, ratio };
+  const turn = (current.tilt ?? 0) - (layout.tilt ?? 0);
+  // Where the layout's center is now, less where turning and scaling put it.
+  const [cx, cy] = projector(current, size)(layout.target[0], layout.target[1]);
+  const cos = Math.cos(turn * Math.PI / 180) * ratio, sin = Math.sin(turn * Math.PI / 180) * ratio;
+  const w = size.width / 2, h = size.height / 2;
+  return { x: cx - (w * cos - h * sin), y: cy - (w * sin + h * cos), ratio, turn };
 }
 
 const FAMILY = '"Manrope Variable", Manrope, system-ui, sans-serif';
@@ -278,37 +303,113 @@ function pointer(event: MouseEvent<SVGRectElement>) {
 
 type Interaction = Pick<RendererProps, 'onHover' | 'onClick'>;
 
-/** Only state boxes with a corresponding fill intercept pointer events. */
-export function LabelOverlay({ camera, zoom, labels, size, current, opacity, northeastBoxes, onHover, onClick }:
-  LabelFrame & Interaction & { current: Camera }) {
-  const { x, y, ratio } = labelTransform(camera, current, size);
+// Widths scale with font size, so each name is measured once.
+const widths = new Map<string, number>();
+let context: CanvasRenderingContext2D | null | undefined;
+
+export function measureText(text: string, size: number) {
+  context ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!context) return text.length * size * 0.7;
+  let width = widths.get(text);
+  if (width === undefined) {
+    if (widths.size > 5000) widths.clear();
+    context.font = `${WEIGHT} 100px ${FAMILY}`;
+    widths.set(text, (width = context.measureText(text).width / 100));
+  }
+  return width * size;
+}
+
+/** Changes once the host's optional font sheet has loaded, when text needs measuring again. */
+function useFont() {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    // Remeasure once if the host's optional font sheet was still loading.
     const font = `${WEIGHT} 12px ${FAMILY}`;
     if (document.fonts && !document.fonts.check(font)) {
-      document.fonts.load(font).then(() => setLoaded(true), () => {});
+      document.fonts.load(font).then(() => { widths.clear(); setLoaded(true); }, () => {});
     }
   }, []);
-  const ctx = useMemo(() => document.createElement('canvas').getContext('2d'), []);
   const capHeight = useMemo(() => {
-    if (!ctx) return 0.72;
-    ctx.font = `${WEIGHT} 100px ${FAMILY}`;
-    return ctx.measureText('H').actualBoundingBoxAscent / 100 || 0.72;
-  }, [ctx, loaded]);
-  const placed = useMemo(() => {
-    return placeLabels({ camera, zoom, size, labels, northeastBoxes }, (text, size) => {
-      if (!ctx) return text.length * size * 0.7;
-      ctx.font = `${WEIGHT} ${size}px ${FAMILY}`;
-      return ctx.measureText(text).width;
-    });
-  }, [camera, zoom, size, labels, northeastBoxes, loaded, ctx]);
+    measureText('H', 1);
+    if (!context) return 0.72;
+    context.font = `${WEIGHT} 100px ${FAMILY}`;
+    return context.measureText('H').actualBoundingBoxAscent / 100 || 0.72;
+  }, [loaded]);
+  return { loaded, capHeight };
+}
+
+const TEXT = { fontFamily: FAMILY, fontWeight: WEIGHT, textAnchor: 'middle', fill: '#fff', stroke: '#162035e0' } as const;
+
+/** A name with its dot or leader. `x` and `y` are the pixel that `placed` is relative to. */
+function drawLabel({ label: { key, reg, subtitle }, tile, font, text, x, y, dot }: Placed, capHeight: number, ox = 0, oy = 0) {
+  const baseline = labelBaselines(y - oy, font, capHeight, subtitle);
   return (
-    <svg width="100%" height="100%" style={{
+    <text key={key} aria-hidden={tile?.paint ? true : undefined} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
+      x={x - ox} y={baseline.title} dominantBaseline="alphabetic" fontSize={font}
+      fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
+      {text}
+      {subtitle && <tspan x={x - ox} y={baseline.value} fontSize={font * SUBTITLE_SIZE}>{subtitle}</tspan>}
+    </text>
+  );
+}
+
+interface Layout { view: View; placed: Placed[]; rests: number; loaded: boolean; content: ReactNode[] }
+
+/**
+ * Labels for a map that moves freely. Each keeps its size and its place beside
+ * its point on every frame. Choosing which ones fit waits until the camera rests
+ * or has moved far enough to uncover new ground.
+ */
+export function FreeLabels({ view, rests }: { view: View; rests: number }) {
+  const { loaded, capHeight } = useFont();
+  const kept = useRef<Layout>(undefined);
+  const { camera, size, labels } = view;
+  const last = kept.current;
+  const from = last?.view;
+  const overscan = Math.min(240, size.width * 0.25);
+  const [px, py] = from ? projector(camera, size)(from.camera.target[0], from.camera.target[1]) : [0, 0];
+  if (!last || !from || last.loaded !== loaded || from.size !== size || from.labels !== labels
+    || (last.rests !== rests && from.camera !== camera)
+    || Math.abs(from.camera.zoom - camera.zoom) > 0.3 || Math.abs((from.camera.tilt ?? 0) - (camera.tilt ?? 0)) > 3
+    || Math.hypot(px - size.width / 2, py - size.height / 2) > overscan * 0.8) {
+    const sides = new Map(last?.placed.flatMap(p => p.side === undefined ? [] : [[p.label.key, p.side]]));
+    const placed = placeLabels(view, measureText, { overscan, sides });
+    const project = projector(camera, size);
+    kept.current = {
+      view, placed, rests, loaded,
+      content: placed.map(p => {
+        const [x, y] = project(p.label.x, p.label.y);
+        return <>
+          {p.leader && <line x1={p.leader.x - x} y1={p.leader.y - y} x2={p.leader.end - x} y2={p.y - y} strokeOpacity={0.55} />}
+          {p.dot && <circle r={3} fill={p.label.reg.color} stroke={p.label.reg.halo} strokeWidth={1.4} />}
+          {drawLabel(p, capHeight, x, y)}
+        </>;
+      }),
+    };
+  }
+  const { placed, content } = kept.current!;
+  const project = projector(camera, size);
+  return (
+    <svg width="100%" height="100%" {...TEXT} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', textShadow: 'none' }}>
+      {placed.map(({ label }, i) => {
+        const [x, y] = project(label.x, label.y);
+        return <g key={label.key} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>{content[i]}</g>;
+      })}
+    </svg>
+  );
+}
+
+/** Labels for fixed views, which fade between layouts. Only state boxes with a corresponding fill intercept pointer events. */
+export function LabelOverlay({ camera, zoom, labels, size, current, opacity, northeastBoxes, onHover, onClick }:
+  LabelFrame & Interaction & { current: Camera }) {
+  const { x, y, ratio, turn } = labelTransform(camera, current, size);
+  const { loaded, capHeight } = useFont();
+  const placed = useMemo(() => placeLabels({ camera, zoom, size, labels, northeastBoxes }, measureText),
+    [camera, zoom, size, labels, northeastBoxes, loaded]);
+  return (
+    <svg width="100%" height="100%" {...TEXT} style={{
       position: 'absolute', inset: 0, pointerEvents: 'none', textShadow: 'none', opacity,
-      transformOrigin: '0 0', transform: `translate(${x}px, ${y}px) scale(${ratio})`,
-    }}
-      fontFamily={FAMILY} fontWeight={WEIGHT} textAnchor="middle" fill="#fff" stroke="#162035e0">
+      transformOrigin: '0 0', transform: `translate(${x}px, ${y}px)${turn ? ` rotate(${turn}deg)` : ''} scale(${ratio})`,
+    }}>
       {placed.map(({ label: { key }, leader, y }) => leader && (
         <line key={key} x1={leader.x} y1={leader.y} x2={leader.end} y2={y} strokeOpacity={0.55} />
       ))}
@@ -336,17 +437,7 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity, nor
       {placed.map(({ label: { key, reg }, dot }) => dot && (
         <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(({ label: { key, reg, subtitle }, tile, font, text, x, y }) => {
-        const baseline = labelBaselines(y, font, capHeight, subtitle);
-        return (
-          <text key={key} aria-hidden={tile?.paint ? true : undefined} aria-label={subtitle ? `${text} ${subtitle}` : undefined}
-            x={x} y={baseline.title} dominantBaseline="alphabetic" fontSize={font}
-            fill={reg.color} stroke={reg.halo} strokeWidth={2} strokeLinejoin="round" paintOrder="stroke">
-            {text}
-            {subtitle && <tspan x={x} y={baseline.value} fontSize={font * SUBTITLE_SIZE}>{subtitle}</tspan>}
-          </text>
-        );
-      })}
+      {placed.map(p => drawLabel(p, capHeight))}
     </svg>
   );
 }

@@ -68,6 +68,10 @@ function install() {
   CanvasRenderingContext2D.prototype.measureText = function (text) { window.work.measured++; return measureText.call(this, text); };
   // The gestures below use a made-up pointer id, which can't be captured.
   Element.prototype.setPointerCapture = () => {};
+  // Browsers slow down frames in which nothing changes. Keep something changing.
+  const pulse = document.createElement('i');
+  pulse.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;background:#000';
+  addEventListener('DOMContentLoaded', () => document.body.append(pulse));
   const pause = ms => new Promise(done => setTimeout(done, ms));
   const frames = (n, step) => new Promise(done => {
     const times = [];
@@ -77,6 +81,7 @@ function install() {
       if (last) times.push(now - last);
       last = now;
       if (i >= n) return done(times);
+      pulse.style.opacity = i % 2 ? '0.5' : '0.6';
       step(i++);
       requestAnimationFrame(tick);
     };
@@ -123,7 +128,7 @@ function install() {
     Object.assign(window.work, { storyRenders: 0, measured: 0 });
     const times = await gestures[name]();
     // Include work deferred until the map comes to rest.
-    await pause(600);
+    await pause(300);
     observer.disconnect();
     return { times: times.slice(2), storyRenders: window.work.storyRenders, measured: window.work.measured, nodes };
   };
@@ -139,7 +144,7 @@ function install() {
     };
     watch();
     for (let i = 0; i < 6; i++) { wheel(i % 2 ? -100 : -160); last = performance.now(); await pause(40); }
-    await pause(900);
+    await pause(500);
     watching = false;
     return Math.max(0, moved - last);
   };
@@ -174,7 +179,8 @@ for (const renderer of renderers) {
   const open = async () => {
     await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}`);
     await page.waitForFunction(() => [...document.querySelectorAll('.free-stage text')].some(t => t.textContent === 'Atlanta'));
-    await page.waitForTimeout(2000);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(400);
   };
   await open();
   const client = await context.newCDPSession(page);

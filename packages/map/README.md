@@ -116,6 +116,15 @@ vocabulary as the national map:
 - Stable layer ids (`fill-county-48`) so deck.gl matches across renders.
 - Layers leave the `layers` array to free GPU memory (not `visible: false`).
 - Dev warning when `values` is a new same-length array every render.
+- The camera lives in a [frame store](src/scene/frames.ts), not React state. Only
+  the [stage](src/scene/Stage.tsx) renders per frame. Work that can wait uses
+  `onRest`.
+- Fills and borders are grouped by state. When a state's detail loads, the other
+  states keep their SVG elements and WebGL paths.
+- A moving map keeps its chosen labels and repositions them. It chooses again at
+  rest, or after enough movement to uncover new ground.
+- Run the [performance check](../../apps/components/README.md#navigation-performance)
+  after changing the camera, renderers or labels.
 - No module-level singletons. Several maps per page must work. Shared caches
   are fine; per-map state is in context.
 
@@ -237,8 +246,25 @@ Pass a React ref of type `MapNavigation` as `navigationRef`. Use
 `ref.current?.fit(bounds)` to jump to a region, `fit()` to return to the
 US and `zoomBy(1)` to double the scale. A focused keyboard user can use
 the arrow keys, +, − and Home. `onViewChange` reports the visible
-`bounds` and log₂ zoom relative to national fit. Gesture zoom stops at 10.
+`bounds` and log₂ zoom relative to national fit once the camera comes to
+rest, so a page can hold the view in state without rendering on every frame.
+Gesture zoom stops at 10.
 Fixed maps do not intercept scroll or touch gestures.
+
+### Tilt
+
+The national projection leans away from the center of the country, by about
+13° at New York and −13° at Los Angeles. Maps stay in that projection unless
+you set `tilt`, in degrees clockwise. `northTilt(place)` returns the value that
+points north up at a point or bounds in projected meters:
+
+```tsx
+const nyc = metroById('new-york')!.bounds;
+<Map focus="new-york" tilt={northTilt(nyc)}>…</Map>
+```
+
+A change of `tilt` eases into place. It works in both renderers and with fixed
+or free navigation. Set it back to 0 for the national view.
 
 ### Projected overlays
 

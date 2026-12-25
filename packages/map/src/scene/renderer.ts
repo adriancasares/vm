@@ -13,9 +13,9 @@ export interface RendererProps {
   id: string;
   size: { width: number; height: number };
   camera: Camera;
-  zoom: number;
   fills: FillLayer[];
-  borders: BorderLayer[];
+  /** Only those visible at this zoom. */
+  borders: readonly BorderLayer[];
   /** Drawn over fills and borders; never picked. */
   water?: FillLayer[];
   onHover: (info: PickInfo) => void;

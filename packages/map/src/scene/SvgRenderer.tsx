@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type MouseEvent, type ReactElement } from 'react';
 import { projectedTransform } from '../camera.ts';
-import type { FillLayer } from './compile.ts';
+import { hasLines, type BorderLayer, type FillLayer } from './compile.ts';
+import type { Mesh } from './mesh.ts';
 import type { PickInfo, RendererProps } from './renderer.ts';
 import { borderPath, featurePaths } from './svgPaths.ts';
 
@@ -8,32 +9,74 @@ function color(buffer: ArrayLike<number>, i = 0) {
   return `rgba(${buffer[i]},${buffer[i+1]},${buffer[i+2]},${buffer[i+3] / 255})`;
 }
 
-function drawFills(fills: FillLayer[]) {
-  const paths: ReactNode[] = [];
-  const patterns = new Map<string, { id: string; fg: string; bg: string }>();
-  for (const { id, mesh, colors, backgrounds } of fills) {
+/** Each feature's first part in a mesh, by state. All parts of a feature have the same paint. */
+const byState = new WeakMap<Mesh, Map<string, number[]>>();
+function stateParts(mesh: Mesh) {
+  let groups = byState.get(mesh);
+  if (!groups) {
+    groups = new Map();
     const g = mesh.geometry;
-    const shapes = featurePaths(g);
     let previous = -1;
     for (let i = 0; i < mesh.parts.length; i++) {
       const f = g.polygonFeature[mesh.parts[i]];
-      // Parts are contiguous and all parts of a feature have the same paint.
       if (f === previous) continue;
       previous = f;
-      const offset = 4 * i;
-      if (!colors[offset + 3] && !backgrounds?.[offset + 3]) continue;
-      let fill = color(colors, offset);
-      if (backgrounds) {
-        const bg = color(backgrounds, offset);
-        const key = fill + bg;
-        if (!patterns.has(key)) patterns.set(key, { id: `${id}-p${patterns.size}`, fg: fill, bg });
-        fill = `url(#${patterns.get(key)!.id})`;
+      const state = g.states[f];
+      (groups.get(state) ?? groups.set(state, []).get(state)!).push(i);
+    }
+    byState.set(mesh, groups);
+  }
+  return groups;
+}
+
+interface Pattern { id: string; fg: string; bg: string }
+interface Group { parts: number[]; paint: string; element: ReactElement | null; paths: ReactElement[]; patterns: Pattern[] }
+
+/**
+ * One group of paths per state. A group with the same paint keeps its element, so
+ * React skips it. Loading detail for one state leaves the other 3,000 counties alone.
+ */
+function drawFills(fills: FillLayer[], previous: Map<string, Group>) {
+  const groups = new Map<string, Group>();
+  for (const { id, mesh, colors, backgrounds } of fills) {
+    const g = mesh.geometry;
+    for (const [state, parts] of stateParts(mesh)) {
+      const key = `${id}/${state}`;
+      let paint = '', visible = false;
+      for (const i of parts) {
+        const o = 4 * i;
+        if (colors[o + 3] || backgrounds?.[o + 3]) visible = true;
+        paint += ',' + (colors[o] << 16 | colors[o + 1] << 8 | colors[o + 2]) + '.' + colors[o + 3];
+        if (backgrounds) paint += '/' + backgrounds.subarray(o, o + 4).join('.');
       }
-      paths.push(<path key={`${id}-${f}`} d={shapes[f]} fill={fill} cursor="pointer"
-        data-layer={id} data-index={i} data-level={g.level} data-id={g.ids[f]} />);
+      const before = previous.get(key);
+      if (before?.parts === parts && before.paint === paint) {
+        groups.set(key, before);
+        continue;
+      }
+      if (!visible) {
+        // Replaced by its detail. Keep the paths, since leaving restores them.
+        const paths = before?.paths ?? [];
+        groups.set(key, { parts, paint, paths, patterns: [], element: paths.length ? <g key={key} display="none">{paths}</g> : null });
+        continue;
+      }
+      const shapes = featurePaths(g), patterns = new Map<string, Pattern>();
+      const paths = parts.flatMap(i => {
+        const f = g.polygonFeature[mesh.parts[i]], o = 4 * i;
+        if (!colors[o + 3] && !backgrounds?.[o + 3]) return [];
+        let fill = color(colors, o);
+        if (backgrounds) {
+          const pattern = { id: `${id}-p${[...colors.subarray(o, o + 4), ...backgrounds.subarray(o, o + 4)].join('-')}`, fg: fill, bg: color(backgrounds, o) };
+          patterns.set(pattern.id, pattern);
+          fill = `url(#${pattern.id})`;
+        }
+        return [<path key={f} d={shapes[f]} fill={fill} cursor="pointer"
+          data-layer={id} data-index={i} data-level={g.level} data-id={g.ids[f]} />];
+      });
+      groups.set(key, { parts, paint, paths, patterns: [...patterns.values()], element: <g key={key}>{paths}</g> });
     }
   }
-  return { paths, patterns: [...patterns.values()] };
+  return groups;
 }
 
 function pick(event: MouseEvent<SVGSVGElement>): PickInfo {
@@ -45,21 +88,40 @@ function pick(event: MouseEvent<SVGSVGElement>): PickInfo {
   };
 }
 
-export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover, onClick, onFirstDraw }: RendererProps) {
-  const { paths, patterns } = useMemo(() => drawFills(fills), [fills]);
-  const waterPaths = useMemo(() => (water ?? []).flatMap(({ id, mesh, colors }) => {
+function drawBorders(layers: readonly BorderLayer[]) {
+  return layers.map(({ id, reg, groups, hidden, detail }) => (
+    <g key={id} pointerEvents="none" fill="none" stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round">
+      {groups.map(({ key, lines }) => lines.length > 0 && (
+        <path key={key} d={borderPath(lines)} vectorEffect="non-scaling-stroke" display={hidden.has(key) ? 'none' : undefined} />
+      ))}
+      {detail.map(({ key, lines }) => lines.length > 0 && (
+        <path key={`detail-${key}`} d={borderPath(lines)} vectorEffect="non-scaling-stroke" />
+      ))}
+    </g>
+  ));
+}
+
+export function SvgRenderer({ size, camera, fills, borders, water, onHover, onClick, onFirstDraw }: RendererProps) {
+  const last = useRef<Map<string, Group>>(new Map());
+  const { paths, patterns } = useMemo(() => {
+    const groups = [...(last.current = drawFills(fills, last.current)).values()];
+    const patterns = new Map(groups.flatMap(g => g.patterns.map(p => [p.id, p])));
+    return { paths: <>{groups.map(g => g.element)}</>, patterns: [...patterns.values()] };
+  }, [fills]);
+  const waterPaths = useMemo(() => <>{(water ?? []).flatMap(({ id, mesh, colors }) => {
     const g = mesh.geometry;
     const shapes = featurePaths(g);
     const features = [...new Set(Array.from(mesh.parts, p => g.polygonFeature[p]))];
     return features.map(f => <path key={`${id}-${f}`} d={shapes[f]} fill={color(colors)} pointerEvents="none" data-water={id} />);
-  }), [water]);
-  const line = ({ id, reg, lines }: RendererProps['borders'][number]) => zoom >= reg.minZoom && lines.length > 0 && (
-    <path key={id} d={borderPath(lines)} pointerEvents="none" fill="none" vectorEffect="non-scaling-stroke"
-      stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round" />
-  );
+  })}</>, [water]);
+  const [localLines, stateLines] = useMemo(() => [
+    <>{drawBorders(borders.filter(b => b.reg.level !== 'state'))}</>,
+    // State lines go over water, so a border down a river stays visible.
+    <>{drawBorders(borders.filter(b => b.reg.level === 'state'))}</>,
+  ], [borders]);
   const scale = 2 ** camera.zoom;
   const drawn = useRef(false);
-  const visible = paths.length > 0 || borders.some(b => b.lines.length && zoom >= b.reg.minZoom);
+  const visible = fills.some(f => f.mesh.parts.length) || borders.some(hasLines);
   useEffect(() => {
     if (drawn.current || !visible || !onFirstDraw) return;
     drawn.current = true;
@@ -82,10 +144,9 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover
       </defs>
       <g transform={projectedTransform(camera, size)}>
         {paths}
-        {borders.filter(b => b.reg.level !== 'state').map(line)}
+        {localLines}
         {waterPaths}
-        {/* State lines go over water, so a border down a river stays visible. */}
-        {borders.filter(b => b.reg.level === 'state').map(line)}
+        {stateLines}
       </g>
     </svg>
   );

@@ -40,6 +40,26 @@ the shapes and county margins. Run `pnpm contracts` after fixture changes.
 Run `pnpm --filter @models/components typecheck` and
 `pnpm --filter @models/components build` to verify changes.
 
+## Navigation performance
+
+`pnpm --filter @models/components perf` builds the gallery, repeats the same
+drags, zooms and pinches in [Free navigation](src/map.free.stories.tsx), and
+fails when a gesture goes over its [limits](perf/navigation.mjs). It needs
+Google Chrome. Close other heavy work first, and don't run two at once.
+
+| Option | Use |
+| --- | --- |
+| `--renderer svg` | Measure one renderer |
+| `--cpu 4` | Slow the CPU down to stand in for weaker hardware |
+| `--phone` | Use a phone-sized screen |
+| `--counts` | Check only amounts of work, without timings or a GPU |
+| `--no-build` | Reuse the last build |
+| `--report` | Print results without failing |
+
+`p95` and `worst` are milliseconds per frame, with the display's frame cap off.
+A 60 fps display allows 16.7. `main` and `gpu` are the average work per frame on
+each thread. `settle` is the wait from the last wheel notch until the map stops.
+
 ## Metro data
 
 [Free navigation](src/map.free.stories.tsx) uses the national county map

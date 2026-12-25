@@ -196,8 +196,20 @@ describe('meshes and borders', () => {
     for (const r of rings) expect(r[0]).toEqual(r[r.length - 1]);
   });
 
+  it('swaps one state to its detail and keeps the other lines', () => {
+    const reg = { kind: 'borders', key: 'b', scope: [], order: [0], level: 'county', color: RED, width: 1, minZoom: 0, outline: false } as const;
+    const detail = { ...g } as Geometry;
+    const shapes = { hasDetail: () => true, peek: (_: ShapeKind, s?: string) => (s === '01' ? detail : s ? undefined : g) };
+    const cache = new SceneCache(), regs = [reg];
+    const [before] = compileBorders(input(regs, { shapes }), cache);
+    const [after] = compileBorders(input(regs, { shapes, focus: new Set(['01', '13']) }), cache);
+    expect(after.groups).toBe(before.groups);
+    expect([...after.hidden]).toEqual(['01']);
+    expect(after.detail).toEqual([{ key: '01', lines: g.innerBorders['01'] }]);
+  });
+
   it('draws a region outline or the lines within its states', () => {
-    const borders = (scope: Scope) => compileBorders(input([{ kind: 'borders', key: 'b', scope, order: [0], level: 'county', color: RED, width: 1, minZoom: 0, outline: false }]), new SceneCache())[0].lines;
+    const borders = (scope: Scope) => compileBorders(input([{ kind: 'borders', key: 'b', scope, order: [0], level: 'county', color: RED, width: 1, minZoom: 0, outline: false }]), new SceneCache())[0].groups.flatMap(g => g.lines);
     expect(borders(region('county', '13001'))).toHaveLength(2);
     expect(borders(region('state', '01'))).toEqual(g.innerBorders['01']);
     expect(borders([]).length).toBe(g.stateBorders.length + g.innerBorders['01'].length);

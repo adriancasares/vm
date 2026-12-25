@@ -2,7 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
   type CSSProperties, type ReactNode, type Ref,
 } from 'react';
-import { fitBounds, focusFrame, prefersReducedMotion, projectedTransform, type Camera } from './camera.ts';
+import { fitBounds, focusFrame, prefersReducedMotion, type Camera } from './camera.ts';
 import type { ShapeSource } from './geometry/source.ts';
 import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
@@ -13,7 +13,9 @@ import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { compileLabels, LabelOverlay, labelFrame, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
+import { FrameStore } from './scene/frames.ts';
+import { compileLabels, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
+import { Stage } from './scene/Stage.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
 import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
@@ -37,9 +39,15 @@ export interface MapProps {
   /** Initial projected box for free navigation. Defaults to the national view. */
   initialBounds?: Bounds;
   navigationRef?: Ref<MapNavigation>;
+  /** Called when a freely navigated map comes to rest, not while it moves. */
   onViewChange?: (view: MapView) => void;
   /** Fit this box in projected meters instead of the preset while a metro is focused. */
   metroBounds?: Bounds;
+  /**
+   * Turn the map clockwise by this many degrees. The national map leans away
+   * from the center of the country. `northTilt(place)` points north up somewhere else.
+   */
+  tilt?: number;
   /** The new focus as a postal code or metro id, or undefined for national. */
   onFocusChange?: (focus: string | undefined) => void;
   /** Fade states outside the focus. Default true. */
@@ -136,7 +144,7 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 }
 
 function MapRoot({
-  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, onFocusChange, dimOthers = true,
+  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, tilt = 0, onFocusChange, dimOthers = true,
   navigation = 'fixed', initialBounds, navigationRef, onViewChange, clickToFocus = navigation !== 'free',
   onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, svgOverlay, className, style, 'aria-label': label, children,
 }: MapProps) {
@@ -188,14 +196,31 @@ function MapRoot({
   }, []);
 
   const free = navigation === 'free';
-  const { camera: freeCamera, dragging } = useFreeNavigation(host, free ? base?.bounds : undefined, size,
-    padding, initialBounds, navigationRef, onViewChange);
+  const [store] = useState(() => new FrameStore());
+  useEffect(() => () => store.dispose(), [store]);
+  const dragging = useFreeNavigation(host, store,
+    { world: free ? base?.bounds : undefined, size, padding, initial: initialBounds, tilt }, navigationRef);
   const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
   // Keep semantic focus separate from the states needed for the current viewport.
-  const nearby = free && freeCamera && size && stateBounds && freeCamera.zoom - nationalZoom >= 3
-    ? nearbyStates(viewport(freeCamera, size), stateBounds) : '';
+  const nearby = useSyncExternalStore(store.subscribe, () => {
+    const camera = store.get()?.camera;
+    return free && camera && size && stateBounds && camera.zoom - nationalZoom >= 3
+      ? nearbyStates(viewport(camera, size), stateBounds) : '';
+  }, () => '');
   const detail = useMemo(() => free ? (nearby ? new Set(nearby.split(',')) : undefined) : focusStates,
     [free, nearby, focusStates]);
+  const notify = useRef(onViewChange);
+  notify.current = onViewChange;
+  useEffect(() => {
+    if (!free || !size) return;
+    let last: Camera | undefined;
+    return store.onRest(() => {
+      const camera = store.get()?.camera;
+      if (!camera || camera === last) return;
+      last = camera;
+      notify.current?.({ bounds: viewport(camera, size), zoom: camera.zoom - nationalZoom });
+    });
+  }, [store, free, size, nationalZoom]);
 
   const [background, setBackground] = useState<RGBA>();
   useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
@@ -223,20 +248,17 @@ function MapRoot({
     return scene;
   }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, background]);
 
-  const [fixedFrame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
-  const frame = free ? freeCamera && { camera: freeCamera, end: freeCamera, progress: 1, outgoing: undefined } : fixedFrame;
-  const camera = frame?.camera;
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
   const target = !free && base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
   const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
   useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
     const previous = lastFrame.current;
-    const end = fitBounds(target, size.width, size.height, padding);
+    const end = fitBounds(target, size.width, size.height, padding, tilt);
     const outgoing = visibleLabels.current;
     const draw = (next: Camera, progress = 1) => {
       lastFrame.current = { size, camera: next };
-      setFrame({ camera: next, end, progress, outgoing: progress < 1 ? outgoing : undefined });
+      store.set({ camera: next, end, progress, outgoing: progress < 1 ? outgoing : undefined });
     };
     if (previous?.size !== size || prefersReducedMotion()) return draw(end);
 
@@ -254,16 +276,9 @@ function MapRoot({
     };
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [target, size, padding]);
-  const zoom = camera ? camera.zoom - nationalZoom : 0;
-  // Resolve collisions and abbreviations only at a fitted camera. The drawn
-  // frame can interrupt an earlier fade, so retain its opacity as well.
+  }, [store, target, size, padding, tilt]);
   const northeastBoxes = useMemo(() => !free && !focus && northeastLabels === 'boxes'
     ? stateBoxPaint(fills) : undefined, [free, focus, northeastLabels, fills]);
-  const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
-    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, northeastBoxes,
-  });
-  useLayoutEffect(() => { visibleLabels.current = overlay; }, [overlay]);
 
   // Events: region handlers first (most specific first), then the map's.
   const byLayer = useMemo(() => new Map<string, FillLayer>(fills.map(f => [f.id, f])), [fills]);
@@ -354,17 +369,10 @@ function MapRoot({
       aria-label={label ?? 'Map'}
       style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(free && { touchAction: 'none', userSelect: 'none' }), ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
     >
-      {Renderer && camera && size && !error && (
-        <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders} water={waterLayers}
-          onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
-      )}
-      {Renderer && camera && size && svgOverlay && !error && (
-        <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          <g transform={projectedTransform(camera, size)}>{svgOverlay}</g>
-        </svg>
-      )}
-      {Renderer && camera && overlay && !error && (
-        <LabelOverlay {...overlay} current={camera} onHover={handleHover} onClick={handleClick} />
+      {Renderer && size && !error && (
+        <Stage id={id} store={store} Renderer={Renderer} enhance={renderer === 'progressive'} size={size} free={free} nationalZoom={nationalZoom}
+          fills={fills} borders={borders} water={waterLayers} labels={labels} northeastBoxes={northeastBoxes} visibleLabels={visibleLabels}
+          svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (
