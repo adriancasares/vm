@@ -2,8 +2,8 @@ import type { Story } from '@ladle/react';
 import { Borders, Cities, Fill, Focused, Map, MapRendererContext, type Bounds } from '@models/map';
 import { Toggle, colors, typography, useParam } from '@models/ui';
 import { useState } from 'react';
-import census from './fixtures/atlanta/census.json';
-import overture from './fixtures/atlanta/overture.json';
+import census from './fixtures/metros/atlanta/census.json';
+import overture from './fixtures/metros/atlanta/overture.json';
 import './map.atlanta.css';
 
 export default { title: 'Map' };

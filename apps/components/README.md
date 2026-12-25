@@ -5,10 +5,16 @@ The [interactive swing map](http://localhost:61000/?story=ui--interactive-swing-
 connects the local map and UI packages. Try a keyboard swing adjustment,
 change the geography, focus a state, hover a unit or turn borders off.
 
+- [Free navigation](http://localhost:61000/?story=map--free-navigation)
+  opens in Atlanta. Drag, scroll or pinch anywhere on the US map. With the
+  map focused, use arrow keys to pan, + and − to zoom, and Home for the US.
+  Checkboxes control which metros show extra detail when nearby. Each ↗
+  visits its metro regardless of the checkbox. Try a city close-up and
+  toggle county names to see how labels compete for space.
 - [Atlanta](http://localhost:61000/?story=map--atlanta) compares the full urban
   footprint, the I-285 perimeter and central Atlanta. Switch highways, suburban
   labels, neighborhoods and the urban area independently. Hover or tap for
-  the underlying county. See [Atlanta data](#atlanta-data).
+  the underlying county. See [Metro data](#metro-data).
 - [Map stories](src/map.stories.tsx) cover states, counties, congressional
   districts, focus, regional overrides and input formats.
 - [Pane](http://localhost:61000/?story=ui--pane) starts with the map in
@@ -34,29 +40,46 @@ the shapes and county margins. Run `pnpm contracts` after fixture changes.
 Run `pnpm --filter @models/components typecheck` and
 `pnpm --filter @models/components build` to verify changes.
 
-## Atlanta data
+## Metro data
 
-[The story](src/map.atlanta.stories.tsx) loads two small local extracts. It
-uses the existing county layer and city label layout. The green fill marks
-the Census urban area, which includes both the city and its suburbs. This
-is a generalized display layer. Neighborhoods and suburbs are selected
-label points only. The metro view uses fewer candidates and all three
-views skip labels that would overlap. Five Points anchors the Atlanta label.
+[Free navigation](src/map.free.stories.tsx) uses the national county map
+and four [local extracts](src/fixtures/metros/). Urban footprints and
+highways fade out as the view widens. Outside those areas the national
+map still supports navigation, major city labels and county inspection.
+Each checkbox controls visibility. All four extracts ship with the story.
 
-- [Census extract](src/fixtures/atlanta/census.json) uses the
-  [2020 Atlanta urban area](https://www2.census.gov/geo/tiger/TIGER2024/UAC20/)
-  (GEOID 03817) and 54 [2024 Gazetteer places](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2024.html).
+The green area includes both the central city and its suburbs. It is a
+generalized Census urban area, not a political boundary or election data.
+Suburb and neighborhood names are selected points. Labels appear in stages
+with zoom and skip collisions. The [fixed Atlanta story](src/map.atlanta.stories.tsx)
+keeps its original curated choices and three frames.
+
+| Metro | 2020 urban area ID | Suburbs | Neighborhoods | Highlighted highways |
+| --- | --- | --- | --- | --- |
+| Atlanta | 03817 | 54 | 42 | I-285 |
+| Dallas–Fort Worth | 22042 | 58 | 17 | I-635, I-820 |
+| Los Angeles | 51445 | 99 | 238 | I-405 |
+| St. Louis | 77770 | 58 | 77 | I-270, I-255 |
+
+- Each `census.json` uses the [2020 urban areas](https://www2.census.gov/geo/tiger/TIGER2024/UAC20/)
+  and [2024 Gazetteer places](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2024.html).
   The camera fits the original bounds. The drawing simplifies edges by 175 m
-  and omits rings smaller than 0.2 km².
-- [Overture extract](src/fixtures/atlanta/overture.json) uses
-  [Overture Maps Foundation](https://docs.overturemaps.org/attribution/)
+  and omits rings smaller than 0.2 km². Outside Atlanta, suburbs are incorporated
+  places with a Gazetteer point inside the urban area, ordered by
+  [2024 population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2024/cities/totals/)
+  with a minimum of 5,000 residents.
+- Each `overture.json` uses [Overture Maps Foundation](https://docs.overturemaps.org/attribution/)
   release 2026-12-16.0, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-  This derived extract is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
-  It includes 42 neighborhood labels from Divisions and interstates and
-  GA-400 from Transportation, simplified by 45 m with ramps omitted.
-  I-285 is drawn separately to make the perimeter easy to follow.
+  These derived extracts are available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+  Divisions supplies city anchors and neighborhood names. Atlanta uses Five
+  Points and a curated list. Other metros use named neighborhoods with
+  Wikidata IDs inside the urban area, so coverage varies. Transportation
+  supplies interstates and selected major routes, simplified by 45 m with
+  ramps omitted. Road coverage ends near each urban area.
 
-To rebuild, run `uv run apps/components/src/fixtures/atlanta/refresh.py`
-from the root. Only refresh needs network access. When updating the pinned
-Overture release, check for renamed or duplicate places and gaps in I-285
-before accepting the new extracts.
+Run `uv run apps/components/src/fixtures/metros/refresh.py` from the root to
+refresh all four or append a slug such as `st-louis` to refresh one. Only
+refresh needs network access. To add a metro, add its urban area ID, locality
+and routes to `METROS` in [refresh.py](src/fixtures/metros/refresh.py), generate
+the two extracts and register them in [index.ts](src/fixtures/metros/index.ts).
+Check the center, label choices and highway continuity in the story.
