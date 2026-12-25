@@ -24,6 +24,11 @@ export function selectEnvironment(env?: string) {
   origin = resolveOrigin(env);
 }
 
+/** The model sandbox each host trusts. See USERCONTENT_ORIGIN in apps/web/wrangler.jsonc. */
+export function sandboxOrigin() {
+  return origin === local ? "http://127.0.0.1:8788" : "https://models-usercontent.adrianfcasares.workers.dev";
+}
+
 export function datasetRef(ref: string) {
   const match = /^datasets\/([a-zA-Z0-9]{12})@([1-9][0-9]*)$/.exec(ref);
   if (!match || !Number.isSafeInteger(Number(match[2]))) return;
