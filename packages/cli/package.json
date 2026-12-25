@@ -6,9 +6,9 @@
   "bin": { "models": "./src/main.ts" },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run test/",
-    "test:preview": "bun test ./bun",
-    "compile": "bun build --compile bun/cli.ts --outfile models"
+    "test": "vitest run test/ --testTimeout 20000 && bun test ./bun",
+    "compile": "bun build --compile bun/cli.ts --outfile models",
+    "smoke": "pnpm compile && test/smoke.sh ./models"
   },
   "dependencies": {
     "@models/notebook": "workspace:*"
@@ -17,6 +17,7 @@
     "@models/protocol": "workspace:*",
     "@types/bun": "^1.5.0",
     "@types/node": "^22.10.0",
+    "bun": "1.5.0",
     "typescript": "7.1.2",
     "vitest": "3.2.7"
   }

@@ -34,6 +34,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The CLI tests run notebooks. Bun comes from the lockfile.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      # Download the libraries here, outside any test's time limit.
+      - name: Install the notebook libraries
+        run: uv run --no-project --python 3.12 --with-requirements workers/local/requirements.txt python -c "import duckdb, pandas, pyarrow, sklearn"
       - name: Install Chromium for the map check
         run: pnpm --filter @models/components exec playwright install --with-deps --only-shell chromium
       - name: Typecheck, test and build

@@ -2,7 +2,8 @@
 
 ## Preview and publish with Bun
 
-Use Bun to compile the executable and install uv for SQL and Python.
+Install uv for SQL and Python. The pinned Bun that compiles the executable
+comes with `pnpm install`.
 From the repository root, run `pnpm install --frozen-lockfile`. For local
 development, start the [web host](../../apps/web/README.md) in one terminal
 with `pnpm --filter web db:migrate:local` and `pnpm --filter web dev`.
@@ -195,4 +196,5 @@ file hash that pins a dataset release. JSON has no dates, decimals, bytes or
 NaN. Cast those columns to text or use null before checking them.
 
 Run `pnpm --filter @models/cli typecheck` and `pnpm --filter @models/cli test`.
-The test that executes a notebook is skipped when uv is missing.
+The Bun tests need uv. `pnpm --filter @models/cli smoke` compiles the executable
+and runs it from an empty folder, as an installed copy would. CI runs all three.
