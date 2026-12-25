@@ -3,13 +3,21 @@
 // Set ACCOUNT=dev to include that local account's private and unlisted releases.
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
+import { smallPreview } from "./small-preview.mjs";
 
 const origin = process.env.ORIGIN ?? "http://localhost:2700";
 const folder = new URL("../.wrangler/previews/", import.meta.url);
 await mkdir(folder, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1100, height: 1000 }, deviceScaleFactor: 1.5 });
-context.setDefaultTimeout(10_000);
+context.setDefaultTimeout(6_000);
+// Notebook pages have no lite option. Ask every sandbox for SVG maps, so borders
+// look the same everywhere and no capture depends on WebGL.
+await context.addInitScript(() => {
+  if (window === window.top) return;
+  const options = new URLSearchParams(location.hash.slice(1));
+  if (!options.has("lite")) { options.set("lite", ""); location.hash = options; }
+});
 
 /** Capture the largest drawing in the sandbox. Headings and controls are left out. */
 async function drawing(page, id) {
@@ -20,8 +28,14 @@ async function drawing(page, id) {
   const boxes = await Promise.all((await all.all()).map(async node => ({ node, box: await node.boundingBox() })));
   const best = boxes.filter(b => b.box).sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
   if (!best || best.box.width < 200 || best.box.height < 100) throw Error("No chart or map found");
-  await best.node.screenshot({ path: new URL(id + ".png", folder).pathname, animations: "disabled" });
-  return "/__previews/" + id + ".png?v=" + Date.now();
+  // Fractional edges can catch a sliver of whatever sits next to the drawing.
+  const { x, y, width, height } = best.box;
+  const png = await page.screenshot({ animations: "disabled",
+    clip: { x: x + 2, y: y + 2, width: width - 4, height: height - 4 } });
+  await writeFile(new URL(id + ".png", folder), png);
+  await writeFile(new URL(id + "-small.png", folder), await smallPreview(page, png));
+  const url = name => "/__previews/" + name + ".png?v=" + Date.now();
+  return { image: url(id), small: url(id + "-small") };
 }
 
 async function firstRows(page) {
@@ -44,7 +58,7 @@ async function notebook(page, id) {
   for (const link of links.reverse()) {
     await page.goto(link);
     if (!/^artifact/.test(await page.locator(".release-artifact .badge").textContent({ timeout: 1500 }).catch(() => ""))) continue;
-    try { return { ...capture, image: await drawing(page, id) }; } catch { /* Try the previous one. */ }
+    try { return { ...capture, ...await drawing(page, id) }; } catch { /* Try the previous one. */ }
   }
   return { ...capture, table };
 }
@@ -89,8 +103,8 @@ await Promise.all(Array.from({ length: 6 }, async () => {
     const { kind, path } = item;
     const id = path.slice(-12);
     try {
-      await page.goto(origin + path + (kind === "artifact" ? "?lite" : ""));
-      captures[id] = kind === "artifact" ? { image: await drawing(page, id) }
+      await page.goto(origin + path);
+      captures[id] = kind === "artifact" ? await drawing(page, id)
         : kind === "dataset" ? { table: await firstRows(page) } : await notebook(page, id);
       console.log("✓", kind, path);
     } catch (e) { console.log("✗", kind, path, "·", e.message.split("\n")[0]); }
