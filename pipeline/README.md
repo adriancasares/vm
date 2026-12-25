@@ -32,7 +32,10 @@ units and 119th Congress districts, built by [census-shapes](sources/census-shap
 Each state's detail file serves both county and district detail. Per-state water from
 [census-water](sources/census-water/README.md), in `geo/water` beside the
 shapes, goes in as `shapes.detail.water`. It is not
-a geography and has no vintage. Geometry file paths are content addressed.
+a geography and has no vintage. Highways, suburbs and neighborhoods for large metros from
+[metro-context](sources/metro-context/README.md), in `geo/metros`, go in as
+`shapes.metros` in the same way. They include OpenStreetMap data under the
+ODbL, so keep the map's credit line. Geometry file paths are content addressed.
 Pass `manifest.shapes` as the `files` option to the map shape source and use the
 manifest's directory as the base URL. Geography and table rows follow national
 shape order. Partial tables omit unavailable IDs. Each vote table contains

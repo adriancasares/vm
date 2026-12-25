@@ -9,7 +9,7 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
 ## Owns
 
 - **Components**: `<Map>`, layer components (`<Fill>`, `<Borders>`,
-  `<Labels>`, `<Cities>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
+  `<Labels>`, `<Cities>`, `<MetroDetail>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
   (`<Region>`, `<State>`, `<District>`, `<County>`, `<Focused>`); hover/click
   events with unit ids.
 - **Geometry**: loads TopoJSON shapes per level from the data CDN
@@ -31,7 +31,11 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   loads detail for every state the frame overlaps. `onFocusChange` reports the
   metro id; clicking a unit keeps the view, clicking outside goes national.
   Each metro is anchored on `US_CITIES` with a margin, in projected meters.
-  State border lines still come from the national file in these views.
+  Pass `metroBounds={[653000, 503000, 663000, 513000]}` with `focus="chicago"`
+  to fit a 10 km close-up. The box uses projected meters in
+  `[west, south, east, north]` order. It drives the camera and the set of
+  states loaded for detail. Omit it to restore the preset. It has no effect
+  at state or national focus. State lines still use the national file.
 - **Values**: normalize what users pass into one aligned buffer, cached by identity:
   - `Record<id, number>` — easiest for agents and hand-written data
   - `Map<id, number>`
@@ -112,6 +116,15 @@ vocabulary as the national map:
 - Stable layer ids (`fill-county-48`) so deck.gl matches across renders.
 - Layers leave the `layers` array to free GPU memory (not `visible: false`).
 - Dev warning when `values` is a new same-length array every render.
+- The camera lives in a [frame store](src/scene/frames.ts), not React state. Only
+  the [stage](src/scene/Stage.tsx) renders per frame. Work that can wait uses
+  `onRest`.
+- Fills and borders are grouped by state. When a state's detail loads, the other
+  states keep their SVG elements and WebGL paths.
+- A moving map keeps its chosen labels and repositions them. It chooses again at
+  rest, or after enough movement to uncover new ground.
+- Run the [performance check](../../apps/components/README.md#navigation-performance)
+  after changing the camera, renderers or labels.
 - No module-level singletons. Several maps per page must work. Shared caches
   are fine; per-map state is in context.
 
@@ -218,6 +231,93 @@ Project with mapshaper 0.8.10 `-proj albersusa`, as for the boundaries,
 and round to whole meters. The map tests check each point against its
 state's simplified land geometry.
 
+## Free navigation
+
+Set `navigation="free"` to drag, scroll or pinch across states without
+selecting them. The focused map behavior remains the default. A free map
+starts at national fit or `initialBounds` in projected meters. Focus and
+`<Focused>` still describe an explicit selection. They do not control the
+free camera or dim nearby states. Click-to-focus defaults off. At 8×
+national fit the viewport and a small margin determine which state details,
+water and local city labels are eligible. Use national fills and borders for
+continuous coverage.
+
+Pass a React ref of type `MapNavigation` as `navigationRef`. Use
+`ref.current?.fit(bounds)` to jump to a region, `fit()` to return to the
+US and `zoomBy(1)` to double the scale. A focused keyboard user can use
+the arrow keys, +, − and Home. `onViewChange` reports the visible
+`bounds` and log₂ zoom relative to national fit once the camera comes to
+rest, so a page can hold the view in state without rendering on every frame.
+Gesture zoom stops at 10.
+Fixed maps do not intercept scroll or touch gestures.
+
+### Metro detail
+
+`<MetroDetail />` adds local context for 161 urban areas over 250,000 people:
+the edge of the built-up area, highways, suburbs and neighborhoods. The map stays
+quiet until you ask for one. Each metro is named once the map shows roughly
+1,000 km or less across, and pointing at a name shows its detail and fades
+everything else toward the page. It stays while the pointer is over the area.
+Click or tap a name to hold it, then click the name again, click outside the
+area or press Escape to let go. Names also take keyboard focus. It works with
+free navigation, a focused state or a metro view.
+
+```tsx
+<Map geography="county" navigation="free">
+  <Fill values={margins} />
+  <Borders level="state" outline />
+  <Cities national />
+  <MetroDetail />
+</Map>
+```
+
+| Prop | Default | |
+| --- | --- | --- |
+| `show` | `'hover'` | `'always'` draws every area in view without dimming, from about 500 km across. |
+| `urban` | `'outline'` | `'fill'` tints the area instead, which shifts the colors of data underneath. `false` hides it. |
+| `highways`, `suburbs`, `neighborhoods` | `true` | |
+| `density` | `'balanced'` | `'minimal'` or `'detailed'` names |
+| `only` | every area | Census urban area ids. `useMetroAreas()` lists them with names and bounds. |
+| `urbanColor`, `highwayColor` | translucent ink | Darkens the colors underneath, like a multiply blend, so data stays readable. |
+| `color`, `halo`, `fontSize` | neutral | Names |
+| `attribution` | `true` | Credits OpenStreetMap and the other sources in the corner. If you turn it off, show the credit nearby. |
+
+It draws above every border and below names, and leaves the map unchanged when it
+is absent. Only the metro names take the pointer. Everything else passes through
+to the units below. The map never waits for it. A small index loads first, then
+an area's file, 45 KB at most, the first time it is shown. With
+`show="always"`, areas near the viewport load instead, up to 40 at a time and four
+downloads at once. Loaded areas stay in memory up to 12 MB (5 MB on small
+screens). A failed download is tried again the next time the map comes to rest.
+
+The files come from the shape source's `metros` entry, built by
+[metro-context](../../pipeline/sources/metro-context/README.md). A source
+without that entry draws nothing.
+
+### Tilt
+
+The national projection leans away from the center of the country, by about
+13° at New York and −13° at Los Angeles. Maps stay in that projection unless
+you set `tilt`, in degrees clockwise. `northTilt(place)` returns the value that
+points north up at a point or bounds in projected meters:
+
+```tsx
+const nyc = metroById('new-york')!.bounds;
+<Map focus="new-york" tilt={northTilt(nyc)}>…</Map>
+```
+
+A change of `tilt` eases into place. It works in both renderers and with fixed
+or free navigation. Set it back to 0 for the national view.
+
+### Projected overlays
+
+For lightweight reference features such as a highway or a shaded urban area,
+pass SVG elements to the map's `svgOverlay` prop. Coordinates use the same
+projected meters as the shapes. Use `vectorEffect="non-scaling-stroke"` for
+widths in pixels and `fillRule="evenodd"` for polygons with holes. The overlay
+follows the camera in both renderers, above borders and water and below labels.
+It passes pointer events through to the units underneath.
+
 ## SVG rendering
 
 Wrap a tree in `<MapRendererContext.Provider value="svg">` to render its
@@ -232,7 +332,7 @@ This differs from the standalone sample with its prebuilt state paths.
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
-with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, `<Cities>`,
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, `<Cities>`, `<MetroDetail>`,
 the `label` shorthand and `marginLegend()`. Not yet:
 `<Arrows>`, `<Points>`, scales (`scale="partisan"`) and custom `geography={topo}`.
 

@@ -50,7 +50,7 @@ export function planRequests({ regs, base, focus, shapes, failed, water }: Omit<
   // Water only shows zoomed in, so it is loaded per focused state.
   if (water && focus && shapes.hasDetail('water')) for (const s of focus) add('water', s);
   for (const reg of regs) {
-    if (reg.kind === 'region' || reg.kind === 'cities') continue;
+    if (reg.kind === 'region' || reg.kind === 'cities' || reg.kind === 'metros') continue;
     const states = scopeStates(reg.scope);
     if (!states) {
       add(reg.level);
@@ -79,11 +79,27 @@ export interface FillLayer {
   values: Float32Array;
 }
 
+/** Lines that load or change together. */
+export interface BorderGroup {
+  /** State FIPS, or a name for lines that belong to no single state. */
+  key: string;
+  lines: Lines;
+}
+
 export interface BorderLayer {
   id: string;
-  lines: Lines;
+  /** The same array while states swap in and out, so renderers can keep what they built from it. */
+  groups: readonly BorderGroup[];
+  /** Groups not drawn because their state's detail is. */
+  hidden: ReadonlySet<string>;
+  detail: readonly BorderGroup[];
   reg: BordersRegistration;
 }
+
+const NONE: ReadonlySet<string> = new Set();
+
+export const hasLines = ({ groups, detail, hidden }: BorderLayer) =>
+  detail.some(g => g.lines.length) || groups.some(g => g.lines.length && !hidden.has(g.key));
 
 /** Memoizes per key on shallow-equal deps, so unchanged layers keep their buffers' identity. */
 export class SceneCache {
@@ -236,52 +252,52 @@ export function compileWater({ id, base, focus, shapes, water: color }: SceneInp
   });
 }
 
-function borderLines(reg: BordersRegistration, { focus, shapes }: SceneInput, cache: SceneCache): Lines {
+type BorderLines = Pick<BorderLayer, 'groups' | 'hidden' | 'detail'>;
+
+function borderLines(reg: BordersRegistration, { focus, shapes }: SceneInput, cache: SceneCache): BorderLines {
   const level = reg.level;
   const nat = shapes.peek(level);
   // A state's detail file when loaded, else national shapes if they're loaded anyway.
   const detailOf = (s: string) => (shapes.hasDetail(level) ? shapes.peek(level, s) : undefined) ?? nat;
 
   if (!reg.scope.length) {
-    if (!nat) return [];
-    const dets = new Map<string, Geometry>();
+    if (!nat) return { groups: [], hidden: NONE, detail: [] };
+    const groups = cache.memo(`borders:${reg.key}`, [nat, reg.outline], (): BorderGroup[] => [
+      { key: 'states', lines: nat.stateBorders },
+      ...Object.entries(nat.innerBorders).map(([key, lines]) => ({ key, lines })),
+      ...(reg.outline ? [{ key: 'outline', lines: nat.outline }] : []),
+    ]);
+    const detail: BorderGroup[] = [];
     if (focus && shapes.hasDetail(level)) for (const s of focus) {
       const det = shapes.peek(level, s);
-      if (det) dets.set(s, det);
+      if (det) detail.push({ key: s, lines: det.innerBorders[s] ?? [] });
     }
-    return cache.memo(`borders:${reg.key}`, [nat, focus, reg.outline, ...[...dets].flat()], () => {
-      const lines: Lines = [...nat.stateBorders];
-      for (const [s, inner] of Object.entries(nat.innerBorders)) {
-        const det = dets.get(s);
-        lines.push(...(det ? det.innerBorders[s] ?? [] : inner));
-      }
-      if (reg.outline) lines.push(...nat.outline);
-      return lines;
-    });
+    return { groups, hidden: detail.length ? new Set(detail.map(d => d.key)) : NONE, detail };
   }
 
   const inner = reg.scope[reg.scope.length - 1];
   const states = [...(scopeStates(reg.scope) ?? [])].sort();
   const sources = states.map(s => [s, detailOf(s)] as const);
-  return cache.memo(`borders:${reg.key}`, [reg.scope, ...sources.flat()], () => {
-    const lines: Lines = [];
+  const groups = cache.memo(`borders:${reg.key}`, [reg.scope, ...sources.flat()], () => {
+    const result: BorderGroup[] = [];
     for (const [s, g] of sources) {
       if (!g) continue;
       if (inner.level === level) {
         // Outline the region's own units.
         const features: number[] = [];
         for (let i = 0; i < g.ids.length; i++) if (g.states[i] === s && inScope(reg.scope, level, g.ids[i], s)) features.push(i);
-        lines.push(...featureRings(g, features));
+        result.push({ key: s, lines: featureRings(g, features) });
       } else if (inner.level === 'state') {
-        lines.push(...(g.innerBorders[s] ?? []));
+        result.push({ key: s, lines: g.innerBorders[s] ?? [] });
       }
     }
-    return lines;
+    return result;
   });
+  return { groups, hidden: NONE, detail: [] };
 }
 
 export function compileBorders(input: SceneInput, cache: SceneCache): BorderLayer[] {
   return input.regs
     .filter((r): r is BordersRegistration => r.kind === 'borders')
-    .map(reg => ({ id: `${input.id}-borders-${reg.level}-${reg.key}`, reg, lines: borderLines(reg, input, cache) }));
+    .map(reg => ({ id: `${input.id}-borders-${reg.level}-${reg.key}`, reg, ...borderLines(reg, input, cache) }));
 }

@@ -1,7 +1,9 @@
 import { stateFips } from '../ids.ts';
 import { GeometryCache } from './cache.ts';
-import { load } from './fetch.ts';
-import type { LoadRequest, LoadResponse } from './protocol.ts';
+import type { MetroIndex, MetroShapes } from '../metros/data.ts';
+import { MetroSource } from '../metros/source.ts';
+import { load, readJson } from './fetch.ts';
+import type { LoadRequest, LoadResponse, MetroRequest } from './protocol.ts';
 import type { Geometry, Level, ShapeKind } from './types.ts';
 
 export interface ShapeFile {
@@ -18,6 +20,8 @@ export interface ShapeFiles {
    * `water` has only these: a state's water is drawn when the map is zoomed to it.
    */
   detail: Partial<Record<ShapeKind, ShapeFile>>;
+  /** Local detail for urban areas. In `file`, `{metro}` is replaced by an id from `index`. */
+  metros?: { index: string; file: string };
 }
 
 /** The data CDN's layout (the `shapes` entry of its manifest). */
@@ -32,6 +36,7 @@ export const DEFAULT_SHAPE_FILES: ShapeFiles = {
     cd: { file: 'geo/shapes/state/{state}.topojson', object: 'cds' },
     water: { file: 'geo/water/state/{state}.topojson', object: 'water' },
   },
+  metros: { index: 'geo/metros/index.json', file: 'geo/metros/{metro}.json' },
 };
 
 export interface ShapeSourceOptions {
@@ -58,20 +63,20 @@ export interface ShapeSource {
   prefetch(level: ShapeKind, state?: string): void;
   /** Keep geometry cached while a map shows it. */
   retain(level: ShapeKind, state?: string): () => void;
+  /** Local detail for `<MetroDetail>`, when the source has any. */
+  metros?: MetroSource;
 }
 
 const TIMEOUT = 30_000;
 
-function defaultBudget() {
-  const small = typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
-  return (small ? 20 : 50) * 1024 * 1024;
-}
+const small = () => typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
+const defaultBudget = () => (small() ? 20 : 50) * 1024 * 1024;
 
 /** Runs load requests in one long-lived worker, falling back to the main thread. */
 function createLoader(useWorker: boolean) {
   let worker: Worker | undefined;
   let nextId = 0;
-  const waiting = new Map<number, { resolve: (g: Geometry) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const waiting = new Map<number, { resolve: (g: never) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 
   const settle = ({ data }: { data: LoadResponse }) => {
     const w = waiting.get(data.id);
@@ -79,7 +84,7 @@ function createLoader(useWorker: boolean) {
     waiting.delete(data.id);
     clearTimeout(w.timer);
     if ('error' in data) w.reject(new Error(data.error));
-    else w.resolve(data.geometry);
+    else w.resolve(('metro' in data ? data.metro : data.geometry) as never);
   };
 
   const spawn = () => {
@@ -104,8 +109,8 @@ function createLoader(useWorker: boolean) {
     return worker;
   };
 
-  return (req: Omit<LoadRequest, 'id'>) =>
-    new Promise<Geometry>((resolve, reject) => {
+  return <T extends Geometry | MetroShapes>(req: Omit<LoadRequest, 'id'> | Omit<MetroRequest, 'id'>) =>
+    new Promise<T>((resolve, reject) => {
       const id = nextId++;
       const timer = setTimeout(() => {
         waiting.delete(id);
@@ -141,12 +146,16 @@ export function createShapeSource({ baseUrl, files = DEFAULT_SHAPE_FILES, budget
     peek: (level, state) => cache.peek(resolve(level, state).key),
     load(level, state) {
       const { key, file, object } = resolve(level, state);
-      return cache.load(key, () => run({ url: new URL(file, base).href, object, level }));
+      return cache.load(key, () => run<Geometry>({ url: new URL(file, base).href, object, level }));
     },
     prefetch(level, state) {
       source.load(level, state).catch(() => {});
     },
     retain: (level, state) => cache.retain(resolve(level, state).key),
+    metros: files.metros && new MetroSource({
+      index: () => readJson<MetroIndex>(new URL(files.metros!.index, base).href),
+      metro: id => run<MetroShapes>({ url: new URL(files.metros!.file.replace('{metro}', id), base).href, metro: true }),
+    }, (small() ? 5 : 12) * 1024 * 1024),
   };
   return source;
 }

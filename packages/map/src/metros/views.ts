@@ -1,5 +1,5 @@
-import { US_CITIES } from './cities.ts';
-import type { Bounds } from './geometry/types.ts';
+import { US_CITIES } from '../cities.ts';
+import type { Bounds } from '../geometry/types.ts';
 
 /** A fixed view of a dense metro area, for `<Map focus="new-york">`. */
 export interface Metro {
@@ -52,6 +52,14 @@ const byId = /* @__PURE__ */ new Map(METROS.map(m => [m.id, m]));
 
 /** The metro with this id, if any. */
 export const metroById = (id: string): Metro | undefined => byId.get(id);
+
+/** Override a preset's frame for this map only. Bad bounds fall back to the preset. */
+export function metroView(focus?: string, bounds?: Bounds): Metro | undefined {
+  const preset = focus ? metroById(focus) : undefined;
+  if (!preset || !bounds || !bounds.every(Number.isFinite)) return preset;
+  const [x0, y0, x1, y1] = bounds;
+  return x0 < x1 && y0 < y1 ? { ...preset, bounds } : preset;
+}
 
 /** States whose bounds overlap the metro's frame, from `Geometry.stateBounds`. */
 export function metroStates(metro: Metro, stateBounds: Readonly<Record<string, Bounds>>): string[] {

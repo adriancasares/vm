@@ -49,6 +49,30 @@ test("the SVG stays live if the lazy WebGL module fails", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("a sandboxed map loads metro detail from the release and credits it", async ({ page }) => {
+  const areas = new Set<string>();
+  page.on("requestfinished", request => {
+    const name = /objects\/[0-9a-f]{64}\/(\d{5})\.json$/.exec(request.url())?.[1];
+    if (name) areas.add(name);
+  });
+  await page.goto("/");
+  await replaceCode(page, `import { Borders, Map, MetroDetail } from "@models/map";
+export default () => <Map geography="county" focus="atlanta" style={{ height: 600 }}>
+  <Borders level="county" />
+  <MetroDetail />
+</Map>;`);
+  const preview = page.frameLocator("iframe:visible");
+  const name = preview.getByRole("button", { name: "Show the Atlanta area" });
+  await expect(name).toBeVisible();
+  expect(areas.size).toBe(0);
+  await name.hover();
+  await expect(preview.locator("text", { hasText: /^Marietta$/ })).toBeVisible();
+  await expect(preview.getByText("OpenStreetMap")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // Only the one pointed at.
+  expect([...areas]).toEqual(["03817"]);
+});
+
 test("atlas synchronizes host and in-frame controls on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

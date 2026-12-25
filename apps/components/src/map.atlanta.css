@@ -1,0 +1,46 @@
+.atlanta-story {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  padding: 8px;
+  background: white;
+  color: #192f29;
+}
+
+.atlanta-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 192px;
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+}
+
+.atlanta-body > [role="region"] { grid-row: span 2; }
+.atlanta-layers, .atlanta-switches, .atlanta-key {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.atlanta-switches > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.atlanta-key {
+  border-top: 1px solid #d8dfd9;
+  padding-top: 16px;
+}
+
+@container (max-width: 680px) {
+  .atlanta-body { grid-template-columns: 100%; grid-template-rows: auto auto auto; gap: 10px; }
+  .atlanta-body > [role="region"] { grid-row: 2; }
+  .atlanta-layers { grid-row: 1; }
+  .atlanta-layers > :first-child { display: none; }
+  .atlanta-switches { grid-template-columns: repeat(2, 1fr); gap: 4px 12px; }
+  .atlanta-key { border: none; padding: 0; gap: 4px; }
+}
+
+@container (max-width: 355px) {
+  .atlanta-switches > div > span { display: none; }
+}

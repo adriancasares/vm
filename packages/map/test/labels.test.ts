@@ -257,4 +257,19 @@ describe('labels during camera motion', () => {
       expect(y + ratio * py).toBeCloseTo(size.height / 2 - (ay - current.target[1]) * 2 ** current.zoom);
     }
   });
+
+  it('keeps each name on its side of the dot, and prepares names past the edges', () => {
+    const size = { width: 800, height: 600 };
+    const cities: City[] = [{ state: '48', name: 'Middle', x: 0, y: 0, national: true }, { state: '48', name: 'Beyond', x: 5000, y: 0, national: true }];
+    const reg: CitiesRegistration = { key: 'c', kind: 'cities', cities, national: true, scope: [], order: [0], fontSize: 12, minZoom: 0 };
+    const labels = compileLabels(scene([reg]), new SceneCache());
+    const place = (x: number, options = {}) =>
+      placeLabels({ camera: { target: [x, 0, 0], zoom: Math.log2(0.1) }, labels, size, zoom: 0 }, t => t.length * 7, options);
+    const [first] = place(0);
+    expect(place(0).map(p => p.text)).toEqual(['Middle']);
+    expect(place(0, { overscan: 200 }).map(p => p.text)).toEqual(['Middle', 'Beyond']);
+    // Near the right edge a fresh layout would flip the name to the left.
+    expect(place(-2500)[0].side).not.toBe(first.side);
+    expect(place(-2500, { sides: new Map([[first.label.key, first.side!]]) })[0].side).toBe(first.side);
+  });
 });

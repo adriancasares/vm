@@ -1,21 +1,25 @@
 import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
-  type CSSProperties, type ReactNode,
+  type CSSProperties, type ReactNode, type Ref,
 } from 'react';
 import { fitBounds, focusFrame, prefersReducedMotion, type Camera } from './camera.ts';
 import type { ShapeSource } from './geometry/source.ts';
-import type { Level } from './geometry/types.ts';
+import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
-import { metroById, metroStates } from './metros.ts';
+import { nearbyStates, useFreeNavigation, viewport, type MapNavigation, type MapView } from './navigation.ts';
+import { useReveal } from './metros/reveal.ts';
+import { metroById, metroStates, metroView } from './metros/views.ts';
 import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
 import { createEvent, type MapEvent, type MapUnit } from './scene/events.ts';
-import { compileLabels, LabelOverlay, labelFrame, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
+import { FrameStore } from './scene/frames.ts';
+import { compileLabels, stateBoxPaint, type LabelFrame } from './scene/LabelOverlay.tsx';
+import { Stage } from './scene/Stage.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
-import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
+import { compareOrder, inScope, Registry, specificity, type MetroRegistration, type RegionRegistration } from './scene/registry.ts';
 
 /** The embedding host chooses the renderer for every Map in the tree. */
 export const MapRendererContext = createContext<'webgl' | 'svg' | 'progressive'>('webgl');
@@ -31,13 +35,27 @@ export interface MapProps {
    */
   focus?: string | null;
   defaultFocus?: string | null;
+  /** Free navigation follows the viewport and leaves geographic focus unchanged. */
+  navigation?: 'fixed' | 'free';
+  /** Initial projected box for free navigation. Defaults to the national view. */
+  initialBounds?: Bounds;
+  navigationRef?: Ref<MapNavigation>;
+  /** Called when a freely navigated map comes to rest, not while it moves. */
+  onViewChange?: (view: MapView) => void;
+  /** Fit this box in projected meters instead of the preset while a metro is focused. */
+  metroBounds?: Bounds;
+  /**
+   * Turn the map clockwise by this many degrees. The national map leans away
+   * from the center of the country. `northTilt(place)` points north up somewhere else.
+   */
+  tilt?: number;
   /** The new focus as a postal code or metro id, or undefined for national. */
   onFocusChange?: (focus: string | undefined) => void;
   /** Fade states outside the focus. Default true. */
   dimOthers?: boolean;
   /**
    * Clicking a unit focuses its state; clicking empty space goes back to
-   * national. A metro view stays put when a unit is clicked. Default true.
+   * national. A metro view stays put when a unit is clicked. Defaults off in free navigation.
    */
   clickToFocus?: boolean;
   onHover?: (event: MapEvent | undefined) => void;
@@ -56,6 +74,8 @@ export interface MapProps {
    * map in the page's background color. Default true.
    */
   water?: boolean;
+  /** Non-interactive SVG in projected meters, above the base map and below labels. */
+  svgOverlay?: ReactNode;
   className?: string;
   /** Without a height, the map keeps the national aspect ratio. */
   style?: CSSProperties;
@@ -64,6 +84,7 @@ export interface MapProps {
 }
 
 const TRANSITION_MS = 600;
+const WHITE: RGBA = [255, 255, 255, 255];
 
 /** The first opaque background behind an element, white if none. */
 function pageBackground(el: Element | null): RGBA {
@@ -125,8 +146,9 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 }
 
 function MapRoot({
-  geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
-  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, className, style, 'aria-label': label, children,
+  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, tilt = 0, onFocusChange, dimOthers = true,
+  navigation = 'fixed', initialBounds, navigationRef, onViewChange, clickToFocus = navigation !== 'free',
+  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, svgOverlay, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
   const rawId = useId();
@@ -140,7 +162,9 @@ function MapRoot({
   const [ownFocus, setOwnFocus] = useState(() => resolveFocus(defaultFocus));
   const controlled = focusProp !== undefined;
   const focus = controlled ? resolveFocus(focusProp) : ownFocus;
-  const metro = focus ? metroById(focus) : undefined;
+  // Recreating an inline bounds array shouldn't restart the camera on every hover.
+  const metro = useMemo(() => metroView(focus, metroBounds),
+    [focus, metroBounds?.[0], metroBounds?.[1], metroBounds?.[2], metroBounds?.[3]]);
   const latest = useRef({ onFocusChange, onHover, onClick, focus });
   latest.current = { onFocusChange, onHover, onClick, focus };
   const setFocus = useCallback((next: string | undefined) => {
@@ -158,34 +182,7 @@ function MapRoot({
   const focusStates = useMemo(() => !focus ? undefined
     : metro ? new Set(stateBounds ? metroStates(metro, stateBounds) : [])
     : new Set([focus]), [focus, metro, stateBounds]);
-  // Water takes the color behind the map, so it reads as the same water as the ocean.
   const host = useRef<HTMLDivElement>(null);
-  const [background, setBackground] = useState<RGBA>();
-  useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
-  const requests = useMemo(
-    () => planRequests({ regs, base: geography, focus: focusStates, shapes: source, failed: failedKeys, water: background }),
-    [regs, geography, focusStates, source, failedKeys, background],
-  );
-  const { loaded, failed, retry } = useShapes(source, requests);
-  useEffect(() => {
-    setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
-  }, [failed]);
-  const baseError = failed.get(geography);
-
-  const cache = useRef<SceneCache>(null);
-  cache.current ??= new SceneCache();
-  const { fills, borders, water: waterLayers, labels } = useMemo(() => {
-    const input = { id, regs, base: geography, focus: focusStates, dimOthers, shapes: source, failed: failedKeys, water: background };
-    const scene = {
-      fills: compileFills(input, cache.current!),
-      borders: compileBorders(input, cache.current!),
-      water: compileWater(input, cache.current!),
-      labels: compileLabels(input, cache.current!),
-    };
-    cache.current!.sweep();
-    return scene;
-  }, [id, regs, geography, focusStates, dimOthers, source, failedKeys, loaded, background]);
-
   // Size and camera.
   const [size, setSize] = useState<{ width: number; height: number }>();
   useLayoutEffect(() => {
@@ -200,19 +197,77 @@ function MapRoot({
     return () => observer.disconnect();
   }, []);
 
-  const [frame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
-  const camera = frame?.camera;
+  const free = navigation === 'free';
+  const [store] = useState(() => new FrameStore());
+  useEffect(() => () => store.dispose(), [store]);
+  const dragging = useFreeNavigation(host, store,
+    { world: free ? base?.bounds : undefined, size, padding, initial: initialBounds, tilt }, navigationRef);
+  const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
+  // Keep semantic focus separate from the states needed for the current viewport.
+  const nearby = useSyncExternalStore(store.subscribe, () => {
+    const camera = store.get()?.camera;
+    return free && camera && size && stateBounds && camera.zoom - nationalZoom >= 3
+      ? nearbyStates(viewport(camera, size), stateBounds) : '';
+  }, () => '');
+  const detail = useMemo(() => free ? (nearby ? new Set(nearby.split(',')) : undefined) : focusStates,
+    [free, nearby, focusStates]);
+  const notify = useRef(onViewChange);
+  notify.current = onViewChange;
+  useEffect(() => {
+    if (!free || !size) return;
+    let last: Camera | undefined;
+    return store.onRest(() => {
+      const camera = store.get()?.camera;
+      if (!camera || camera === last) return;
+      last = camera;
+      notify.current?.({ bounds: viewport(camera, size), zoom: camera.zoom - nationalZoom });
+    });
+  }, [store, free, size, nationalZoom]);
+
+  const [background, setBackground] = useState<RGBA>();
+  useLayoutEffect(() => setBackground(pageBackground(host.current)), []);
+  const waterColor = water ? background : undefined;
+  const requests = useMemo(
+    () => planRequests({ regs, base: geography, focus: detail, shapes: source, failed: failedKeys, water: waterColor }),
+    [regs, geography, detail, source, failedKeys, waterColor],
+  );
+  const { loaded, failed, retry } = useShapes(source, requests);
+  useEffect(() => {
+    setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
+  }, [failed]);
+  const baseError = failed.get(geography);
+
+  const metroStyle = useMemo(() => regs.filter((r): r is MetroRegistration => r.kind === 'metros').at(-1), [regs]);
+  const { metros, areas, active, hidden } = useReveal(host, source.metros, store, size, metroStyle);
+  // With one area at a time, a credit that came and went would be a distraction.
+  const credited = useRef(false);
+  credited.current = metros.length > 0 || (credited.current && metroStyle?.show === 'hover');
+
+  const cache = useRef<SceneCache>(null);
+  cache.current ??= new SceneCache();
+  const { fills, borders, water: waterLayers, labels } = useMemo(() => {
+    const input = { id, regs, base: geography, focus: detail, dimOthers: !free && dimOthers, shapes: source, failed: failedKeys, water: waterColor };
+    const scene = {
+      fills: compileFills(input, cache.current!),
+      borders: compileBorders(input, cache.current!),
+      water: compileWater(input, cache.current!),
+      labels: compileLabels(input, cache.current!, metros, areas),
+    };
+    cache.current!.sweep();
+    return scene;
+  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, waterColor, metros, areas]);
+
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
-  const target = base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
+  const target = !free && base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
   const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
   useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
     const previous = lastFrame.current;
-    const end = fitBounds(target, size.width, size.height, padding);
+    const end = fitBounds(target, size.width, size.height, padding, tilt);
     const outgoing = visibleLabels.current;
     const draw = (next: Camera, progress = 1) => {
       lastFrame.current = { size, camera: next };
-      setFrame({ camera: next, end, progress, outgoing: progress < 1 ? outgoing : undefined });
+      store.set({ camera: next, end, progress, outgoing: progress < 1 ? outgoing : undefined });
     };
     if (previous?.size !== size || prefersReducedMotion()) return draw(end);
 
@@ -230,17 +285,9 @@ function MapRoot({
     };
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [target, size, padding]);
-  const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
-  const zoom = camera ? camera.zoom - nationalZoom : 0;
-  // Resolve collisions and abbreviations only at a fitted camera. The drawn
-  // frame can interrupt an earlier fade, so retain its opacity as well.
-  const northeastBoxes = useMemo(() => !focus && northeastLabels === 'boxes'
-    ? stateBoxPaint(fills) : undefined, [focus, northeastLabels, fills]);
-  const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
-    camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, northeastBoxes,
-  });
-  useLayoutEffect(() => { visibleLabels.current = overlay; }, [overlay]);
+  }, [store, target, size, padding, tilt]);
+  const northeastBoxes = useMemo(() => !free && !focus && northeastLabels === 'boxes'
+    ? stateBoxPaint(fills) : undefined, [free, focus, northeastLabels, fills]);
 
   // Events: region handlers first (most specific first), then the map's.
   const byLayer = useMemo(() => new Map<string, FillLayer>(fills.map(f => [f.id, f])), [fills]);
@@ -282,7 +329,7 @@ function MapRoot({
       clearTimeout(h.timer);
       h.state = unit?.state;
       const state = unit?.state;
-      if (state && !focusStates?.has(state)) {
+      if (!free && state && !focusStates?.has(state)) {
         h.timer = setTimeout(() => {
           for (const r of regs) if ('level' in r && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
         }, PREFETCH_DELAY);
@@ -291,6 +338,7 @@ function MapRoot({
   };
 
   const handleClick = (info: PickInfo) => {
+    if (dragging.current) return;
     const unit = unitAt(info);
     if (!unit) {
       if (clickToFocus) setFocus(undefined);
@@ -326,15 +374,20 @@ function MapRoot({
       ref={host}
       className={className}
       role="region"
+      tabIndex={free ? 0 : undefined}
       aria-label={label ?? 'Map'}
-      style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
+      style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(free && { touchAction: 'none', userSelect: 'none' }), ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
     >
-      {Renderer && camera && size && !error && (
-        <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders} water={waterLayers}
-          onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
+      {Renderer && size && !error && (
+        <Stage id={id} store={store} Renderer={Renderer} enhance={renderer === 'progressive'} size={size} free={free} nationalZoom={nationalZoom}
+          fills={fills} borders={borders} water={waterLayers} labels={labels} northeastBoxes={northeastBoxes} visibleLabels={visibleLabels}
+          metros={metros} metroStyle={metroStyle} revealing={active} onHidden={hidden} background={background ?? WHITE} svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
-      {Renderer && camera && overlay && !error && (
-        <LabelOverlay {...overlay} current={camera} onHover={handleHover} onClick={handleClick} />
+      {credited.current && metroStyle?.attribution && !error && (
+        <div style={CREDIT}>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>© OpenStreetMap</a>
+          {' · '}<a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Overture Maps</a> · U.S. Census
+        </div>
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (
@@ -351,5 +404,9 @@ function MapRoot({
 }
 
 const STATUS: CSSProperties = { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', font: '13px system-ui, sans-serif', color: '#6b6962' };
+
+const CREDIT: CSSProperties = {
+  position: 'absolute', right: 0, bottom: 0, padding: '1px 6px', borderTopLeftRadius: 4, background: '#ffffffb8', font: '10px/1.5 system-ui, sans-serif', color: '#4b4f57',
+};
 
 export { MapRoot as Map };

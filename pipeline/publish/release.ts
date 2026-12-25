@@ -81,6 +81,15 @@ export async function writeRelease(dir: string, boundaries: BoundarySet, fragmen
     shapes.detail.water = { object: "water", file };
   }
 
+  if (boundaries.metros) {
+    const { index, areas } = boundaries.metros;
+    const ids = Object.keys(areas).sort();
+    const digest = hash(ids.map(id => id + hash(areas[id])).join());
+    const file = `objects/${digest}/{metro}.json`;
+    for (const id of ids) assets.set(file.replace("{metro}", id), areas[id]);
+    shapes.metros = { index: asset(index, "json"), file };
+  }
+
   const tables: TableInfo[] = [];
   for (const fragment of fragments) {
     const { metadata } = fragment;

@@ -1,12 +1,16 @@
 export type { Bounds, Geometry, Level, Lines, ShapeKind } from './geometry/types.ts';
 export { createShapeSource, DEFAULT_SHAPE_FILES, type ShapeFile, type ShapeFiles, type ShapeSource, type ShapeSourceOptions } from './geometry/source.ts';
 export { ShapeSourceContext, useGeometry, useShapeSource, type GeometryState } from './geometry/useGeometry.ts';
-export { boundsOf, fitBounds } from './camera.ts';
+export { boundsOf, fitBounds, northTilt } from './camera.ts';
 export { STATES, stateFips, stateName, statePostal } from './ids.ts';
 export { US_CITIES, type City } from './cities.ts';
-export { METROS, metroById, metroStates, type Metro } from './metros.ts';
+export { METROS, metroById, metroStates, type Metro } from './metros/views.ts';
+export { MetroDetail, useMetroAreas, type MetroDetailProps } from './metros/MetroDetail.tsx';
+export type { MetroArea } from './metros/data.ts';
+export type { MetroSource } from './metros/source.ts';
 export { stateLabel } from './labels.ts';
 export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, type ColorInput, type Palette, type PaletteSpec, type RGB, type RGBA } from './palette.ts';
+export type { MapNavigation, MapView } from './navigation.ts';
 export { Map, MapRendererContext, type MapProps } from './Map.tsx';
 export { Borders, Cities, County, District, Fill, Focused, Labels, Region, State, useMapFocus, type BordersProps, type CitiesProps, type FillProps, type LabelsProps, type RegionProps } from './components.tsx';
 export type { MapEvent, MapUnit } from './scene/events.ts';

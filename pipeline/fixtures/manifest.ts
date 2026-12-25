@@ -20,6 +20,7 @@ export const fixture = {
       cd: { file: "geo/shapes/state/{state}.topojson", object: "cds" },
       water: { file: "geo/water/state/{state}.topojson", object: "water" },
     },
+    metros: { index: "geo/metros/index.json", file: "geo/metros/{metro}.json" },
   },
   tables: [{
     id: "president-2024-county",

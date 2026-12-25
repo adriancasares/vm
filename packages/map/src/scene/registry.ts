@@ -71,7 +71,25 @@ export interface RegionRegistration extends Base {
   onHover?: (event: MapEvent | undefined) => void;
 }
 
-export type Registration = FillRegistration | BordersRegistration | CitiesRegistration | LabelsRegistration | RegionRegistration;
+export interface MetroRegistration extends Base {
+  kind: 'metros';
+  show: 'hover' | 'always';
+  only?: readonly string[];
+  urban: 'outline' | 'fill' | false;
+  highways: boolean;
+  suburbs: boolean;
+  neighborhoods: boolean;
+  density: 'minimal' | 'balanced' | 'detailed';
+  attribution: boolean;
+  urbanColor: RGBA;
+  highwayColor: RGBA;
+  color?: string;
+  neighborhoodColor: string;
+  halo?: string;
+  fontSize: number;
+}
+
+export type Registration = FillRegistration | BordersRegistration | CitiesRegistration | LabelsRegistration | MetroRegistration | RegionRegistration;
 
 export function compareOrder(a: Order, b: Order) {
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
