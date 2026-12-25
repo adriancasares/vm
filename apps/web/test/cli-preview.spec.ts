@@ -442,10 +442,22 @@ test("verify, publish, update and create a separate release before reading witho
         await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       const url = (await dialog.getByRole("link", { name: "View page" }).getAttribute("href"))!;
+      const card = dialog.locator(".pub-page");
+      await expect(card.locator(".pub-badge")).toHaveText(version === 2 ? "Unlisted" : "Private");
+      await expect(card.getByRole("button", { name: /Copy page .* link/ })).toBeVisible();
+      if (separate) {
+        await page.setViewportSize({ width: 375, height: 680 });
+        await expect(card.getByRole("button")).toBeInViewport();
+        expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.screenshot({ path: test.info().outputPath("mobile-release.png"), animations: "disabled" });
+        await page.setViewportSize({ width: 1280, height: 800 });
+      }
       const id = url.split("-").at(-1)!;
       expect(readFileSync(join(dir, "models.toml"), "utf8")).toContain(id);
       if (version === 2) await page.screenshot({ path: test.info().outputPath("release.png"), animations: "disabled" });
       await dialog.getByText(/Share individual results/).click();
+      await expect(dialog.getByRole("link", { name: /View notebook/ })).toHaveCount(0);
+      if (version === 2) await page.screenshot({ path: test.info().outputPath("links.png"), animations: "disabled" });
       await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
       await expect(dialog.getByRole("link", { name: "View dataset counties" })).toHaveAttribute("href", "/m/counties-" + id);
       await dialog.getByRole("button", { name: "Close" }).click();

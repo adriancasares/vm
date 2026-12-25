@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronRight, CircleAlert, Globe, Heart, Link2, LockKeyhole, Plus, UserRound } from "lucide";
 import { Select, Toggle } from "@models/ui";
 import type { CliReview } from "@models/protocol";
@@ -30,14 +30,15 @@ function accessLabel(mode: Mode) {
   return mode === "presentation" ? "Results only" : "Full notebook";
 }
 
-function PageCard({ page, kind, target, title, visibility, mode, verified }: {
+function PageCard({ page, kind, target, title, visibility, mode, verified, art }: {
   page?: Destination; kind: Kind; target?: Target; title: string; visibility: Visibility; mode: Mode; verified?: boolean;
+  art?: ReactNode;
 }) {
   const access = audience[visibility];
   const icon = page?.icon ?? (page ? notebookIcon(page.id) : undefined);
   return <>
     <span className="pub-art" aria-hidden="true">
-      {icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />}
+      {art ?? (icon ? <NotebookAvatar icon={icon} size={46} /> : <Icon shape={releaseIcons[kind]} />)}
     </span>
     <span className="pub-description">
       <strong title={title}>{title}</strong>
@@ -59,30 +60,32 @@ function defaultTitle(title: string, target: Target) {
 
 type Result = Awaited<ReturnType<typeof publish>> & { plan: CliReview };
 
-function Success({ result, page }: { result: Result; page?: Destination }) {
+function Success({ result, page, target }: { result: Result; page?: Destination; target?: Target }) {
   const [ready, setReady] = useState(false);
   const { plan, receipt, saved } = result;
   const { title, kind, visibility, source } = plan;
   const path = viewerPath({ title, id: receipt.id });
   const items = kind === "notebook"
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
+  const avatar = <span className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
+    onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
+    {!page && <span aria-hidden="true" className="pub-confetti">
+      {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ rotate: i * 30 + "deg" }} />)}
+    </span>}
+    <NotebookAvatar icon={page?.icon ?? notebookIcon(receipt.id)} size={64} />
+    <span className="pub-seal"><Icon shape={Check} /></span>
+  </span>;
   return <div className="pub-success">
-    <div className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
-      onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
-      {!page && <div aria-hidden="true" className="pub-confetti">
-        {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ rotate: i * 30 + "deg" }} />)}
-      </div>}
-      <NotebookAvatar icon={page?.icon ?? notebookIcon(receipt.id)} size={112} />
-      <span className="pub-seal"><Icon shape={Check} /></span>
-    </div>
     <p>{audience[visibility].note}</p>
-    <div className="pub-link">
-      <div><strong>{title}</strong><small>{location.origin}{path}</small></div>
+    <div className="pub-page">
+      <PageCard art={avatar} target={target} title={title} kind={kind} visibility={visibility}
+        mode={plan.mode} verified={plan.verified} />
       <CopyLink path={path} label={"page " + title} />
     </div>
     <a className="pub-action" href={path} target="_blank" rel="noopener">View page <Icon shape={ArrowRight} /></a>
-    {!!items.length && <details className="pub-list"><summary>Share individual results ({items.length})</summary>
-      <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
+    {!!items.length && <details className="pub-list">
+      <summary><Icon shape={ChevronRight} />Share individual results <span>{items.length}</span></summary>
+      <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} includePage={false} />
     </details>}
     {!saved && <p role="alert">Published successfully, but the CLI couldn’t save this destination in models.toml. Keep the page link.</p>}
   </div>;
@@ -217,7 +220,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
         : <button type="button" className="pub-action" disabled={!account || busy || !value || !!error}
           onClick={submit}>{busy ? "Publishing…" : access.action}</button>}
     </>}>
-    {result ? <Success result={result} page={base} /> : step === "Select a page" ? <>
+    {result ? <Success result={result} page={base} target={target} /> : step === "Select a page" ? <>
       {!list && !error && <p role="status">Checking your pages…</p>}
       {list && <>
         <p>{hasPages ? "Select one of your pages to update or create a new one." : "Create a page to share your work."}</p>
