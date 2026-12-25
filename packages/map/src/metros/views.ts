@@ -1,5 +1,5 @@
-import { US_CITIES } from './cities.ts';
-import type { Bounds } from './geometry/types.ts';
+import { US_CITIES } from '../cities.ts';
+import type { Bounds } from '../geometry/types.ts';
 
 /** A fixed view of a dense metro area, for `<Map focus="new-york">`. */
 export interface Metro {

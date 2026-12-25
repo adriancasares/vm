@@ -9,7 +9,7 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
 ## Owns
 
 - **Components**: `<Map>`, layer components (`<Fill>`, `<Borders>`,
-  `<Labels>`, `<Cities>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
+  `<Labels>`, `<Cities>`, `<MetroDetail>`, `<Arrows>` (shift arrows), `<Points>`), region scopes
   (`<Region>`, `<State>`, `<District>`, `<County>`, `<Focused>`); hover/click
   events with unit ids.
 - **Geometry**: loads TopoJSON shapes per level from the data CDN
@@ -251,6 +251,42 @@ rest, so a page can hold the view in state without rendering on every frame.
 Gesture zoom stops at 10.
 Fixed maps do not intercept scroll or touch gestures.
 
+### Metro detail
+
+`<MetroDetail />` adds local context for 161 urban areas over 250,000 people:
+the edge of the built-up area, highways, suburbs and neighborhoods. It fades in
+once the map shows roughly 500 km or less across, and works with free
+navigation, a focused state or a metro view.
+
+```tsx
+<Map geography="county" navigation="free">
+  <Fill values={margins} />
+  <Borders level="state" outline />
+  <Cities national />
+  <MetroDetail />
+</Map>
+```
+
+| Prop | Default | |
+| --- | --- | --- |
+| `urban` | `'outline'` | `'fill'` tints the area instead, which shifts the colors of data underneath. `false` hides it. |
+| `highways`, `suburbs`, `neighborhoods` | `true` | |
+| `density` | `'balanced'` | `'minimal'` or `'detailed'` names |
+| `only` | every area | Census urban area ids. `useMetroAreas()` lists them with names and bounds. |
+| `urbanColor`, `highwayColor`, `color`, `halo`, `fontSize` | neutral | |
+| `attribution` | `true` | Credits OpenStreetMap and the other sources in the corner. If you turn it off, show the credit nearby. |
+
+It draws above every border and below names, never takes hover or clicks, and
+leaves the map unchanged when it is absent. The map never waits for it. A small
+index loads first, then only the areas near the viewport, up to 40 at a time and
+four downloads at once. Areas the view has left are dropped from the queue, and
+from memory past a limit of 12 MB (5 MB on small screens). A failed download is
+tried again the next time the map comes to rest.
+
+The files come from the shape source's `metros` entry, built by
+[metro-context](../../pipeline/sources/metro-context/README.md). A source
+without that entry draws nothing.
+
 ### Tilt
 
 The national projection leans away from the center of the country, by about
@@ -289,7 +325,7 @@ This differs from the standalone sample with its prebuilt state paths.
 ## Status
 
 Built: `<Map>` (camera fit, focus with dimming and animated zoom, hover/click
-with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, `<Cities>`,
+with unit ids, hover prefetch), regions, `<Fill>`, `<Borders>`, `<Labels>`, `<Cities>`, `<MetroDetail>`,
 the `label` shorthand and `marginLegend()`. Not yet:
 `<Arrows>`, `<Points>`, scales (`scale="partisan"`) and custom `geography={topo}`.
 

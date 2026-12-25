@@ -2,6 +2,10 @@ import { COORDINATE_SYSTEM, type Layer } from '@deck.gl/core';
 import { FillStyleExtension } from '@deck.gl/extensions';
 import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers';
 import type { Lines } from '../geometry/types.ts';
+import type { MetroShapes } from '../metros/data.ts';
+import { METRO } from '../metros/style.ts';
+import type { MetroLayers } from './renderer.ts';
+import type { RGBA } from '../palette.ts';
 import type { BorderGroup, BorderLayer, FillLayer } from './compile.ts';
 
 // Shapes are pre-projected Albers USA in meters, y pointing north.
@@ -105,4 +109,42 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
   }
   for (const b of borders) if (b.reg.level === 'state') lines(b);
   return out;
+}
+
+const highways = new WeakMap<MetroShapes, { data: Lines; roads: number }>();
+
+/** Separate layers per area, so loading one leaves the others' buffers alone. */
+export function metroLayers({ id, metros, reg, opacity }: MetroLayers, matrix?: Float64Array): Layer[] {
+  const base = { ...common, ...(matrix && { modelMatrix: matrix }), opacity, pickable: false };
+  return metros.flatMap(({ area, shapes }) => {
+    const out: Layer[] = [];
+    const line = (part: string, data: Lines, color: RGBA, width: number | ((index: number) => number)) => data.length && out.push(new PathLayer<number[][]>({
+      ...base, id: `${id}-${area.id}-${part}`, data, getPath: ((d: unknown) => d) as never, getColor: color,
+      getWidth: typeof width === 'number' ? width : (_, { index }) => width(index),
+      widthUnits: 'pixels', jointRounded: true, capRounded: true,
+      updateTriggers: { getColor: color.join() },
+    }));
+    if (reg.urban === 'fill' && shapes.triangles.length) {
+      const [r, g, b, a] = reg.urbanColor;
+      out.push(new SolidPolygonLayer({
+        ...base, id: `${id}-${area.id}-urban`, positionFormat: 'XY', _normalize: false,
+        data: { length: shapes.startIndices.length - 1, startIndices: shapes.startIndices, attributes: {
+          getPolygon: { value: shapes.positions, size: 2 }, indices: { value: shapes.triangles, size: 1 },
+        } } as never,
+        getFillColor: [r, g, b, a * METRO.fill],
+      }));
+    }
+    if (reg.urban === 'outline') {
+      line('urban-casing', shapes.outline, METRO.light, METRO.urban[0]);
+      line('urban', shapes.outline, reg.urbanColor, METRO.urban[1]);
+    }
+    if (reg.highways) {
+      let paths = highways.get(shapes);
+      if (!paths) highways.set(shapes, (paths = { data: [...shapes.roads, ...shapes.loops], roads: shapes.roads.length }));
+      const { data, roads } = paths;
+      line('road-casing', data, METRO.dark, i => (i < roads ? METRO.road : METRO.loop)[0]);
+      line('road', data, reg.highwayColor, i => (i < roads ? METRO.road : METRO.loop)[1]);
+    }
+    return out;
+  });
 }

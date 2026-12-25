@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, type MouseEvent, type ReactElement } from 'react';
+import { memo, useEffect, useMemo, useRef, type MouseEvent, type ReactElement } from 'react';
 import { projectedTransform } from '../camera.ts';
 import { hasLines, type BorderLayer, type FillLayer } from './compile.ts';
 import type { Mesh } from './mesh.ts';
+import type { Metro } from '../metros/detail.ts';
+import type { MetroRegistration } from './registry.ts';
 import type { PickInfo, RendererProps } from './renderer.ts';
+import { METRO } from '../metros/style.ts';
+import type { RGBA } from '../palette.ts';
 import { borderPath, featurePaths } from './svgPaths.ts';
 
 function color(buffer: ArrayLike<number>, i = 0) {
@@ -101,7 +105,24 @@ function drawBorders(layers: readonly BorderLayer[]) {
   ));
 }
 
-export function SvgRenderer({ size, camera, fills, borders, water, onHover, onClick, onFirstDraw }: RendererProps) {
+/** Memoized per area, so loading one leaves the others alone. */
+const MetroPaths = memo(function MetroPaths({ metro: { shapes }, reg }: { metro: Metro; reg: MetroRegistration }) {
+  const outline = borderPath(shapes.outline), roads = borderPath(shapes.roads), loops = borderPath(shapes.loops);
+  const line = (d: string, stroke: RGBA, width: number) => d && <path d={d} stroke={color(stroke)} strokeWidth={width} vectorEffect="non-scaling-stroke" />;
+  const { urbanColor, highwayColor } = reg;
+  return (
+    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+      {reg.urban === 'fill' && <path d={borderPath(shapes.rings)} fill={color([...urbanColor.slice(0, 3), urbanColor[3] * METRO.fill])} />}
+      {reg.urban === 'outline' && <>{line(outline, METRO.light, METRO.urban[0])}{line(outline, urbanColor, METRO.urban[1])}</>}
+      {reg.highways && <>
+        {line(roads, METRO.dark, METRO.road[0])}{line(loops, METRO.dark, METRO.loop[0])}
+        {line(roads, highwayColor, METRO.road[1])}{line(loops, highwayColor, METRO.loop[1])}
+      </>}
+    </g>
+  );
+});
+
+export function SvgRenderer({ size, camera, fills, borders, water, metros, onHover, onClick, onFirstDraw }: RendererProps) {
   const last = useRef<Map<string, Group>>(new Map());
   const { paths, patterns } = useMemo(() => {
     const groups = [...(last.current = drawFills(fills, last.current)).values()];
@@ -147,6 +168,9 @@ export function SvgRenderer({ size, camera, fills, borders, water, onHover, onCl
         {localLines}
         {waterPaths}
         {stateLines}
+        {metros && <g opacity={metros.opacity} pointerEvents="none">
+          {metros.metros.map(m => <MetroPaths key={m.area.id} metro={m} reg={metros.reg} />)}
+        </g>}
       </g>
     </svg>
   );

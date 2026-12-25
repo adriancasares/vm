@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { projector, type Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
+import { metroLabels, type Metro } from '../metros/detail.ts';
 import { canonicalId } from '../values.ts';
 import { layerSources, type FillLayer, type SceneCache, type SceneInput } from './compile.ts';
 import type { RendererProps } from './renderer.ts';
-import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration } from './registry.ts';
+import { compareOrder, inScope, specificity, type CitiesRegistration, type LabelsRegistration, type MetroRegistration } from './registry.ts';
 
 export interface Label {
   key: string;
@@ -15,6 +16,8 @@ export interface Label {
   postal?: string;
   text?: string | null;
   subtitle?: string;
+  /** Pixels per meter it needs, besides the layer's own minimum zoom. */
+  minScale?: number;
   reg: LabelsRegistration | CitiesRegistration;
 }
 
@@ -24,11 +27,15 @@ function subtitleText(value: string | number | null | undefined) {
 }
 
 /** Resolve text once per geometry/registration change, independent of the camera. */
-export function compileLabels(input: SceneInput, cache: SceneCache): Label[] {
+export function compileLabels(input: SceneInput, cache: SceneCache, metros: readonly Metro[] = []): Label[] {
   const labels: Label[] = [];
-  const regs = input.regs.filter((r): r is LabelsRegistration | CitiesRegistration => r.kind === 'labels' || r.kind === 'cities')
+  const regs = input.regs.filter((r): r is LabelsRegistration | CitiesRegistration | MetroRegistration => r.kind === 'labels' || r.kind === 'cities' || r.kind === 'metros')
     .sort((a, b) => specificity(b.scope) - specificity(a.scope) || compareOrder(b.order, a.order));
   for (const reg of regs) {
+    if (reg.kind === 'metros') {
+      labels.push(...cache.memo(`metros:${reg.key}`, [reg, metros], () => metroLabels(metros, reg)));
+      continue;
+    }
     if (reg.kind === 'cities') {
       if (!input.focus && !reg.national) continue;
       for (const city of reg.cities) {
@@ -200,7 +207,7 @@ export function placeLabels({ camera, zoom, size, labels, northeastBoxes }: View
   }
   for (const label of labels) {
     const { reg, key, postal } = label;
-    if (zoom < reg.minZoom || seen.has(key)) continue;
+    if (zoom < reg.minZoom || (label.minScale && scale < label.minScale) || seen.has(key)) continue;
     seen.add(key);
     const [x, y] = project(label.x, label.y);
     if (!(x >= minX && y >= minY && x <= maxX && y <= maxY)) continue;

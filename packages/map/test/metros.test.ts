@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { US_CITIES } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { stateFips } from '../src/ids.ts';
-import { METROS, metroById, metroStates, metroView } from '../src/metros.ts';
+import { METROS, metroById, metroStates, metroView } from '../src/metros/views.ts';
 
 const shapes = '../../../apps/components/public/geo/shapes/';
 const read = (file: string) => JSON.parse(readFileSync(new URL(shapes + file, import.meta.url), 'utf8'));

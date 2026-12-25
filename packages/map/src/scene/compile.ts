@@ -50,7 +50,7 @@ export function planRequests({ regs, base, focus, shapes, failed, water }: Omit<
   // Water only shows zoomed in, so it is loaded per focused state.
   if (water && focus && shapes.hasDetail('water')) for (const s of focus) add('water', s);
   for (const reg of regs) {
-    if (reg.kind === 'region' || reg.kind === 'cities') continue;
+    if (reg.kind === 'region' || reg.kind === 'cities' || reg.kind === 'metros') continue;
     const states = scopeStates(reg.scope);
     if (!states) {
       add(reg.level);

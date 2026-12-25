@@ -4,7 +4,10 @@ export { ShapeSourceContext, useGeometry, useShapeSource, type GeometryState } f
 export { boundsOf, fitBounds, northTilt } from './camera.ts';
 export { STATES, stateFips, stateName, statePostal } from './ids.ts';
 export { US_CITIES, type City } from './cities.ts';
-export { METROS, metroById, metroStates, type Metro } from './metros.ts';
+export { METROS, metroById, metroStates, type Metro } from './metros/views.ts';
+export { MetroDetail, useMetroAreas, type MetroDetailProps } from './metros/MetroDetail.tsx';
+export type { MetroArea } from './metros/data.ts';
+export type { MetroSource } from './metros/source.ts';
 export { stateLabel } from './labels.ts';
 export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, type ColorInput, type Palette, type PaletteSpec, type RGB, type RGBA } from './palette.ts';
 export type { MapNavigation, MapView } from './navigation.ts';

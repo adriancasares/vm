@@ -3,6 +3,8 @@ import { projectedTransform, type Size } from '../camera.ts';
 import type { BorderLayer, FillLayer } from './compile.ts';
 import type { FrameStore } from './frames.ts';
 import { FreeLabels, LabelOverlay, labelFrame, type Label, type LabelFrame, type View } from './LabelOverlay.tsx';
+import { metroOpacity, type Metro } from '../metros/detail.ts';
+import type { MetroRegistration } from './registry.ts';
 import type { RendererProps } from './renderer.ts';
 
 export interface StageProps extends Pick<RendererProps, 'id' | 'fills' | 'water' | 'onHover' | 'onClick' | 'onFirstDraw' | 'onError'> {
@@ -18,17 +20,22 @@ export interface StageProps extends Pick<RendererProps, 'id' | 'fills' | 'water'
   northeastBoxes: View['northeastBoxes'];
   /** Labels on screen, which the next fixed transition fades out. */
   visibleLabels: RefObject<LabelFrame | undefined>;
+  metros: readonly Metro[];
+  metroStyle: MetroRegistration | undefined;
   svgOverlay?: ReactNode;
 }
 
 /** Everything that follows the camera. Renders on every frame, so what it draws is built elsewhere. */
 export function Stage({ store, Renderer, enhance, size, free, nationalZoom, fills, borders, water, labels, northeastBoxes, visibleLabels,
-  svgOverlay, id, onHover, onClick, onFirstDraw, onError }: StageProps) {
+  metros, metroStyle, svgOverlay, id, onHover, onClick, onFirstDraw, onError }: StageProps) {
   const frame = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rests = useSyncExternalStore(store.onRest, () => store.rests, () => 0);
   const zoom = frame ? frame.camera.zoom - nationalZoom : 0;
   const shown = borders.map(b => zoom >= b.reg.minZoom);
   const visible = useMemo(() => borders.filter((_, i) => shown[i]), [borders, shown.join()]);
+  const opacity = frame && metroStyle ? metroOpacity(frame.camera) : 0;
+  const local = useMemo(() => metroStyle && opacity > 0 && metros.length
+    ? { id: `${id}-metro`, metros, reg: metroStyle, opacity } : undefined, [id, metros, metroStyle, opacity]);
   const view = useRef<View>(undefined);
   if (!frame) return null;
   const { camera, end, progress, outgoing } = frame;
@@ -45,7 +52,7 @@ export function Stage({ store, Renderer, enhance, size, free, nationalZoom, fill
   }
   visibleLabels.current = overlay;
   return <>
-    <Renderer id={id} size={size} camera={camera} fills={fills} borders={visible} water={water}
+    <Renderer id={id} size={size} camera={camera} fills={fills} borders={visible} water={water} metros={local}
       onHover={onHover} onClick={onClick} enhance={enhance} onFirstDraw={onFirstDraw} onError={onError} />
     {svgOverlay && (
       <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>

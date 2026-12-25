@@ -8,7 +8,8 @@ import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
 import { nearbyStates, useFreeNavigation, viewport, type MapNavigation, type MapView } from './navigation.ts';
-import { metroById, metroStates, metroView } from './metros.ts';
+import { useMetros } from './metros/detail.ts';
+import { metroById, metroStates, metroView } from './metros/views.ts';
 import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
@@ -18,7 +19,7 @@ import { compileLabels, stateBoxPaint, type LabelFrame } from './scene/LabelOver
 import { Stage } from './scene/Stage.tsx';
 import { ProgressiveRenderer } from './scene/ProgressiveRenderer.tsx';
 import type { PickInfo } from './scene/renderer.ts';
-import { compareOrder, inScope, Registry, specificity, type RegionRegistration } from './scene/registry.ts';
+import { compareOrder, inScope, Registry, specificity, type MetroRegistration, type RegionRegistration } from './scene/registry.ts';
 
 /** The embedding host chooses the renderer for every Map in the tree. */
 export const MapRendererContext = createContext<'webgl' | 'svg' | 'progressive'>('webgl');
@@ -234,6 +235,9 @@ function MapRoot({
   }, [failed]);
   const baseError = failed.get(geography);
 
+  const metroStyle = useMemo(() => regs.filter((r): r is MetroRegistration => r.kind === 'metros').at(-1), [regs]);
+  const metros = useMetros(source.metros, store, size, metroStyle);
+
   const cache = useRef<SceneCache>(null);
   cache.current ??= new SceneCache();
   const { fills, borders, water: waterLayers, labels } = useMemo(() => {
@@ -242,11 +246,11 @@ function MapRoot({
       fills: compileFills(input, cache.current!),
       borders: compileBorders(input, cache.current!),
       water: compileWater(input, cache.current!),
-      labels: compileLabels(input, cache.current!),
+      labels: compileLabels(input, cache.current!, metros),
     };
     cache.current!.sweep();
     return scene;
-  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, background]);
+  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, background, metros]);
 
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
   const target = !free && base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
@@ -372,7 +376,13 @@ function MapRoot({
       {Renderer && size && !error && (
         <Stage id={id} store={store} Renderer={Renderer} enhance={renderer === 'progressive'} size={size} free={free} nationalZoom={nationalZoom}
           fills={fills} borders={borders} water={waterLayers} labels={labels} northeastBoxes={northeastBoxes} visibleLabels={visibleLabels}
-          svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
+          metros={metros} metroStyle={metroStyle} svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
+      )}
+      {metros.length > 0 && metroStyle?.attribution && !error && (
+        <div style={CREDIT}>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>© OpenStreetMap</a>
+          {' · '}<a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Overture Maps</a> · U.S. Census
+        </div>
       )}
       {(!base || !Renderer) && !error && <div role="status" style={STATUS}>Loading map…</div>}
       {error && (
@@ -389,5 +399,9 @@ function MapRoot({
 }
 
 const STATUS: CSSProperties = { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', font: '13px system-ui, sans-serif', color: '#6b6962' };
+
+const CREDIT: CSSProperties = {
+  position: 'absolute', right: 0, bottom: 0, padding: '1px 6px', borderTopLeftRadius: 4, background: '#ffffffb8', font: '10px/1.5 system-ui, sans-serif', color: '#4b4f57',
+};
 
 export { MapRoot as Map };
