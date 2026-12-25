@@ -159,7 +159,7 @@ export async function run(path: string, verify = false) {
 
 export async function review(path: string, options: Options, signal?: AbortSignal): Promise<CliReview> {
   const value = await (await local(path, "/plan", { path, ...options }, signal)).json() as CliReview;
-  if (value.mode !== options.mode || value.visibility !== options.visibility) throw Error("Unexpected publication settings.");
+  if (value.mode !== options.mode || value.visibility !== options.visibility) throw Error("Unexpected page settings.");
   return value;
 }
 
@@ -215,19 +215,19 @@ export async function publish(account: string, path: string, approved: CliReview
   const previous = base && { notebookId: base.notebookId, revision: base.revision, id: base.id, version: base.version };
   progress("Checking local files…");
   if ((await review(path, { mode, visibility })).id !== id) throw Error("Files changed. Review the new results before publishing.");
-  progress("Checking release…");
+  progress("Checking page…");
   const { plan, parts } = await (await host("plan", { account, review: projection, base: previous })).json() as Plan;
   for (const [index, { name, offset, length }] of parts.entries()) {
     const table = approved.tables.find(t => t.name === name);
     if (!table || offset < 0 || length <= 0 || offset + length > table.bytes) throw Error("Unexpected table range.");
     progress("Uploading " + name + " · " + (index + 1) + " of " + parts.length);
     const bytes = await (await local(path, "/part", { path, mode, visibility, id, name, offset, length })).arrayBuffer();
-    if (bytes.byteLength !== length) throw Error("Incomplete table. Review the release again.");
+    if (bytes.byteLength !== length) throw Error("Incomplete table. Review the page again.");
     await host("part?" + new URLSearchParams({ plan, name, offset: String(offset) }), undefined, bytes);
   }
   progress("Verifying local files…");
   if ((await review(path, { mode, visibility })).id !== id) throw Error("Files changed. Review the new results before publishing.");
-  progress("Saving release…");
+  progress("Saving page…");
   const receipt = await (await host("finalize", { plan })).json() as CliReceipt;
   // A failed local write must never be reported as a failed publication.
   try { localStorage.setItem(binding(account, path, mode, receipt.id), JSON.stringify(receipt)); }

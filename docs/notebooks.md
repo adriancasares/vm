@@ -101,32 +101,35 @@ repeats the notebook in a clean folder and compares output hashes.
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
-1. **Destination**. Choose the whole notebook or a single result. If you’ve
-   published before, choose an existing link to update or **New publication**
-   for an independent version history.
-2. **Settings**. Check the title, what to include and who can open it. New
-   publications default to private. Anyone with the link can open an unlisted
-   publication. Public publications can also appear in discovery.
-3. **Review**. Check the audience, file sizes and changes since the previous
-   version. Expand files to inspect the exact source and tables to preview
-   sample rows. Readers can download the full included tables. Check the
-   confirmation box and choose **Publish v1** (or the next version) to upload.
+1. Choose what goes on your page. If you’ve published before, select a page
+   to update at the same link or choose **Create a new page**. Each page
+   shows its title, visibility, what it contains and its URL.
+2. Set the title, visibility and notebook content. New pages default to
+   private. Anyone with the link can open an unlisted page. Public pages
+   can also appear in discovery. An update keeps the original notebook or
+   result and starts with the page’s current settings.
+3. Choose **Review**. Check who will have access and which files and tables
+   are included. Hover over, focus or tap a file to see its source or a table
+   to see sample rows. Readers can download every row of each included table.
+   Upload starts when you choose **Publish privately**, **Publish unlisted**
+   or **Publish publicly**.
 
-| Include | What readers get |
+| Notebook content | What readers get |
 | --- | --- |
-| Presentation | Notes, view code, the tables behind each view and final results. A standalone view or dataset includes just its own dependencies. |
+| Notebook preview | Notes, view code, the tables behind each view and final results. |
 | Full notebook | Notebook code, materialized inputs and intermediate results. |
-| Reproducible | The same files as Full notebook, after a matching local verification run. |
+| Reproducible notebook | The same files as Full notebook, after a matching local verification run. |
 
-Keep large raw inputs local and publish a presentation or derived dataset.
+A separate visualization or dataset page includes just its own dependencies.
+Keep large raw inputs local and publish a notebook preview or derived dataset.
 Raw inputs and cleared results cannot be included in a full release. The
 combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
 
-### Update a published notebook
+### Update a page
 
-The publication is a read-only snapshot that works after you stop the CLI.
-Use **View publication** or copy its link. Keep editing the original files
+The page is a read-only snapshot that works after you stop the CLI.
+Use **View page** or copy its link. Keep editing the original files
 locally. To edit in the browser, run `models dev` with `--allow-edit` and
 click the prose. For unsupported formatting, use **Edit Markdown** in place.
 

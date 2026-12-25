@@ -176,7 +176,7 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     expect(readFileSync(entry, "utf8")).toContain("select 42 as n");
     await page.getByLabel("Notebook title").fill("Published study");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Publish and share" });
+    const dialog = page.getByRole("dialog", { name: "Publish to Models" });
     await dialog.getByRole("button", { name: /Entire notebook/ }).click();
     await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Published study");
     await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
@@ -311,60 +311,77 @@ test("verify, publish, update and create a separate release before reading witho
     async function publish(version: number, separate = false) {
       uploads.length = 0;
       await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      const progress = dialog.getByRole("progressbar");
+      await expect(progress).toHaveAttribute("aria-valuenow", "1");
+      await expect(progress).toHaveText("");
       if (version === 1 && !separate) {
-        const notebook = dialog.getByRole("button", { name: /Entire notebook/ });
-        await expect(notebook).toBeVisible();
-        await page.screenshot({ path: test.info().outputPath("destination.png"), animations: "disabled" });
-        await notebook.click();
-        const target = dialog.getByRole("combobox", { name: "Publish as" });
-        await target.selectOption({ label: "Artifact · swing" });
-        await expect(dialog.getByText("Include", { exact: true })).toHaveCount(0);
+        await dialog.getByRole("button", { name: /Entire notebook/ }).click();
+      } else if (separate) {
+        await dialog.getByRole("button", { name: "Create a new page" }).click();
+        const target = dialog.getByRole("combobox", { name: "Page content" });
+        await target.selectOption({ label: "Interactive visualization · swing" });
+        await expect(dialog.getByText("Notebook content", { exact: true })).toHaveCount(0);
         await target.selectOption({ label: "Dataset · counties" });
         await target.selectOption({ index: 0 });
-      } else if (separate) {
-        await dialog.getByRole("button", { name: "New publication" }).click();
         await dialog.getByLabel("Title", { exact: true }).fill("Texas · " + "A".repeat(180));
       } else {
-        await dialog.getByRole("button", { name: /Update/ }).click();
+        const previous = dialog.getByRole("button", { name: /Contains a reproducible notebook/ });
+        await expect(previous.locator("strong")).toHaveText(title);
+        await expect(previous.locator(".pub-badge")).toHaveText("Private");
+        await expect(previous.locator("small")).toHaveText(new URL(release, bare).href);
+        await page.screenshot({ path: test.info().outputPath("destination.png"), animations: "disabled" });
+        await previous.click();
+        await expect(dialog.getByRole("combobox")).toHaveCount(0);
       }
+      await expect(progress).toHaveAttribute("aria-valuenow", "2");
       const include = dialog.getByRole("radio", { name: /Reproducible/ });
-      const audience = dialog.getByRole("radio", { name: "Unlisted" });
+      await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
       if (version === 1) {
         await include.check();
-        await audience.check();
       } else {
         await expect(include).toBeChecked();
-        await expect(audience).toBeChecked();
+        await dialog.getByRole("radio", { name: "Unlisted" }).check();
         await page.screenshot({ path: test.info().outputPath("settings.png"), animations: "disabled" });
       }
-      await dialog.getByRole("button", { name: "Review", exact: true }).click();
-      const table = dialog.locator("summary").filter({ hasText: "units · Arrow" });
+      const review = dialog.getByRole("button", { name: "Review", exact: true });
+      if (separate) {
+        await dialog.getByRole("radio", { name: "Public" }).check();
+        await review.click();
+        await expect(dialog.getByRole("button", { name: "Publish publicly" })).toBeEnabled();
+        await dialog.getByRole("button", { name: "Back" }).click();
+        await dialog.getByRole("radio", { name: "Private" }).check();
+      }
+      await review.click();
+      await expect(progress).toHaveAttribute("aria-valuenow", "3");
+      const table = dialog.getByRole("button", { name: /units/ });
       await expect(table).toBeVisible();
+      await expect(dialog.locator(".pub-preview pre")).toBeVisible();
+      await expect(dialog.locator("details, input[type=checkbox]")).toHaveCount(0);
+      const confirm = dialog.getByRole("button", { name: version === 2 ? "Publish unlisted" : "Publish privately" });
+      await expect(confirm).toBeEnabled();
       if (version === 2) {
-        await expect(dialog).toContainText("No file or table changes since v1");
+        await expect(dialog).toContainText("Files and data unchanged");
+        await expect(dialog).toContainText("Private → Unlisted");
+        await table.hover();
+        await expect(dialog.getByRole("table", { name: "units results" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("review.png"), animations: "disabled" });
       }
       if (separate) {
         await page.setViewportSize({ width: 375, height: 680 });
+        await table.click();
+        await expect(dialog.getByRole("table", { name: "units results" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("mobile.png"), animations: "disabled" });
         expect(await dialog.locator(".pub-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-        await expect(dialog.locator(".pub-consent")).toBeInViewport();
+        await expect(confirm).toBeInViewport();
         await page.setViewportSize({ width: 1280, height: 800 });
       }
-      const file = dialog.locator("summary").filter({ hasText: "swing.tsx" });
-      await file.click();
-      await expect(dialog.locator("details[open] pre")).toBeVisible();
-      await file.click();
-      await table.click();
-      await expect(dialog.locator("details[open] table")).toBeVisible();
-      await table.click();
-      const confirm = dialog.getByRole("button", { name: "Publish v" + version });
-      await expect(confirm).toBeDisabled();
-      await dialog.getByRole("checkbox", { name: /I reviewed/ }).check();
+      await dialog.getByRole("button", { name: /swing.tsx/ }).focus();
+      await expect(dialog.locator(".pub-preview strong")).toHaveText("swing.tsx");
+      await expect(dialog.locator(".pub-preview pre")).toBeVisible();
       expect(uploads).toEqual([]);
       await confirm.click();
-      await expect(dialog.getByText("Version " + version + " is ready.")).toBeVisible();
-      const url = (await dialog.getByRole("link", { name: "View publication" }).getAttribute("href"))!;
+      await expect(dialog.getByText("Your page is live.")).toBeVisible();
+      const url = (await dialog.getByRole("link", { name: "View page" }).getAttribute("href"))!;
       const id = url.split("-").at(-1)!;
       expect(readFileSync(join(dir, "models.toml"), "utf8")).toContain(id);
       if (version === 2) await page.screenshot({ path: test.info().outputPath("release.png"), animations: "disabled" });

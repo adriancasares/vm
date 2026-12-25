@@ -1,35 +1,42 @@
-import { ChevronRight, FileCode, Table2, FileText } from "lucide";
+import { useState } from "react";
+import { FileCode, Table2, FileText } from "lucide";
 import { bytes, type Reviewed } from "./inventory";
 import { Icon } from "../notebook/Icon";
-import { ReadTable } from "./ReadTable";
+import { ResultRows } from "../notebook/ResultRows";
 
-export function ReviewContents({ value, version, comparable }: { value: Reviewed; version?: number; comparable: boolean }) {
+export function ReviewContents({ value, updating, comparable }: { value: Reviewed; updating: boolean; comparable: boolean }) {
   const { entries, total, removed, plan } = value;
-  const changes = entries.filter(e => e.change).length + removed.length;
+  const [index, setIndex] = useState(0);
+  const active = entries[index] ?? entries[0];
+  const sample = active.kind === "tables" && plan.samples?.[active.name];
+  const unchanged = comparable && !removed.length && entries.every(e => !e.change);
   return <>
-    <div className="pub-included"><h3>Included <span>{entries.length}</span></h3><strong>{bytes(total)}</strong></div>
-    {version && <p className="pub-hint">{!comparable ? "No comparison available for this earlier release."
-      : (changes ? changes + (changes === 1 ? " content change" : " content changes") : "No file or table changes") + " since v" + version}</p>}
-    <div className="pub-inventory">
-      {entries.map(({ name, bytes: size, kind, change }) => {
-        const table = kind === "tables";
-        const sample = table && plan.samples?.[name];
-        return <details key={kind + name}>
-          <summary>
-            <Icon shape={ChevronRight} /><Icon shape={table ? Table2 : name.endsWith(".md") ? FileText : FileCode} />
-            <span>{name}{table && <small> · Arrow{sample && " · " + sample.total.toLocaleString() + " rows"}</small>}</span>
-            {change && <em>{change}</em>}<small>{bytes(size)}</small>
-          </summary>
-          {!table ? <pre tabIndex={0}>{plan.source.files[name]}</pre>
-            : sample ? <ReadTable name={name} primary={false} sample={sample} />
-            : <p>Preview unavailable. All rows of this table will be included.</p>}
-        </details>;
-      })}
+    <div className="pub-included">
+      <h3>Included <span>{entries.length} · {bytes(total)}</span></h3>
+      {unchanged && <small>Files and data unchanged</small>}
+      {updating && !comparable && <small>Comparison unavailable</small>}
     </div>
-    {!!removed.length && <details className="pub-list"><summary>Removed since v{version} ({removed.length})</summary>
-      <ul>{removed.map((name, i) => <li key={i}>{name}</li>)}</ul></details>}
-    {!!plan.excluded.length && <details className="pub-list"><summary>Excluded ({plan.excluded.length})</summary>
-      <ul>{plan.excluded.map((name, i) => <li key={i}>{name}</li>)}</ul></details>}
+    <div className="pub-inventory">
+      <div className="pub-files" aria-label="Included files and tables" role="group">
+        {entries.map(({ name, bytes: size, kind, change }, i) => (
+          <button key={kind + name} type="button" aria-current={i === index || undefined}
+            onPointerEnter={e => { if (e.pointerType === "mouse") setIndex(i); }}
+            onFocus={() => setIndex(i)} onClick={() => setIndex(i)}>
+            <Icon shape={kind === "tables" ? Table2 : name.endsWith(".md") ? FileText : FileCode} />
+            <span>{name}</span>{change && <em>{change}</em>}<small>{bytes(size)}</small>
+          </button>
+        ))}
+      </div>
+      <div className="pub-preview" key={active.kind + active.name}>
+        <div><strong>{active.name}</strong>{sample && <small>Showing {sample.rows.length} of {sample.total.toLocaleString()} rows</small>}</div>
+        {active.kind === "files" ? <pre tabIndex={0}>{plan.source.files[active.name]}</pre>
+          : sample ? <ResultRows name={active.name} full={false}
+            data={{ ...sample, columns: sample.columns ?? Object.keys(sample.rows[0] ?? {}) }} />
+          : <p>Preview unavailable. This page will include all rows.</p>}
+      </div>
+    </div>
+    {!!removed.length && <p className="pub-hint"><b>Removed</b> {removed.join(", ")}</p>}
+    {!!plan.excluded.length && <p className="pub-hint"><b>Excluded</b> {plan.excluded.join(", ")}</p>}
     {plan.warnings.map(message => <p key={message} className="pub-hint">{message}</p>)}
   </>;
 }

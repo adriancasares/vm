@@ -17,17 +17,34 @@ type Kind = CliReview["kind"];
 type Step = "Destination" | "Settings" | "Review";
 const steps: Step[] = ["Destination", "Settings", "Review"];
 const modes = {
-  presentation: ["Presentation", "Notes, views, their data and final tables."],
+  presentation: ["Notebook preview", "Notes, views, their data and final tables."],
   full: ["Full notebook", "All code, inputs and intermediate tables."],
-  reproducible: ["Reproducible", "Full notebook with a verified replay."],
+  reproducible: ["Reproducible notebook", "Full notebook with a verified replay."],
 };
 const audience = {
-  private: { icon: LockKeyhole, label: "Private", note: "Only you can open this publication." },
-  unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view and download the included files and data." },
-  public: { icon: Globe, label: "Public", note: "Anyone can find this publication and download the included files and data." },
+  private: { icon: LockKeyhole, label: "Private", note: "Only you can open this page.", action: "Publish privately" },
+  unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view this page and download its files and data.", action: "Publish unlisted" },
+  public: { icon: Globe, label: "Public", note: "Anyone can find this page and download its files and data.", action: "Publish publicly" },
 };
-const labels = { notebook: "Notebook", artifact: "Artifact", dataset: "Dataset" };
+const labels = { notebook: "Notebook", artifact: "Interactive visualization", dataset: "Dataset" };
+
+function contains(kind: Kind, mode: Mode, target?: string) {
+  if (kind === "artifact") return "Contains an interactive visualization" + (target ? " · " + target : "");
+  if (kind === "dataset") return "Contains a dataset" + (target ? " · " + target : "");
+  if (mode === "reproducible") return "Contains a reproducible notebook";
+  return mode === "full" ? "Contains the full notebook" : "Contains a notebook preview";
+}
+
+function VisibilityBadge({ visibility }: { visibility: Visibility }) {
+  const access = audience[visibility];
+  return <span className="pub-badge" data-access={visibility}><Icon shape={access.icon} />{access.label}</span>;
+}
+
 type Target = { path: string; kind: Kind; name: string };
+function defaultTitle(title: string, target: Target) {
+  return target.kind === "notebook" ? title : title + " · " + target.name;
+}
+
 type Result = Awaited<ReturnType<typeof publish>> & { plan: CliReview };
 
 function Success({ result }: { result: Result }) {
@@ -38,17 +55,17 @@ function Success({ result }: { result: Result }) {
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
   return <div className="pub-success">
     <span className="pub-seal"><Icon shape={Check} /></span>
-    <h2 tabIndex={-1}>Version {receipt.version} is ready.</h2>
+    <h2 tabIndex={-1}>Your page is live.</h2>
     <p>{audience[visibility].note}</p>
     <div className="pub-link">
-      <div><strong>{title}</strong><small>{path}</small></div>
-      <CopyLink path={path} label={labels[kind].toLowerCase() + " " + title} />
+      <div><strong>{title}</strong><small>{location.origin}{path}</small></div>
+      <CopyLink path={path} label={"page " + title} />
     </div>
-    <a className="pub-action" href={path} target="_blank" rel="noopener">View publication <Icon shape={ArrowRight} /></a>
+    <a className="pub-action" href={path} target="_blank" rel="noopener">View page <Icon shape={ArrowRight} /></a>
     {!!items.length && <details className="pub-list"><summary>Share individual results ({items.length})</summary>
       <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
     </details>}
-    {!saved && <p role="alert">Published successfully, but the CLI couldn’t save this destination in models.toml. Keep the publication link.</p>}
+    {!saved && <p role="alert">Published successfully, but the CLI couldn’t save this destination in models.toml. Keep the page link.</p>}
   </div>;
 }
 
@@ -75,7 +92,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   const [mode, setMode] = useState<Mode>("presentation");
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [value, setValue] = useState<Reviewed>();
-  const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<Result>();
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -90,7 +106,6 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     setBackwards(steps.indexOf(next) < index);
     setStep(next);
     setError("");
-    setConfirmed(false);
     setValue(undefined);
   }
 
@@ -99,7 +114,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     const visibility = query.get("visibility");
     setBase(existing);
     setPath(next.path);
-    setName(existing?.title ?? (next.kind === "notebook" ? title : title + " · " + next.name));
+    setName(existing?.title ?? defaultTitle(title, next));
     setMode(next.kind === "notebook" ? existing?.mode ?? (requested === "full" || requested === "reproducible" ? requested : "presentation") : "presentation");
     setVisibility(existing?.visibility ?? (visibility === "public" || visibility === "unlisted" ? visibility : "private"));
     go("Settings");
@@ -141,12 +156,11 @@ export function PublishDialog({ initialPath, project, resources, title, account,
       const matches = cell ? all.filter(item => item.path === initialPath) : all;
       setList(matches);
       const initial = targets.find(t => t.path === initialPath);
-      if (cell && initial && (matches.length === 0 || (matches.length === 1 && matches[0].kind === initial.kind)))
-        choose(initial, matches[0]);
+      if (cell && initial && !matches.length) choose(initial);
     }
     load().catch(e => {
       if (!signal.aborted) setError(e instanceof TypeError
-        ? "Couldn’t check publications. Check your connection and restart models dev or models publish with the latest CLI."
+        ? "Couldn’t check your pages. Check your connection and restart models dev or models publish with the latest CLI."
         : e.message);
     });
     return () => controller.abort();
@@ -156,23 +170,22 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     if (step !== "Review") return;
     const controller = new AbortController();
     async function prepare() {
-      const plan = await review(path, { mode, visibility }, controller.signal);
+      const plan = await review(path, { mode: path === project ? mode : "presentation", visibility }, controller.signal);
       if (plan.kind !== target?.kind) throw Error("This output changed. Reopen Publish to choose the current result.");
       const files = await inventory(plan, base?.manifest);
       if (!controller.signal.aborted) setValue({ ...files, plan: { ...plan, title: name.trim() } });
     }
     prepare().catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [step, path, mode, visibility, name, base, target?.kind]);
+  }, [step, project, path, mode, visibility, name, base, target?.kind]);
 
   async function submit() {
-    if (!account || !value || busy || !confirmed || result || error) return;
+    if (!account || !value || busy || result || error) return;
     try {
       const response = await publish(account, path, value.plan, base, setProgress);
       setResult({ ...response, plan: value.plan });
     } catch (e) {
       setError((e as Error).message);
-      setConfirmed(false);
       setValue(undefined);
     } finally { setProgress(""); }
   }
@@ -184,56 +197,62 @@ export function PublishDialog({ initialPath, project, resources, title, account,
   }
 
   const options = cell ? targets.filter(t => t.path === initialPath) : targets;
-  const updating = !!list?.length;
-  return <dialog className="pub" ref={dialog} aria-label="Publish and share"
+  const hasPages = !!list?.length;
+  return <dialog className="pub" ref={dialog} aria-label="Publish to Models" data-review={step === "Review" && !result || undefined}
     onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <header>
-      <span><Icon shape={Upload} />{result ? "Published" : "Publish"}</span>
+      <span><Icon shape={Upload} />{result ? "Published" : step === "Review" ? "Review page" : "Publish to Models"}</span>
       {accountName && <small>{accountName}</small>}
       <button type="button" className="pub-icon" aria-label="Close" disabled={busy} onClick={close}><Icon shape={X} /></button>
     </header>
-    {!result && <ol className="pub-steps" aria-label="Publishing steps">
-      {steps.map((s, i) => <li key={s} aria-current={s === step ? "step" : undefined} data-done={i < index || undefined}>
-        <span>{i < index ? <Icon shape={Check} /> : i + 1}</span>{s}
-      </li>)}
-    </ol>}
+    {!result && <div className="pub-steps" role="progressbar" aria-label="Publishing progress"
+      aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-valuetext={step}>
+      {steps.map((s, i) => <span key={s} data-active={i <= index || undefined} />)}
+    </div>}
     <div ref={body} className="pub-body">
       <section key={result ? "success" : step} data-back={backwards || undefined}>
         {result ? <Success result={result} /> : step === "Destination" ? <>
-          <h2 tabIndex={-1}>{updating ? "Choose a destination" : "What are you publishing?"}</h2>
-          {!list && !error && <p role="status">Checking your publications…</p>}
+          <h2 tabIndex={-1}>{!list ? "Your pages" : hasPages ? "Where would you like to publish?" : "What goes on your page?"}</h2>
+          {!list && !error && <p role="status">Checking your pages…</p>}
           {list && <>
-            <p>{updating ? "Update an existing link or create a separate publication." : "Create a new link for your notebook or a single result."}</p>
-            {updating && <div className="pub-choices">
-              {list.map(item => {
-                const t = targets.find(t => t.path === item.path && t.kind === item.kind);
-                return <button key={item.id} type="button" disabled={!t} onClick={() => t && choose(t, item)}>
-                  <span className="pub-symbol"><Icon shape={releaseIcons[item.kind]} /></span>
-                  <span><strong>{item.title}</strong><small>{labels[item.kind]} · {audience[item.visibility].label} · v{item.version} · {item.id}</small></span>
-                  <b>{t ? "Update" : "Missing target"}</b>{t && <Icon shape={ChevronRight} />}
-                </button>;
-              })}
-            </div>}
-            {updating ? <button type="button" className="pub-new" disabled={!options.length} onClick={() => choose(options[0])}>
-              <Icon shape={Plus} />New publication</button> : <div className="pub-choices">
+            <p>{hasPages ? "Update an existing page or create a new one." : "Choose the whole notebook or a single result."}</p>
+            {hasPages ? <>
+              <div className="pub-choices">
+                {list.map(item => {
+                  const t = targets.find(t => t.path === item.path && t.kind === item.kind);
+                  return <button key={item.id} className="pub-page" type="button" disabled={!t} onClick={() => t && choose(t, item)}>
+                    <strong>{item.title}</strong>
+                    <VisibilityBadge visibility={item.visibility} />
+                    <span>{contains(item.kind, item.mode, t?.name)}{!t && " · Local result unavailable"}</span>
+                    <small>{location.origin}{viewerPath(item)}</small>
+                  </button>;
+                })}
+              </div>
+              <button type="button" className="pub-new" disabled={!options.length} onClick={() => choose(options[0])}>
+                <Icon shape={Plus} />Create a new page</button>
+            </> : <div className="pub-choices">
               {options.map(t => <button key={t.path} className={t.kind === "notebook" ? "pub-whole" : "pub-result"} type="button" onClick={() => choose(t)}>
                 <span className="pub-symbol"><Icon shape={releaseIcons[t.kind]} /></span>
                 <span><strong>{t.kind === "notebook" ? "Entire notebook" : t.name}</strong>
-                  <small>{t.kind === "notebook" ? title : t.kind === "artifact" ? "Interactive artifact" : "Dataset"}</small></span>
+                  <small>{t.kind === "notebook" ? title : labels[t.kind]}</small></span>
                 <Icon shape={ChevronRight} />
               </button>)}
             </div>}
             {!options.length && <p role="alert">This result is unavailable. Run its inputs and try again.</p>}
           </>}
         </> : step === "Settings" ? <>
-          <h2 tabIndex={-1}>{base ? "Update publication" : "New publication"}</h2>
-          {base && <p>Keep the same link and publish version {base.version + 1}.</p>}
+          <h2 tabIndex={-1}>{base ? "Update page" : "New page"}</h2>
+          {base && <a className="pub-url" href={viewerPath(base)} target="_blank" rel="noopener">{location.origin}{viewerPath(base)}</a>}
           <div className="pub-fields">
-            <label>Publish as
-              <select value={path} disabled={!!base || cell} onChange={e => choose(targets.find(t => t.path === e.target.value)!)}>
-                {options.map(t => <option key={t.path} value={t.path}>{labels[t.kind]} · {t.name}</option>)}
+            {!base && hasPages && options.length > 1 && <label>Page content
+              <select value={path} onChange={e => {
+                const next = targets.find(t => t.path === e.target.value)!;
+                if (target && name === defaultTitle(title, target)) setName(defaultTitle(title, next));
+                setPath(next.path);
+              }}>
+                {options.map(t => <option key={t.path} value={t.path}>{labels[t.kind]}{t.kind !== "notebook" && " · " + t.name}</option>)}
               </select>
-            </label>
+            </label>}
             <label>Title<input value={name} onChange={e => setName(e.target.value)} maxLength={200} /></label>
             <fieldset><legend>Visibility</legend>
               <div className="pub-segments">{(Object.keys(audience) as Visibility[]).map(v =>
@@ -241,7 +260,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
                   <Icon shape={audience[v].icon} />{audience[v].label}</label>)}</div>
               <p>{access.note}</p>
             </fieldset>
-            {path === project && <fieldset><legend>Include</legend>
+            {path === project && <fieldset><legend>Notebook content</legend>
               {(Object.keys(modes) as Mode[]).map(m => <label key={m} className="pub-mode">
                 <input type="radio" name="include" checked={mode === m} onChange={() => setMode(m)} />
                 <span><strong>{modes[m][0]}</strong><small>{modes[m][1]}</small></span>
@@ -249,20 +268,14 @@ export function PublishDialog({ initialPath, project, resources, title, account,
             </fieldset>}
           </div>
         </> : <>
-          <h2 tabIndex={-1}>Review publication</h2>
+          <div className="pub-summary">
+            <div><h2 tabIndex={-1}>{name.trim()}</h2><VisibilityBadge visibility={visibility} /></div>
+            {target && <span>{contains(target.kind, mode, target.name)}</span>}
+            {base && <a className="pub-url" href={viewerPath(base)} target="_blank" rel="noopener">{location.origin}{viewerPath(base)}</a>}
+            <p>{base && base.visibility !== visibility && <b>{audience[base.visibility].label} → {access.label}. </b>}{access.note}</p>
+          </div>
           {!error && !value && <p role="status">Preparing your local preview…</p>}
-          {value && <div className="pub-review">
-            <div className="pub-summary">
-              <div><Icon shape={releaseIcons[value.plan.kind]} />{labels[value.plan.kind]} · {base ? "v" + base.version + " → " : ""}v{(base?.version ?? 0) + 1}
-                {path === project && " · " + modes[mode][0]}</div>
-              <strong>{value.plan.title}</strong>
-              {base && <a href={viewerPath(base)} target="_blank" rel="noopener">{viewerPath(base)}</a>}
-              <p><Icon shape={access.icon} /><span><b>{access.label}.</b> {access.note}</span></p>
-            </div>
-            {base && (base.title !== value.plan.title || base.visibility !== visibility || base.mode !== mode) &&
-              <p className="pub-hint">Previously {base.title} · {audience[base.visibility].label}{path === project && " · " + modes[base.mode][0]}</p>}
-            <ReviewContents value={value} version={base?.version} comparable={!!base?.manifest} />
-          </div>}
+          {value && <ReviewContents value={value} updating={!!base} comparable={!!base?.manifest} />}
         </>}
         {error && <div className="pub-error" role="alert"><Icon shape={CircleAlert} /><span>{error}</span>
           <button type="button" onClick={restart}>Start over</button></div>}
@@ -270,18 +283,13 @@ export function PublishDialog({ initialPath, project, resources, title, account,
       </section>
     </div>
     {!result && <footer>
-      {step === "Review" && value && account && <label className="pub-consent">
-        <input type="checkbox" disabled={busy} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        I reviewed these files and data and can share them with this audience.
-      </label>}
       {step !== "Destination" && <button type="button" className="pub-back" disabled={busy}
         onClick={() => go(step === "Review" ? "Settings" : "Destination")}><Icon shape={ArrowLeft} />Back</button>}
-      <small role="status">{progress || (step === "Destination" ? "Files stay on this computer until you confirm." :
-        step === "Settings" ? "No upload yet" : "")}</small>
+      <small role="status">{progress || (step === "Destination" ? "Files stay on this computer until you publish." : "")}</small>
       {step === "Settings" && <button type="button" className="pub-action" disabled={!name.trim() || name.trim().length > 200 || !target}
         onClick={() => go("Review")}>Review <Icon shape={ArrowRight} /></button>}
-      {step === "Review" && <button type="button" className="pub-action" disabled={!account || !confirmed || busy || !value || !!error}
-        onClick={submit}>{busy ? "Publishing…" : "Publish v" + ((base?.version ?? 0) + 1)}</button>}
+      {step === "Review" && <button type="button" className="pub-action" disabled={!account || busy || !value || !!error}
+        onClick={submit}>{busy ? "Publishing…" : access.action}</button>}
     </footer>}
   </dialog>;
 }
