@@ -55,6 +55,12 @@ is selected. **Run all** uses the selected worker. A standalone artifact
 offers **Show artifact** and needs no worker. A local-only recipe explains
 how to run it with the CLI.
 
+Use **Local** or **Hosted** in the header to see where changes save and
+[switch copies](../../../../docs/notebooks.md#switch-between-local-files-a-hosted-draft-and-a-release).
+The switcher reads this account’s most recent publication receipts in the
+browser for each target and inclusion mode. It never probes the CLI from
+a hosted page. Only the owner sees links to drafts from a release.
+
 ## Document
 
 Start typing in a new notebook or click below the last line or between two

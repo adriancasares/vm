@@ -7,6 +7,7 @@ import { AccountControls, LibraryHeader } from "../LibraryHeader";
 import { StarButton } from "../Activity";
 import { notebookItemPath, notebookPath, viewerPath } from "../lib/urls";
 import { CopyLink, ReleaseLinks } from "./ReleaseLinks";
+import { LocalOrigin } from "./NotebookLocation";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
@@ -112,9 +113,11 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {!historical && kind === "artifact" && <Link to={path}>Open artifact</Link>}
         {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
         {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? "View notebook" : "Open dataset"}</Link>}
-        {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook</Link>}
+        {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook · Hosted</Link>}
+        {notebookId && loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} notebookId={notebookId} />}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
+      {notebookId && <p className="muted">This release is read-only. Edit a draft and publish an update to change what readers see.</p>}
       {!historical && kind === "notebook" && <details className="release-menu">
         <summary>Share links</summary>
         <ReleaseLinks release={loaderData} items={items} />

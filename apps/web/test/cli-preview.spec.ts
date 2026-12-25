@@ -74,6 +74,9 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await expect(page).toHaveURL(preview.split("#")[0]);
     const title = page.getByLabel("Notebook title");
     await expect(title).toHaveValue("Local study");
+    await page.getByRole("button", { name: "Local", exact: true }).click();
+    await expect(page.locator("#nb-copies")).toContainText("Edits save directly");
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     await expect(page.frameLocator("iframe").getByText("Ready")).toBeVisible();
@@ -226,6 +229,9 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
 
     await checkReader(page);
+    await page.getByRole("button", { name: "How to edit locally" }).click();
+    await expect(page.locator("#nb-copies")).toContainText("--allow-edit");
+    await page.keyboard.press("Escape");
     // Hold the full table until the user has searched the initial five rows.
     const search = page.locator(".nb-preview").getByRole("searchbox", { name: "Search rows" });
     let releaseRows!: () => void;
@@ -266,6 +272,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       await dialog.getByRole("combobox", { name: "Include" }).selectOption("reproducible");
       await dialog.getByRole("combobox", { name: "Visibility" }).selectOption("unlisted");
       await expect(dialog.getByText("units · Arrow", { exact: true })).toBeVisible();
+      await expect(dialog).toContainText("The two copies don’t sync");
       if (version > 1) await expect(dialog.getByText("Updates version 1")).toBeVisible();
       if (separate) {
         await dialog.getByRole("checkbox", { name: /Create a separate/ }).check();
@@ -279,12 +286,31 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
       await expect(dialog.getByRole("link", { name: "View dataset counties" })).toHaveAttribute("href", "/m/counties-" + id);
       await expect(dialog.getByRole("link", { name: "Edit hosted copy" })).toHaveAttribute("href", /^\/notebook\//);
-      await dialog.getByRole("button", { name: "Done" }).click();
+      await expect(dialog).toContainText("Local or Hosted menu");
+      if (version === 2) await page.screenshot({ path: test.info().outputPath("release.png") });
+      await dialog.getByRole("button", { name: "Back to local notebook" }).click();
       return url;
     }
     const release = await publish(1);
     expect(await publish(2)).toBe(release);
     expect(await publish(1, true)).not.toBe(release);
+    const menu = page.locator("#nb-copies");
+    await page.getByRole("button", { name: "Local", exact: true }).click();
+    await expect(menu).toContainText("Reproducible");
+    await page.screenshot({ path: test.info().outputPath("local-copies.png") });
+    await menu.getByRole("link", { name: "Edit hosted copy" }).click();
+    await expect(page.getByLabel("Notebook title")).toHaveValue(title);
+    await expect(page.getByRole("textbox", { name: "Notebook content" })).toBeVisible();
+    const hosted = page.url();
+    await page.getByRole("button", { name: "Hosted", exact: true }).click();
+    await expect(menu).toContainText("Private hosted draft");
+    await page.screenshot({ path: test.info().outputPath("hosted-copies.png") });
+    await expect(menu.getByRole("link", { name: "Open local notebook" })).toHaveAttribute("href", link.pathname);
+    await menu.getByRole("link", { name: "View release" }).click();
+    await expect(page.getByRole("link", { name: "Edit notebook · Hosted" })).toHaveAttribute("href", new URL(hosted).pathname);
+    await page.getByRole("link", { name: "Open local notebook" }).click();
+    await expect(page).toHaveURL(bare);
+    await expect(page.getByRole("button", { name: "How to edit locally" })).toBeVisible();
     await page.close();
     await stop();
 
@@ -293,6 +319,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       const local: string[] = [];
       guest.on("request", req => { if (new URL(req.url()).port === "47834") local.push(req.url()); });
       await guest.goto(release);
+      await expect(guest.getByRole("link", { name: "Open local notebook" })).toHaveCount(0);
       await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
       const frame = guest.frameLocator("iframe").first();
       await expect(frame.getByText("R +3.22 pp")).toBeVisible();

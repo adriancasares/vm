@@ -1514,6 +1514,7 @@ test("publishing choices separate notebook links from standalone releases on a p
   const dialog = page.getByRole("dialog", { name: "Publish and share" });
   const fits = async () => expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await open.click();
+  await expect(dialog).toContainText("private hosted draft");
   await dialog.getByRole("button", { name: "Publish artifact map" }).click();
   await expect(dialog.getByLabel("Include")).toHaveValue("final");
   await dialog.getByLabel("Visibility").selectOption("unlisted");

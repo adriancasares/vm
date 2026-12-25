@@ -5,7 +5,8 @@ import { parseNotebook } from "@models/notebook";
 import { notebookPath } from "../lib/urls";
 import { ReleaseLinks } from "../notebook/ReleaseLinks";
 import { notebookItems } from "../notebook/targets";
-import { prior, publish, review, type Resource } from "./client";
+import { prior } from "./receipts";
+import { publish, review, type Resource } from "./client";
 
 type Mode = CliReview["mode"];
 type Visibility = CliReview["visibility"];
@@ -41,15 +42,24 @@ function Contents({ plan }: { plan: CliReview }) {
   </>;
 }
 
-function Success({ receipt, saved, plan }: { receipt: CliReceipt; saved: boolean; plan: CliReview }) {
+function Success({ receipt, saved, plan, close }: { receipt: CliReceipt; saved: boolean; plan: CliReview; close: () => void }) {
   const { source, kind, title, tables } = plan;
   const items = kind === "notebook"
     ? notebookItems(parseNotebook(source.files[source.entry]), tables.map(t => t.name)) : [];
   return <>
     <p role="status">Version {receipt.version} is ready.</p>
+    <div className="local-copy">
+      <strong>Where to keep editing</strong>
+      <p>Your private hosted draft contains the files you included. Editing it leaves your local files and this release unchanged.</p>
+      {saved && <p className="muted">Use the Local or Hosted menu to switch copies in this browser.</p>}
+      <div className="row">
+        <button type="button" onClick={close}>Back to local notebook</button>
+        <Link to={notebookPath(receipt.notebookId)}>Edit hosted copy</Link>
+      </div>
+    </div>
+    <h3>Release links</h3>
     <p>{audience[plan.visibility]}</p>
     <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
-    <Link to={notebookPath(receipt.notebookId)}>Edit hosted copy</Link>
     {!saved && <p role="alert">This browser couldn’t save the published version. The next publish may create a separate release.</p>}
   </>;
 }
@@ -104,7 +114,7 @@ export function PublishDialog({ initialPath, project, resources, account, accoun
     onCancel={event => { event.preventDefault(); if (!progress) close(); }}>
     <h2 id="local-review-title">{!result ? "Publish and share"
       : result.plan.visibility === "private" ? "Private release saved" : "Published"}</h2>
-    {result ? <Success {...result} /> : <>
+    {result ? <Success {...result} close={close} /> : <>
       <p className="muted">{accountName && <>Publishing as <strong>{accountName}</strong>. </>}Upload starts when you confirm.</p>
       <div className="local-options">
         <label className="local-target">Publish as
@@ -147,6 +157,13 @@ export function PublishDialog({ initialPath, project, resources, account, accoun
         plan ? <>
           <strong>{plan.title}</strong>
           <p className="muted">{base && !separate ? "Updates version " + base.version : "New " + plan.kind + " release"}</p>
+          <div className="local-copy">
+            <strong>Publishing from this computer</strong>
+            <p>{base && !separate
+              ? <>This updates your <Link to={notebookPath(base.notebookId)}>private hosted draft</Link> and its release.</>
+              : "This saves the included files as a private hosted draft and creates a release for your chosen audience."}
+              {" "}Your local files stay here. The two copies don’t sync. Readers see the released version until you publish an update.</p>
+          </div>
           {base && <label className="local-confirm">
             <input type="checkbox" disabled={!!progress} checked={separate}
               onChange={e => { setSeparate(e.target.checked); setConfirmed(false); }} />
@@ -159,12 +176,12 @@ export function PublishDialog({ initialPath, project, resources, account, accoun
           </label> : <p>Close this review and sign in above to publish.</p>}
         </> : <p role="status">Preparing local review…</p>}
     </>}
-    <div className="row">
+    {!result && <div className="row">
       {progress && <span role="status">{progress}</span>}
-      <button disabled={!!progress} onClick={close}>{result ? "Done" : "Close"}</button>
-      {!result && account && <button className="primary" disabled={!!progress || !confirmed || !plan} onClick={submit}>
+      <button disabled={!!progress} onClick={close}>Close</button>
+      {account && <button className="primary" disabled={!!progress || !confirmed || !plan} onClick={submit}>
         {progress ? "Publishing…" : "Confirm publish"}
       </button>}
-    </div>
+    </div>}
   </dialog>;
 }

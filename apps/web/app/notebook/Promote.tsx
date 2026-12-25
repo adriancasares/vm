@@ -61,6 +61,7 @@ export function PublicationProvider({ children, save, runs }: {
     <dialog className="nb-publications" ref={dialog} aria-label="Publish and share">
       <header><h2>Publish and share</h2>
         <button type="button" aria-label="Close" onClick={() => dialog.current?.close()}><Icon shape={X} /></button></header>
+      <p className="muted">You’re publishing from your private hosted draft. Readers see the version you publish. Later edits stay private until you update the release. Local files stay unchanged.</p>
       {review ? <PublishMenu {...review} refresh={() => open()} /> :
         error ? <p role="alert">{error}</p> : <p>Loading saved revision…</p>}
     </dialog>

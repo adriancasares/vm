@@ -113,14 +113,25 @@ Raw inputs and cleared results cannot be included in a full release. The
 combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
 
-After confirmation, the app saves a private notebook with frozen inputs
-and the reviewed results. Open **Edit hosted copy** or choose **Copy
-link** next to the notebook or an included result. These [links](#share-a-result)
-work after you stop the CLI. Each target and
-sharing mode has its own draft. The same account and browser remember the
-last release for that target and mode. A different browser or clearing site
-data can create a new release. Local edits and changes in the web editor
-do not sync automatically. If the hosted version changed, you can choose
+## Switch between local files, a hosted draft and a release
+
+| Where you are | Where edits go | How to switch |
+| --- | --- | --- |
+| Local | Files on this computer, when you start `models dev` with `--allow-edit`. | Open **Local** and choose **Edit hosted copy** or **View release** after publishing. |
+| Hosted | A private draft in your account with the files you included and frozen inputs. | Open **Hosted** and choose **Open local notebook** with `models dev` running on this computer. |
+| Release | A read-only version for the audience you chose. | As the owner, choose **Edit notebook · Hosted** to edit the draft. Publish an update when you want readers to see changes. |
+
+In either editor, click prose to edit it. For sections with unsupported formatting,
+choose **Edit Markdown** to edit the source in place. On a read-only local preview,
+choose **How to edit locally** for instructions.
+
+Only the [release links](#share-a-result) are for readers. Releases and hosted
+drafts work after you stop the CLI. The switcher uses the latest publication
+for each target and inclusion mode remembered by this browser and account.
+Clearing site data or changing browsers can break that shortcut. You can still
+open hosted drafts from My Library.
+
+Local and hosted edits don’t sync automatically. If the hosted version changed, you can choose
 **Create a separate notebook and release** to keep both copies.
 
 ## Run a large notebook locally

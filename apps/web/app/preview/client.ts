@@ -1,3 +1,4 @@
+import { binding } from "./receipts";
 import type { CliReceipt, CliReview, LocalPreviewTable, NotebookFiles, NotebookRevision } from "@models/protocol";
 
 export interface Output {
@@ -160,17 +161,6 @@ export async function review(path: string, options: Options, signal?: AbortSigna
   const value = await (await local(path, "/plan", { path, ...options }, signal)).json() as CliReview;
   if (value.mode !== options.mode || value.visibility !== options.visibility) throw Error("Unexpected publication settings.");
   return value;
-}
-
-function binding(account: string, path: string, mode: string) {
-  return "models:publication:" + JSON.stringify([account, path, mode]);
-}
-
-export function prior(account: string, path: string, mode: string): CliReceipt | undefined {
-  try {
-    const text = localStorage.getItem(binding(account, path, mode));
-    if (text) return JSON.parse(text);
-  } catch { /* Storage may be disabled. */ }
 }
 
 async function host(route: string, json: unknown, bytes?: ArrayBuffer) {

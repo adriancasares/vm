@@ -43,7 +43,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     const starred = !!Number((await activity(s, owner, id))?.starred);
     const icon = custom ?? notebookIcon(id);
     return { account, host, favicon: avatarPath(icon, "tab"),
-      workspace: { focus, starred, source, icon, runs, workers, frame: sandboxFrameUrl(s) } };
+      workspace: { accountId: owner, focus, starred, source, icon, runs, workers, frame: sandboxFrameUrl(s) } };
   } catch (error) {
     if (error instanceof NotFoundError) throw new Response("Notebook not found", { status: 404 });
     throw error;

@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { CliReview } from "@models/protocol";
-import { findPreviews, prior, publish, review } from "./client";
+import { binding, copies, prior } from "./receipts";
+import { findPreviews, publish, review } from "./client";
 
 const path = "/preview/votes-0123456789ab";
 const local = "http://127.0.0.1:47834";
@@ -75,4 +76,22 @@ test("finding previews accepts only preview routes and explains a missing CLI", 
   expect(await findPreviews()).toEqual([path]);
   vi.stubGlobal("fetch", async () => { throw TypeError("Failed to fetch"); });
   await expect(findPreviews()).rejects.toThrow("Start or restart models dev");
+});
+
+test("copy links stay scoped to the publishing account and project and ignore invalid destinations", () => {
+  const notebookId = "Notebook1234", releaseId = "Release12345";
+  const saved = JSON.stringify({ notebookId, id: releaseId, url: "https://example.invalid" });
+  const values: Record<string, string> = {
+    [binding("owner", path + "/votes.total", "presentation")]: saved,
+    [binding("owner", path + "/../secret", "presentation")]: saved,
+    [binding("owner", path, "full")]: "invalid receipt",
+    [binding("other", path, "full")]: JSON.stringify({ notebookId: "Different123", id: releaseId }),
+    [binding("owner", path, "reproducible")]: JSON.stringify({ notebookId: "../bad", id: releaseId }),
+  };
+  vi.stubGlobal("localStorage", { ...values, getItem: (key: string) => values[key] });
+  const expected = [{ project: path, target: "votes.total", mode: "presentation", notebookId, releaseId }];
+  expect(copies("owner", { project: path })).toEqual(expected);
+  expect(copies("owner", { notebookId })).toEqual(expected);
+  expect(copies("other", { notebookId })).toEqual([]);
+  expect(copies("owner", { project: path + "1" })).toEqual([]);
 });

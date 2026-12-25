@@ -23,6 +23,7 @@ interface Props {
   summary: Summary;
   frame: string | null;
   account: ReactNode;
+  location: ReactNode;
   notices: ReactNode;
   disabled: boolean;
   writable: boolean;
@@ -31,7 +32,7 @@ interface Props {
   review: (path: string) => void;
 }
 
-export function LocalEditor({ project, block, disk, summary, frame, account, notices, disabled, writable, saved, execute, review }: Props) {
+export function LocalEditor({ project, block, disk, summary, frame, account, location, notices, disabled, writable, saved, execute, review }: Props) {
   const [source, setSource] = useState<NotebookFiles>(disk);
   const [version, setVersion] = useState(0);
   const options = useRef<HTMLDivElement>(null);
@@ -93,7 +94,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
     <EditorWorkspace local key={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
       title={title} setTitle={rename} options={options} viewer={viewer} resultsVersion={version}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
-      identity={<span className="nb-location" title={disk.entry}>Local</span>}
+      identity={location}
       publishing={<>{account}{summary.canPublish && <button disabled={running} onClick={() => publish()}>Publish</button>}</>}
       tools={summary.canRun && <button disabled={running} onClick={() => run(undefined, true)}>Verify</button>}
       onRun={onRun} running={running}

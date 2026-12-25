@@ -53,6 +53,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       const path = item ? notebookItemPath(p, item) : viewerPath(p);
       if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
       return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
+        ownerId: caller?.user.id === p.owner_id ? p.owner_id : undefined,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
     } catch (e) {

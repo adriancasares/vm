@@ -7,6 +7,7 @@ import { Icon } from "../notebook/Icon";
 import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
 import { LivePreview, type PreviewResult } from "../notebook/Output";
+import { NotebookLocation } from "../notebook/NotebookLocation";
 import { LocalEditor } from "./LocalEditor";
 import { Result, TablePanel } from "./LocalResults";
 import { usePreview } from "./usePreview";
@@ -60,9 +61,11 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     finally { setPending(""); }
   }
 
-  if (needsPairing && !disk) return <PairingPrompt project={project} connected={resume} />;
+  const location = <NotebookLocation project={project} account={accountId}
+    editable={!!value?.editable && !needsPairing} canPublish={!!summary?.canPublish} />;
+  if (needsPairing && !disk) return <div className="local-offline">{location}<PairingPrompt project={project} connected={resume} /></div>;
   if (!summary) return <section className="release-body connecting">
-    <h1>Local notebook</h1>
+    {error && location}<h1>Local notebook</h1>
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}
   </section>;
   const title = block || summary.title;
@@ -128,7 +131,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   const notices = <>
     {needsPairing && <PairingPrompt project={project} connected={resume} />}
     {verified && <p role="status">The verification run matched the original results.</p>}
-    {!disk && !summary.canRun && !summary.canPublish && <p className="muted">Read-only · To edit here, start <code>models dev --allow-edit</code>.</p>}
+    {!disk && <span className="muted">Read-only · <button type="button" className="nd-link" popoverTarget="nb-copies">How to edit locally</button></span>}
     {block && !current && <p role="alert">This block is no longer available.</p>}
     {error && <p role="alert">{error} Showing the last preview while reconnecting.</p>}
     {detail.error && <p role="alert">{detail.error}</p>}
@@ -138,7 +141,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
   if (disk) return <>
     <LocalEditor project={project} block={block} disk={disk} summary={summary} frame={frame}
-      account={account} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
+      account={account} location={location} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
       saved={saved} execute={execute} review={setReviewPath} />
     {dialog}
   </>;
@@ -146,7 +149,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   if (block) return <div className="library datasets release-page">{libraryHeader}<section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
     {pageTitle}
     <div className="row local-toolbar">
-      <span className="badge">Local notebook</span>
+      {location}
       <Link to={localNotebookPath(project)}>{summary.title}</Link>
       {controls}
     </div>
@@ -165,8 +168,8 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   return <>
     {pageTitle}
     <ReaderWorkspace local title={title} id={project.slice(-12)} source={{ entry: "", files }} steps={steps}
-      tools={<>{account}<div className="local-toolbar">{controls}</div></>}
-      heading={<div className="reader-info"><span className="badge">Local notebook</span>
+      tools={<>{location}{account}<div className="local-toolbar">{controls}</div></>}
+      heading={<div className="reader-info">
         <span className="muted">{summary.resources.length} blocks</span>
         {notices}</div>}
       table={name => <TablePanel key={name} path={project + "/" + name}
