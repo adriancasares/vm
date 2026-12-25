@@ -132,7 +132,12 @@ async function render(source: string, table: LocalPreviewTable | undefined, opti
   if (!(wait >= 0 && wait <= 60)) throw Error("Expected --wait between 0 and 60 seconds.");
   const backend = browserFor(options.browser);
   const lines: string[] = [], warnings: string[] = [];
-  const failed = (error: string) => ({ error, image: null, settled: false, params: [], console: lines, warnings });
+  const failed = (error: string) => {
+    // WebKit gives every blocked or failed request this same message.
+    if (backend === "webkit" && error.includes("Load failed"))
+      warnings.push("WebKit couldn't load a file. This may not be a problem in the artifact. Compare with --browser chrome.");
+    return { error, image: null, settled: false, params: [], console: lines, warnings };
+  };
 
   const built = await compile({ "model.tsx": source }, { entry: "model.tsx" });
   if (!built.ok) return failed(built.diagnostics.map(d => [d.file, d.line, d.message].filter(Boolean).join(" · ")).join("\n"));

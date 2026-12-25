@@ -44,6 +44,7 @@ addEventListener("message", ({ data, ports: [port] }) => {
       console.log("rows", data.localTable?.rows.length ?? 0);
       if (code.includes("broken")) return port.postMessage({ v: 1, type: "error", requestId: 1, message: "broken model" });
       port.postMessage({ v: 1, type: "ready", requestId: 1, paramsSchema: ${JSON.stringify(schema)} });
+      if (code.includes("blocked")) port.postMessage({ v: 1, type: "error", requestId: 1, message: "Load failed" });
       if (code.includes("late")) port.postMessage({ v: 1, type: "error", requestId: 1, message: "late failure" });
     }
     if (data.type === "params") document.body.style.background = data.values.year === "2020" ? "red" : "blue";
@@ -60,7 +61,7 @@ test.skipIf(process.platform !== "darwin")("an artifact renders with its table a
   const site = { host: server.url.origin, sandbox: server.url.origin };
   writeFileSync(join(dir, "votes.json"), '[{"n":1},{"n":2}]');
   writeFileSync(join(dir, "study.notebook.md"), ['```input id="votes" ref="local/votes.json"', "```",
-    ...["view", "broken", "late"].flatMap(id => ['```tsx id="' + id + '" inputs=["votes"]', `export default () => "${id}";`, "```"]),
+    ...["view", "broken", "late", "blocked"].flatMap(id => ['```tsx id="' + id + '" inputs=["votes"]', `export default () => "${id}";`, "```"]),
     '```tsx id="syntax"', "export default () => <p>;", "```"].join("\n"));
   const [project] = discover(dir);
   const base = await screenshot(project, { target: "view", size: "300x200" }, site);
@@ -77,6 +78,7 @@ test.skipIf(process.platform !== "darwin")("an artifact renders with its table a
     expect(result).toMatchObject({ image: null, error: expect.stringContaining(error) });
     expect(existsSync(join(dir, target + ".png"))).toBe(false);
   }
-  await expect(screenshot(project, {}, site)).rejects.toThrow("--target view or broken or late or syntax");
+  expect((await screenshot(project, { target: "blocked" }, site)).warnings).toEqual([expect.stringContaining("--browser chrome")]);
+  await expect(screenshot(project, {}, site)).rejects.toThrow("--target view or broken or late or blocked or syntax");
   await expect(screenshot(project, { target: "votes" }, site)).rejects.toThrow("No artifact named votes");
 }, 30_000);
