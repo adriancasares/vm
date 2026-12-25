@@ -22,7 +22,8 @@ jobs:
   # One job, so the deploy reuses the installed dependencies and checked builds.
   check:
     name: check and deploy
-    runs-on: ubuntu-latest
+    # Two full cores. The x64 runners give private repos two threads of one core.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
       # pnpm/action-setup installs its own pnpm first, then switches to ours.
