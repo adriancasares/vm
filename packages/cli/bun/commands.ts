@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { discover, origin, selectEnvironment } from "./project.ts";
+import { discover, notebookUrl, origin, selectEnvironment } from "./project.ts";
 import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
@@ -76,7 +76,7 @@ export async function command(argv:string[]) {
     return;
   }
   return register({ entry:project.file, canPublish:true }, (_,path,fragment) => {
-    const url = new URL(path + (v.target ? "/" + v.target : ""), origin);
+    const url = new URL(notebookUrl(path) + (v.target ? "/" + v.target : ""));
     url.hash = fragment;
     url.searchParams.set("review", review.mode);
     url.searchParams.set("visibility", review.visibility);

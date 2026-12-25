@@ -25,8 +25,8 @@ test("one server keeps independent previews until their last client exits", asyn
     socket.write(JSON.stringify({ entry: join(dir, name), host:origin, codes:true, canEdit }) + "\n");
     const [data] = await once(socket, "data");
     const { report } = JSON.parse(data.toString());
-    const url = new URL(report.split("\n").find((line:string) => line.includes("/preview/")).trim());
-    return { socket, path:url.pathname, code:url.hash.slice(6) };
+    const url = new URL(report.split("\n").find((line:string) => line.includes("/notebook/local/")).trim());
+    return { socket, path:url.pathname.replace("/notebook/local/", "/preview/"), code:url.hash.slice(6) };
   }
 
   try {

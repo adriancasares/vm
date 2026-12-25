@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +13,9 @@ const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.
 // Exercise a real terminal lease and paired HTTP server without touching a
 // developer's running daemon, browser grants or cached notebook IDs.
 async function start(page: Page, dir: string, flags: string[]) {
+  // First launch of a newly compiled binary can take longer than the
+  // daemon's two-second wait for a registration on macOS.
+  expect(execFileSync(binary, ["--help"], { encoding: "utf8" })).toContain("--allow-edit");
   const home = mkdtempSync(join(tmpdir(), "nb-"));
   const folder = join(home, ".models", "preview");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -65,7 +68,10 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     if (new URL(req.url()).port === "2700" && req.method() !== "GET") hostWrites.push(req.url());
   });
   try {
-    await page.goto(preview);
+    // Old pairing links retain their single-use fragment through the redirect.
+    expect(preview).toContain("/notebook/local/");
+    await page.goto(preview.replace("/notebook/local/", "/preview/"));
+    await expect(page).toHaveURL(preview.split("#")[0]);
     const title = page.getByLabel("Notebook title");
     await expect(title).toHaveValue("Local study");
     await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
@@ -224,7 +230,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
     const search = page.locator(".nb-preview").getByRole("searchbox", { name: "Search rows" });
     let releaseRows!: () => void;
     const waiting = new Promise<void>(resolve => { releaseRows = resolve; });
-    await page.route(url => url.pathname === "/artifact" && url.searchParams.get("path") === link.pathname + "/counties",
+    await page.route(url => url.pathname === "/artifact" && url.searchParams.get("path") === link.pathname.replace("/notebook/local/", "/preview/") + "/counties",
       async route => { await waiting; await route.continue(); }, { times: 1 });
     await page.getByRole("button", { name: "Open results for counties in side panel" }).click();
     try {
@@ -325,11 +331,11 @@ test("find running previews from recent work only after a click", async ({ page 
   await page.goto("/");
   const strip = page.locator(".recent-strip");
   const find = strip.locator("> *").first();
-  await expect(find).toContainText("Find preview environments");
+  await expect(find).toContainText("Find local notebooks");
   await expect(strip.locator("article")).not.toHaveCount(0);
   expect(requests).toBe(0);
   await find.click();
-  await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveAttribute("href", "/preview/texas-swing-0123456789ab");
+  await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveAttribute("href", "/notebook/local/texas-swing-0123456789ab");
   await page.screenshot({ path: test.info().outputPath("found.png") });
   running = false;
   await find.click();

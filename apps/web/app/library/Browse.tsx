@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Search, SquareTerminal } from "lucide";
 import { StarButton } from "../Activity";
-import { notebookPath, thumbnailPath, viewerPath } from "../lib/urls";
+import { localNotebookPath, notebookPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
 import { findPreviews } from "../preview/client";
@@ -53,7 +53,7 @@ function Recent({ items }: { items: Item[] }) {
     try {
       const found = await findPreviews();
       setPreviews(found);
-      setNote(found.length ? found.length + " running on this computer" : "No previews are running");
+      setNote(found.length ? found.length + " running on this computer" : "No local notebooks are running");
     } catch (e) {
       setPreviews([]);
       setNote((e as Error).message);
@@ -84,14 +84,14 @@ function Recent({ items }: { items: Item[] }) {
     <div className="recent-strip" onScroll={e => measure(e.currentTarget)} ref={strip}>
       <button type="button" className="content-item compact find-previews" disabled={finding} onClick={find}>
         <span className="cover"><Icon shape={SquareTerminal} /></span>
-        <span className="find-copy"><strong>{finding ? "Looking for previews…" : "Find preview environments"}</strong>
+        <span className="find-copy"><strong>{finding ? "Looking for notebooks…" : "Find local notebooks"}</strong>
           <span role="status">{note || "Notebooks served from this computer"}</span></span>
       </button>
       {previews.map(path => <article key={path} className="content-item compact" data-kind="preview">
-        <Link to={path} prefetch="none">
+        <Link to={localNotebookPath(path)} prefetch="none">
           <div className="cover"><Icon shape={SquareTerminal} /></div>
           <div className="card-copy">
-            <div className="byline"><Icon shape={SquareTerminal} /><span>Local preview</span></div>
+            <div className="byline"><Icon shape={SquareTerminal} /><span>Local notebook</span></div>
             <h3>{path.slice("/preview/".length, -13).replaceAll("-", " ")}</h3>
           </div>
         </Link>

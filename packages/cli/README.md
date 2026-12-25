@@ -17,7 +17,7 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" dev "$file" --env local --allow-edit --allow-run --allow-publish
 ```
 
-Open a printed notebook or block link to pair this browser. Keep these
+Open a printed `/notebook/local/…` notebook or block link to pair this browser. Keep these
 links private. Each notebook has one invitation per command, shared by
 its block links. It is single-use and expires after ten minutes. The browser
 removes the invitation from the address bar and remembers this notebook.
@@ -30,7 +30,7 @@ after two minutes and allows five guesses. You can request a new code after
 30 seconds. The latest code replaces the previous one. The terminal prints
 the code on stderr. Ignore requests you didn't initiate.
 
-With recent work on the Explore page, select **Find preview environments** to
+With recent work on the Explore page, select **Find local notebooks** to
 list every notebook this CLI is serving, including ones you haven't paired.
 The daemon shares only their preview routes with the site. Opening an unpaired
 one still asks for a code. Restart older `models dev` sessions to use this.

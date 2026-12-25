@@ -57,7 +57,7 @@ test("every reported block has a route, including declarations and named depende
   expect(report).toContain("← calc.totals");
   for (const id of ["raw", "calc", "chart"]) {
     const path = projects[0].path + "/" + id;
-    expect(report).toContain(origin + path);
+    expect(report).toContain(origin + path.replace("/preview/", "/notebook/local/"));
     if (id === "chart") expect(() => resource(projects, path)).toThrow("chart.tsx");
     else expect(resource(projects, path)).toMatchObject({item:{outputs:[{status:"blocked"}]}});
   }

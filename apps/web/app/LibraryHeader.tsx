@@ -22,7 +22,7 @@ function Account({ name }: { name: string }) {
 
 export function AccountControls({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
   const { pathname, search } = useLocation();
-  const preview = pathname.startsWith("/preview/") && <input type="hidden" name="preview" value={pathname + search} />;
+  const preview = pathname.startsWith("/notebook/local/") && <input type="hidden" name="preview" value={pathname + search} />;
   return <>
     {user && <Account name={user.name} />}
     {google && (

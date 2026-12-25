@@ -24,7 +24,7 @@ separate domain — never folded in here).
 ## Local CLI previews
 
 [Build the CLI](../../packages/cli/README.md) and open
-`/preview/:project/:block?` from its report. The main Worker supplies the
+`/notebook/local/:project/:block?` from its report. Old `/preview/` links redirect here. The main Worker supplies the
 session, page, compiler and sandbox URL. The browser pairs directly with
 the local daemon. A preview ID only routes requests. First use exchanges a
 ten-minute, single-use URL fragment on loopback. Opening a clean URL in a
@@ -119,6 +119,7 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
+| `/notebook/local/:project/:block?` | Paired local notebook, editable with `--allow-edit` |
 | `/notebook?import` | Import a notebook |
 | `/notebooks/:id?` | Redirect older links to the singular route with the same query |
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |

@@ -204,6 +204,11 @@ export function resource(projects: Project[], path: string) {
   return {name:item.id, summary, item, table};
 }
 
+// Keep loopback paths stable for browser pairing and publication history.
+export function notebookUrl(path: string) {
+  return origin + path.replace("/preview/", "/notebook/local/");
+}
+
 export function invitation(project: Project) {
   const code = project.access?.invitations[0]?.code;
   return code ? "#pair=" + code : "";
@@ -213,13 +218,13 @@ export function outputs(projects: Project[]) {
   const lines = ["Models dev", "", "Preview and publication host  " + origin];
   for (const project of projects) {
     const { summary } = describe(project);
-    lines.push("", "Notebook  " + summary.title.replace(/\s+/g, " ") + "  (" + basename(project.file) + ")", "  " + origin + project.path + invitation(project), "",
+    lines.push("", "Notebook  " + summary.title.replace(/\s+/g, " ") + "  (" + basename(project.file) + ")", "  " + notebookUrl(project.path) + invitation(project), "",
       ...(project.canEdit ? ["Editing enabled · paired browsers can save changes to this notebook and linked code."] : []),
       "Resources (" + summary.resources.length + ")");
     for (const r of summary.resources) {
       const deps = r.inputs.length ? "  ← " + r.inputs.join(", ") : "";
       const status = r.mode === "declaration" ? "declaration only" : "local " + r.mode;
-      lines.push("  " + r.kind + "." + r.id + "  [" + status + "]  " + r.label.replace(/\s+/g, " ") + deps, "    " + origin + r.path + invitation(project));
+      lines.push("  " + r.kind + "." + r.id + "  [" + status + "]  " + r.label.replace(/\s+/g, " ") + deps, "    " + notebookUrl(r.path) + invitation(project));
     }
   }
   lines.push("", "Private pairing links. Do not share. No files uploaded. Press Ctrl+C to stop.");

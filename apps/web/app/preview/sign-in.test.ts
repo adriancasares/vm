@@ -3,6 +3,9 @@ import { afterSignIn } from "../lib/urls";
 
 test("sign-in can return to a local preview without accepting arbitrary redirects", () => {
   const project = "/preview/texas-2024-0123456789ab";
+  const local = "/notebook/local/texas-2024-0123456789ab/county_votes.top?review=full";
+  expect(afterSignIn(null, local)).toBe(local);
+  expect(afterSignIn(null, "/notebook/local/../library")).toBe("/");
   const block = project + "/county_votes";
   expect(afterSignIn(null, project)).toBe(project);
   expect(afterSignIn(null, block)).toBe(block);

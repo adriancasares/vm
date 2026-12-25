@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { TerminalPairing } from "./pairing.ts";
 import { sha } from "./runner/plan.ts";
-import { discover, invitation, origin, outputs, type Project } from "./project.ts";
+import { discover, invitation, notebookUrl, origin, outputs, type Project } from "./project.ts";
 
 type Registration = { entry: string; canEdit?:boolean; canRun?:boolean; canPublish?:boolean };
 
@@ -129,7 +129,7 @@ export async function register(request: Registration, ready:(report:string, path
     reader.on("line", line => {
       const { report, canEdit, error, path, fragment, code } = JSON.parse(line);
       if (code) {
-        console.error("\nPairing requested for " + origin + path +
+        console.error("\nPairing requested for " + notebookUrl(path) +
           "\nPairing code  " + code + "\nExpires in 2 minutes. Only enter it on " + origin + " if you requested it.\n");
         return;
       }

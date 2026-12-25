@@ -35,7 +35,7 @@ export function PairingPrompt({ project, connected }: { project: string; connect
 
   return <section className="local-pair">
     <title>Pair this browser · Models</title>
-    <div className="row"><Icon shape={SquareTerminal} />Local preview</div>
+    <div className="row"><Icon shape={SquareTerminal} />Local notebook</div>
     <h1>Pair this browser</h1>
     <p>Request a code from the terminal running <code>models dev</code> for this notebook on this computer.</p>
     <code className="pair-project">{project.slice("/preview/".length)}</code>

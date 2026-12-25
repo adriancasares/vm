@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowUpRight, Play, Upload } from "lucide";
 import type { NotebookRevision } from "@models/protocol";
+import { localNotebookPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
@@ -61,7 +62,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
 
   if (needsPairing && !disk) return <PairingPrompt project={project} connected={resume} />;
   if (!summary) return <section className="release-body connecting">
-    <h1>Local preview</h1>
+    <h1>Local notebook</h1>
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}
   </section>;
   const title = block || summary.title;
@@ -84,7 +85,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     const results = <>
       {selected.map(output => <div key={output.name}>
         {multiple && !block?.includes(".") && <div className="row">
-          <Link to={project + "/" + output.name}>{output.name}</Link>{actions(project + "/" + output.name, false, true)}
+          <Link to={localNotebookPath(project) + "/" + output.name}>{output.name}</Link>{actions(project + "/" + output.name, false, true)}
         </div>}
         <Result output={output} primary={!!block && selected.length === 1}
           table={block && output === selected[0] ? detail.value?.table : undefined} />
@@ -94,7 +95,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     </>;
     const dependencies = !!item.inputs.length && <div className="row local-deps">
       Uses {item.inputs.map(input => <Link key={input}
-        to={project + "#block-" + input.split(".")[0]}>{input}</Link>)}
+        to={localNotebookPath(project) + "#block-" + input.split(".")[0]}>{input}</Link>)}
     </div>;
     const label = item.label === "Inline" ? undefined : item.label;
     if (block) return <>
@@ -107,7 +108,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
       </Reader>}
     </>;
     const toolbar = <>
-      <Link to={href} aria-label={"Open " + item.id} title={"Open " + item.id}><Icon shape={ArrowUpRight} /></Link>
+      <Link to={localNotebookPath(href)} aria-label={"Open " + item.id} title={"Open " + item.id}><Icon shape={ArrowUpRight} /></Link>
       {actions(href, !view, !multiple && item.mode !== "declaration")}
     </>;
     if (item.kind === "input") return <ReadInput key={item.id} name={item.id} reference={label} toolbar={toolbar}
@@ -141,12 +142,12 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
       saved={saved} execute={execute} review={setReviewPath} />
     {dialog}
   </>;
-  const pageTitle = <title>{title + " · Local preview · Models"}</title>;
+  const pageTitle = <title>{title + " · Local notebook · Models"}</title>;
   if (block) return <div className="library datasets release-page">{libraryHeader}<section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
     {pageTitle}
     <div className="row local-toolbar">
-      <span className="badge">Local preview</span>
-      <Link to={project}>{summary.title}</Link>
+      <span className="badge">Local notebook</span>
+      <Link to={localNotebookPath(project)}>{summary.title}</Link>
       {controls}
     </div>
     <h1>{title}</h1>
@@ -165,7 +166,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     {pageTitle}
     <ReaderWorkspace local title={title} id={project.slice(-12)} source={{ entry: "", files }} steps={steps}
       tools={<>{account}<div className="local-toolbar">{controls}</div></>}
-      heading={<div className="reader-info"><span className="badge">Local preview</span>
+      heading={<div className="reader-info"><span className="badge">Local notebook</span>
         <span className="muted">{summary.resources.length} blocks</span>
         {notices}</div>}
       table={name => <TablePanel key={name} path={project + "/" + name}
