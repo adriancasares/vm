@@ -4,9 +4,9 @@ import type { CliDestination, CliManifest, CliReceipt, CliReview, NotebookRevisi
 import { z } from "zod";
 import { viewerPath } from "../../lib/urls";
 import { blockCode, computation, isArtifact } from "../../notebook/plan";
-import { exposedTables, targets } from "../../notebook/targets";
+import { exposedTables, targets, type Target } from "../../notebook/targets";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes } from "../http";
-import { localSource, publicationById, project, readSnapshot, type Snapshot } from "../publications";
+import { localSource, publicationById, project, readSnapshot, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { newId } from "../store/id";
@@ -66,6 +66,22 @@ async function previous(s: Services, owner: string, plan: Plan) {
   return { current, p };
 }
 
+// A results-only notebook is already projected by the CLI. For a result
+// landing page, retain the rest of the document only with full access.
+function sharingFor(review: Review) {
+  return review.kind === "notebook" || review.mode !== "presentation" ? "full" : "final";
+}
+
+function bindingFor(p: Publication | undefined, target: Target, review: Review) {
+  if (!p) return;
+  // A dataset changes representation across scopes. Its standalone source
+  // is a frozen input, while the full source may be a named SQL/Python output.
+  if (localSource(p.notebook_id) && p.kind === "dataset" && p.sharing !== sharingFor(review))
+    return { ...p, uid: target.uid ?? null, output: target.output ?? null };
+  if (p.uid !== (target.uid ?? null) || p.output !== (target.output ?? null)) throw conflict();
+  return p;
+}
+
 // Normalize the projected local document before requesting any bytes. A client
 // cannot bind a table by guessing an existing frozen input ID or storage key.
 async function prepare(s: Services, owner: string, plan: Plan) {
@@ -91,7 +107,7 @@ async function prepare(s: Services, owner: string, plan: Plan) {
     }
     if (Object.keys(files).some(path => !declared.has(path))) throw Error("Unexpected file outside the notebook.");
     // Standalone dataset snapshots rename their sole input to "result".
-    if (p?.kind === "dataset" && p.uid && localSource(p.notebook_id)) {
+    if (p?.kind === "dataset" && p.sharing === "final" && p.uid && localSource(p.notebook_id)) {
       const input = doc.blocks.find(b => b.language === "input" && b.id === review.target);
       if (input?.language === "input") input.uid ??= p.uid;
     }
@@ -102,14 +118,14 @@ async function prepare(s: Services, owner: string, plan: Plan) {
     const normalized = parseNotebook(review.source.files[entry]);
     const target = targets(normalized).find(t => t.kind === review.kind &&
       (t.kind === "notebook" ? !review.target : t.name === review.target));
-    if (!target || (target.kind !== "notebook" && review.mode !== "presentation")) throw Error("Invalid release target.");
-    if (p && (p.uid !== (target.uid ?? null) || p.output !== (target.output ?? null))) throw conflict();
-    const entire = target.kind === "notebook";
-    const names = exposedTables(normalized, target, entire ? "full" : "final");
+    if (!target) throw Error("Invalid release target.");
+    bindingFor(p, target, review);
+    const sharing = sharingFor(review);
+    const names = exposedTables(normalized, target, sharing);
     const submitted = new Set(review.tables.map(t => t.name));
     if (submitted.size !== names.length || names.some(n => !submitted.has(n)) ||
         Object.keys(doc.inputs).some(n => !submitted.has(n))) throw Error("Review all required tables and only those tables.");
-    const publication = project(review.source, entire, target.kind === "artifact" ? target.block : undefined, target.table);
+    const publication = project(review.source, sharing === "full", target.kind === "artifact" ? target.block : undefined, target.table);
     validateFiles(publication.files, publication.entry);
   } catch (error) {
     if (error instanceof DraftConflict) throw error;
@@ -163,12 +179,12 @@ async function finalize(s: Services, owner: string, plan: Plan): Promise<CliRece
     runId = await importRun(s, owner, source, review, keys);
   }
   const target = targets(doc).find(t => t.kind === review.kind && (t.kind === "notebook" || t.name === review.target))!;
-  const sharing = target.kind === "notebook" ? "full" : "final";
+  const sharing = sharingFor(review);
   const publication = await publishNotebook(s, owner, {
     notebookId: source.id, revision: source.revision, version: base?.version, runId,
     title: review.title, description: p?.description, visibility: review.visibility,
     name: target.name, kind: target.kind, sharing, confirmed: true, tables: exposedTables(doc, target, sharing),
-  }, p, {
+  }, bindingFor(p, target, review), {
     includeRequirements: doc.run === "local" && review.mode !== "presentation",
     manifest: plan.manifest,
     local: local ? { source, keys, sizes: new Map(review.tables.map(t => [t.name, t.bytes])) } : undefined,

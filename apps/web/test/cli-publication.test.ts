@@ -122,6 +122,32 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(snapshot).not.toHaveProperty("manifest");
   });
 
+  it.each(["artifact", "dataset"] as const)("opens on a %s while sharing the full notebook or just that result", async kind => {
+    const full = { ...review("notebook"), kind, target: kind === "artifact" ? "map" : "totals" };
+    expect((await start({ ...full, tables: full.tables.slice(0, 1) })).status).toBe(400);
+    const upload = await plan(full);
+    for (const part of upload.parts) expect((await put(upload.plan, part.name)).status).toBe(204);
+    const first = await finish(upload.plan);
+    const read = async () => (await publicationApi(new Request(origin), s, first.id)).json();
+    const snapshot = await read();
+    expect(snapshot).toMatchObject({ kind, sharing: "full", primary: kind === "artifact" ? "votes" : "totals",
+      tables: ["votes", "totals"] });
+    expect(JSON.stringify(snapshot)).toContain("select * from votes");
+    const minimal = review(kind);
+    if (kind === "dataset") {
+      minimal.source.files[entry] = input.replace('"votes"', '"totals"');
+      minimal.target = minimal.tables[0].name = "totals";
+    }
+    const second = await finish((await plan(minimal, first)).plan);
+    expect(second.url).toBe(first.url);
+    const projected = await read();
+    expect(projected).toMatchObject({ kind, sharing: "final", tables: ["result"] });
+    expect(JSON.stringify(projected)).not.toContain("select * from votes");
+    const third = await finish((await plan(full, second)).plan);
+    expect(third.url).toBe(first.url);
+    expect(await read()).toMatchObject({ kind, sharing: "full", tables: ["votes", "totals"] });
+  });
+
   it.each(["artifact", "dataset"] as const)("creates a private native %s and allows an owner update", async kind => {
     const r = review(kind);
     r.visibility = "private";

@@ -126,6 +126,7 @@ export async function advance(s: Services, p: Publication, revision: string, sna
   if (!release) throw conflict();
   const updated = await s.db.updateTable("publication").set({
     title: p.title, description: p.description, sharing: snapshot.sharing,
+    uid: p.uid, output: p.output,
     visibility: snapshot.visibility, version, updated_at: now,
   }).where("id", "=", p.id).where("version", "=", p.version).returningAll().executeTakeFirst();
   if (!updated) throw conflict();

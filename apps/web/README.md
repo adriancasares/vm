@@ -48,7 +48,10 @@ neither the pairing token nor the session. Deployed previews require a matching
 
 The local Publish dialog looks up pages by release ID from the project’s
 `models.toml` and older browser receipts. Updates keep the same target and
-prefill the title, visibility and inclusion mode. Review reads the local
+prefill the title, visibility and access. The target sets the first view.
+Full and reproducible plans retain the complete notebook even when the
+link opens a visualization or dataset. A presentation shares the CLI's
+projected report or just the requested result. Review reads the local
 plan, previews files and sample rows, and compares content digests against
 the current page. The final button names the audience and confirms the
 upload. The CLI records the destination after a successful release.
