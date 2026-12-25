@@ -40,7 +40,10 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
   await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Connect compute" }).click();
+  await expect(page.getByRole("button", { name: "Register worker" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".nd-binding .nd-eyebrow .nd-identity")).toHaveText(["votes16", "votes20", "votes24"]);
   const votes = page.getByRole("region", { name: "Input votes16" });
   const heading = votes.locator(".nd-eyebrow");
@@ -240,6 +243,10 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await page.goto("/notebook/" + id);
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
 
+  await page.getByRole("button", { name: "Connect compute" }).click();
+  await page.getByLabel("Active worker").selectOption("w");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Run all" })).toBeEnabled();
   await expect(page.locator(".nb-preview")).toHaveCount(0);
   const table = page.locator(".nd-result").getByRole("table", { name: "first results" });
   const cell = table.getByRole("cell").first();
@@ -456,7 +463,7 @@ test("a local notebook explains how to run it without queuing", async ({ page })
   await page.route("**/api/v1/notebooks/*/run", route => { requests++; return route.abort(); });
   await page.goto("/notebook/" + id);
   await expect(page.getByRole("region", { name: "Input source" })).toContainText("votes.csv");
-  await page.getByRole("button", { name: "Run all" }).click();
+  await page.getByRole("button", { name: "How to run locally", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("runs locally");
   expect(requests).toBe(0);
 });
@@ -596,7 +603,7 @@ test("a saved artifact opens its working notebook", async ({ page }) => {
   await page.getByRole("button", { name: "Reset notebook results" }).click();
   await expect(page.locator("iframe")).toHaveCount(0);
   await expect(show).toBeVisible();
-  await page.getByRole("button", { name: "Run all" }).click();
+  await page.getByRole("button", { name: "Show artifact", exact: true }).click();
   await expect(right.frameLocator("iframe").getByText("A standalone view")).toBeVisible();
   await page.reload();
   await expect(show).toBeVisible();

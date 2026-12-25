@@ -167,16 +167,16 @@ export function Workspace(props: Props) {
     } finally { if (review) setBusy(false); }
   }
 
+  const order = doc ? executionOrder(doc) : [];
+  const standalone = doc && !Object.keys(doc.inputs).length && order.every(isArtifact) && order.at(-1);
+  const runLabel = !order.length ? null : standalone ? "Show artifact"
+    : doc?.run === "local" ? "How to run locally" : worker ? "Run all" : "Connect compute";
+
   function run(target?: string, keepAll = false) {
-    // A standalone artifact has no tables to send to a worker.
-    if (!target && doc && !Object.keys(doc.inputs).length) {
-      const order = executionOrder(doc);
-      const last = order.at(-1);
-      if (last && order.every(isArtifact)) {
-        options.current?.hidePopover();
-        viewer.inspect(last.id);
-        return;
-      }
+    if (!target && standalone) {
+      options.current?.hidePopover();
+      viewer.inspect(standalone.id);
+      return;
     }
     if (doc?.run === "local") {
       options.current?.hidePopover();
@@ -227,7 +227,7 @@ export function Workspace(props: Props) {
       </button>}
       renderClear={id => doc && <ClearCell id={id} doc={doc} disabled={running || conflict}
         submit={review => clear(id, review)} />}
-      runningBlock={runningBlock} running={running} onRun={run} runs={runs}
+      runningBlock={runningBlock} running={running} onRun={run} runLabel={runLabel} runs={runs}
       activity={shown && { run: shown, worker: runner, online: runnerOnline, disabled: busy,
         onCancel: active ? cancel : undefined, ahead: pending.filter(r => r.workerId === shown.workerId && r !== shown).length }}
       renderOutput={output => <Output {...output} missing={inputs.status} frame={props.frame}
@@ -240,7 +240,7 @@ export function Workspace(props: Props) {
         {worker && online !== undefined && <span className="muted" data-online={online}>{online ? "Online" : "Offline"}</span>}
       </div>
       <StorageMeter runs={runHistory} />
-      {doc?.blocks.some(block => block.language === "clear") &&
+      {runLabel === "Run all" && doc?.blocks.some(block => block.language === "clear") &&
         <button type="button" disabled={busy || !!active} onClick={() => run(undefined, true)}>
           Run all and keep intermediates once
         </button>}

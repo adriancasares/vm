@@ -50,8 +50,10 @@ when the last extra tab moves away or closes.
 
 **Notebook options** (… in the header) contains editing commands,
 revision information, run history, worker setup, agent access and imports.
-If a run needs a worker and none is selected, the connection controls open.
-**Run all** can show a standalone artifact without a worker.
+For a hosted notebook, **Connect compute** opens worker setup when no worker
+is selected. **Run all** uses the selected worker. A standalone artifact
+offers **Show artifact** and needs no worker. A local-only recipe explains
+how to run it with the CLI.
 
 ## Document
 

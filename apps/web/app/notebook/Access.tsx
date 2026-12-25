@@ -21,7 +21,7 @@ export function Access({ id, host, workerId, onWorker }: {
   }
   return <>
     <details className="nb-worker"><summary>Worker setup</summary>
-      <p>Run the worker from the Models repository. It downloads the datasets for each run from the host.</p>
+      <p>SQL and Python run on your computer. You can edit, inspect saved results and open standalone views without a worker. Start the worker from the Models repository.</p>
       <form className="row" onSubmit={e => {
         e.preventDefault();
         const name = new FormData(e.currentTarget).get("name");

@@ -14,6 +14,7 @@ type Props = Omit<DocumentProps, "header" | "heading" | "quick"> & {
   identity?: ReactNode;
   publishing?: ReactNode;
   tools?: ReactNode;
+  runLabel?: "Run all" | "Show artifact" | "Connect compute" | "How to run locally" | null;
   options: RefObject<HTMLDivElement | null>;
   children: ReactNode;
   notices: ReactNode;
@@ -22,7 +23,7 @@ type Props = Omit<DocumentProps, "header" | "heading" | "quick"> & {
 
 /** The storage backend supplies permissions, results and its own options. */
 export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publishing, tools, options, children,
-  notices, local, ...document }: Props) {
+  notices, local, runLabel = "Run all", ...document }: Props) {
   const { source, onChange, viewer, running, onRun } = document;
   const { saved, save, dirty, conflict } = draft;
   const quick = useRef<HTMLDivElement>(null);
@@ -59,8 +60,9 @@ export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publ
         <Icon shape={Network} />
       </button>
       {tools}
-      {onRun && <button type="button" className="primary" disabled={running} onClick={() => onRun()}>
-        <Icon shape={Play} /> Run all
+      {onRun && runLabel && <button type="button" className={runLabel === "Run all" || runLabel === "Show artifact" ? "primary" : undefined}
+        disabled={running} onClick={() => onRun()}>
+        {runLabel === "Run all" && <Icon shape={Play} />}{runLabel}
       </button>}
       <button type="button" className="nb-more" aria-label="Notebook options" title="Notebook options"
         popoverTarget="notebook-options"><Icon shape={Ellipsis} /></button>

@@ -18,7 +18,7 @@ reporting units aligned. See [coverage](/docs/data-availability) for gaps.
 ## Try county clustering
 
 1. Sign in, open [Import notebook](/notebook?import) and choose **Try county clustering**.
-2. Open **Notebook options** (… beside the title), then **Worker setup**.
+2. Choose **Connect compute** or open **Notebook options** (… beside the title), then **Worker setup**.
    Choose Docker or native Python and follow the setup instructions from the repository root.
    Choose **Register worker** and copy the token. Run the command shown
    and paste the token at the terminal prompt. Keep the terminal open. One
@@ -126,8 +126,8 @@ do not sync automatically. If the hosted version changed, you can choose
 ## Run a large notebook locally
 
 Some notebooks clean large raw files or take longer than a worker allows.
-Mark one with `run = "local"` in its front matter. **Run all** and single
-block runs then explain that it runs locally instead of queuing it.
+Mark one with `run = "local"` in its front matter. In a hosted draft, **How to run locally** and individual
+block runs explain how to use the CLI.
 
 Run it from a checkout with the [models CLI](../packages/cli/README.md).
 
@@ -187,7 +187,8 @@ outputs, aliases and block metadata in TOML.
 For a TSX block, bind one table under **Inputs**, import `selectedTable`
 from `@models/data` and call `await selectedTable()` inside an async function.
 See the [map example](../examples/notebooks/county-clusters/map.tsx).
-Use **Run all** to load a directly attached dataset. If the last step in
+Use **Run all** to load a directly attached dataset with your worker.
+**Show artifact** opens a standalone view without connecting a worker. If the last step in
 execution order is an artifact, its preview opens automatically in the side
 panel when the run succeeds. Choose **Show** on any artifact to open it
 individually. Open previews update automatically in the sandbox.
