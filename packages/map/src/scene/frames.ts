@@ -13,6 +13,9 @@ export interface Frame {
 }
 
 const REST = 110;
+// A slow device can take longer than REST to draw one frame of a gesture. Also
+// wait for this many frames without movement.
+const STILL = 2;
 
 /**
  * The camera, outside React state. Only the drawing surface renders on every
@@ -23,6 +26,7 @@ export class FrameStore {
   private listeners = new Set<() => void>();
   private resting = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private still = 0;
   /** Counts rests, for work that waits until the camera stops. */
   rests = 0;
 
@@ -30,8 +34,8 @@ export class FrameStore {
 
   set(frame: Frame | undefined) {
     this.frame = frame;
-    clearTimeout(this.timer);
-    if (frame) this.timer = setTimeout(this.rest, REST);
+    this.dispose();
+    if (frame) this.timer = setTimeout(() => this.settle(STILL), REST);
     for (const l of this.listeners) l();
   }
 
@@ -47,10 +51,20 @@ export class FrameStore {
   };
 
   /** Cancels a pending rest when the map unmounts. */
-  dispose() { clearTimeout(this.timer); }
+  dispose() {
+    clearTimeout(this.timer);
+    if (this.still) cancelAnimationFrame(this.still);
+    this.still = 0;
+  }
 
-  private rest = () => {
+  private settle(frames: number) {
+    if (frames) this.still = requestAnimationFrame(() => this.settle(frames - 1));
+    else this.rest();
+  }
+
+  private rest() {
+    this.still = 0;
     this.rests++;
     for (const l of this.resting) l();
-  };
+  }
 }
