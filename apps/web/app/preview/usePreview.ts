@@ -24,7 +24,14 @@ export function usePreview(path?: string) {
         const result = await preview(path!, since, signal);
         if (controller.signal.aborted) return;
         if (result?.error) throw Error(result.error);
-        if (result) { setValue(result); since = result.id; }
+        if (result) {
+          since = result.id;
+          // Older daemons resend a table when any notebook text changes.
+          // A new table reference restarts the sandbox, losing its controls.
+          setValue(previous => previous?.table && result.table &&
+            JSON.stringify(previous.table) === JSON.stringify(result.table)
+            ? { ...result, table: previous.table } : result);
+        }
         setNeedsPairing(false);
         setError("");
       } catch (e) {

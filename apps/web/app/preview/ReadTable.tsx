@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { LocalPreviewTable } from "@models/protocol";
 import { ReaderContext } from "../notebook/ReaderWorkspace";
 import { ResultFooter, type ResultStatusProps } from "../notebook/ResultFooter";
@@ -22,12 +22,18 @@ export function ReadTable({ name, sample, primary, actions, children, status, in
   const open = inspect ?? workspace?.viewer.inspect;
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
-  const columns = sample?.columns ?? Object.keys(sample?.rows[0] ?? {});
+  const data = useMemo(() => sample && ({
+    ...sample, columns: sample.columns ?? Object.keys(sample.rows[0] ?? {}),
+  }), [sample?.rows, sample?.columns, sample?.total]);
+  const columns = data?.columns ?? [];
+  const filter = query.toLowerCase();
+  const rows = useMemo(() => filter ? data?.rows.filter(row => Object.values(row).some(value =>
+    cell(value).toLowerCase().includes(filter))) : data?.rows, [data, filter]);
   const sampleLabel = sample && sample.total > sample.rows.length && " · Sample of " + count.format(sample.total) + " rows";
   const columnLabel = " · " + columns.length + (columns.length === 1 ? " column" : " columns");
   if (!primary) return <div className="read-table nb-grid">
     {children}
-    {sample && <ResultRows name={name} data={{ ...sample, columns }} full={false} />}
+    {data && <ResultRows name={name} data={data} full={false} />}
     {open && sample ? <ResultFooter name={name} status={status ?? { state: "Current" }}
       rows={count.format(sample.rows.length) + (sample.rows.length === 1 ? " row" : " rows") + (sampleLabel || "")}
       columns={columns.length} open={() => open(name)} /> : <div className="nb-footer nd-table-footer">
@@ -36,9 +42,6 @@ export function ReadTable({ name, sample, primary, actions, children, status, in
       {actions}
     </div>}
   </div>;
-  const filter = query.toLowerCase();
-  const rows = sample && (filter ? sample.rows.filter(row => Object.values(row).some(value =>
-    cell(value).toLowerCase().includes(filter))) : sample.rows);
   const start = rows && rows.length > offset ? offset : 0;
   const end = Math.min(start + pageSize, rows?.length ?? 0);
   return <div className="release-table read-table" id="published-table">

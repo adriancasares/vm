@@ -14,6 +14,7 @@ import { ResultFooter, ResultStatus } from "../notebook/ResultFooter";
 import { useViewer } from "../notebook/Tabs";
 import { saveLocal, type Output, type Summary } from "./client";
 import { Result, states, TablePanel } from "./LocalResults";
+import { ReadTable } from "./ReadTable";
 import { usePreview } from "./usePreview";
 
 interface Props {
@@ -91,8 +92,8 @@ export function LocalEditor({ project, block, disk, summary, frame, account, loc
     },
   };
   return <InputLookup value={inputs}>
-    <EditorWorkspace local key={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
-      title={title} setTitle={rename} options={options} viewer={viewer} resultsVersion={version}
+    <EditorWorkspace local documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
+      title={title} setTitle={rename} options={options} viewer={viewer} resultsVersion={0}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
       identity={location}
       publishing={<>{account}{summary.canPublish && <button disabled={running} onClick={() => publish()}>Publish</button>}</>}
@@ -163,7 +164,7 @@ function LocalArtifact({ project, frame, block, toolbar, input, code, onPreview,
     {run && <button disabled={running} onClick={() => run(block.id)}>Run inputs</button>}
   </div>;
   const output = input && outputs.get(input);
-  return <ArtifactView toolbar={toolbar} data={path && <TablePanel path={path} />}>
+  return <ArtifactView toolbar={toolbar} data={input && <ReadTable name={input} sample={value?.table} primary />}>
     {output && output.status !== "current" && <p className="muted">Showing the last successful data.</p>}
     {error && <p role="alert">{error}</p>}
     <LivePreview frame={frame} code={code} published="" onPreview={onPreview} localTable={value?.table} />

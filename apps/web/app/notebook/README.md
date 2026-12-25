@@ -180,7 +180,12 @@ and [Workspace](Workspace.tsx) share [EditorWorkspace](EditorWorkspace.tsx),
 the document, code cells, save queue, viewer and keyboard shortcuts.
 The local editor checks the entire source revision through the paired
 CLI and saves only changed files. It can display a TSX draft over existing
-local results. **Run all**, cell runs and **Verify** need `--allow-run`.
+local results. Moving or editing prose keeps the open artifact and its
+controls in place, including when the text changes on disk. The preview
+updates when its TSX or input table changes. The **Data** tab uses the
+same rows as the artifact.
+
+**Run all**, cell runs and **Verify** need `--allow-run`.
 **Publish** needs `--allow-publish`. Both actions save pending edits first.
 [Local editing](../../../../docs/notebooks.md#preview-and-publish-from-a-local-folder)
 covers external edits and conflicts.

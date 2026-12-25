@@ -34,15 +34,16 @@ export interface DocumentProps {
   running: boolean;
   onRun?: (target?: string) => void;
   resultsVersion: number;
+  documentVersion?: number;
   viewer: Viewer;
 }
 
-export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, renderInput, quick, resultsVersion, viewer,
+export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, renderInput, quick, resultsVersion, documentVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const [issue, setIssue] = useState("");
   const { left, right } = viewer;
   const showingNotebook = left.active?.kind === "notebook";
-  // Rebuild rich content only when the raw Markdown changes in the viewer.
+  // Reload source editors independently of live results in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
   const [activeCode, setActiveCode] = useState<string>();
   const anchor = useRef<{ element: HTMLElement; top: number }>(undefined);
@@ -148,7 +149,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     const { kind, value } = tab;
     if (kind === "file") {
       if (!Object.hasOwn(source.files, value)) return <p className="muted">This file is no longer linked.</p>;
-      return <FileEditor file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
+      return <FileEditor key={documentVersion} file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
         inspect={inspect} change={code => {
           if (value === source.entry) setEntryVersion(v => v + 1);
           write(changeFile(source, value, code));
@@ -179,7 +180,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
         {heading}
         {doc && <Suspense fallback={doc.blocks.map((block, i) => block.language === "markdown"
           ? <Prose key={i} content={block.content} /> : <p key={block.id}>{block.id}</p>)}>
-          <RichDocument key={entryVersion} doc={doc} source={source} write={write} report={setIssue}
+          <RichDocument key={documentVersion + ":" + entryVersion} doc={doc} source={source} write={write} report={setIssue}
             files={openEntry} follow={follow} quick={quick} renderClear={renderClear}
             renderCell={(block, replace, actions) => {
               const file = blockFile(source, block);

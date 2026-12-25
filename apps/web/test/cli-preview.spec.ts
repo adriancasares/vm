@@ -118,6 +118,51 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
   }
 });
 
+test("moving local prose keeps the interactive artifact until its table changes", async ({ page }) => {
+  test.skip(!existsSync(binary), "Build the Bun CLI first");
+  const dir = mkdtempSync(join(tmpdir(), "models-prose-"));
+  const entry = join(dir, "study.notebook.md");
+  const data = join(dir, "votes.json");
+  const rows = (last: number) => JSON.stringify([1, 2, 3, 4, 5, last].map(n => ({ n })));
+  writeFileSync(data, rows(6));
+  writeFileSync(entry, [
+    "First paragraph", "", "Second paragraph", "",
+    '```input id="votes" ref="local/votes.json"', '```', "",
+    '```tsx id="view" inputs=["votes"]',
+    'import { useState } from "react";',
+    'import { selectedTable } from "@models/data";',
+    'const table = await selectedTable();',
+    'export default function View() {',
+    '  const [selected, setSelected] = useState(false);',
+    '  return <button onClick={() => setSelected(true)}>{table.rows[5].n} votes{selected && " selected"}</button>;',
+    '}', '```',
+  ].join("\n"));
+  const { preview, stop } = await start(page, dir, ["--allow-edit"]);
+  try {
+    await page.goto(preview);
+    const button = page.frameLocator("iframe").getByRole("button");
+    await button.click();
+    await expect(button).toHaveText("6 votes selected");
+    await page.locator(".tiptap > p").first().click();
+    await page.keyboard.press("Alt+Shift+ArrowDown");
+    await expect.poll(() => readFileSync(entry, "utf8")).toMatch(/Second paragraph.*First paragraph/s);
+    // Wait for the first input poll after autosave, including on older CLIs.
+    await page.waitForResponse(res => new URL(res.url()).searchParams.get("path")?.endsWith("/votes") === true);
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await expect(page.locator(".nb-preview").getByRole("cell", { name: "6" })).toBeVisible();
+    await page.getByRole("button", { name: "Results", exact: true }).click();
+    await expect(button).toHaveText("6 votes selected");
+    writeFileSync(entry, "External note\n\n" + readFileSync(entry, "utf8"));
+    await expect(page.locator(".tiptap")).toContainText("External note");
+    await expect(button).toHaveText("6 votes selected");
+    writeFileSync(data, rows(7));
+    await expect(button).toHaveText("7 votes");
+  } finally {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("local Run saves the current edit and displays the CLI result", async ({ page }) => {
   test.skip(!existsSync(binary), "Build the Bun CLI first");
   const dir = mkdtempSync(join(tmpdir(), "models-run-"));
