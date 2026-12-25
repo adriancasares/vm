@@ -38,7 +38,9 @@ they are drawn, and offer the files under the ODbL if you publish them.
   and lines that stop short of an interchange are joined to it. Three-digit
   interstates that start with an even digit are drawn as loops.
 - **The outline** is smoothed and leaves out the shoreline, which the map
-  already draws. `urban` keeps the closer shape for the tinted style.
+  already draws. `focus` is the same shape as polygons that reach the water, which
+  the map keeps clear while it dims the rest. `urban` keeps the closer shape for the
+  tinted style.
 - **Suburbs** are places over 5,000 people, or over 1,000 where there are few.
   Other cities in the area's official name come first, then the largest.
 - **Neighborhoods** need a Wikidata link, a sign that people use the name.

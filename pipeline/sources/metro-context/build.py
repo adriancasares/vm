@@ -169,17 +169,24 @@ def join(lines, reach=700):
 
 
 def footprint(area, land):
-    """A clean edge for the built-up area, without small gaps, islands or the shoreline."""
-    smooth = area.simplify(100).buffer(1800, quad_segs=3).buffer(-2600, quad_segs=3).buffer(800, quad_segs=3)
-    lines = []
-    for poly in getattr(smooth, "geoms", [smooth]):
-        if poly.area < 12e6:
-            continue
-        lines += [geo.LineString(r.coords) for r in [poly.exterior, *poly.interiors] if geo.Polygon(r).area > 25e6]
+    """The built-up area without small gaps or islands, as polygons that reach the
+    water, and the edges of those that aren't shoreline, as lines."""
+    smooth = area.simplify(100).buffer(1800, quad_segs=3).buffer(-2600, quad_segs=3).buffer(800, quad_segs=3).simplify(120)
+    parts = sorted(getattr(smooth, "geoms", [smooth]), key=lambda p: -p.area)
+    # Without the parts that fall in another's gap, so none are nested.
+    parts = [p for i, p in enumerate(parts) if not i or p.area > 12e6 and not any(geo.Polygon(q.exterior).contains(p) for q in parts[:i])]
+    gaps = lambda poly: [r for r in poly.interiors if geo.Polygon(r).area > 25e6]
+    smooth = geo.union_all([geo.Polygon(p.exterior, gaps(p)) for p in parts])
+
     coast = land.boundary.buffer(900, quad_segs=2)
-    inland = geo.MultiLineString(lines).intersection(land).difference(coast)
+    inland = smooth.boundary.intersection(land).difference(coast)
     inland = geo.line_merge(inland) if inland.geom_type == "MultiLineString" else inland
-    return [line.simplify(120) for line in getattr(inland, "geoms", [inland]) if line.length > 3000]
+    lines = [line for line in getattr(inland, "geoms", [inland]) if line.length > 3000]
+
+    # Smoothing leaves strips along the shore. Past it there is only water.
+    whole = smooth.union(coast.simplify(100).intersection(smooth.buffer(1500, quad_segs=2)))
+    whole = [p for p in getattr(whole, "geoms", [whole]) if p.area > 1e6]
+    return [geo.Polygon(p.exterior, gaps(p)).simplify(20) for p in whole], lines
 
 
 def rows(id, kind, where="true"):
@@ -303,6 +310,7 @@ def build(id, name, population, wkb, places, override, land):
             named.add(same(d["name"]))
             neighborhoods.append(dict(name=clean(d["name"]), state=d["region"].removeprefix("US-"), population=d["subtype"] == "macrohood" and d["population"], **at(d["point"].x, d["point"].y)))
 
+    focus, edges = footprint(area, land)
     plain, ring, loops, road_notes = roads(id, area, project)
     notes += road_notes
     here = [(center["x"], center["y"])]
@@ -312,7 +320,8 @@ def build(id, name, population, wkb, places, override, land):
     center["state"] = postal.get(center["state"], center["state"])
     pack = lambda list: [[p["name"], postal.get(p["state"], p["state"]), p["x"], p["y"], p["gap"]] for p in list]
     metro = dict(
-        id=id, urban=urban, outline=[delta(line) for line in footprint(area, land)], roads=[delta(line) for line in plain], loops=[delta(line) for line in ring],
+        id=id, urban=urban, outline=[delta(line) for line in edges],
+        focus=[[delta(ring) for ring in [p.exterior, *p.interiors]] for p in focus], roads=[delta(line) for line in plain], loops=[delta(line) for line in ring],
         places=pack(tiers(suburbs, here, leading)), neighborhoods=pack(tiers(neighborhoods, here, boroughs, [g for g in GAPS if g <= 12])),
     )
     states = name.rsplit(", ", 1)[1].split("--")
@@ -389,6 +398,13 @@ def read_shapes(path, level):
     return result
 
 
+def states_near(wkb, national, reach=10_000):
+    west, south, east, north = geo.from_wkb(wkb).bounds
+    x, y = projection((west + east) / 2, (south + north) / 2)(np.array([west, west, east, east]), np.array([south, north, south, north]))
+    box = geo.box(x.min(), y.min(), x.max(), y.max())
+    return [fips for fips, shape in national.items() if shape.distance(box) < reach]
+
+
 def land_near(states):
     """Land as the zoomed map draws it: each state's detail, less its coastal water."""
     land = []
@@ -439,8 +455,9 @@ if __name__ == "__main__":
     all_places = json.loads((RAW / "places.json").read_text())
     overrides = json.loads((HERE / "overrides.json").read_text())
     with ProcessPoolExecutor() as pool:
-        postal = postal_codes()
-        around = {id: tuple(sorted(postal[s] for s in name.rsplit(", ", 1)[1].split("--"))) for id, name, _ in chosen}
+        # Neighboring states too, or the edge of the land would look like a shoreline.
+        national = read_shapes(GEO / "shapes/national.topojson", "states")
+        around = {id: tuple(sorted(states_near(shapes[id], national))) for id, *_ in chosen}
         land = {states: pool.submit(land_near, states) for states in set(around.values())}
         jobs = [pool.submit(build, id, name, pop, shapes[id], all_places, overrides.get(id, {}), land[around[id]].result())
                 for id, name, pop in chosen]
