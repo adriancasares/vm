@@ -3,6 +3,8 @@ import { createElement, type ReactNode } from "react";
 
 // Untrusted Markdown never loads a resource by itself.
 type Follow = (href: string) => void;
+export const canFollow = (href: string) => /^(?:https?:\/\/|[\w./@+-]+$)/i.test(href);
+
 function children(t: Token, follow?: Follow) {
   return "tokens" in t && t.tokens ? render(t.tokens, follow) : t.raw;
 }
@@ -12,7 +14,7 @@ function render(tokens: Token[], follow?: Follow): ReactNode {
     switch (t.type) {
       case "link":
         if (follow && /^\/[a-z]/i.test(t.href)) return <a key={i} href={t.href}>{children(t)}</a>;
-        return follow && /^(?:https?:\/\/|[\w./@+-]+$)/i.test(t.href)
+        return follow && canFollow(t.href)
           ? <button type="button" key={i} className="nd-link" onClick={() => follow(t.href)}>{children(t)}</button>
           : children(t);
       case "heading": return createElement("h" + t.depth, { key: i }, children(t, follow));

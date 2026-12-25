@@ -59,7 +59,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
   const dir = mkdtempSync(join(tmpdir(), "models-edit-"));
   const entry = join(dir, "study.notebook.md");
   const sql = join(dir, "rows.sql");
-  writeFileSync(entry, ['+++', 'title = "Local study"', '+++', '', 'Notes', '',
+  writeFileSync(entry, ['+++', 'title = "Local study"', '+++', '', 'Notes [coverage](/docs/data-availability) today', '',
     '```sql id="rows" src="./rows.sql"', '```', '', '```tsx id="view"', 'export default () => <p>Ready</p>', '```'].join("\n"));
   writeFileSync(sql, "select 1 as n");
   const { preview, stop } = await start(page, dir, ["--allow-edit"]);
@@ -84,7 +84,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await page.getByLabel("view code").fill("export default () => <p>Updated view</p>");
     await expect(page.frameLocator("iframe").getByText("Updated view")).toBeVisible();
     await expect.poll(() => readFileSync(entry, "utf8")).toContain("Updated view");
-    expect(readFileSync(entry, "utf8")).toContain("Notes changed");
+    expect(readFileSync(entry, "utf8")).toContain("Notes [coverage](/docs/data-availability) today changed");
     const code = page.getByLabel("rows code");
     await code.fill("select 2 as n");
     await code.press("ControlOrMeta+s");

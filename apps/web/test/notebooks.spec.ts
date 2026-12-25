@@ -812,6 +812,13 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorOffset)).toBe(5);
   await page.keyboard.type(" on the query");
   await expect(file).toHaveValue(raw + '\n\n```sql id="example"\nSELECT 1\n```\n\n# Notes on the query\n');
+  await page.locator(".nd-original .nd-prose").click();
+  const markdown = page.getByRole("textbox", { name: "Edit Markdown" });
+  await expect(markdown).toHaveValue(raw);
+  await markdown.fill(raw.replace("Read more", "Updated text"));
+  await expect(file).toHaveValue(/Updated text/);
+  await markdown.press("Escape");
+  await expect(page.locator(".nd-original")).toContainText("Updated text");
   await page.getByRole("button", { name: "Edit in Files" }).click();
   await expect(file).toBeVisible();
   await expect(page.getByRole("tablist")).toHaveCount(0);

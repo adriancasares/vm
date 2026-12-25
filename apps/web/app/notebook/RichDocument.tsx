@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Editor, Node, type JSONContent } from "@tiptap/core";
+import { Editor, Mark, Node, type JSONContent } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Plugin } from "@tiptap/pm/state";
@@ -9,7 +9,7 @@ import { controls, createMenu, HeadingDeletion, type BlockAction } from "@models
 import type { Block, ExecutableBlock, Notebook, NotebookFiles } from "@models/protocol";
 import { editBlocks, newBlock, uniqueName } from "./document-edit";
 import { InputCell } from "./InputCell";
-import { Prose } from "./Prose";
+import { canFollow, Prose } from "./Prose";
 import "@models/notebook-editor/editor.css";
 import "./rich.css";
 
@@ -54,6 +54,47 @@ const Entry = Node.create({
   },
 });
 
+// Keep link text editable without letting Markdown load resources or navigate
+// the browser to an arbitrary URL. Files and web references use the viewer.
+const NotebookLink = Mark.create({
+  name: "link",
+  inclusive: false,
+  addAttributes: () => ({ href: { default: "" } }),
+  parseMarkdown(token, helpers) {
+    if (token.title) throw Error("Preserve the link title in Markdown.");
+    return helpers.applyMark("link", helpers.parseInline(token.tokens ?? []), { href: token.href });
+  },
+  renderMarkdown(node, helpers) {
+    return "[" + helpers.renderChildren(node) + "](" + node.attrs?.href + ")";
+  },
+  renderHTML({ mark }) {
+    const href = mark.attrs.href;
+    if (/^\/[a-z]/i.test(href)) return ["a", { href }, 0];
+    if (!canFollow(href)) return ["span", {}, 0];
+    return ["span", { class: "nd-link", role: "button", tabindex: 0, "data-follow": href }, 0];
+  },
+});
+
+function OriginalMarkdown({ content, change, follow, files }: {
+  content: string; change: (value: string) => void; follow: Props["follow"]; files: Props["files"];
+}) {
+  const [editing, setEditing] = useState(false);
+  return <div className="nd-original">
+    {editing ? <textarea autoFocus aria-label="Edit Markdown" value={content}
+      onChange={e => change(e.target.value)}
+      onKeyDown={e => {
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          setEditing(false);
+        }
+      }} /> : <div onClick={e => {
+        if (!(e.target as Element).closest("a, button") && window.getSelection()?.isCollapsed) setEditing(true);
+      }}><Prose content={content} follow={follow} /></div>}
+    <button type="button" onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit Markdown"}</button>
+    <button type="button" onClick={files}>Edit in Files</button>
+  </div>;
+}
+
 function initialContent(editor: Editor, doc: Notebook): JSONContent {
   const markdown = editor.markdown!;
   const content = doc.blocks.flatMap((block): JSONContent[] => {
@@ -63,7 +104,7 @@ function initialContent(editor: Editor, doc: Notebook): JSONContent {
       try {
         const parsed = markdown.parse(block.content);
         if (parsed.content?.length && markdown.serialize(parsed) === block.content) return parsed.content;
-      } catch { /* The original block remains editable in Files. */ }
+      } catch { /* Keep the original Markdown editable in place. */ }
     }
     return [entry(block, block.language === "input" ? doc.inputs[block.id] : undefined)];
   });
@@ -82,7 +123,7 @@ function toBlocks(editor: Editor, doc: DocNode) {
         if (Object.hasOwn(inputs, block.id)) throw Error("That name is already used in this notebook.");
         if (reference) inputs[block.id] = reference;
       }
-      blocks.push(block);
+      if (block.language !== "markdown" || block.content.trim()) blocks.push(block);
     } else {
       node.descendants(child => {
         if (child.type.name === "entry") throw Error("Keep notebook cells outside lists and quotes.");
@@ -105,11 +146,22 @@ export default function RichDocument(props: Props) {
 
   useLayoutEffect(() => {
     const shell = root.current!;
+    function followLink(event: Event) {
+      const href = (event.target as Element).closest<HTMLElement>("[data-follow]")?.dataset.follow;
+      if (!href) return false;
+      event.preventDefault();
+      latest.current.follow(href);
+      return true;
+    }
     const editor = new Editor({
       element: shell.querySelector("#editor")!,
       extensions: [StarterKit.configure({ link: false, underline: false, trailingNode: false,
-        heading: { levels: [1, 2, 3] } }), Markdown, Entry, HeadingDeletion],
+        heading: { levels: [1, 2, 3] } }), Markdown, NotebookLink, Entry, HeadingDeletion],
       editorProps: {
+        handleDOMEvents: {
+          click: (_, event) => followLink(event),
+          keydown: (_, event) => (event.key === "Enter" || event.key === " ") && followLink(event),
+        },
         attributes: { role: "textbox", "aria-label": "Notebook content", "aria-multiline": "true" },
       },
     });
@@ -194,8 +246,8 @@ export default function RichDocument(props: Props) {
     <div id="menu" role="menu" hidden />
     <div id="announce" role="status" className="nd-announce" />
     {slots.map(({ dom, pos, block, actions }) => createPortal(block.language === "markdown"
-      ? <div className="nd-original"><Prose content={block.content} follow={props.follow} />
-          <button type="button" onClick={props.files}>Edit in Files</button></div>
+      ? <OriginalMarkdown content={block.content} follow={props.follow} files={props.files}
+          change={content => replace(pos, { ...block, content })} />
       : block.language === "clear" ? props.renderClear(block.id)
       : block.language === "input" ? <InputCell block={block} reference={props.doc.inputs[block.id]}
           replace={(next, reference) => replace(pos, next, reference)} />

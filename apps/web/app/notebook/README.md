@@ -124,7 +124,11 @@ forks, withdrawal and rollback.
 Raw HTML and image URLs stay inert. A Markdown file link opens the local
 source. A web link loads in a restricted frame only after a click. Use
 **Open in browser** when a site blocks framing or requires scripts.
-Choose **Edit in Files** for Markdown the editor cannot round-trip.
+Paragraphs with links support the same inline formatting as plain prose.
+For Markdown the rich editor cannot preserve exactly, click the text or
+choose **Edit Markdown** to edit that section in place. Edits autosave.
+Choose **Done** or press Escape to return to rendered text. **Edit in Files**
+opens the complete notebook source.
 The editor checks the graph before accepting a change that would disconnect
 a required input.
 
