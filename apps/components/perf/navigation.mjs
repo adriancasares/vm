@@ -138,7 +138,7 @@ function install() {
       if (watching) requestAnimationFrame(watch);
     };
     watch();
-    for (let i = 0; i < 6; i++) { wheel(i % 2 ? 100 : 160); last = performance.now(); await pause(40); }
+    for (let i = 0; i < 6; i++) { wheel(i % 2 ? -100 : -160); last = performance.now(); await pause(40); }
     await pause(900);
     watching = false;
     return Math.max(0, moved - last);
@@ -176,18 +176,21 @@ for (const renderer of renderers) {
   await page.waitForTimeout(2000);
   const client = await context.newCDPSession(page);
   if (cpu > 1) await client.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  const settle = args.counts ? undefined : await page.evaluate(() => window.settle());
-  if (settle > LIMITS.settle) failures.push(`${renderer}: ${Math.round(settle)} ms to settle after the last wheel notch (limit ${LIMITS.settle})`);
   for (const gesture of gestures) {
     const trace = join(scratch, 'trace.json');
     if (!args.counts) await browser.startTracing(page, { path: trace, categories: ['toplevel'] });
     const { times, ...work } = await page.evaluate(name => window.gesture(name), gesture);
     if (!args.counts) await browser.stopTracing();
     const timing = args.counts ? {} : { median: quantile(times, 0.5), p95: quantile(times, 0.95), worst: Math.max(...times), ...threads(trace, times.length) };
-    results.push({ renderer, gesture, settle, ...timing, ...work });
+    results.push({ renderer, gesture, ...timing, ...work });
     const over = (key, value) => { if (value > LIMITS[key]) failures.push(`${renderer}, ${gesture}: ${key} ${Math.round(value * 10) / 10} (limit ${LIMITS[key]})`); };
     if (!args.counts) over('p95', timing.p95);
     for (const key of ['storyRenders', 'measured', 'nodes']) over(key, work[key]);
+  }
+  if (!args.counts) {
+    const settle = await page.evaluate(() => window.settle());
+    results.push({ renderer, gesture: 'wheel notches', settle });
+    if (settle > LIMITS.settle) failures.push(`${renderer}: ${Math.round(settle)} ms to settle after the last wheel notch (limit ${LIMITS.settle})`);
   }
   await context.close();
 }
