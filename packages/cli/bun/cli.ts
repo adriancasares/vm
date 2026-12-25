@@ -20,7 +20,7 @@ export function serve(projects: Project[], port = 47834) {
     fetch(request, server) {
       const url = new URL(request.url);
       if (request.headers.get("origin") !== origin || url.host !== server.url.host ||
-          !["/projects","/artifact","/pair","/pair-code","/edit","/run","/plan","/part"].includes(url.pathname)) return new Response(null, { status: 403 });
+          !["/projects","/artifact","/pair","/pair-code","/edit","/run","/plan","/part","/destinations","/remember"].includes(url.pathname)) return new Response(null, { status: 403 });
 
       const headers = {
         "Access-Control-Allow-Origin": origin,

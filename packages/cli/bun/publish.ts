@@ -109,6 +109,7 @@ export async function prepare(project:Project, options:Options = {}) {
   if (!projection.tables.size && !projection.projected.blocks.some(b => "source" in b) && (summary.resources.length || selected))
     throw Error("Choose a dataset with --target or add a final table or view.");
   const paths = new Map<string,string>();
+  const samples: NonNullable<CliReview["samples"]> = {};
   const tables: CliReview["tables"] = [];
   let totalBytes = 0;
   for (const [name,ref] of projection.tables) {
@@ -119,9 +120,20 @@ export async function prepare(project:Project, options:Options = {}) {
     if (totalBytes > 25 * MiB) throw Error("The selected Arrow tables exceed 25 MiB. Share a smaller result.");
     tables.push({ name, bytes:out.bytes, sha256:out.hash });
     paths.set(name, out.arrowPath);
+    if (out.sample && out.rows !== undefined)
+      samples[name] = { rows: out.sample.slice(0, 5), total: out.rows, columns: out.columns };
   }
   const kept = new Set(projection.tables.values());
   const excluded = Object.keys(state.outputs).filter(n => !kept.has(n) && !projection.projected.blocks.some(b => "source" in b && b.id === n));
+  for (const b of doc.blocks) {
+    if ("source" in b && b.source.type === "file") {
+      const file = resolveFile(source.entry, b.source.path);
+      if (!Object.hasOwn(source.files, file) && !excluded.includes(file)) excluded.push(file);
+    }
+  }
+  for (const ref of Object.values(doc.inputs)) {
+    if (/^(local|raw)\//.test(ref)) excluded.push(ref);
+  }
   const warnings = [full ? "Includes code, declared tables and intermediate results. Check for secrets and private data."
     : "Includes all rows of each selected table and the source of each selected view."];
   if (mode === "reproducible") {
@@ -133,7 +145,7 @@ export async function prepare(project:Project, options:Options = {}) {
   const title = selected ? summary.title + " · " + target : summary.title;
   if (title.length > 200) throw Error("Choose a title of at most 200 characters.");
   const plan: Omit<CliReview,"id"> = { title, kind, mode, visibility, source, target:projection.target, tables, excluded, warnings, totalBytes };
-  return { review: { id:sha(plan), ...plan }, paths };
+  return { review: { id:sha(plan), ...plan, samples }, paths };
 }
 
 export async function part(project:Project, options:Options, id:string, name:string, offset:number, length:number) {

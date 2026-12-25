@@ -6,7 +6,10 @@ or message handlers exist yet.
 - [CliReview, CliReceipt and LocalPreviewTable](src/cli.ts) connect the
   local CLI, the trusted browser and the web Worker. A review identifies
   the projected source and every Arrow file by name, byte count and hash.
-  A receipt names both the private draft revision and the publication version.
+  A receipt names the publication version and source revision. Local samples
+  and exclusions stay on loopback. CliBinding maps an entry or output to a
+  publication ID. CliDestination provides its current settings and the last
+  reviewed source and table digests.
 - [Notebook, RunPlan, Job and Run](src/notebook.ts) connect the
   [parser](../notebook/README.md), web host and
   [personal worker](../../workers/local/README.md). The worker receives

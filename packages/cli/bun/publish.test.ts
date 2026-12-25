@@ -44,6 +44,8 @@ test("presentation isolates view inputs and terminal results, standalone targets
   expect(artifact.tables.map(t => t.name)).toEqual(["results_all_"]);
   expect(artifact.target).toBe("chart");
   expect(artifact.kind).toBe("artifact");
+  expect(artifact.samples?.results_all_?.rows).toEqual([{ score: 12 }]);
+  expect(artifact.excluded).toContain("model.py");
   expect(artifact.source.files[artifact.source.entry]).not.toContain("# Forecast");
   await expect(prepare(project,{target:"results"})).rejects.toThrow("Select one named output");
   const dataset = (await prepare(project,{target:"results.top"})).review;
@@ -80,3 +82,28 @@ test("upload bytes are limited by the approved plan, name, visibility and range"
   writeFileSync(project.file,readFileSync(project.file,"utf8") + "\nMore prose\n");
   await expect(part(project,{},review.id,name,0,1)).rejects.toThrow("changed");
 }, 15000);
+
+test("publication destinations follow the notebook, preserve config and never follow links", async () => {
+  const { destinations, remember } = await import("./destinations.ts");
+  const { symlinkSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "models-bindings-"));
+  dirs.push(dir);
+  for (const name of ["one", "two"]) writeFileSync(join(dir, name + ".notebook.md"), "# Study");
+  const [one, two] = discover(dir);
+  const file = join(dir, "models.toml");
+  writeFileSync(file, "# keep this\n");
+  expect(() => remember(one, "Notebook1234")).toThrow();
+  one.canPublish = true;
+  expect(() => remember(one, "Notebook1234", "../x")).toThrow();
+  remember(one, "Notebook1234");
+  remember(one, "Notebook1234");
+  remember(one, "Notebook5678");
+  remember(one, "Artifact1234", "map");
+  expect(destinations(discover(dir)[0]).map(row => row.id)).toEqual(["Notebook1234", "Notebook5678", "Artifact1234"]);
+  expect(destinations(two)).toEqual([]);
+  expect(readFileSync(file,"utf8")).toStartWith("# keep this");
+  rmSync(file);
+  symlinkSync(one.file, file);
+  expect(() => remember(one, "Notebook1234")).toThrow();
+  expect(readFileSync(one.file,"utf8")).toBe("# Study");
+});

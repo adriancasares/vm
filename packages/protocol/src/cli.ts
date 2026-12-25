@@ -12,6 +12,8 @@ export interface CliReview {
   source: NotebookFiles;
   target?: string;
   tables: CliTable[];
+  /** Local review only. Never upload samples or excluded names. */
+  samples?: Record<string, LocalPreviewTable>;
   excluded: string[];
   warnings: string[];
   totalBytes: number;
@@ -30,4 +32,21 @@ export interface LocalPreviewTable {
   rows: Record<string, unknown>[];
   total: number;
   columns?: string[];
+}
+
+/** Portable, credential-free link from one local entry to one publication. */
+export interface CliBinding { id: string; target?: string }
+
+/** Private metadata from the last confirmed publication, before normalization. */
+export interface CliManifest {
+  mode: CliReview["mode"];
+  files: Record<string, string>;
+  tables: Record<string, string>;
+}
+
+export interface CliDestination extends CliReceipt {
+  kind: CliReview["kind"];
+  title: string;
+  visibility: Visibility;
+  manifest?: CliManifest;
 }

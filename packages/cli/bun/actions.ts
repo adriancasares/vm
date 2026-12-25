@@ -1,3 +1,4 @@
+import { destinations, remember } from "./destinations.ts";
 import { EditConflict, editRequestLimit, saveEdits } from "./edit.ts";
 import { execute, verify } from "./execution.ts";
 import { type Project } from "./project.ts";
@@ -33,6 +34,11 @@ export async function action(request:Request, route:string, project:Project, hea
       const result = await execute(project,{target});
       if (replay === true) await verify(project, () => {});
       return Response.json({message:result.status},{headers});
+    }
+    if (route === "/destinations") return Response.json(destinations(project), { headers });
+    if (route === "/remember") {
+      remember(project, id, target);
+      return new Response(null, { status: 204, headers });
     }
     const options:Options = {target,mode,visibility};
     if (route === "/plan") return Response.json((await prepare(project,options)).review,{headers});

@@ -107,6 +107,12 @@ Use separate profiles on shared machines.
   for its dataset or `--visibility unlisted` for link sharing. The browser
   uses the signed-in account. No account token is stored by the CLI.
   Use `--json` for machine-readable output from run or publish.
+- With publishing enabled, the browser can record successful publications
+  in `models.toml` beside the notebook. Each `[[publications]]` entry contains
+  the notebook filename, site origin, release ID and optional block or output
+  target. Multiple entries may share a target. Keep the file with the project
+  to reuse destinations on another computer. It contains no credentials.
+  Review IDs before sharing the file, especially for unlisted releases.
 
 See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
 limits and versioning. The [Texas example](../../examples/README.md)
