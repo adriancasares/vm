@@ -1,0 +1,205 @@
+// Drives the free navigation story in Chromium and reports what each gesture
+// costs. See "Navigation performance" in ../README.md.
+import { spawnSync } from 'node:child_process';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+import { parseArgs } from 'node:util';
+import { chromium } from '@playwright/test';
+
+const { values: args } = parseArgs({ options: {
+  // Only check amounts of work, which don't depend on the machine. For CI.
+  counts: { type: 'boolean', default: false },
+  // Measure without failing.
+  report: { type: 'boolean', default: false },
+  // Reuse the last gallery build.
+  'no-build': { type: 'boolean', default: false },
+  renderer: { type: 'string', multiple: true },
+  // Slow the CPU down by this factor, as a stand-in for weaker hardware.
+  cpu: { type: 'string', default: '1' },
+  phone: { type: 'boolean', default: false },
+  // Extra story parameters, such as metros=off.
+  query: { type: 'string', default: '' },
+  json: { type: 'string' },
+  url: { type: 'string' },
+} });
+const cpu = Number(args.cpu);
+const renderers = args.renderer ?? (args.counts ? ['svg'] : ['svg', 'webgl']);
+
+// Per gesture. A frame at 60 fps has 16.7 ms.
+const LIMITS = {
+  p95: 16.7, settle: 50,
+  storyRenders: 6, measured: 260, nodes: 9000,
+};
+
+const root = join(import.meta.dirname, '..');
+const dist = join(root, 'build');
+if (!args.url && !args['no-build']) {
+  const { status } = spawnSync('pnpm', ['build'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (status) process.exit(status);
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2' };
+const server = createServer((req, res) => {
+  const path = join(dist, normalize(new URL(req.url, 'http://x').pathname));
+  const file = path.startsWith(dist) && existsSync(path) && statSync(path).isFile() ? path : undefined;
+  if (!file && extname(path)) return res.writeHead(404).end();
+  const found = file ?? join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': TYPES[extname(found)] ?? 'application/octet-stream' });
+  createReadStream(found).pipe(res);
+});
+if (!args.url) await new Promise(done => server.listen(0, '127.0.0.1', done));
+const base = args.url ?? `http://127.0.0.1:${server.address().port}`;
+
+const flags = args.counts ? [] : [
+  // Without the display's cap, the time between frames is what a frame costs.
+  '--disable-frame-rate-limit', '--disable-gpu-vsync', '--enable-gpu', '--ignore-gpu-blocklist',
+  ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
+];
+// Bundled Chromium runs headless without a GPU. Timings need the installed Chrome.
+const browser = await chromium.launch({ headless: true, args: flags, ...(!args.counts && { channel: 'chrome' }) });
+const scratch = mkdtempSync(join(tmpdir(), 'map-perf-'));
+
+/** Runs in the page. Each step moves the camera once per frame. */
+function install() {
+  const measureText = CanvasRenderingContext2D.prototype.measureText;
+  window.work = { storyRenders: 0, measured: 0, nodes: 0 };
+  CanvasRenderingContext2D.prototype.measureText = function (text) { window.work.measured++; return measureText.call(this, text); };
+  // The gestures below use a made-up pointer id, which can't be captured.
+  Element.prototype.setPointerCapture = () => {};
+  const pause = ms => new Promise(done => setTimeout(done, ms));
+  const frames = (n, step) => new Promise(done => {
+    const times = [];
+    let i = 0, last;
+    const tick = () => {
+      const now = performance.now();
+      if (last) times.push(now - last);
+      last = now;
+      if (i >= n) return done(times);
+      step(i++);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const map = () => document.querySelector('.free-stage [role=region]');
+  const middle = () => { const r = map().getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const wheel = deltaY => { const [clientX, clientY] = middle(); map().dispatchEvent(new WheelEvent('wheel', { deltaY, clientX, clientY, bubbles: true, cancelable: true })); };
+  const pointer = (type, x, y, pointerId = 1) => { const [cx, cy] = middle(); map().dispatchEvent(new PointerEvent(type, { pointerId, button: 0, buttons: 1, clientX: cx + x, clientY: cy + y, bubbles: true })); };
+  const circle = async (n, rx, ry) => {
+    pointer('pointerdown', 0, 0);
+    const times = await frames(n, i => pointer('pointermove', rx * Math.sin(i / 8), ry * Math.sin(i / 11)));
+    pointer('pointerup', 0, 0);
+    return times;
+  };
+  const gestures = {
+    'drag in metro': () => circle(90, 180, 120),
+    'zoom out': () => frames(70, () => wheel(16)),
+    'drag region': () => circle(90, 220, 140),
+    // Crosses state lines, so shapes and metros load and unload on the way.
+    'cross country': async () => {
+      const times = [];
+      for (let leg = 0; leg < 4; leg++) {
+        pointer('pointerdown', 240, 0);
+        times.push(...await frames(30, i => pointer('pointermove', 240 - 16 * i, 0)));
+        pointer('pointerup', 0, 0);
+      }
+      return times;
+    },
+    'zoom in': () => frames(70, () => wheel(-16)),
+    pinch: async () => {
+      pointer('pointerdown', -60, 0, 1);
+      pointer('pointerdown', 60, 0, 2);
+      const times = await frames(60, i => { const d = 60 + 50 * Math.sin(i / 10); pointer('pointermove', -d, 0, 1); pointer('pointermove', d, 0, 2); });
+      pointer('pointerup', 0, 0, 1);
+      pointer('pointerup', 0, 0, 2);
+      return times;
+    },
+  };
+  window.gesture = async name => {
+    let nodes = 0;
+    const observer = new MutationObserver(list => { for (const m of list) nodes += m.addedNodes.length + m.removedNodes.length; });
+    observer.observe(map(), { childList: true, subtree: true });
+    Object.assign(window.work, { storyRenders: 0, measured: 0 });
+    const times = await gestures[name]();
+    // Include work deferred until the map comes to rest.
+    await pause(600);
+    observer.disconnect();
+    return { times: times.slice(2), storyRenders: window.work.storyRenders, measured: window.work.measured, nodes };
+  };
+  /** Time from the last notch of a mouse wheel until places stop moving on screen. */
+  window.settle = async () => {
+    const place = () => [...map().querySelectorAll('text')].find(t => t.textContent === 'Atlanta')?.getBoundingClientRect();
+    let last = 0, moved = 0, before, watching = true;
+    const watch = () => {
+      const now = place();
+      if (now && before && Math.hypot(now.left - before.left, now.top - before.top) > 0.5) moved = performance.now();
+      before = now;
+      if (watching) requestAnimationFrame(watch);
+    };
+    watch();
+    for (let i = 0; i < 6; i++) { wheel(i % 2 ? 100 : 160); last = performance.now(); await pause(40); }
+    await pause(900);
+    watching = false;
+    return Math.max(0, moved - last);
+  };
+}
+
+const THREADS = { CrRendererMain: 'main', CrGpuMain: 'gpu' };
+function threads(file, frames) {
+  const { traceEvents } = JSON.parse(readFileSync(file, 'utf8'));
+  const name = new Map(traceEvents.filter(e => e.name === 'thread_name').map(e => [`${e.pid}/${e.tid}`, THREADS[e.args.name]]));
+  const total = { main: 0, gpu: 0 }, until = {};
+  let longest = 0;
+  for (const e of traceEvents) {
+    const key = `${e.pid}/${e.tid}`, thread = name.get(key);
+    if (!thread || e.ph !== 'X' || !e.dur || !e.name.endsWith('RunTask') || (until[key] ?? 0) > e.ts) continue;
+    until[key] = e.ts + e.dur;
+    total[thread] += e.dur / 1000;
+    if (thread === 'main') longest = Math.max(longest, e.dur / 1000);
+  }
+  return { main: total.main / frames, gpu: total.gpu / frames, longest };
+}
+
+const quantile = (list, q) => [...list].sort((a, b) => a - b)[Math.floor(q * (list.length - 1))];
+const results = [], failures = [];
+const gestures = ['drag in metro', 'zoom out', 'drag region', 'cross country', 'zoom in', 'pinch'];
+for (const renderer of renderers) {
+  const context = await browser.newContext(args.phone
+    ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+    : { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  page.on('pageerror', e => failures.push(`${renderer}: ${e.message}`));
+  await page.addInitScript(install);
+  await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('.free-stage text')].some(t => t.textContent === 'Atlanta'));
+  await page.waitForTimeout(2000);
+  const client = await context.newCDPSession(page);
+  if (cpu > 1) await client.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  const settle = args.counts ? undefined : await page.evaluate(() => window.settle());
+  if (settle > LIMITS.settle) failures.push(`${renderer}: ${Math.round(settle)} ms to settle after the last wheel notch (limit ${LIMITS.settle})`);
+  for (const gesture of gestures) {
+    const trace = join(scratch, 'trace.json');
+    if (!args.counts) await browser.startTracing(page, { path: trace, categories: ['toplevel'] });
+    const { times, ...work } = await page.evaluate(name => window.gesture(name), gesture);
+    if (!args.counts) await browser.stopTracing();
+    const timing = args.counts ? {} : { median: quantile(times, 0.5), p95: quantile(times, 0.95), worst: Math.max(...times), ...threads(trace, times.length) };
+    results.push({ renderer, gesture, settle, ...timing, ...work });
+    const over = (key, value) => { if (value > LIMITS[key]) failures.push(`${renderer}, ${gesture}: ${key} ${Math.round(value * 10) / 10} (limit ${LIMITS[key]})`); };
+    if (!args.counts) over('p95', timing.p95);
+    for (const key of ['storyRenders', 'measured', 'nodes']) over(key, work[key]);
+  }
+  await context.close();
+}
+await browser.close();
+server.close();
+rmSync(scratch, { recursive: true });
+
+const round = value => (typeof value === 'number' ? Math.round(value * 10) / 10 : value);
+console.log(`${args.phone ? 'Phone' : 'Desktop'} size${cpu > 1 ? `, CPU slowed ${cpu}×` : ''}. Times in ms.`);
+console.table(results.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)]))));
+if (args.json) writeFileSync(args.json, JSON.stringify(results, null, 2) + '\n');
+if (failures.length) {
+  console.log(failures.map(f => '✗ ' + f).join('\n'));
+  if (!args.report) process.exitCode = 1;
+} else console.log('✓ Within limits');

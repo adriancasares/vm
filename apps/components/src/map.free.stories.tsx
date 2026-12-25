@@ -23,6 +23,9 @@ function Roads({ roads, belt }: typeof metros[number]) {
 }
 
 export const FreeNavigation: Story = () => {
+  // Read by perf/navigation.mjs.
+  const work = (globalThis as { work?: { storyRenders: number } }).work;
+  if (work) work.storyRenders++;
   const nav = useRef<MapNavigation>(null);
   const [enabled, setEnabled] = useState(() => metros.map(() => true));
   const [view, setView] = useState<MapView>({ bounds: metros[0].bounds, zoom: 5 });
