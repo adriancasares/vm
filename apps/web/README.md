@@ -696,8 +696,9 @@ account ID and CI targets before enabling automatic deployment.
 
 Pushes to `main` deploy both the [static playground](playground/README.md#deployment-targets)
 and the authenticated host. To redeploy only the host, run the CI workflow on
-`main` with target `models-web`. The host deploy runs remote D1 migrations, builds with
-`CLOUDFLARE_ENV=production` and deploys the sandbox followed by the host with its production bindings
+`main` with target `models-web`. CI builds with `CLOUDFLARE_ENV=production` alongside the
+other checks. Once they all pass, it runs remote D1 migrations and deploys the
+sandbox followed by the host with its production bindings
 to `https://votermodels.com`.
 Page visits to `www` and the old workers.dev host redirect there. API, OAuth and
 MCP requests don't redirect, so those clients must use the new origin.
