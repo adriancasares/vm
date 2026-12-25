@@ -157,3 +157,15 @@ it("publishes water beside the shapes when there is some, without changing geogr
   expect(next.geographies).toEqual(without.geographies);
   expect(read(next.shapes.detail.water!.file.replace("{state}", "36")).toString()).toBe('{"s":"36"}');
 });
+
+it("publishes every metro in the index, without changing geographies", async () => {
+  const { metros, ...rest } = boundaries;
+  const without = await writeRelease(dir, rest, [demoTable()]);
+  expect(without.shapes.metros).toBeUndefined();
+  const next = await writeRelease(dir, { ...rest, metros }, [demoTable()]);
+  expect(next.geographies).toEqual(without.geographies);
+  const { index, file } = next.shapes.metros!;
+  const areas: { id: string }[] = JSON.parse(read(index).toString()).metros;
+  expect(areas.length).toBeGreaterThan(150);
+  for (const { id } of areas) expect(JSON.parse(read(file.replace("{metro}", id)).toString()).id).toBe(id);
+});

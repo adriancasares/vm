@@ -36,6 +36,13 @@ it("rejects incompatible snapshots before reading data", async () => {
   manifest.shapes.detail.water.object = "water";
   await expect(read()).resolves.toMatchObject({ shapes: { detail: { water: { object: "water" } } } });
   delete manifest.shapes.detail.water;
+  manifest.shapes.metros = { index: "../index.json", file: "objects/m/{metro}.json" };
+  await expect(read()).rejects.toThrow("release-relative");
+  manifest.shapes.metros = { index: "objects/i.json", file: "objects/m/one.json" };
+  await expect(read()).rejects.toThrow("metro file pattern");
+  manifest.shapes.metros.file = "objects/m/{metro}.json";
+  await expect(read()).resolves.toMatchObject({ shapes: { metros: { index: "objects/i.json" } } });
+  delete manifest.shapes.metros;
   manifest.tables.push(manifest.tables[0]);
   await expect(read()).rejects.toThrow("duplicate table");
   manifest.tables.pop();

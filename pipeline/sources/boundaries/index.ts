@@ -45,7 +45,14 @@ export interface Water {
   detail: Record<string, Uint8Array>;
 }
 
-export type BoundarySet = Record<Level, Boundaries> & { water?: Water };
+/** Local detail for urban areas, drawn over the map; not a geography either. */
+export interface Metros {
+  index: Uint8Array;
+  /** By urban area id, for every area in the index. */
+  areas: Record<string, Uint8Array>;
+}
+
+export type BoundarySet = Record<Level, Boundaries> & { water?: Water; metros?: Metros };
 
 /** Water files beside the shapes, in `../water`, built by sources/census-water. */
 function readWater(dir: string, states: string[]): Water | undefined {
@@ -54,6 +61,19 @@ function readWater(dir: string, states: string[]): Water | undefined {
   const detail: Record<string, Uint8Array> = {};
   for (const id of states) detail[id] = readFileSync(join(root, id + ".topojson"));
   return { detail };
+}
+
+/** Metro files beside the shapes, in `../metros`, built by sources/metro-context. */
+function readMetros(dir: string): Metros | undefined {
+  const root = join(dir, "..", "metros");
+  if (!existsSync(root)) return undefined;
+  const index = readFileSync(join(root, "index.json"));
+  const areas: Record<string, Uint8Array> = {};
+  for (const { id } of JSON.parse(index.toString()).metros as { id: string }[]) {
+    if (!/^\d{5}$/.test(id) || areas[id]) throw new Error(`Invalid or duplicate metro id: ${id}`);
+    areas[id] = readFileSync(join(root, id + ".json"));
+  }
+  return { index, areas };
 }
 
 /** Preserve national shape order for geography arrays. Detail files may have a different order. */
@@ -93,5 +113,6 @@ export function readBoundaries(dir: string): BoundarySet {
     county: { vintage: "reporting-2024", drawing, object: "counties", national, detail, rows: counties.map(unit) },
     cd: { vintage: "congress-119", drawing, object: "cds", national: districts, detail, rows: cds.map(unit) },
     water: readWater(dir, states.map(s => s.id)),
+    metros: readMetros(dir),
   };
 }

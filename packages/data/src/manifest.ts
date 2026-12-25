@@ -55,6 +55,11 @@ export interface Manifest {
     national: Record<Level, ShapeFile>;
     /** `water` is optional: each state's coastal water, drawn over the map when zoomed to it. */
     detail: Partial<Record<Level | "water", ShapeFile>>;
+    /**
+     * Optional local detail for urban areas. `file` holds `{metro}` for an id from
+     * `index`. Includes OpenStreetMap data, so anything showing it must credit that.
+     */
+    metros?: { index: string; file: string };
   };
   tables: TableInfo[];
 }
@@ -104,6 +109,12 @@ export async function readManifest(source: DataSource, release?: string): Promis
   if (water !== undefined) {
     check(text(water?.object), "water shape object");
     file(water.file);
+  }
+  const metros = manifest.shapes.metros;
+  if (metros !== undefined) {
+    file(metros?.index);
+    file(metros.file);
+    check(metros.file.includes("{metro}"), "metro file pattern");
   }
 
   const known = new Set<string>();
