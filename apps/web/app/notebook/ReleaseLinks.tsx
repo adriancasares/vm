@@ -31,7 +31,7 @@ export function ReleaseLinks({ release, items }: { release: Pick<Listing, "id" |
   const links = [{ kind: release.kind, name: release.title, path: viewerPath(release) },
     ...items.map(item => ({ ...item, path: notebookItemPath(release, item) }))];
   return <div className="release-links">
-    {items.length > 0 && <p>Each link opens one view. Readers can access the entire published notebook.</p>}
+    {items.length > 0 && <p>Each link opens a different view of the same page. All links give readers the same access.</p>}
     {links.map(({ kind, name, path }) => <div key={path}>
       <Icon shape={releaseIcons[kind]} />
       <a href={path} target="_blank" rel="noopener" aria-label={`View ${kind} ${name}`}>

@@ -177,8 +177,8 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     await page.getByLabel("Notebook title").fill("Published study");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Publish to Models" });
-    await dialog.getByRole("button", { name: /Entire notebook/ }).click();
-    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Published study");
+    await dialog.getByRole("button", { name: /^Notebook / }).click();
+    await expect(dialog.getByLabel("Page title", { exact: true })).toHaveValue("Published study");
     await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
     expect(readFileSync(entry, "utf8")).toContain("Published study");
   } finally {
@@ -315,17 +315,12 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(progress).toHaveAttribute("aria-valuenow", "1");
       await expect(progress).toHaveText("");
       if (version === 1 && !separate) {
-        await dialog.getByRole("button", { name: /Entire notebook/ }).click();
+        await dialog.getByRole("button", { name: /^Notebook / }).click();
       } else if (separate) {
-        await dialog.getByRole("button", { name: "Create a new page" }).click();
-        const target = dialog.getByRole("combobox", { name: "Page content" });
-        await target.selectOption({ label: "Interactive visualization · swing" });
-        await expect(dialog.getByText("Notebook content", { exact: true })).toHaveCount(0);
-        await target.selectOption({ label: "Dataset · counties" });
-        await target.selectOption({ index: 0 });
-        await dialog.getByLabel("Title", { exact: true }).fill("Texas · " + "A".repeat(180));
+        await dialog.getByRole("button", { name: /^Notebook / }).click();
+        await dialog.getByLabel("Page title", { exact: true }).fill("Texas · " + "A".repeat(180));
       } else {
-        const previous = dialog.getByRole("button", { name: /Contains a reproducible notebook/ });
+        const previous = dialog.getByRole("button", { name: /Contains the full notebook · Verified locally/ });
         await expect(previous.locator("strong")).toHaveText(title);
         await expect(previous.locator(".pub-badge")).toHaveText("Private");
         await expect(previous.locator("small")).toHaveText(new URL(release, bare).href);
@@ -334,12 +329,10 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(dialog.getByRole("combobox")).toHaveCount(0);
       }
       await expect(progress).toHaveAttribute("aria-valuenow", "2");
-      const include = dialog.getByRole("radio", { name: /Reproducible/ });
+      const include = dialog.getByRole("radio", { name: /Full notebook/ });
       await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
-      if (version === 1) {
-        await include.check();
-      } else {
-        await expect(include).toBeChecked();
+      await expect(include).toBeChecked();
+      if (version === 2) {
         await dialog.getByRole("radio", { name: "Unlisted" }).check();
         await page.screenshot({ path: test.info().outputPath("settings.png"), animations: "disabled" });
       }
@@ -355,7 +348,7 @@ test("verify, publish, update and create a separate release before reading witho
       await expect(progress).toHaveAttribute("aria-valuenow", "3");
       const table = dialog.getByRole("button", { name: /units/ });
       await expect(table).toBeVisible();
-      await expect(dialog.locator(".pub-preview pre")).toBeVisible();
+      await expect(dialog.getByText("Verified locally")).toBeVisible();
       await expect(dialog.locator("details, input[type=checkbox]")).toHaveCount(0);
       const confirm = dialog.getByRole("button", { name: version === 2 ? "Publish unlisted" : "Publish privately" });
       await expect(confirm).toBeEnabled();
@@ -397,6 +390,41 @@ test("verify, publish, update and create a separate release before reading witho
     expect(await publish(2)).toBe(release);
     expect(await publish(1, true)).not.toBe(release);
     expect(readFileSync(join(dir, "models.toml"), "utf8").match(/\[\[publications\]\]/g)).toHaveLength(2);
+    async function resultPage(kind: "visualization" | "dataset", full: boolean) {
+      uploads.length = 0;
+      await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      const view = kind === "visualization";
+      const choice = dialog.getByRole("button", { name: view ? /^swing Interactive visualization/ : /^counties Dataset/ });
+      await expect(choice).toBeVisible();
+      await choice.click();
+      await expect(dialog.getByRole("radio", { name: /Full notebook/ })).toBeChecked();
+      if (!full) await dialog.getByRole("radio", { name: /Results only/ }).check();
+      await dialog.getByRole("radio", { name: "Unlisted" }).check();
+      if (full && view) await page.screenshot({ path: test.info().outputPath("access.png"), animations: "disabled" });
+      await dialog.getByRole("button", { name: "Review", exact: true }).click();
+      await expect(dialog.getByText("Opens on the " + kind, { exact: false })).toBeVisible();
+      const files = dialog.locator(".pub-files");
+      await expect(files).toBeVisible();
+      if (full) {
+        await expect(dialog.getByText("Includes the full notebook", { exact: true })).toBeVisible();
+        await expect(files).toContainText("votes16");
+        await expect(files).toContainText("swing.tsx");
+      } else {
+        await expect(files).not.toContainText("votes16");
+        await expect(files.locator("button")).toHaveCount(view ? 3 : 2);
+      }
+      await expect(files).toContainText("counties");
+      if (view) await page.screenshot({ path: test.info().outputPath(full ? "full-map.png" : "map-only.png"), animations: "disabled" });
+      expect(uploads).toEqual([]);
+      await dialog.getByRole("button", { name: "Publish unlisted" }).click();
+      const url = await dialog.getByRole("link", { name: "View page" }).getAttribute("href");
+      await dialog.getByRole("button", { name: "Close" }).click();
+      return url!;
+    }
+    const map = await resultPage("visualization", true);
+    const justMap = await resultPage("visualization", false);
+    const data = await resultPage("dataset", true);
+    const justData = await resultPage("dataset", false);
     await page.goto(release);
     await expect(page.getByRole("link", { name: /Edit notebook/ })).toHaveCount(0);
     await page.getByRole("link", { name: "Open local notebook" }).click();
@@ -409,6 +437,20 @@ test("verify, publish, update and create a separate release before reading witho
     try {
       const local: string[] = [];
       guest.on("request", req => { if (new URL(req.url()).port === "47834") local.push(req.url()); });
+      for (const url of [map, justMap, data, justData]) {
+        await guest.goto(url);
+        if (url === map || url === justMap) {
+          await expect(guest.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
+        } else {
+          await guest.getByRole("searchbox", { name: "Search rows" }).fill("Harris County");
+          await expect(guest.getByRole("cell", { name: "Harris County", exact: true })).toBeVisible();
+        }
+        const full = url === map || url === data;
+        await guest.getByRole("link", { name: full ? "View notebook" : "View source", exact: true }).click();
+        await expect(guest.locator(".nb-reader")).toBeVisible();
+        await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
+        if (full) await expect(guest.getByText("Sign in to fork")).toBeVisible();
+      }
       await guest.goto(release);
       await expect(guest.getByRole("link", { name: "Open local notebook" })).toHaveCount(0);
       await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);

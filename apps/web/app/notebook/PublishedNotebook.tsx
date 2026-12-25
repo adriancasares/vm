@@ -97,7 +97,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   const { item, items } = loaderData;
   const info = <>
       <div className="row"><span className="badge">{kind} · v{version}</span>
-        <span className="muted">{visibility} · {sharing === "full" ? "Entire notebook" : "Final result only"}</span>
+        <span className="muted">{visibility} · {loaderData.resultsOnly || sharing === "final" ? "Results only" : "Full notebook"}</span>
       </div>
       <div className="row">{dataset && <h1>{title}</h1>}
         {account.user && (owner || visibility === "public") && <StarButton id={id} title={title} saved={loaderData.starred} />}</div>
@@ -113,7 +113,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       <div className="row">
         {!historical && kind === "artifact" && <Link to={path}>Open artifact</Link>}
         {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
-        {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? "View notebook" : "Open dataset"}</Link>}
+        {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? loaderData.resultsOnly ? "View source" : "View notebook" : "Open dataset"}</Link>}
         {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook · Hosted</Link>}
         {loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} releaseId={id} />}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}

@@ -42,6 +42,7 @@ export interface CliBinding { id: string; target?: string }
 
 /** Private metadata from the last confirmed publication, before normalization. */
 export interface CliManifest {
+  verified?: boolean;
   mode: CliReview["mode"];
   files: Record<string, string>;
   tables: Record<string, string>;

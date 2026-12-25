@@ -88,6 +88,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
 
   it("publishes a snapshot without a hosted draft, supports forks and rejects stale updates", async () => {
     const r = review("notebook");
+    r.verified = true;
     const { plan: token, parts } = await plan(r);
     for (const part of parts) expect((await put(token, part.name)).status).toBe(204);
     const first = await finish(token);
@@ -99,7 +100,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     const destinations = (cookie: string) => cliApi(new Request(origin + "/?id=" + first.id, { headers: { cookie } }), s, "destinations");
     expect(await (await destinations(bob.cookie)).json()).toEqual([]);
     expect(await (await destinations(alice.cookie)).json()).toMatchObject([{
-      ...first, title: r.title, visibility: r.visibility, manifest: { mode: "full",
+      ...first, title: r.title, visibility: r.visibility, manifest: { mode: "full", verified: true,
         files: { [entry]: createHash("sha256").update(r.source.files[entry]).digest("hex") },
         tables: { votes: sha256, totals: sha256 } },
     }]);

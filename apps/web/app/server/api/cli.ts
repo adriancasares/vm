@@ -20,6 +20,7 @@ import { LIMITS, validateFiles, validatePath } from "./validate";
 const reviewSchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.maxTitleLength),
   mode: z.enum(["presentation", "full", "reproducible"]),
+  verified: z.boolean().optional(),
   kind: z.enum(["notebook", "dataset", "artifact"]),
   visibility: z.enum(["private", "unlisted", "public"]),
   source: z.object({ entry: z.string(), files: z.record(z.string(), z.string()) }),
@@ -220,6 +221,7 @@ export function cliApi(request: Request, s: Services, operation: string) {
       const token = newId(32);
       const manifest: CliManifest = {
         mode: review.mode,
+        ...(review.mode !== "presentation" && review.verified && { verified: true }),
         files: Object.fromEntries(Object.entries(review.source.files).map(([name, text]) =>
           [name, createHash("sha256").update(text).digest("hex")])),
         tables: Object.fromEntries(review.tables.map(t => [t.name, t.sha256])),

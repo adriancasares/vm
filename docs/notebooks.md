@@ -101,27 +101,39 @@ repeats the notebook in a clean folder and compares output hashes.
 Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
-1. Choose what goes on your page. If you’ve published before, select a page
-   to update at the same link or choose **Create a new page**. Each page
-   shows its title, visibility, what it contains and its URL.
-2. Set the title, visibility and notebook content. New pages default to
-   private. Anyone with the link can open an unlisted page. Public pages
-   can also appear in discovery. An update keeps the original notebook or
-   result and starts with the page’s current settings.
-3. Choose **Review**. Check who will have access and which files and tables
-   are included. Hover over, focus or tap a file to see its source or a table
-   to see sample rows. Readers can download every row of each included table.
+1. Choose where the page opens. Start with the notebook, a visualization
+   or a dataset. To update the same link, select an existing page.
+2. Choose **Full notebook** or **Results only**, then set the page title
+   and visibility. New pages in the local editor default to Full notebook
+   and Private. Updates keep the opening view and start with the current
+   access and visibility. An explicit CLI review honors the selected mode.
+3. Choose **Review**. Hover over, focus or tap files and tables to inspect
+   source and sample rows. Check the opening view, access and audience.
    Upload starts when you choose **Publish privately**, **Publish unlisted**
    or **Publish publicly**.
 
-| Notebook content | What readers get |
-| --- | --- |
-| Notebook preview | Notes, view code, the tables behind each view and final results. |
-| Full notebook | Notebook code, materialized inputs and intermediate results. |
-| Reproducible notebook | The same files as Full notebook, after a matching local verification run. |
+**Full notebook** lets readers inspect all the code, inputs and calculation
+steps and fork the shared work. For example, choose a map as the opening
+view and Full notebook for access. Your link opens the map. Readers can
+follow **View notebook** to see how you made it.
 
-A separate visualization or dataset page includes just its own dependencies.
-Keep large raw inputs local and publish a notebook preview or derived dataset.
+**Results only** limits what the page includes based on the opening view.
+
+| Opens on | What readers get with Results only |
+| --- | --- |
+| Notebook | Notes, visualization code, the data behind each visualization and final tables. |
+| Visualization | The selected visualization, its source code and its input table, if any. |
+| Dataset | Just the selected table. |
+
+Readers can download every row and column of each included table. Anyone
+with the link can open an unlisted page. Public pages can also appear in
+discovery. Only you can open a private page.
+
+**Verified locally** appears in review when the CLI has matched the full
+notebook’s outputs in a clean replay. Verification adds no files. Use
+`models publish --mode reproducible` to require a matching replay.
+
+Keep large raw inputs local and share a derived table with Results only.
 Raw inputs and cleared results cannot be included in a full release. The
 combined Arrow budget is 25 MiB. Source has a separate 1 MiB budget, at
 most 50 files and 256 KiB per file. A view can bind one table.
@@ -310,7 +322,7 @@ the ID is case-sensitive. If it no longer matches a result, the link opens
 the notebook. Find the current links under **Share links** in the published
 notebook or under **Publish → Your releases** in the editor.
 
-For a separate artifact or dataset, choose what to include.
+In a hosted draft, choose what to include for a separate artifact or dataset.
 
 - **Final result only** shares a frozen table for a dataset. For an artifact
   it shares the visualization source and its frozen input, if any.

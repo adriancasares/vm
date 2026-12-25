@@ -21,6 +21,7 @@ export interface Resource {
   label: string;
   inputs: string[];
   outputs: Output[];
+  names?: string[];
   source?: string;
 }
 
@@ -211,7 +212,7 @@ export async function publish(account: string, path: string, approved: CliReview
   progress: (label: string) => void) {
   const { mode, visibility, id, title, kind, source, target, tables } = approved;
   // Excluded names, warnings and local digests stay on this computer.
-  const projection = { mode, visibility, title, kind, source, target, tables };
+  const projection = { mode, visibility, title, kind, source, target, tables, verified: approved.verified };
   const previous = base && { notebookId: base.notebookId, revision: base.revision, id: base.id, version: base.version };
   progress("Checking local files…");
   if ((await review(path, { mode, visibility })).id !== id) throw Error("Files changed. Review the new results before publishing.");

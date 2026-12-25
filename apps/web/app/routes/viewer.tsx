@@ -52,7 +52,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       const item = notebookItem(p, items, params.id, query.get("view"));
       const path = item ? notebookItemPath(p, item) : viewerPath(p);
       if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
-      return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
+      return data({ page: "release" as const, item, items, resultsOnly: snapshot.manifest?.mode === "presentation", favicon: undefined, starred, pageUrl: url.origin + path,
         ownerId: caller?.user.id === p.owner_id ? p.owner_id : undefined,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
@@ -101,6 +101,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   return data({
     page: "artifact" as const, starred, id: artifact.id,
     version: release ? release.version : 0,
+    resultsOnly: release && release.sharing === "final",
     runInput: release && release.hasInput ? { publication: artifact.id, version: release.version } : undefined,
     title: artifact.title,
     visibility: artifact.visibility,
@@ -166,7 +167,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
           {loaderData.signedIn && (owner || loaderData.visibility === "public") &&
             <StarButton id={loaderData.id} title={title} saved={loaderData.starred} />}
           {!isDraft && loaderData.hash && <CopyLink path={viewerPath(loaderData)} label="artifact" />}
-          {!!loaderData.version && <Link to="?view=notebook">View notebook</Link>}
+          {!!loaderData.version && <Link to="?view=notebook">{loaderData.resultsOnly ? "View source" : "View notebook"}</Link>}
           {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
           {editing && <span className="agent-link">
             <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
