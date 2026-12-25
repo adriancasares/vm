@@ -19,6 +19,8 @@ const { values: args } = parseArgs({ options: {
   // Slow the CPU down by this factor, as a stand-in for weaker hardware.
   cpu: { type: 'string', default: '1' },
   phone: { type: 'boolean', default: false },
+  // Pan through regions with many metros, or few, at a scale that shows their detail.
+  tour: { type: 'boolean', default: false },
   // Extra story parameters, such as metros=off.
   query: { type: 'string', default: '' },
   json: { type: 'string' },
@@ -52,7 +54,12 @@ const server = createServer((req, res) => {
 if (!args.url) await new Promise(done => server.listen(0, '127.0.0.1', done));
 const base = args.url ?? `http://127.0.0.1:${server.address().port}`;
 
+const screen = args.phone
+  ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
+  : { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 };
 const flags = args.counts ? [] : [
+  // Emulating a dense screen isn't enough: WebGL canvases would still draw at 1×.
+  `--force-device-scale-factor=${screen.deviceScaleFactor}`,
   // Without the display's cap, the time between frames is what a frame costs.
   '--disable-frame-rate-limit', '--disable-gpu-vsync', '--enable-gpu', '--ignore-gpu-blocklist',
   ...(process.platform === 'darwin' ? ['--use-angle=metal'] : []),
@@ -87,6 +94,33 @@ function install() {
     };
     requestAnimationFrame(tick);
   });
+  /**
+   * Takes real time, so that downloads arrive during the gesture as they do for a
+   * person. Moves every 8 ms. Frames in between are mostly empty, so they count
+   * only when something held them up. Never idles: see `pulse`.
+   */
+  const paced = (ms, step) => new Promise(done => {
+    const times = [];
+    let start, last, moved = 0, stepped = false, odd = false, warm = 0;
+    const tick = () => {
+      const now = performance.now();
+      // The first frames after a pause arrive late whatever the page does.
+      if (warm++ < 20) {
+        start = last = now;
+        pulse.style.opacity = (odd = !odd) ? '0.5' : '0.6';
+        return requestAnimationFrame(tick);
+      }
+      if (stepped || now - last > 4) times.push(now - last);
+      last = now;
+      const t = Math.min(1, (now - start) / ms);
+      pulse.style.opacity = (odd = !odd) ? '0.5' : '0.6';
+      if (stepped && t === 1 && moved >= start + ms) return done(times);
+      stepped = now - moved >= 8 || t === 1;
+      if (stepped) { moved = now; step(t); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   const map = () => document.querySelector('.free-stage [role=region]');
   const middle = () => { const r = map().getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const wheel = deltaY => { const [clientX, clientY] = middle(); map().dispatchEvent(new WheelEvent('wheel', { deltaY, clientX, clientY, bubbles: true, cancelable: true })); };
@@ -97,7 +131,17 @@ function install() {
     pointer('pointerup', 0, 0);
     return times;
   };
+  const drags = async legs => {
+    const times = [];
+    for (const [dx, dy] of legs) {
+      pointer('pointerdown', -dx / 2, -dy / 2);
+      times.push(...await paced(500, t => pointer('pointermove', dx * (t - 0.5), dy * (t - 0.5))));
+      pointer('pointerup', 0, 0);
+    }
+    return times;
+  };
   const gestures = {
+    tour: legs => drags(legs),
     'drag in metro': () => circle(90, 180, 120),
     'zoom out': () => frames(70, () => wheel(16)),
     'drag region': () => circle(90, 220, 140),
@@ -121,12 +165,12 @@ function install() {
       return times;
     },
   };
-  window.gesture = async name => {
+  window.gesture = async (name, options) => {
     let nodes = 0;
     const observer = new MutationObserver(list => { for (const m of list) nodes += m.addedNodes.length + m.removedNodes.length; });
     observer.observe(map(), { childList: true, subtree: true });
     Object.assign(window.work, { storyRenders: 0, measured: 0 });
-    const times = await gestures[name]();
+    const times = await gestures[name](options);
     // Include work deferred until the map comes to rest.
     await pause(300);
     observer.disconnect();
@@ -168,35 +212,63 @@ function threads(file, frames) {
 
 const quantile = (list, q) => [...list].sort((a, b) => a - b)[Math.floor(q * (list.length - 1))];
 const results = [], failures = [];
+
+// Where to start, and drags in pixels. Dragging right moves the map west.
+const TOURS = [
+  { place: 'Northeast corridor', from: 'New York–Jersey City', legs: [[350, -250], [350, -250], [350, -250]] },
+  { place: 'Southern California', from: 'Los Angeles–Long Beach', legs: [[-300, -200], [-300, -100], [300, 300]] },
+  { place: 'Hawaii', from: 'Honolulu', legs: [[-250, 0], [250, 100], [0, -200]] },
+  { place: 'Great Plains', from: 'Omaha', legs: [[300, -250], [300, -250], [300, -150]] },
+];
+const scale = args.phone ? 0.5 : 1;
+// Half the width in meters. Both sizes start at about 3 pixels per km, where detail is on.
+const reach = args.phone ? 60_000 : 170_000;
+const tours = args.tour ? await (async () => {
+  const { metros } = await (await fetch(`${base}/geo/metros/index.json`)).json();
+  return TOURS.map(({ place, from, legs }) => {
+    const [, , x, y] = metros.find(m => m.name === from).center;
+    const forward = legs.map(leg => leg.map(d => d * scale));
+    return { place, bounds: [x - reach, y - reach * 0.7, x + reach, y + reach * 0.7], forward, back: [...forward].reverse().map(leg => leg.map(d => -d)) };
+  });
+})() : [];
 const gestures = ['drag in metro', 'zoom out', 'drag region', 'cross country', 'zoom in', 'pinch'];
 for (const renderer of renderers) {
-  const context = await browser.newContext(args.phone
-    ? { viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
-    : { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext(screen);
   const page = await context.newPage();
+  let areas = 0;
+  page.on('requestfinished', req => { if (/\/metros\/\d+\.json/.test(req.url())) areas++; });
   page.on('pageerror', e => failures.push(`${renderer}: ${e.message}`));
   await page.addInitScript(install);
-  const open = async () => {
-    await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}`);
-    await page.waitForFunction(() => [...document.querySelectorAll('.free-stage text')].some(t => t.textContent === 'Atlanta'));
+  const open = async bounds => {
+    await page.goto(`${base}/?story=map--free-navigation&mode=preview&renderer=${renderer}&${args.query}${bounds ? `&bounds=${bounds}` : ''}`);
+    await page.waitForFunction(any => [...document.querySelectorAll('.free-stage text')].some(t => any || t.textContent === 'Atlanta'), Boolean(bounds));
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(400);
   };
   await open();
   const client = await context.newCDPSession(page);
   if (cpu > 1) await client.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  for (const gesture of gestures) {
+  const measure = async (gesture, name = gesture, options) => {
+    // A trace of real time is mostly idle and very large.
+    const traced = !args.counts && !options;
     const trace = join(scratch, 'trace.json');
-    if (!args.counts) await browser.startTracing(page, { path: trace, categories: ['toplevel'] });
-    const { times, ...work } = await page.evaluate(name => window.gesture(name), gesture);
-    if (!args.counts) await browser.stopTracing();
-    const timing = args.counts ? {} : { median: quantile(times, 0.5), p95: quantile(times, 0.95), worst: Math.max(...times), ...threads(trace, times.length) };
-    results.push({ renderer, gesture, ...timing, ...work });
+    if (traced) await browser.startTracing(page, { path: trace, categories: ['toplevel'] });
+    const before = areas;
+    const { times, ...work } = await page.evaluate(([name, options]) => window.gesture(name, options), [name, options]);
+    if (traced) await browser.stopTracing();
+    const timing = args.counts ? {} : { median: quantile(times, 0.5), p95: quantile(times, 0.95), worst: Math.max(...times), ...(traced && threads(trace, times.length)) };
+    results.push({ renderer, gesture, ...timing, ...work, areas: areas - before });
     const over = (key, value) => { if (value > LIMITS[key]) failures.push(`${renderer}, ${gesture}: ${key} ${Math.round(value * 10) / 10} (limit ${LIMITS[key]})`); };
     if (!args.counts) over('p95', timing.p95);
     for (const key of ['storyRenders', 'measured', 'nodes']) over(key, work[key]);
+  };
+  for (const { place, bounds, forward, back } of tours) {
+    await open(bounds);
+    await measure(place, 'tour', forward);
+    await measure(`${place}, again`, 'tour', back);
   }
-  if (!args.counts) {
+  if (!tours.length) for (const gesture of gestures) await measure(gesture);
+  if (!args.counts && !tours.length) {
     await open();
     const settle = await page.evaluate(() => window.settle());
     results.push({ renderer, gesture: 'wheel notches', settle });

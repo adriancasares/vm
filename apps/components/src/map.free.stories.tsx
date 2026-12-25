@@ -23,6 +23,9 @@ const keys = <T extends object>(options: T) => Object.keys(options) as (keyof T 
 
 const PILOT = ['03817', '22042', '51445', '77770'];
 const ATLANTA: Bounds = [1016754, -411222, 1120891, -279740];
+// Projected meters, such as bounds=1016754,-411222,1120891,-279740. Used by perf/navigation.mjs.
+const given = query.get('bounds')?.split(',').map(Number);
+const START = given?.length === 4 && given.every(Number.isFinite) ? given as unknown as Bounds : ATLANTA;
 const countyName = (_: string, name: string) => name.replace(/ County$/, '');
 const margin = (m?: number) => m === undefined ? 'No data' : m === 0 ? 'Tied' : `${m > 0 ? 'D' : 'R'}+${(Math.abs(m) * 100).toFixed(1)}`;
 
@@ -45,7 +48,7 @@ export const FreeNavigation: Story = () => {
   if (work) work.storyRenders++;
   const nav = useRef<MapNavigation>(null);
   const areas = useMetroAreas();
-  const [view, setView] = useState<MapView>({ bounds: ATLANTA, zoom: 5 });
+  const [view, setView] = useState<MapView>({ bounds: START, zoom: 5 });
   const [unit, setUnit] = useState<MapUnit>();
   const [tilt, setTilt] = useState(Number(query.get('tilt')) || 0);
   const [renderer, setRenderer] = useState(() => start('renderer', keys(renderers)));
@@ -77,7 +80,7 @@ export const FreeNavigation: Story = () => {
       <div className="free-layout">
         <div className="free-stage">
           <MapRendererContext.Provider value={renderer}>
-            <Map key={renderer} geography="county" navigation="free" navigationRef={nav} initialBounds={ATLANTA} tilt={tilt}
+            <Map key={renderer} geography="county" navigation="free" navigationRef={nav} initialBounds={START} tilt={tilt}
               onViewChange={setView} aria-label="Explore US counties" padding={16}
               style={{ height: 'clamp(360px, min(74vh, 118cqw), 750px)' }}
               onHover={e => setUnit(e?.unit)} onClick={e => setUnit(e.unit)}>

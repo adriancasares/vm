@@ -52,13 +52,16 @@ Google Chrome. Close other heavy work first, and don't run two at once.
 | `--renderer svg` | Measure one renderer |
 | `--cpu 4` | Slow the CPU down to stand in for weaker hardware |
 | `--phone` | Use a phone-sized screen |
-| `--counts` | Check only amounts of work, without timings or a GPU |
+| `--tour` | Pan through the Northeast, Southern California, Hawaii and the Great Plains, there and back |
+| `--query metros=off` | Pass options to the story, to compare all areas, four or none |
+| `--counts` | Check only amounts of work, without timings or a GPU. CI runs this. |
 | `--no-build` | Reuse the last build |
 | `--report` | Print results without failing |
 
 `p95` and `worst` are milliseconds per frame, with the display's frame cap off.
 A 60 fps display allows 16.7. `main` and `gpu` are the average work per frame on
-each thread. `settle` is the wait from the last wheel notch until the map stops.
+each thread. `areas` counts metro downloads, so the first pass of a tour is cold
+and the second is warm. `settle` is the wait from the last wheel notch until the map stops.
 
 ## Metro data
 
