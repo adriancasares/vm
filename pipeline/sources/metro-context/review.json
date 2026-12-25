@@ -1,0 +1,341 @@
+{
+  "52390": {
+    "name": "McAllen",
+    "problems": [
+      "largest connected highway network is 55% of the total"
+    ],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "64945": {
+    "name": "Ogden–Layton",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "72559": {
+    "name": "Provo–Orem",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "04681": {
+    "name": "Bakersfield",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "52695": {
+    "name": "McKinney–Frisco",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "50392": {
+    "name": "Little Rock",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "53200": {
+    "name": "Madison",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "71479": {
+    "name": "Port St. Lucie",
+    "problems": [],
+    "notes": [
+      "center uses the Census point for Port St. Lucie"
+    ]
+  },
+  "08785": {
+    "name": "Boise",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "04222": {
+    "name": "Augusta",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "23500": {
+    "name": "Denton–Lewisville",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "96670": {
+    "name": "Winston-Salem",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "45451": {
+    "name": "Kissimmee–St. Cloud",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "85087": {
+    "name": "Stockton",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "68482": {
+    "name": "Pensacola",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "66673": {
+    "name": "Oxnard–Ventura",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "80227": {
+    "name": "Scranton",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "67140": {
+    "name": "Palmdale–Lancaster",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "90541": {
+    "name": "Victorville–Hesperia",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "42211": {
+    "name": "Jackson",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "20287": {
+    "name": "Corpus Christi",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "35164": {
+    "name": "Greensboro",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "40780": {
+    "name": "Huntsville",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "30628": {
+    "name": "Fort Collins",
+    "problems": [
+      "largest connected highway network is 53% of the total"
+    ],
+    "notes": [
+      "few freeways, so US highways are included",
+      "no neighborhoods"
+    ]
+  },
+  "02683": {
+    "name": "Antioch",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "29440": {
+    "name": "Fayetteville",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "02602": {
+    "name": "Ann Arbor",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "49582": {
+    "name": "Lexington",
+    "problems": [],
+    "notes": [
+      "no places"
+    ]
+  },
+  "05167": {
+    "name": "Barnstable",
+    "problems": [
+      "largest connected highway network is 37% of the total"
+    ],
+    "notes": []
+  },
+  "29872": {
+    "name": "Flint",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "60895": {
+    "name": "Myrtle Beach–North Myrtle Beach",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "79498": {
+    "name": "Santa Rosa",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "49933": {
+    "name": "Lincoln",
+    "problems": [],
+    "notes": [
+      "no places"
+    ]
+  },
+  "81739": {
+    "name": "Shreveport",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "83953": {
+    "name": "Springfield",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "83116": {
+    "name": "South Bend",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "19558": {
+    "name": "Concord",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "46828": {
+    "name": "Lakeland",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "75718": {
+    "name": "Rockford",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "73693": {
+    "name": "Reading",
+    "problems": [
+      "largest connected highway network is 56% of the total"
+    ],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "51877": {
+    "name": "Lubbock",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "76474": {
+    "name": "Round Lake Beach–McHenry",
+    "problems": [
+      "largest connected highway network is 49% of the total"
+    ],
+    "notes": [
+      "few freeways, so US highways are included"
+    ]
+  },
+  "68509": {
+    "name": "Peoria",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "44992": {
+    "name": "Killeen",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "95833": {
+    "name": "Wilmington",
+    "problems": [],
+    "notes": [
+      "no neighborhoods"
+    ]
+  },
+  "96697": {
+    "name": "Winter Haven",
+    "problems": [],
+    "notes": [
+      "few freeways, so US highways are included",
+      "no neighborhoods"
+    ]
+  },
+  "47854": {
+    "name": "Laredo",
+    "problems": [],
+    "notes": [
+      "no places"
+    ]
+  }
+}

@@ -16,7 +16,9 @@
     "fetch:2026": "python3 sources/returns2026/extract.py && node --experimental-strip-types sources/callthemap/fetch.ts",
     "build:2026": "node --experimental-strip-types publish/general-2026.ts",
     "build": "node --experimental-strip-types publish/historical.ts",
-    "build:water": "node --experimental-strip-types sources/census-water/build.ts"
+    "build:water": "node --experimental-strip-types sources/census-water/build.ts",
+    "fetch:metros": "uv run sources/metro-context/fetch.py",
+    "build:metros": "uv run sources/metro-context/build.py"
   },
   "devDependencies": {
     "@models/data": "workspace:*",
