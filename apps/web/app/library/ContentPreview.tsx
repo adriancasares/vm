@@ -9,6 +9,8 @@ import "./preview.css";
 /** What a release looks like. The chart or map alone, without its heading or controls. */
 export interface Capture {
   image?: string;
+  /** The same image at card widths, as a srcset. */
+  sizes?: string;
   /** A square version without hairlines, for list rows. */
   small?: string;
   text?: string;
@@ -32,11 +34,13 @@ function Rows({ table: { columns, rows } }: { table: NonNullable<Capture["table"
  * `source` borrows the preview of a release, e.g. for the notebook it came from.
  */
 export function ContentPreview({ item, source = item, small = false }: { item: Item; source?: Item; small?: boolean }) {
-  const { image, small: mark, text, table } = captures[source.id] ?? {};
+  const { image, sizes, small: mark, text, table } = captures[source.id] ?? {};
   // An image chosen by the author always wins.
   const src = source.thumbnail ? thumbnailPath(source.id, source.thumbnail) : small ? mark ?? image : image;
   const book = item.kind === "notebook";
-  const picture = src && <img className="preview-image" src={src} alt="" loading="lazy" />;
+  // Lazy images can take their size from the layout. Older browsers use the fallback.
+  const picture = src && <img className="preview-image" src={src} alt="" loading="lazy"
+    {...(!small && src === image && sizes && { srcSet: sizes, sizes: `auto, ${book ? 230 : 350}px` })} />;
 
   if (small && picture) return <span className="preview-mark" aria-hidden="true">
     {picture}{book && <span><Icon shape={types.notebook} /></span>}

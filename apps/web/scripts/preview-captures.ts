@@ -30,7 +30,7 @@ export function previewCaptures(): Plugin {
           server.ws.send({ type: "full-reload" });
           return res.end();
         }
-        const name = /^\/([a-zA-Z0-9]{12}(?:-small)?\.png)(\?|$)/.exec(req.url ?? "")?.[1];
+        const name = /^\/([a-zA-Z0-9]{12}(?:-small|-\d+)?\.png)(\?|$)/.exec(req.url ?? "")?.[1];
         const file = name && new URL(name, folder);
         if (!file || !existsSync(file)) { res.statusCode = 404; return res.end(); }
         res.setHeader("Content-Type", "image/png");

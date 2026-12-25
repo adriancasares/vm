@@ -3,11 +3,13 @@
 // Set ACCOUNT=dev to include that local account's private and unlisted releases.
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
-import { smallPreview } from "./small-preview.mjs";
+import { cardPreview, smallPreview } from "./resize-preview.mjs";
 
 const origin = process.env.ORIGIN ?? "http://localhost:2700";
 const folder = new URL("../.wrangler/previews/", import.meta.url);
 await mkdir(folder, { recursive: true });
+// A notebook page and a full card, each at 1x and 2x. The capture covers anything larger.
+const widths = [230, 350, 460, 700];
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1100, height: 1000 }, deviceScaleFactor: 1.5 });
 context.setDefaultTimeout(6_000);
@@ -35,7 +37,13 @@ async function drawing(page, id) {
   await writeFile(new URL(id + ".png", folder), png);
   await writeFile(new URL(id + "-small.png", folder), await smallPreview(page, png));
   const url = name => "/__previews/" + name + ".png?v=" + Date.now();
-  return { image: url(id), small: url(id + "-small") };
+  const sizes = [];
+  for (const w of widths.filter(w => w < png.readUInt32BE(16))) {
+    await writeFile(new URL(id + "-" + w + ".png", folder), await cardPreview(page, png, w));
+    sizes.push(url(id + "-" + w) + " " + w + "w");
+  }
+  sizes.push(url(id) + " " + png.readUInt32BE(16) + "w");
+  return { image: url(id), sizes: sizes.join(", "), small: url(id + "-small") };
 }
 
 async function firstRows(page) {
