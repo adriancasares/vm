@@ -222,6 +222,24 @@ Project with mapshaper 0.8.10 `-proj albersusa`, as for the boundaries,
 and round to whole meters. The map tests check each point against its
 state's simplified land geometry.
 
+## Free navigation
+
+Set `navigation="free"` to drag, scroll or pinch across states without
+selecting them. The focused map behavior remains the default. A free map
+starts at national fit or `initialBounds` in projected meters. Focus and
+`<Focused>` still describe an explicit selection. They do not control the
+free camera or dim nearby states. Click-to-focus defaults off. At 8×
+national fit the viewport and a small margin determine which state details,
+water and local city labels are eligible. Use national fills and borders for
+continuous coverage.
+
+Pass a React ref of type `MapNavigation` as `navigationRef`. Use
+`ref.current?.fit(bounds)` to jump to a region, `fit()` to return to the
+US and `zoomBy(1)` to double the scale. A focused keyboard user can use
+the arrow keys, +, − and Home. `onViewChange` reports the visible
+`bounds` and log₂ zoom relative to national fit. Gesture zoom stops at 10.
+Fixed maps do not intercept scroll or touch gestures.
+
 ### Projected overlays
 
 For lightweight reference features such as a highway or a shaded urban area,

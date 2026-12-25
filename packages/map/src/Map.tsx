@@ -1,12 +1,13 @@
 import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
-  type CSSProperties, type ReactNode,
+  type CSSProperties, type ReactNode, type Ref,
 } from 'react';
 import { fitBounds, focusFrame, prefersReducedMotion, projectedTransform, type Camera } from './camera.ts';
 import type { ShapeSource } from './geometry/source.ts';
 import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
+import { nearbyStates, useFreeNavigation, viewport, type MapNavigation, type MapView } from './navigation.ts';
 import { metroById, metroStates, metroView } from './metros.ts';
 import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
@@ -31,6 +32,12 @@ export interface MapProps {
    */
   focus?: string | null;
   defaultFocus?: string | null;
+  /** Free navigation follows the viewport and leaves geographic focus unchanged. */
+  navigation?: 'fixed' | 'free';
+  /** Initial projected box for free navigation. Defaults to the national view. */
+  initialBounds?: Bounds;
+  navigationRef?: Ref<MapNavigation>;
+  onViewChange?: (view: MapView) => void;
   /** Fit this box in projected meters instead of the preset while a metro is focused. */
   metroBounds?: Bounds;
   /** The new focus as a postal code or metro id, or undefined for national. */
@@ -39,7 +46,7 @@ export interface MapProps {
   dimOthers?: boolean;
   /**
    * Clicking a unit focuses its state; clicking empty space goes back to
-   * national. A metro view stays put when a unit is clicked. Default true.
+   * national. A metro view stays put when a unit is clicked. Defaults off in free navigation.
    */
   clickToFocus?: boolean;
   onHover?: (event: MapEvent | undefined) => void;
@@ -129,7 +136,8 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 }
 
 function MapRoot({
-  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, onFocusChange, dimOthers = true, clickToFocus = true,
+  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, onFocusChange, dimOthers = true,
+  navigation = 'fixed', initialBounds, navigationRef, onViewChange, clickToFocus = navigation !== 'free',
   onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, svgOverlay, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
@@ -164,34 +172,7 @@ function MapRoot({
   const focusStates = useMemo(() => !focus ? undefined
     : metro ? new Set(stateBounds ? metroStates(metro, stateBounds) : [])
     : new Set([focus]), [focus, metro, stateBounds]);
-  // Water takes the color behind the map, so it reads as the same water as the ocean.
   const host = useRef<HTMLDivElement>(null);
-  const [background, setBackground] = useState<RGBA>();
-  useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
-  const requests = useMemo(
-    () => planRequests({ regs, base: geography, focus: focusStates, shapes: source, failed: failedKeys, water: background }),
-    [regs, geography, focusStates, source, failedKeys, background],
-  );
-  const { loaded, failed, retry } = useShapes(source, requests);
-  useEffect(() => {
-    setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
-  }, [failed]);
-  const baseError = failed.get(geography);
-
-  const cache = useRef<SceneCache>(null);
-  cache.current ??= new SceneCache();
-  const { fills, borders, water: waterLayers, labels } = useMemo(() => {
-    const input = { id, regs, base: geography, focus: focusStates, dimOthers, shapes: source, failed: failedKeys, water: background };
-    const scene = {
-      fills: compileFills(input, cache.current!),
-      borders: compileBorders(input, cache.current!),
-      water: compileWater(input, cache.current!),
-      labels: compileLabels(input, cache.current!),
-    };
-    cache.current!.sweep();
-    return scene;
-  }, [id, regs, geography, focusStates, dimOthers, source, failedKeys, loaded, background]);
-
   // Size and camera.
   const [size, setSize] = useState<{ width: number; height: number }>();
   useLayoutEffect(() => {
@@ -206,10 +187,47 @@ function MapRoot({
     return () => observer.disconnect();
   }, []);
 
-  const [frame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
+  const free = navigation === 'free';
+  const { camera: freeCamera, dragging } = useFreeNavigation(host, free ? base?.bounds : undefined, size,
+    padding, initialBounds, navigationRef, onViewChange);
+  const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
+  // Keep semantic focus separate from the states needed for the current viewport.
+  const nearby = free && freeCamera && size && stateBounds && freeCamera.zoom - nationalZoom >= 3
+    ? nearbyStates(viewport(freeCamera, size), stateBounds) : '';
+  const detail = useMemo(() => free ? (nearby ? new Set(nearby.split(',')) : undefined) : focusStates,
+    [free, nearby, focusStates]);
+
+  const [background, setBackground] = useState<RGBA>();
+  useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
+  const requests = useMemo(
+    () => planRequests({ regs, base: geography, focus: detail, shapes: source, failed: failedKeys, water: background }),
+    [regs, geography, detail, source, failedKeys, background],
+  );
+  const { loaded, failed, retry } = useShapes(source, requests);
+  useEffect(() => {
+    setFailedKeys(prev => (prev.size === failed.size && [...failed.keys()].every(k => prev.has(k)) ? prev : new Set(failed.keys())));
+  }, [failed]);
+  const baseError = failed.get(geography);
+
+  const cache = useRef<SceneCache>(null);
+  cache.current ??= new SceneCache();
+  const { fills, borders, water: waterLayers, labels } = useMemo(() => {
+    const input = { id, regs, base: geography, focus: detail, dimOthers: !free && dimOthers, shapes: source, failed: failedKeys, water: background };
+    const scene = {
+      fills: compileFills(input, cache.current!),
+      borders: compileBorders(input, cache.current!),
+      water: compileWater(input, cache.current!),
+      labels: compileLabels(input, cache.current!),
+    };
+    cache.current!.sweep();
+    return scene;
+  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, background]);
+
+  const [fixedFrame, setFrame] = useState<{ camera: Camera; end: Camera; progress: number; outgoing?: LabelFrame }>();
+  const frame = free ? freeCamera && { camera: freeCamera, end: freeCamera, progress: 1, outgoing: undefined } : fixedFrame;
   const camera = frame?.camera;
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
-  const target = base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
+  const target = !free && base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
   const lastFrame = useRef<{ size: typeof size; camera: Camera } | null>(null);
   useLayoutEffect(() => {
     if (!target || !size || !size.width || !size.height) return;
@@ -237,12 +255,11 @@ function MapRoot({
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
   }, [target, size, padding]);
-  const nationalZoom = base && size ? fitBounds(base.bounds, size.width, size.height, padding).zoom : 0;
   const zoom = camera ? camera.zoom - nationalZoom : 0;
   // Resolve collisions and abbreviations only at a fitted camera. The drawn
   // frame can interrupt an earlier fade, so retain its opacity as well.
-  const northeastBoxes = useMemo(() => !focus && northeastLabels === 'boxes'
-    ? stateBoxPaint(fills) : undefined, [focus, northeastLabels, fills]);
+  const northeastBoxes = useMemo(() => !free && !focus && northeastLabels === 'boxes'
+    ? stateBoxPaint(fills) : undefined, [free, focus, northeastLabels, fills]);
   const overlay = frame && size && labelFrame(frame.progress, frame.outgoing, {
     camera: frame.end, zoom: frame.end.zoom - nationalZoom, size, labels, northeastBoxes,
   });
@@ -288,7 +305,7 @@ function MapRoot({
       clearTimeout(h.timer);
       h.state = unit?.state;
       const state = unit?.state;
-      if (state && !focusStates?.has(state)) {
+      if (!free && state && !focusStates?.has(state)) {
         h.timer = setTimeout(() => {
           for (const r of regs) if ('level' in r && !r.scope.length && source.hasDetail(r.level)) source.prefetch(r.level, state);
         }, PREFETCH_DELAY);
@@ -297,6 +314,7 @@ function MapRoot({
   };
 
   const handleClick = (info: PickInfo) => {
+    if (dragging.current) return;
     const unit = unitAt(info);
     if (!unit) {
       if (clickToFocus) setFocus(undefined);
@@ -332,8 +350,9 @@ function MapRoot({
       ref={host}
       className={className}
       role="region"
+      tabIndex={free ? 0 : undefined}
       aria-label={label ?? 'Map'}
-      style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
+      style={{ position: 'relative', width: '100%', overflow: 'hidden', ...(free && { touchAction: 'none', userSelect: 'none' }), ...(style?.height === undefined && { aspectRatio: '975 / 610' }), ...style }}
     >
       {Renderer && camera && size && !error && (
         <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders} water={waterLayers}

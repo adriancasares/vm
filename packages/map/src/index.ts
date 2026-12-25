@@ -7,6 +7,7 @@ export { US_CITIES, type City } from './cities.ts';
 export { METROS, metroById, metroStates, type Metro } from './metros.ts';
 export { stateLabel } from './labels.ts';
 export { BANDS, css, definePalette, LUT_STEPS, mix, partisan, rgb, type Band, type ColorInput, type Palette, type PaletteSpec, type RGB, type RGBA } from './palette.ts';
+export type { MapNavigation, MapView } from './navigation.ts';
 export { Map, MapRendererContext, type MapProps } from './Map.tsx';
 export { Borders, Cities, County, District, Fill, Focused, Labels, Region, State, useMapFocus, type BordersProps, type CitiesProps, type FillProps, type LabelsProps, type RegionProps } from './components.tsx';
 export type { MapEvent, MapUnit } from './scene/events.ts';
