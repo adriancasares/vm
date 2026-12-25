@@ -186,6 +186,13 @@ React Router prefetch the destination. Private and unpublished cards wait for
 a click so browsing the gallery never triggers draft compilation. The host
 keeps account data private and shows a progress bar after 150 ms of navigation.
 
+**Prototype:** on the local host, library cards can show a captured map or chart,
+a notebook page with its main result, or a dataset's first rows. With the dev
+server running, use `node scripts/capture-previews.mjs` from `apps/web`. Set
+`ACCOUNT=dev` to include that local account's private releases. Captures stay in
+`.wrangler/previews` and never enter a build. [ContentPreview](app/library/ContentPreview.tsx)
+falls back to the avatar. Rendering and storing previews at publish is still to do.
+
 The gallery renders cards on the server, with a state avatar or the Models
 mark for missing thumbnails. After changing the national shapes, regenerate
 the small SVG outlines from `apps/web` with

@@ -1,0 +1,102 @@
+// Capture previews of the public content on the local host, for the library prototype.
+// Start `pnpm --filter web dev`, then run `node scripts/capture-previews.mjs` from apps/web.
+// Set ACCOUNT=dev to include that local account's private and unlisted releases.
+import { mkdir, writeFile } from "node:fs/promises";
+import { chromium } from "@playwright/test";
+
+const origin = process.env.ORIGIN ?? "http://localhost:2700";
+const folder = new URL("../.wrangler/previews/", import.meta.url);
+await mkdir(folder, { recursive: true });
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1100, height: 1000 }, deviceScaleFactor: 1.5 });
+context.setDefaultTimeout(10_000);
+
+/** Capture the largest drawing in the sandbox. Headings and controls are left out. */
+async function drawing(page, id) {
+  const frame = page.frameLocator("iframe[title='Model preview']:visible");
+  await frame.locator("svg, canvas").first().waitFor();
+  await page.waitForTimeout(1500); // Let shapes, fonts and transitions settle.
+  const all = frame.locator("svg, canvas");
+  const boxes = await Promise.all((await all.all()).map(async node => ({ node, box: await node.boundingBox() })));
+  const best = boxes.filter(b => b.box).sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+  if (!best || best.box.width < 200 || best.box.height < 100) throw Error("No chart or map found");
+  await best.node.screenshot({ path: new URL(id + ".png", folder).pathname, animations: "disabled" });
+  return "/__previews/" + id + ".png?v=" + Date.now();
+}
+
+async function firstRows(page) {
+  const table = page.locator(".read-table table").first();
+  await table.waitFor();
+  return table.evaluate(node => {
+    const cells = row => [...row.cells].slice(0, 5).map(c => c.textContent.trim().slice(0, 40));
+    return { columns: cells(node.tHead.rows[0]), rows: [...node.tBodies[0].rows].slice(0, 7).map(cells) };
+  });
+}
+
+async function notebook(page, id) {
+  const text = await page.evaluate(() => [...document.querySelectorAll(".nb p")]
+    .filter(p => !p.closest(".reader-info, .read-table, details, [role=alert], .nb-frame"))
+    .map(p => p.textContent.trim()).find(t => t.length > 30)?.slice(0, 400));
+  const capture = { text };
+  // The last chart is usually the conclusion. Fall back to a table.
+  const links = await page.locator(".release-menu a").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
+  const table = await firstRows(page).catch(() => undefined);
+  for (const link of links.reverse()) {
+    await page.goto(link);
+    if (!/^artifact/.test(await page.locator(".release-artifact .badge").textContent({ timeout: 1500 }).catch(() => ""))) continue;
+    try { return { ...capture, image: await drawing(page, id) }; } catch { /* Try the previous one. */ }
+  }
+  return { ...capture, table };
+}
+
+// Opening a page would otherwise count as a view and reorder recent work.
+await context.route("**/api/v1/library", route => route.abort());
+const account = process.env.ACCOUNT;
+if (account) {
+  const response = await context.request.post(origin + "/api/dev/sign-in",
+    { data: { userId: account }, headers: { origin } });
+  if (!response.ok()) throw Error("Couldn’t sign in as " + account);
+}
+
+const list = await context.newPage();
+await list.goto(origin + "/", { waitUntil: "networkidle" });
+const cards = list.locator(".content-grid .content-item");
+const more = list.getByRole("button", { name: "Show more" });
+// Stop if a click adds nothing, e.g. when the page failed to hydrate.
+for (let shown = 0; shown < await cards.count() && await more.isVisible();) {
+  shown = await cards.count();
+  await more.click();
+}
+const all = await cards.evaluateAll(nodes =>
+  nodes.map(n => ({ kind: n.dataset.kind, path: n.querySelector("a").getAttribute("href") })));
+if (account) {
+  await list.goto(origin + "/library", { waitUntil: "networkidle" });
+  const own = await list.locator(".outputs a").evaluateAll(nodes =>
+    nodes.map(n => ({ kind: n.title.split(" ")[1], path: n.getAttribute("href") })));
+  all.unshift(...own.filter(o => !all.some(i => i.path === o.path)));
+}
+await list.close();
+// Every notebook and dataset, and the newest artifacts. Set LIMIT for more.
+const limit = Number(process.env.LIMIT ?? 48);
+const items = [...all.filter(i => i.kind !== "artifact"), ...all.filter(i => i.kind === "artifact").slice(0, limit)];
+console.log(all.length + " items, capturing " + items.length);
+
+const captures = {};
+const queue = [...items];
+await Promise.all(Array.from({ length: 6 }, async () => {
+  const page = await context.newPage();
+  for (let item; (item = queue.shift());) {
+    const { kind, path } = item;
+    const id = path.slice(-12);
+    try {
+      await page.goto(origin + path + (kind === "artifact" ? "?lite" : ""));
+      captures[id] = kind === "artifact" ? { image: await drawing(page, id) }
+        : kind === "dataset" ? { table: await firstRows(page) } : await notebook(page, id);
+      console.log("✓", kind, path);
+    } catch (e) { console.log("✗", kind, path, "·", e.message.split("\n")[0]); }
+  }
+}));
+await writeFile(new URL("manifest.json", folder), JSON.stringify(captures, null, 2));
+await context.request.post(origin + "/__previews/reload");
+await browser.close();
+console.log(Object.keys(captures).length + " of " + items.length + " captured");

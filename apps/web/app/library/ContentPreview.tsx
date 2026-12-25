@@ -1,0 +1,52 @@
+import captures from "virtual:preview-captures";
+import { Icon } from "../notebook/Icon";
+import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
+import { thumbnailPath } from "../lib/urls";
+import type { Item } from "../server/library";
+import { types } from "./Toolbar";
+import "./preview.css";
+
+/** What a release looks like. The chart or map alone, without its heading or controls. */
+export interface Capture {
+  image?: string;
+  text?: string;
+  table?: { columns: string[]; rows: string[][] };
+}
+
+// IDs such as 01069 are text, so one leading zero keeps its whole column on the left.
+const isNumber = (value: string) => /^[-+−]?(0|[1-9][\d,]*)?(\.\d+)?%?$/.test(value);
+
+function Rows({ table: { columns, rows } }: { table: NonNullable<Capture["table"]> }) {
+  const numeric = columns.map((_, i) => rows.every(row => isNumber(row[i])) || undefined);
+  return <table>
+    <thead><tr>{columns.map((name, i) => <th key={i} data-number={numeric[i]}>{name}</th>)}</tr></thead>
+    <tbody>{rows.map((row, i) => <tr key={i}>{row.map((value, j) =>
+      <td key={j} data-number={numeric[j]}>{value}</td>)}</tr>)}</tbody>
+  </table>;
+}
+
+/**
+ * The cover for a card, or a square mark for rows and compact cards.
+ * `source` borrows the preview of a release, e.g. for the notebook it came from.
+ */
+export function ContentPreview({ item, source = item, small = false }: { item: Item; source?: Item; small?: boolean }) {
+  const { image, text, table } = captures[source.id] ?? {};
+  // An image chosen by the author always wins.
+  const src = source.thumbnail ? thumbnailPath(source.id, source.thumbnail) : image;
+  const book = item.kind === "notebook";
+  const picture = src && <img className="preview-image" src={src} alt="" loading="lazy" />;
+
+  if (small && picture) return <span className="preview-mark" aria-hidden="true">
+    {picture}{book && <span><Icon shape={types.notebook} /></span>}
+  </span>;
+  if (!small && book && (picture || table || text)) return <div className="preview-sheet" aria-hidden="true">
+    {text && <div className="preview-text" data-alone={!picture && !table || undefined}>{text}</div>}
+    {picture || (table && <Rows table={table} />)}
+  </div>;
+  if (!small && picture) return picture;
+  if (!small && table) return <div className="preview-rows" aria-hidden="true"><Rows table={table} /></div>;
+  if (book || item.kind === "artifact") {
+    return <NotebookAvatar icon={item.icon ?? notebookIcon(item.id)} size={78} />;
+  }
+  return <Icon shape={types[item.kind]} />;
+}

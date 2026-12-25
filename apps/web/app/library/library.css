@@ -50,7 +50,7 @@
 .content-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.3rem; }
 .content-item {
   --paper: color-mix(in srgb, var(--bg) 80%, #a5c4b3);
-  position: relative; min-width: 0; scroll-snap-align: start;
+  position: relative; min-width: 0; scroll-snap-align: start; container-type: inline-size;
   border-radius: .85rem; border: 1px solid var(--line); overflow: hidden;
   background: light-dark(white,#1e211f); transition: border-color .15s;
 }
@@ -58,9 +58,7 @@
 .content-item > a { display: block; height: 100%; text-decoration: none; color: inherit; outline-offset: -3px; }
 .content-item[data-kind=notebook] { --paper: color-mix(in srgb, var(--bg) 77%, #e4c08d); }
 .content-item[data-kind=dataset] { --paper: color-mix(in srgb, var(--bg) 79%, #93b8dd); }
-.cover { height: 9.25rem; display: grid; place-items: center; background: var(--paper); overflow: hidden; }
-.cover:has(.cover-photo) { background: white; border-bottom: 1px solid var(--line); }
-.cover-photo { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.cover { aspect-ratio: 16 / 9; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--paper); overflow: hidden; }
 .cover svg { color: #537e9d; width: 3rem; height: 3rem; stroke-width: 1.2; }
 .card-copy { padding: 1rem 1.1rem 1.15rem; min-width: 0; }
 .byline { font-size: .76rem; font-weight: 620; color: var(--muted); gap: .35rem; min-height: 1.25rem; }
@@ -68,12 +66,11 @@
 .content-item h3, .book-title h3 { margin: .4rem 0 0; font: 730 1.06rem/1.36 var(--models-font-sans); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .content-item p { color: var(--muted); margin-top: .4rem; line-height: 1.45; font-size: .925rem; }
 .content-item p, .compact h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.content-item .save-item { position: absolute; top: 9.9rem; right: .7rem; }
+.content-item .save-item { position: absolute; top: calc(56.25cqw + .65rem); right: .7rem; }
 .compact > a { display: flex; align-items: center; gap: .8rem; min-height: 5.9rem; padding: 0 2rem 0 .85rem; }
 .compact .save-item { top: .35rem; right: .25rem; }
 .compact .cover { height: 3.15rem; width: 3.15rem; border-radius: .65rem; flex: none; }
 .compact .cover svg { width: 1.55rem; height: 1.55rem; stroke-width: 1.7; }
-.compact .cover-photo { object-fit: cover; }
 .compact .state-avatar { width: 2.6rem; height: 2.6rem; }
 .compact .card-copy { display: flex; flex-direction: column-reverse; padding: .75rem 0; }
 .compact h3 { font-size: .94rem; margin: 0; }
@@ -94,7 +91,7 @@
 .book-title { gap: .9rem; text-decoration: none; color: var(--fg); }
 .book-title:hover { color: var(--accent); text-decoration: underline; }
 .book-title h3 { margin: 0; font-size: 1rem; }
-.book-title img { height: 2.6rem; width: 2.6rem; }
+.book-title .state-avatar { height: 2.6rem; width: 2.6rem; }
 .outputs { display: grid; gap: .5rem; }
 .outputs a { text-decoration: none; gap: .5rem; font-weight: 600; overflow-wrap: anywhere; }
 .outputs a svg { flex: none; }
@@ -112,7 +109,7 @@
   .browse-heading { flex-wrap: wrap; gap: .8rem; }
   .book-row { gap: .5rem 1rem; grid-template-columns: 1fr auto; }
   .book-row .save-item { grid-area: 1 / 2; justify-self: end; }
-  .book-row time, .outputs { grid-column: 1; padding-left: 3.5rem; }
+  .book-row time, .outputs { grid-column: 1; padding-left: 4.05rem; }
 }
 @media (max-width: 670px) {
   .recent-strip { grid-auto-columns: min(78%, 17rem); }
