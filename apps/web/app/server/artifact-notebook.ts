@@ -4,7 +4,7 @@ import { blockFile, editBlocks } from "../notebook/document-edit";
 import { blockCode } from "../notebook/plan";
 import { DEFAULTS, validateFiles } from "./api/validate";
 import { badRequest, notFound } from "./http";
-import { artifactBinding, bindArtifact } from "./publications";
+import { artifactBinding, bindArtifact, localSource } from "./publications";
 import type { Services } from "./services";
 import { artifactBlock } from "./store/artifact-drafts";
 import { newId } from "./store/id";
@@ -116,6 +116,10 @@ export async function materializeArtifact(s: Services, source: NotebookRevision,
   if (id) {
     const artifact = await s.store.getArtifact(id);
     if (artifact?.ownerId !== owner) throw notFound();
+    if (localSource(source.id)) {
+      await s.store.saveRevision(id, owner, files, "Published from local notebook", artifact.draftHash);
+      return (await s.store.getArtifact(id))!;
+    }
     if (!artifact.draftHash || artifact.files.length !== 1 ||
         (await s.store.getRevisionFiles(id, artifact.draftHash))[artifact.entry] !== code) {
       throw new DraftConflict(changed);

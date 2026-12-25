@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { parseNotebook } from "@models/notebook";
 import type { CliReview, CliReceipt } from "@models/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrow } from "../../../packages/data/test/fixture";
 import { cliApi } from "../app/server/api/cli";
 import { devSignIn } from "../app/server/api/dev";
-import { getRunOutput } from "../app/server/api/execution";
+import { library } from "../app/server/library";
 import { publicationApi } from "../app/server/api/publications";
 import { resolveDataset } from "../app/server/publications";
 import { createServices } from "../app/server/services";
@@ -87,19 +86,23 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(await notebooks(db, alice.id).list()).toEqual([]);
   });
 
-  it("saves a notebook, adds a retained run, publishes, forks and rejects stale updates", async () => {
+  it("publishes a snapshot without a hosted draft, supports forks and rejects stale updates", async () => {
     const r = review("notebook");
     const { plan: token, parts } = await plan(r);
     for (const part of parts) expect((await put(token, part.name)).status).toBe(204);
     const first = await finish(token);
     expect(await finish(token)).toEqual(first);
     expect(first.url).toBe("/m/local-election-" + first.id);
-    const draft = await notebooks(db, alice.id).read(first.notebookId);
-    expect(parseNotebook(draft.files[entry]).inputs.votes).toMatch(/^frozen\/[A-Za-z0-9]{12}@1$/);
-    const [run] = await executionStore(db).list(alice.id, first.notebookId);
-    expect(run.outputs).toEqual(["votes", "totals"]);
-    expect(new Uint8Array(await getRunOutput(s, alice.id, run.id, "totals"))).toEqual(table);
-    expect(await executionStore(db).get(bob.id, run.id)).toBeUndefined();
+    expect(await notebooks(db, alice.id).list()).toEqual([]);
+    expect(await executionStore(db).list(alice.id, first.notebookId)).toEqual([]);
+    expect(await library(s, alice.id)).toContainEqual(expect.objectContaining({ id: first.id, localRelease: true }));
+    const destinations = (cookie: string) => cliApi(new Request(origin + "/?id=" + first.id, { headers: { cookie } }), s, "destinations");
+    expect(await (await destinations(bob.cookie)).json()).toEqual([]);
+    expect(await (await destinations(alice.cookie)).json()).toMatchObject([{
+      ...first, title: r.title, visibility: r.visibility, manifest: { mode: "full",
+        files: { [entry]: createHash("sha256").update(r.source.files[entry]).digest("hex") },
+        tables: { votes: sha256, totals: sha256 } },
+    }]);
     const res = await publicationApi(new Request(origin), s, first.id);
     expect(await res.json()).toMatchObject({ tableBytes: { votes: table.length, totals: table.length } });
     const fork = await publicationApi(new Request(origin, { method: "POST", headers: { cookie: bob.cookie },
@@ -109,11 +112,14 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     const next = await plan(r, first);
     expect(next.parts).toEqual([]);
     const updated = await finish(next.plan);
-    expect(updated).toMatchObject({ notebookId: draft.id, id: first.id, version: 2, revision: "2" });
+    expect(updated).toMatchObject({ notebookId: first.notebookId, id: first.id, version: 2, revision: "2" });
     expect((await start(r, first)).status).toBe(409);
     expect((await post("plan", { account: bob.id, review: r, base: updated }, bob.cookie)).status).toBe(404);
-    await notebooks(db, alice.id).save({ entry, files: draft.files, title: "Web edit" }, { id: draft.id, revision: "2" });
-    expect((await start(r, updated)).status).toBe(409);
+    expect(await notebooks(db, alice.id).list()).toEqual([]);
+    const ownerView = await publicationApi(new Request(origin, { headers: { cookie: alice.cookie } }), s, first.id);
+    const snapshot = await ownerView.json();
+    expect(snapshot).not.toHaveProperty("notebookId");
+    expect(snapshot).not.toHaveProperty("manifest");
   });
 
   it.each(["artifact", "dataset"] as const)("creates a private native %s and allows an owner update", async kind => {

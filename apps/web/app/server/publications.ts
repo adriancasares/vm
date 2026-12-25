@@ -1,7 +1,7 @@
 import { bundled } from "./catalog";
 import type { Selectable } from "kysely";
 import { parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
-import type { ArtifactMeta, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
+import type { ArtifactMeta, CliManifest, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
 import { artifactSource } from "./artifact-notebook";
 import { blockCode } from "../notebook/plan";
 import { badRequest, notFound } from "./http";
@@ -11,7 +11,10 @@ import type { Database } from "./store/schema";
 import { DraftConflict, type PublishChanges } from "./store/store";
 
 export type Publication = Selectable<Database["publication"]>;
+// Local source IDs cannot collide with the twelve-character IDs of editable notebooks.
+export const localSource = (id: string) => id.startsWith("local:");
 export interface Snapshot {
+  manifest?: CliManifest;
   source: NotebookFiles;
   tables: Record<string, string>; // public name -> immutable Arrow object, never sent to clients
   tableBytes?: Record<string, number>;

@@ -6,7 +6,7 @@ import { parseNotebook } from "@models/notebook";
 import { notebookItems } from "../notebook/targets";
 import { CopyLink } from "../notebook/ReleaseLinks";
 import PublishedNotebook from "../notebook/PublishedNotebook";
-import { artifactBinding } from "../server/publications";
+import { artifactBinding, localSource } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarLabel, avatarPath } from "../publish/options";
@@ -64,7 +64,9 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   // Same rule as the API: private artifacts 404 for everyone but the owner.
   if (!artifact || !canRead(artifact, caller?.user.id)) throw data("Not found", { status: 404 });
 
-  const editing = artifact.visibility === "public" && artifact.publishedHash
+  const release = artifact.publishedHash && await artifactBinding(s, artifact.id);
+  const local = release && localSource(release.notebookId);
+  const editing = !local && artifact.visibility === "public" && artifact.publishedHash
     ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null;
   const responseHeaders = editing ? discoveryHeaders(editing) : viewerHeaders;
   const path = viewerPath(artifact);
@@ -93,7 +95,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
         : await compileRevision(s, artifact, hash);
     }
   }
-  const release = artifact.publishedHash && await artifactBinding(s, artifact.id);
+
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
   return data({
@@ -105,7 +107,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     hash,
     lite,
     signedIn: !!caller,
-    canEdit: isOwner && !!frame,
+    canEdit: isOwner && !!frame && !local,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
     frameSrc,
@@ -148,7 +150,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
-  const owner = loaderData.page === "release" ? !!loaderData.notebookId : loaderData.canEdit;
+  const owner = loaderData.page === "release" ? !!loaderData.ownerId : loaderData.canEdit;
   useRecordView(owner ? loaderData.id : undefined);
   if (loaderData.page === "release") return <PublishedNotebook key={loaderData.pageUrl + loaderData.version} loaderData={loaderData} />;
   const { title, frameSrc, isDraft, preview, editing } = loaderData;

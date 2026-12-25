@@ -6,7 +6,7 @@ import { exposedTables, notebookItems, targets, type Listing, type OwnedPublicat
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
 import { badRequest, handle, methodNotAllowed, notFound, readJson } from "../http";
-import { advance, frozenAlias, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
+import { advance, frozenAlias, localSource, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { checkCsrf, getCaller, requireUser } from "../session";
 import { executionStore } from "../store/execution";
@@ -78,7 +78,7 @@ export async function visibleRelease(s: Services, id: string, viewer?: string, v
 
 export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) {
   return { ...summary(p), source: snapshot.source, tables: Object.keys(snapshot.tables),
-    primary: snapshot.primary, tableBytes: snapshot.tableBytes, notebookId: p.owner_id === viewer ? p.notebook_id : undefined };
+    primary: snapshot.primary, tableBytes: snapshot.tableBytes, notebookId: p.owner_id === viewer && !localSource(p.notebook_id) ? p.notebook_id : undefined };
 }
 
 // Validate the exact reviewed run, including the saved transitive computation
@@ -127,9 +127,10 @@ async function freeze(s: Services, owner: string, source: NotebookRevision, runI
 }
 
 export async function publishNotebook(s: Services, owner: string, body: Record<string, unknown>, existing?: Publication,
-                                      options?: { includeRequirements: boolean }) {
+                                      options?: { includeRequirements: boolean; manifest?: Snapshot["manifest"];
+                                        local?: { source: NotebookRevision; keys: Map<string, string>; sizes: Map<string, number> } }) {
   if (typeof body.notebookId !== "string") throw badRequest("Choose a notebook.");
-  const source = await notebooks(s.db, owner).read(body.notebookId);
+  const source = options?.local?.source ?? await notebooks(s.db, owner).read(body.notebookId);
   if (source.revision !== body.revision || (existing && (existing.notebook_id !== source.id || existing.version !== body.version))) {
     throw new DraftConflict("The notebook or publication changed. Review the latest version.");
   }
@@ -162,7 +163,14 @@ export async function publishNotebook(s: Services, owner: string, body: Record<s
       projection.files["requirements.txt"] = source.files["requirements.txt"];
     validateFiles(projection.files, projection.entry);
   } catch (e) { throw badRequest((e as Error).message); }
-  const frozen = await freeze(s, owner, source, body.runId, names,
+  // The CLI upload has already verified each complete object against the
+  // reviewed manifest. Use those immutable keys without creating a working run.
+  const local = options?.local;
+  const alias = (name: string) => full ? name : frozenAlias(visual);
+  const frozen = local ? {
+    tables: Object.fromEntries(names.map(name => [alias(name), local.keys.get(name)!])),
+    tableBytes: Object.fromEntries(names.map(name => [alias(name), local.sizes.get(name)!])),
+  } : await freeze(s, owner, source, body.runId, names,
     full ? undefined : table?.split(".")[0], frozenAlias(visual));
   const artifact = visual && await materializeArtifact(s, source, visual, existing?.id, title, owner);
   const hash = artifact?.draftHash ?? undefined;
@@ -176,7 +184,7 @@ export async function publishNotebook(s: Services, owner: string, body: Record<s
     sharing, visibility: "private", updated_at: Date.now(),
   }).returningAll().executeTakeFirstOrThrow();
   const updated = await advance(s, { ...p, title, description }, source.revision, {
-    source: projection, ...frozen, primary: full ? table : Object.keys(frozen.tables)[0], hash, sharing, visibility,
+    source: projection, manifest: options?.manifest, ...frozen, primary: full ? table : Object.keys(frozen.tables)[0], hash, sharing, visibility,
   });
   if (artifact && hash) await s.store.publish(p.id, hash, { title, visibility,
     presentation: { ...artifact.presentation, description: description || undefined } });

@@ -49,7 +49,12 @@ neither the pairing token nor the session. Deployed previews require a matching
 After confirmation the signed-in browser calls `/api/v1/cli/plan`, uploads
 missing Arrow ranges to `/api/v1/cli/part` in chunks up to 4 MiB, then calls
 `/api/v1/cli/finalize`. The host checks ownership, revision, byte counts,
-SHA-256 and Arrow framing, saves a notebook and run and uses native publication.
+SHA-256 and Arrow framing. New local releases use the verified Arrow objects
+directly. Their internal source key has a `local:` prefix and has no editable
+notebook or working run. Existing draft-backed publications keep their
+revision checks. The owner-only `GET /api/v1/cli/destinations` accepts up to
+25 release IDs and returns current settings and content digests for comparison.
+The public response excludes these digests.
 On retry, the same owner can reuse uploaded parts and completed tables.
 Plans expire after an hour. Configure a one-day R2 lifecycle rule for
 `staging/cli/` to remove abandoned uploads and expired plans. Keep

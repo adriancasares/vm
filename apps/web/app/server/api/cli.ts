@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { ensureBlockIds, parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
-import type { CliReceipt, CliReview, NotebookRevision } from "@models/protocol";
+import type { CliDestination, CliManifest, CliReceipt, CliReview, NotebookRevision } from "@models/protocol";
 import { z } from "zod";
 import { viewerPath } from "../../lib/urls";
 import { blockCode, computation, isArtifact } from "../../notebook/plan";
 import { exposedTables, targets } from "../../notebook/targets";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes } from "../http";
-import { publicationById, project } from "../publications";
+import { localSource, publicationById, project, readSnapshot, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { newId } from "../store/id";
@@ -37,6 +37,7 @@ interface Plan {
   expires: number;
   notebookId: string;
   review: Review;
+  manifest: CliManifest;
   base?: z.infer<typeof envelope>["base"];
 }
 type Stored = Plan | { expires: number; receipt: CliReceipt };
@@ -53,8 +54,13 @@ async function previous(s: Services, owner: string, plan: Plan) {
   if (!plan.base) return {};
   const { id, version, notebookId, revision } = plan.base;
   const p = await publicationById(s, id);
-  if (!p || p.owner_id !== owner || p.notebook_id !== notebookId) throw notFound();
+  if (!p || p.owner_id !== owner || (p.notebook_id !== notebookId && p.notebook_id !== "local:" + notebookId)) throw notFound();
   if (p.version !== version || p.kind !== plan.review.kind) throw conflict();
+  if (localSource(p.notebook_id)) {
+    if (revision !== String(version)) throw conflict();
+    return { current: (await readSnapshot(s, p))?.source, p };
+  }
+  // Legacy CLI receipts also guard the former hosted draft against web edits.
   const current = await notebooks(s.db, owner).read(notebookId);
   if (current.revision !== revision) throw conflict();
   return { current, p };
@@ -84,6 +90,11 @@ async function prepare(s: Services, owner: string, plan: Plan) {
       if (!result.ok) throw Error(block.id + ": " + result.diagnostics[0].message);
     }
     if (Object.keys(files).some(path => !declared.has(path))) throw Error("Unexpected file outside the notebook.");
+    // Standalone dataset snapshots rename their sole input to "result".
+    if (p?.kind === "dataset" && p.uid && localSource(p.notebook_id)) {
+      const input = doc.blocks.find(b => b.language === "input" && b.id === review.target);
+      if (input?.language === "input") input.uid ??= p.uid;
+    }
     files[entry] = serializeNotebook(doc);
     review.source = ensureBlockIds({ entry, files }, current);
     validateFiles(review.source.files, entry);
@@ -135,28 +146,53 @@ async function finalize(s: Services, owner: string, plan: Plan): Promise<CliRece
   const keys = new Map<string, string>();
   for (const table of review.tables) keys.set(table.name, await verifyTable(s.artifacts, owner, table));
   const { p } = await previous(s, owner, plan);
-  const inputs = Object.entries(doc.inputs).map(([name, ref]) =>
-    ({ id: ref.split("/")[1].split("@")[0], owner_id: owner, object_key: keys.get(name)! }));
-  for (let i = 0; i < inputs.length; i += 25) {
-    await s.db.insertInto("frozen_input").values(inputs.slice(i, i + 25))
-      .onConflict(c => c.column("id").doNothing()).execute();
+  const local = !p || localSource(p.notebook_id);
+  let source: NotebookRevision;
+  let runId: string | undefined;
+  if (local) {
+    source = { id: "local:" + notebookId, revision: String((p?.version ?? 0) + 1), title: review.title, entry, files };
+  } else {
+    const inputs = Object.entries(doc.inputs).map(([name, ref]) =>
+      ({ id: ref.split("/")[1].split("@")[0], owner_id: owner, object_key: keys.get(name)! }));
+    for (let i = 0; i < inputs.length; i += 25) {
+      await s.db.insertInto("frozen_input").values(inputs.slice(i, i + 25))
+        .onConflict(c => c.column("id").doNothing()).execute();
+    }
+    source = await notebooks(s.db, owner).save({ title: review.title, entry, files },
+      base && { id: notebookId, revision: base.revision }, notebookId);
+    runId = await importRun(s, owner, source, review, keys);
   }
-  const source = await notebooks(s.db, owner).save({ title: review.title, entry, files },
-    base && { id: notebookId, revision: base.revision }, notebookId);
-  const runId = await importRun(s, owner, source, review, keys);
   const target = targets(doc).find(t => t.kind === review.kind && (t.kind === "notebook" || t.name === review.target))!;
   const sharing = target.kind === "notebook" ? "full" : "final";
   const publication = await publishNotebook(s, owner, {
-    notebookId, revision: source.revision, version: base?.version, runId,
+    notebookId: source.id, revision: source.revision, version: base?.version, runId,
     title: review.title, description: p?.description, visibility: review.visibility,
     name: target.name, kind: target.kind, sharing, confirmed: true, tables: exposedTables(doc, target, sharing),
-  }, p, { includeRequirements: doc.run === "local" && review.mode !== "presentation" });
+  }, p, {
+    includeRequirements: doc.run === "local" && review.mode !== "presentation",
+    manifest: plan.manifest,
+    local: local ? { source, keys, sizes: new Map(review.tables.map(t => [t.name, t.bytes])) } : undefined,
+  });
   return { notebookId, revision: source.revision, id: publication.id, version: publication.version, url: viewerPath(publication) };
 }
 
 export function cliApi(request: Request, s: Services, operation: string) {
   return handle(async () => {
     const { user: { id: owner } } = await requireUser(request, s, { sessionOnly: true });
+    if (operation === "destinations" && request.method === "GET") {
+      const ids = z.array(id).min(1).max(25).safeParse(new URL(request.url).searchParams.getAll("id"));
+      if (!ids.success) throw badRequest("Choose valid publication IDs.");
+      const rows = await s.db.selectFrom("publication as p").innerJoin("publication_release as r",
+        j => j.onRef("p.id", "=", "r.publication_id").onRef("p.version", "=", "r.version"))
+        .selectAll("p").select(["r.snapshot", "r.revision"]).where("p.id", "in", ids.data)
+        .where("p.owner_id", "=", owner).orderBy("p.updated_at", "desc").execute();
+      return json(rows.map(p => ({
+        id: p.id, notebookId: p.notebook_id.replace(/^local:/, ""), version: p.version,
+        revision: localSource(p.notebook_id) ? String(p.version) : p.revision,
+        title: p.title, visibility: p.visibility, kind: p.kind, url: viewerPath(p),
+        manifest: (JSON.parse(p.snapshot) as Snapshot).manifest,
+      } satisfies CliDestination)));
+    }
     const method = operation === "part" ? "PUT" : "POST";
     if (request.method !== method) return methodNotAllowed(method);
     const prefix = "staging/cli/plans/" + createHash("sha256").update(owner).digest("hex") + "/";
@@ -166,7 +202,13 @@ export function cliApi(request: Request, s: Services, operation: string) {
       const { account, review, base } = result.data;
       if (account !== owner) throw conflict();
       const token = newId(32);
-      const plan: Plan = { review, base, notebookId: base?.notebookId ?? newId(), expires: Date.now() + 60 * 60 * 1000 };
+      const manifest: CliManifest = {
+        mode: review.mode,
+        files: Object.fromEntries(Object.entries(review.source.files).map(([name, text]) =>
+          [name, createHash("sha256").update(text).digest("hex")])),
+        tables: Object.fromEntries(review.tables.map(t => [t.name, t.sha256])),
+      };
+      const plan: Plan = { review, base, manifest, notebookId: base?.notebookId ?? newId(), expires: Date.now() + 60 * 60 * 1000 };
       await prepare(s, owner, plan);
       const parts = await planParts(s.artifacts, owner, review.tables);
       await s.artifacts.put(prefix + token, JSON.stringify(plan));

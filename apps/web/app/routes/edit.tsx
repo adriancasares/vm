@@ -1,4 +1,4 @@
-import { artifactBinding } from "../server/publications";
+import { artifactBinding, localSource } from "../server/publications";
 import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
 import { data, redirect, Link, useBlocker } from "react-router";
@@ -28,6 +28,7 @@ export async function loader({ request, params, context, url }: Route.LoaderArgs
   const binding = await artifactBinding(services, id);
   // Older, unbound artifacts still need their original editor.
   if (binding) {
+    if (localSource(binding.notebookId)) throw redirect(viewerPath(id));
     const search = new URLSearchParams(url.search);
     search.set("focus", binding.uid);
     throw redirect(notebookPath(binding.notebookId) + "?" + search);

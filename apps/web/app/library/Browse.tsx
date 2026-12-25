@@ -144,6 +144,7 @@ export function Browse({ items, personal, signedIn }: { items: Item[]; personal:
   const results = selected.filter(item => {
     if (starred) return item.starred && matches(item);
     if (!personal) return item.visibility === "public" && matches(item);
+    if (item.localRelease) return matches(item) && (filter === "all" || filter === "published" || filter === item.kind);
     if (!item.draft) return false;
     const releases = outputs.get(item.id) ?? [];
     if (!matches(item) && !releases.some(matches)) return false;
@@ -177,7 +178,7 @@ export function Browse({ items, personal, signedIn }: { items: Item[]; personal:
           </div>
         </div>
         <div className={books ? "book-list" : "content-grid"}>
-          {results.slice(0, limit).map(item => books ? <NotebookRow key={item.id} item={item} releases={outputs.get(item.id) ?? []} />
+          {results.slice(0, limit).map(item => books ? <NotebookRow key={item.id} item={item} releases={item.localRelease ? [item] : outputs.get(item.id) ?? []} />
             : <Card key={item.id} item={item} signedIn={signedIn} />)}
         </div>
         {results.length > limit && <div className="pagination"><button onClick={() => setLimit(limit + 24)}>Show more</button></div>}

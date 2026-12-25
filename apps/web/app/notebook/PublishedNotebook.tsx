@@ -63,6 +63,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const historical = version !== loaderData.latest;
+  const owner = !!loaderData.ownerId;
   async function restore() {
     if (!confirm("Restore v" + version + " as a new " + visibility + " release? This shares all the source and data shown here. Your working notebook stays unchanged.")) return;
     setBusy(true);
@@ -99,9 +100,9 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         <span className="muted">{visibility} · {sharing === "full" ? "Entire notebook" : "Final result only"}</span>
       </div>
       <div className="row">{dataset && <h1>{title}</h1>}
-        {account.user && (notebookId || visibility === "public") && <StarButton id={id} title={title} saved={loaderData.starred} />}</div>
+        {account.user && (owner || visibility === "public") && <StarButton id={id} title={title} saved={loaderData.starred} />}</div>
       {loaderData.description && <p>{loaderData.description}</p>}
-      {notebookId && loaderData.latest > 1 && <div className="row">
+      {owner && loaderData.latest > 1 && <div className="row">
         {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
         {historical && <>
           <Link to={"?version=" + (version + 1)}>Next version →</Link>
@@ -117,7 +118,9 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {notebookId && loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} notebookId={notebookId} />}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
-      {notebookId && <p className="muted">This release is read-only. Edit a draft and publish an update to change what readers see.</p>}
+      {owner && <p className="muted">{notebookId
+        ? "This release is read-only. Edit a draft and publish an update to change what readers see."
+        : "Published from local files. Open the original project with models dev to edit and publish an update."}</p>}
       {!historical && kind === "notebook" && <details className="release-menu">
         <summary>Share links</summary>
         <ReleaseLinks release={loaderData} items={items} />

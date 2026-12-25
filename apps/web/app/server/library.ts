@@ -1,7 +1,7 @@
 import type { StateIcon, Visibility } from "@models/protocol";
 import { bundled } from "./catalog";
 import { badRequest, notFound } from "./http";
-import { publicationById } from "./publications";
+import { localSource, publicationById } from "./publications";
 import type { Services } from "./services";
 import { notebooks } from "./store/notebooks";
 
@@ -18,6 +18,7 @@ export interface Item {
   // Only the owner can see a link to the private working notebook.
   notebookId?: string;
   draft?: boolean;
+  localRelease?: boolean;
   owned?: boolean;
   starred: number;
   viewed: number;
@@ -84,14 +85,16 @@ export async function library(s: Services, user?: string) {
     const p = bindings.get(a.id);
     if (!a.publishedHash && p) continue; // The draft is already represented by its notebook.
     add({ id: a.id, title: a.title, kind: "artifact", date: items.get(a.id)?.date ?? a.updatedAt, owned: true,
-      visibility: a.publishedHash ? a.visibility : undefined, notebookId: p?.notebook_id, author: items.get(a.id)?.author,
+      visibility: a.publishedHash ? a.visibility : undefined, ...(p && localSource(p.notebook_id) ? { localRelease: true } : { notebookId: p?.notebook_id }), author: items.get(a.id)?.author,
       description: a.presentation?.description ?? "", icon: a.presentation?.icon, thumbnail: a.presentation?.thumbnail });
   }
   for (const p of releases) {
     if (p.kind === "artifact" || !p.version) continue;
     const owned = p.owner_id === user;
     add({ id: p.id, title: p.title, kind: p.kind, description: p.description, author: p.author ?? undefined,
-      date: Number(p.updated_at), visibility: p.visibility, owned, notebookId: owned ? p.notebook_id : undefined });
+      date: Number(p.updated_at), visibility: p.visibility, owned,
+      notebookId: owned && !localSource(p.notebook_id) ? p.notebook_id : undefined,
+      localRelease: owned && localSource(p.notebook_id) });
   }
   return [...items.values()];
 }
