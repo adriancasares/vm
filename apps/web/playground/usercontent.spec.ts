@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { HostToFrame } from "@models/protocol";
 
-test("only serves the isolated shell and public assets", async ({ request }) => {
+test("only serves the isolated shell and public assets", async ({ request, baseURL }) => {
   const response = await request.get("/frame");
   expect(response.ok()).toBe(true);
   const host = (await response.text()).match(/data-parent-origin="([^"]+)"/)?.[1];
@@ -9,7 +9,7 @@ test("only serves the isolated shell and public assets", async ({ request }) => 
   const policy = response.headers()["content-security-policy"];
   expect(policy.split("; ")).toEqual(expect.arrayContaining([
     "sandbox allow-scripts", "default-src 'none'", "worker-src 'none'",
-    "frame-ancestors " + host, "connect-src 'self' " + host + "/api/v1/inputs/",
+    "frame-ancestors " + host, "connect-src 'self' " + baseURL + " " + host + "/api/v1/inputs/",
   ]));
   expect(response.headers()["referrer-policy"]).toBe("no-referrer");
   for (const path of ["/", "/editor.js", "/a/example", "/api/v1/inputs/selected"]) {
@@ -19,7 +19,16 @@ test("only serves the isolated shell and public assets", async ({ request }) => 
   expect((await request.get("/data.js", { headers: { "Sec-Fetch-Dest": "serviceworker" } })).status()).toBe(403);
 });
 
-test("a trusted parent mounts a model over a private port and the sandbox reads its inputs", async ({ page, request }) => {
+// Read from the Worker itself. Intercepted requests skip WebKit's policy check.
+test("a sandboxed document can load the map data", async ({ page }) => {
+  await page.goto("/frame");
+  expect(await page.evaluate(async () => {
+    const response = await fetch(new URL("/data/manifest.json", document.URL)).catch(String);
+    return [self.origin, typeof response === "string" ? response : response.status];
+  })).toEqual(["null", 200]);
+});
+
+test("a trusted parent mounts a model over a private port and the sandbox reads its inputs", async ({ page, request, baseURL }) => {
   const shell = await request.get("/frame");
   const host = (await shell.text()).match(/data-parent-origin="([^"]+)"/)![1];
   const preview: HostToFrame = {
@@ -43,8 +52,17 @@ test("a trusted parent mounts a model over a private port and the sandbox reads 
   const inputs: (string | null)[][] = [];
   await page.route("**/*", async route => {
     const req = route.request();
+    // WebKit also routes the module the runtime imports from its own memory.
+    if (req.url().startsWith("blob:")) return route.continue();
     const { origin, pathname } = new URL(req.url());
-    if (origin === sandbox) return route.fulfill({ response: await request.get(pathname) });
+    if (origin === sandbox) {
+      const response = await request.get(pathname);
+      const headers = response.headers();
+      // The Worker names the origin it was reached at. Here that is the sandbox.
+      const policy = headers["content-security-policy"];
+      if (policy) headers["content-security-policy"] = policy.replaceAll(baseURL!, sandbox);
+      return route.fulfill({ response, headers });
+    }
     if (origin === host && pathname === "/") return route.fulfill({
       contentType: "text/html",
       body: `<iframe sandbox="allow-scripts" src="${sandbox}/frame#lite&input=test-ticket"></iframe>

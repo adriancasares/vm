@@ -11,6 +11,7 @@
     "compile": "bun build --compile bun/cli.ts --outfile models"
   },
   "dependencies": {
+    "@models/compile": "workspace:*",
     "@models/notebook": "workspace:*"
   },
   "devDependencies": {
