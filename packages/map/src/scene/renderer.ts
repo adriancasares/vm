@@ -1,5 +1,6 @@
 import type { Camera } from '../camera.ts';
 import type { Metro } from '../metros/detail.ts';
+import type { RGBA } from '../palette.ts';
 import type { BorderLayer, FillLayer } from './compile.ts';
 import type { MetroRegistration } from './registry.ts';
 
@@ -16,6 +17,8 @@ export interface MetroLayers {
   metros: readonly Metro[];
   reg: MetroRegistration;
   opacity: number;
+  /** Fade everything outside the area toward this color. */
+  dim?: RGBA;
 }
 
 export interface RendererProps {

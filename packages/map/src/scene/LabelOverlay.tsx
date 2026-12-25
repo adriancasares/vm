@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { projector, type Camera } from '../camera.ts';
 import { stateFips, stateName, statePostal } from '../ids.ts';
 import { stateLabel } from '../labels.ts';
+import type { MetroArea } from '../metros/data.ts';
 import { metroLabels, type Metro } from '../metros/detail.ts';
+import { contains } from '../metros/reveal.ts';
+import { METRO } from '../metros/style.ts';
 import { canonicalId } from '../values.ts';
 import { layerSources, type FillLayer, type SceneCache, type SceneInput } from './compile.ts';
 import type { RendererProps } from './renderer.ts';
@@ -18,6 +21,10 @@ export interface Label {
   subtitle?: string;
   /** Pixels per meter it needs, besides the layer's own minimum zoom. */
   minScale?: number;
+  /** Urban area whose detail this name reveals. */
+  metro?: string;
+  /** Only there while its area is revealed, so it fades with it. */
+  revealed?: boolean;
   reg: LabelsRegistration | CitiesRegistration;
 }
 
@@ -27,13 +34,13 @@ function subtitleText(value: string | number | null | undefined) {
 }
 
 /** Resolve text once per geometry/registration change, independent of the camera. */
-export function compileLabels(input: SceneInput, cache: SceneCache, metros: readonly Metro[] = []): Label[] {
+export function compileLabels(input: SceneInput, cache: SceneCache, metros: readonly Metro[] = [], areas?: readonly MetroArea[]): Label[] {
   const labels: Label[] = [];
   const regs = input.regs.filter((r): r is LabelsRegistration | CitiesRegistration | MetroRegistration => r.kind === 'labels' || r.kind === 'cities' || r.kind === 'metros')
     .sort((a, b) => specificity(b.scope) - specificity(a.scope) || compareOrder(b.order, a.order));
   for (const reg of regs) {
     if (reg.kind === 'metros') {
-      labels.push(...cache.memo(`metros:${reg.key}`, [reg, metros], () => metroLabels(metros, reg)));
+      labels.push(...cache.memo(`metros:${reg.key}`, [reg, metros, areas], () => metroLabels(metros, reg, areas)));
       continue;
     }
     if (reg.kind === 'cities') {
@@ -359,6 +366,26 @@ function drawLabel({ label: { key, reg, subtitle }, tile, font, text, x, y, dot 
   );
 }
 
+/** The area on show, and how far it has faded in. */
+export interface Revealed { metro: Metro; opacity: number }
+
+/** Names elsewhere step back with the map under them. */
+function labelOpacity(label: Label, reveal: Revealed | undefined) {
+  if (!reveal) return label.revealed ? 0 : undefined;
+  if (label.revealed) return reveal.opacity;
+  return label.metro === reveal.metro.area.id || contains(reveal.metro.shapes, label) ? undefined : 1 - METRO.dimNames * reveal.opacity;
+}
+
+/** Covers a metro's name and dot for the pointer and keyboard. `useReveal` listens for it. */
+function drawTarget({ label: { metro, subtitle }, font, text, x, y, dot }: Placed, ox = 0, oy = 0) {
+  if (!metro) return null;
+  const half = measureText(text, font) / 2 + 5, height = font * (subtitle ? 1.15 : 0.65) + 3;
+  const left = Math.min(x - half, dot ? dot.x - 7 : Infinity), right = Math.max(x + half, dot ? dot.x + 7 : -Infinity);
+  const top = Math.min(y - height, dot ? dot.y - 7 : Infinity), bottom = Math.max(y + height, dot ? dot.y + 7 : -Infinity);
+  return <rect key={metro} x={left - ox} y={top - oy} width={right - left} height={bottom - top} rx={4} fill="transparent" stroke="none"
+    pointerEvents="all" cursor="pointer" role="button" tabIndex={0} aria-label={`Show the ${text} area`} data-metro={metro} />;
+}
+
 interface Layout { view: View; placed: Placed[]; rests: number; loaded: boolean; content: ReactNode[] }
 
 /**
@@ -366,7 +393,7 @@ interface Layout { view: View; placed: Placed[]; rests: number; loaded: boolean;
  * its point on every frame. Choosing which ones fit waits until the camera rests
  * or has moved far enough to uncover new ground.
  */
-export function FreeLabels({ view, rests }: { view: View; rests: number }) {
+export function FreeLabels({ view, rests, reveal }: { view: View; rests: number; reveal?: Revealed }) {
   const { loaded, capHeight } = useFont();
   const kept = useRef<Layout>(undefined);
   const { camera, size, labels } = view;
@@ -389,6 +416,7 @@ export function FreeLabels({ view, rests }: { view: View; rests: number }) {
           {p.leader && <line x1={p.leader.x - x} y1={p.leader.y - y} x2={p.leader.end - x} y2={p.y - y} strokeOpacity={0.55} />}
           {p.dot && <circle r={3} fill={p.label.reg.color} stroke={p.label.reg.halo} strokeWidth={1.4} />}
           {drawLabel(p, capHeight, x, y)}
+          {drawTarget(p, x, y)}
         </>;
       }),
     };
@@ -399,15 +427,15 @@ export function FreeLabels({ view, rests }: { view: View; rests: number }) {
     <svg width="100%" height="100%" {...TEXT} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', textShadow: 'none' }}>
       {placed.map(({ label }, i) => {
         const [x, y] = project(label.x, label.y);
-        return <g key={label.key} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>{content[i]}</g>;
+        return <g key={label.key} opacity={labelOpacity(label, reveal)} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>{content[i]}</g>;
       })}
     </svg>
   );
 }
 
 /** Labels for fixed views, which fade between layouts. Only state boxes with a corresponding fill intercept pointer events. */
-export function LabelOverlay({ camera, zoom, labels, size, current, opacity, northeastBoxes, onHover, onClick }:
-  LabelFrame & Interaction & { current: Camera }) {
+export function LabelOverlay({ camera, zoom, labels, size, current, opacity, northeastBoxes, reveal, onHover, onClick }:
+  LabelFrame & Interaction & { current: Camera; reveal?: Revealed }) {
   const { x, y, ratio, turn } = labelTransform(camera, current, size);
   const { loaded, capHeight } = useFont();
   const placed = useMemo(() => placeLabels({ camera, zoom, size, labels, northeastBoxes }, measureText),
@@ -441,10 +469,14 @@ export function LabelOverlay({ camera, zoom, labels, size, current, opacity, nor
             }} />
         );
       })}
-      {placed.map(({ label: { key, reg }, dot }) => dot && (
-        <circle key={key} cx={dot.x} cy={dot.y} r={3} fill={reg.color} stroke={reg.halo} strokeWidth={1.4} />
+      {placed.map(({ label, dot }) => dot && (
+        <circle key={label.key} cx={dot.x} cy={dot.y} r={3} opacity={labelOpacity(label, reveal)} fill={label.reg.color} stroke={label.reg.halo} strokeWidth={1.4} />
       ))}
-      {placed.map(p => drawLabel(p, capHeight))}
+      {placed.map(p => {
+        const fade = labelOpacity(p.label, reveal);
+        return fade === undefined ? drawLabel(p, capHeight) : <g key={p.label.key} opacity={fade}>{drawLabel(p, capHeight)}</g>;
+      })}
+      {opacity === 1 && placed.map(p => drawTarget(p))}
     </svg>
   );
 }

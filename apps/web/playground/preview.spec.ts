@@ -62,12 +62,15 @@ export default () => <Map geography="county" focus="atlanta" style={{ height: 60
   <MetroDetail />
 </Map>;`);
   const preview = page.frameLocator("iframe:visible");
+  const name = preview.getByRole("button", { name: "Show the Atlanta area" });
+  await expect(name).toBeVisible();
+  expect(areas.size).toBe(0);
+  await name.hover();
   await expect(preview.locator("text", { hasText: /^Marietta$/ })).toBeVisible();
   await expect(preview.getByText("OpenStreetMap")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(areas).toContain("03817");
-  // Only what is near the view, not all 161 areas.
-  expect(areas.size).toBeLessThan(10);
+  // Only the one pointed at.
+  expect([...areas]).toEqual(["03817"]);
 });
 
 test("atlas synchronizes host and in-frame controls on mobile", async ({ page }) => {

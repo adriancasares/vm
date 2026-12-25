@@ -3,6 +3,7 @@ import { FillStyleExtension } from '@deck.gl/extensions';
 import { PathLayer, SolidPolygonLayer } from '@deck.gl/layers';
 import type { Lines } from '../geometry/types.ts';
 import type { MetroShapes } from '../metros/data.ts';
+import { maskMesh } from '../metros/reveal.ts';
 import { METRO } from '../metros/style.ts';
 import type { MetroLayers } from './renderer.ts';
 import type { RGBA } from '../palette.ts';
@@ -111,38 +112,72 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
   return out;
 }
 
+const maskCache = new WeakMap<MetroShapes, never>();
+/** The same object between frames, so a fade doesn't upload the shape again. */
+function maskData(shapes: MetroShapes): never {
+  let data = maskCache.get(shapes);
+  if (!data) {
+    const { positions, triangles, startIndices } = maskMesh(shapes);
+    maskCache.set(shapes, (data = { length: startIndices.length - 1, startIndices, attributes: {
+      getPolygon: { value: positions, size: 2 }, indices: { value: triangles, size: 1 },
+    } } as never));
+  }
+  return data!;
+}
+
 /** One set of lines in one style. */
 interface Stroke { lines: Lines; color: RGBA; width: number }
 
-function strokes(shapes: MetroShapes, reg: MetroLayers['reg']): Stroke[] {
+function strokes(shapes: MetroShapes, reg: MetroLayers['reg'], part: 'roads' | 'outline' | undefined): Stroke[] {
   const out: Stroke[] = [];
   const add = (lines: Lines, color: RGBA, width: number) => { if (lines.length) out.push({ lines, color, width }); };
-  if (reg.urban === 'outline') {
-    add(shapes.outline, METRO.light, METRO.urban[0]);
-    add(shapes.outline, reg.urbanColor, METRO.urban[1]);
-  }
-  if (reg.highways) {
-    add(shapes.roads, METRO.dark, METRO.road[0]);
-    add(shapes.loops, METRO.dark, METRO.loop[0]);
-    add(shapes.roads, reg.highwayColor, METRO.road[1]);
-    add(shapes.loops, reg.highwayColor, METRO.loop[1]);
+  if (reg.urban === 'outline' && !part) add(shapes.outline, METRO.casing.color, METRO.casing.width);
+  if (reg.urban === 'outline' && part !== 'roads') add(shapes.outline, reg.urbanColor, METRO.outline);
+  if (reg.highways && part !== 'outline') {
+    add(shapes.roads, reg.highwayColor, METRO.road);
+    add(shapes.loops, reg.highwayColor, METRO.loop);
   }
   return out;
 }
 
 interface Drawn { reg: MetroLayers['reg']; data: Lines; styles: Stroke[] }
+const drawn = new WeakMap<MetroShapes, Map<string, Drawn>>();
 /** Keeps `data` the same between frames, so deck.gl doesn't rebuild buffers. */
-const drawn = new WeakMap<MetroShapes, Drawn>();
+function metroLines(shapes: MetroShapes, reg: MetroLayers['reg'], part?: 'roads' | 'outline'): Drawn {
+  let parts = drawn.get(shapes);
+  if (!parts) drawn.set(shapes, (parts = new Map()));
+  let lines = parts.get(part ?? 'all');
+  if (lines?.reg !== reg) {
+    const list = strokes(shapes, reg, part);
+    parts.set(part ?? 'all', (lines = { reg, data: list.flatMap(s => s.lines), styles: list.flatMap(s => s.lines.map(() => s)) }));
+  }
+  return lines!;
+}
 
 /**
  * One layer of lines per area, plus its fill if tinted. Loading an area leaves the
- * others' buffers alone, and the northeast has 40 areas, so layers add up. Lines
- * in a layer draw in order, which puts each casing under its line.
+ * others' buffers alone, and the northeast has 40 areas, so layers add up. When
+ * the surroundings dim, highways go under that and the outline over it.
  */
-export function metroLayers({ id, metros, reg, opacity }: MetroLayers, matrix?: Float64Array): Layer[] {
+export function metroLayers({ id, metros, reg, opacity, dim }: MetroLayers, matrix?: Float64Array): Layer[] {
   const base = { ...common, ...(matrix && { modelMatrix: matrix }), opacity, pickable: false };
   return metros.flatMap(({ area, shapes }) => {
     const out: Layer[] = [];
+    const lines = (part?: 'roads' | 'outline') => {
+      const { data, styles } = metroLines(shapes, reg, part);
+      if (data.length) out.push(new PathLayer<number[][]>({
+        ...base, id: `${id}-${area.id}-${part ?? 'lines'}`, data, getPath: ((d: unknown) => d) as never,
+        getColor: (_, { index }) => styles[index].color, getWidth: (_, { index }) => styles[index].width,
+        widthUnits: 'pixels', jointRounded: true, capRounded: true,
+      }));
+    };
+    if (dim) {
+      lines('roads');
+      out.push(new SolidPolygonLayer({
+        ...base, id: `${id}-${area.id}-dim`, positionFormat: 'XY', _normalize: false,
+        data: maskData(shapes), getFillColor: [dim[0], dim[1], dim[2], 255 * METRO.dim],
+      }));
+    }
     if (reg.urban === 'fill' && shapes.triangles.length) {
       const [r, g, b, a] = reg.urbanColor;
       out.push(new SolidPolygonLayer({
@@ -153,17 +188,7 @@ export function metroLayers({ id, metros, reg, opacity }: MetroLayers, matrix?: 
         getFillColor: [r, g, b, a * METRO.fill],
       }));
     }
-    let lines = drawn.get(shapes);
-    if (lines?.reg !== reg) {
-      const list = strokes(shapes, reg);
-      drawn.set(shapes, (lines = { reg, data: list.flatMap(s => s.lines), styles: list.flatMap(s => s.lines.map(() => s)) }));
-    }
-    const { data, styles } = lines!;
-    if (data.length) out.push(new PathLayer<number[][]>({
-      ...base, id: `${id}-${area.id}-lines`, data, getPath: ((d: unknown) => d) as never,
-      getColor: (_, { index }) => styles[index].color, getWidth: (_, { index }) => styles[index].width,
-      widthUnits: 'pixels', jointRounded: true, capRounded: true,
-    }));
+    lines(dim && 'outline');
     return out;
   });
 }

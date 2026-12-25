@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Camera } from '../src/camera.ts';
 import { decodeMetro, type MetroArea, type MetroFile, type MetroIndex, type MetroShapes } from '../src/metros/data.ts';
 import { metroLabels, metroOpacity, nearbyMetros, type Metro } from '../src/metros/detail.ts';
+import { contains, inside, maskMesh } from '../src/metros/reveal.ts';
 import { MetroSource } from '../src/metros/source.ts';
 import { placeLabels } from '../src/scene/LabelOverlay.tsx';
 import { deckLayers, metroLayers } from '../src/scene/layers.ts';
@@ -16,7 +17,7 @@ const metro = (id: string): Metro => ({ area: area(id), shapes: load(id) });
 const [NEW_YORK, ATLANTA] = ['63217', '03817'];
 
 const style: MetroRegistration = {
-  kind: 'metros', key: 'm', scope: [], order: [0], urban: 'outline', highways: true, suburbs: true, neighborhoods: true, density: 'balanced',
+  kind: 'metros', show: 'always', key: 'm', scope: [], order: [0], urban: 'outline', highways: true, suburbs: true, neighborhoods: true, density: 'balanced',
   attribution: true, urbanColor: [0, 0, 0, 255], highwayColor: [255, 255, 255, 255], neighborhoodColor: '#fff', fontSize: 12,
 };
 const size = { width: 900, height: 700 };
@@ -41,7 +42,7 @@ describe('metro files', () => {
 
   it('cut holes out of the urban area', () => {
     const square = (x: number, y: number, n: number) => [x, y, n, 0, 0, n, -n, 0, 0, -n];
-    const file: MetroFile = { id: '1', urban: [[square(0, 0, 10), square(2, 2, 4)]], outline: [], roads: [], loops: [], places: [], neighborhoods: [] };
+    const file: MetroFile = { id: '1', urban: [[square(0, 0, 10), square(2, 2, 4)]], outline: [], focus: [], roads: [], loops: [], places: [], neighborhoods: [] };
     const { positions: p, triangles: t } = decodeMetro(file);
     let total = 0;
     for (let i = 0; i < t.length; i += 3) {
@@ -55,8 +56,8 @@ describe('metro files', () => {
 describe('what is near', () => {
   it('is nothing until the map is close, then grows to include neighbors', () => {
     expect(nearbyMetros(index.metros, at(ATLANTA, 0.2), size)).toEqual([]);
-    expect(metroOpacity(at(ATLANTA, 1.5))).toBe(0);
-    expect(metroOpacity(at(ATLANTA, 4))).toBe(1);
+    expect(metroOpacity(at(ATLANTA, 1.5), 'always')).toBe(0);
+    expect(metroOpacity(at(ATLANTA, 4), 'always')).toBe(1);
     expect(nearbyMetros(index.metros, at(ATLANTA, 6), size).map(m => m.id)).toEqual([ATLANTA]);
     const corridor = nearbyMetros(index.metros, at(NEW_YORK, 2), size);
     expect(corridor.length).toBeGreaterThan(10);
@@ -109,9 +110,59 @@ it('draws over every border and leaves the standard map untouched when off', () 
   });
   expect(again.data).toBe(first.data);
   expect(restyled.data).not.toBe(first.data);
-  // Casings come before the lines they sit under.
+  // The outline's casing comes before the line it sits under.
   expect(first.getWidth(0, { index: 0 })).toBeGreaterThan(first.getWidth(0, { index: shown.shapes.outline.length }));
   expect(metroLayers({ id: 'x', metros: [shown], reg: style, opacity: 1 }).every(l => l.props.pickable === false)).toBe(true);
+});
+
+describe('one area at a time', () => {
+  const hover: MetroRegistration = { ...style, show: 'hover' };
+
+  it('names every area and adds local names only for the one shown', () => {
+    const quiet = metroLabels([], hover, index.metros);
+    expect(quiet).toHaveLength(index.metros.length);
+    expect(quiet.every(l => l.metro && !l.revealed)).toBe(true);
+    const shown = metroLabels([metro(ATLANTA)], hover, index.metros);
+    expect(shown[0]).toMatchObject({ text: 'Atlanta', metro: ATLANTA });
+    expect(shown.filter(l => l.metro)).toHaveLength(index.metros.length);
+    expect(shown.find(l => l.text === 'Marietta')).toMatchObject({ revealed: true });
+    // Shown from farther out than when every area draws at once.
+    expect(metroOpacity(at(ATLANTA, 1), 'hover')).toBe(1);
+    expect(metroOpacity(at(ATLANTA, 0.5), 'hover')).toBe(0);
+  });
+
+  it('dims exactly what is outside the area, whatever its shape', () => {
+    for (const { id, center: [, , x, y] } of index.metros) {
+      const shapes = load(id);
+      expect(inside(shapes, x, y), id).toBe(true);
+      const { positions: p, triangles: t } = maskMesh(shapes);
+      const area = (ring: number[][]) => Math.abs(ring.reduce((sum, [ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length];
+        return sum + ax * by - bx * ay;
+      }, 0)) / 2;
+      let dimmed = 0;
+      for (let i = 0; i < t.length; i += 3) dimmed += area([t[i], t[i + 1], t[i + 2]].map(n => [p[2 * n], p[2 * n + 1]]));
+      const kept = shapes.focus.reduce((sum, [outer, ...gaps]) => sum + area(outer) - gaps.reduce((s, g) => s + area(g), 0), 0);
+      expect(kept, id).toBeGreaterThan(1e8);
+      expect(Math.abs(8e6 * 6e6 - dimmed - kept) / kept, id).toBeLessThan(0.001);
+    }
+  });
+
+  it('knows its own places from a neighbor’s', () => {
+    const { shapes, area: { center: [, , x, y] } } = metro(NEW_YORK);
+    const stamford = metro(index.metros.find(m => m.name.startsWith('Bridgeport'))!.id).area.center;
+    expect(contains(shapes, { x, y }) || inside(shapes, x, y)).toBe(true);
+    expect(contains(shapes, { x: stamford[2], y: stamford[3] })).toBe(false);
+  });
+
+  it('fades highways with the surroundings and keeps the outline on top', () => {
+    const shown = metro(ATLANTA);
+    const layers = () => metroLayers({ id: 'x', metros: [shown], reg: hover, opacity: 0.5, dim: [255, 255, 255, 255] });
+    expect(layers().map(l => l.id)).toEqual(['roads', 'dim', 'outline'].map(part => `x-${ATLANTA}-${part}`));
+    // A fade must not upload the shapes again.
+    const [a, b] = [layers(), layers()];
+    a.forEach((l, i) => expect(l.props.data).toBe(b[i].props.data));
+  });
 });
 
 describe('loading', () => {

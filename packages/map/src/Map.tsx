@@ -8,7 +8,7 @@ import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
 import { nearbyStates, useFreeNavigation, viewport, type MapNavigation, type MapView } from './navigation.ts';
-import { useMetros } from './metros/detail.ts';
+import { useReveal } from './metros/reveal.ts';
 import { metroById, metroStates, metroView } from './metros/views.ts';
 import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
@@ -84,6 +84,7 @@ export interface MapProps {
 }
 
 const TRANSITION_MS = 600;
+const WHITE: RGBA = [255, 255, 255, 255];
 
 /** The first opaque background behind an element, white if none. */
 function pageBackground(el: Element | null): RGBA {
@@ -224,10 +225,11 @@ function MapRoot({
   }, [store, free, size, nationalZoom]);
 
   const [background, setBackground] = useState<RGBA>();
-  useLayoutEffect(() => setBackground(water ? pageBackground(host.current) : undefined), [water]);
+  useLayoutEffect(() => setBackground(pageBackground(host.current)), []);
+  const waterColor = water ? background : undefined;
   const requests = useMemo(
-    () => planRequests({ regs, base: geography, focus: detail, shapes: source, failed: failedKeys, water: background }),
-    [regs, geography, detail, source, failedKeys, background],
+    () => planRequests({ regs, base: geography, focus: detail, shapes: source, failed: failedKeys, water: waterColor }),
+    [regs, geography, detail, source, failedKeys, waterColor],
   );
   const { loaded, failed, retry } = useShapes(source, requests);
   useEffect(() => {
@@ -236,21 +238,24 @@ function MapRoot({
   const baseError = failed.get(geography);
 
   const metroStyle = useMemo(() => regs.filter((r): r is MetroRegistration => r.kind === 'metros').at(-1), [regs]);
-  const metros = useMetros(source.metros, store, size, metroStyle);
+  const { metros, areas, active, hidden } = useReveal(host, source.metros, store, size, metroStyle);
+  // With one area at a time, a credit that came and went would be a distraction.
+  const credited = useRef(false);
+  credited.current = metros.length > 0 || (credited.current && metroStyle?.show === 'hover');
 
   const cache = useRef<SceneCache>(null);
   cache.current ??= new SceneCache();
   const { fills, borders, water: waterLayers, labels } = useMemo(() => {
-    const input = { id, regs, base: geography, focus: detail, dimOthers: !free && dimOthers, shapes: source, failed: failedKeys, water: background };
+    const input = { id, regs, base: geography, focus: detail, dimOthers: !free && dimOthers, shapes: source, failed: failedKeys, water: waterColor };
     const scene = {
       fills: compileFills(input, cache.current!),
       borders: compileBorders(input, cache.current!),
       water: compileWater(input, cache.current!),
-      labels: compileLabels(input, cache.current!, metros),
+      labels: compileLabels(input, cache.current!, metros, areas),
     };
     cache.current!.sweep();
     return scene;
-  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, background, metros]);
+  }, [id, regs, geography, detail, free, dimOthers, source, failedKeys, loaded, waterColor, metros, areas]);
 
   const visibleLabels = useRef<LabelFrame | undefined>(undefined);
   const target = !free && base && (metro ? metro.bounds : focus ? base.stateBounds[focus] ?? base.bounds : base.bounds);
@@ -376,9 +381,9 @@ function MapRoot({
       {Renderer && size && !error && (
         <Stage id={id} store={store} Renderer={Renderer} enhance={renderer === 'progressive'} size={size} free={free} nationalZoom={nationalZoom}
           fills={fills} borders={borders} water={waterLayers} labels={labels} northeastBoxes={northeastBoxes} visibleLabels={visibleLabels}
-          metros={metros} metroStyle={metroStyle} svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
+          metros={metros} metroStyle={metroStyle} revealing={active} onHidden={hidden} background={background ?? WHITE} svgOverlay={svgOverlay} onHover={handleHover} onClick={handleClick} onFirstDraw={onFirstDraw} onError={setDeckError} />
       )}
-      {metros.length > 0 && metroStyle?.attribution && !error && (
+      {credited.current && metroStyle?.attribution && !error && (
         <div style={CREDIT}>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>© OpenStreetMap</a>
           {' · '}<a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Overture Maps</a> · U.S. Census

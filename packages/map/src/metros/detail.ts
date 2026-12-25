@@ -24,13 +24,20 @@ const NEIGHBORHOODS = 10;
 const ROOM = { minimal: 120, balanced: 72, detailed: 45 };
 /** The most areas to hold at once. Only the Northeast comes close. */
 const MOST = 40;
+/** One area on its own has room for more names. */
+const ALONE = 0.65;
 const RETRY = 5000;
 /** Areas that arrive within this many ms appear together, since each update redraws the map. */
 const TOGETHER = 100;
 
+/** One area at a time stays readable from farther out: about 1,000 km across a 900-pixel map. */
+const HOVER = 0.9;
+
 /** In steps, so a zoom doesn't restyle layers on every frame. */
-export const metroOpacity = (camera: Camera) =>
-  Math.round(20 * Math.max(0, Math.min(1, (pixelsPerKm(camera) - FADE_IN) / (FULL - FADE_IN)))) / 20;
+export function metroOpacity(camera: Camera, show: MetroRegistration['show']) {
+  const [from, to] = show === 'hover' ? [HOVER * 0.8, HOVER] : [FADE_IN, FULL];
+  return Math.round(20 * Math.max(0, Math.min(1, (pixelsPerKm(camera) - from) / (to - from)))) / 20;
+}
 
 /** Areas in and around the viewport, nearest first when there are too many. In the index's order. */
 export function nearbyMetros(areas: readonly MetroArea[], camera: Camera, size: Size): MetroArea[] {
@@ -48,12 +55,14 @@ export function nearbyMetros(areas: readonly MetroArea[], camera: Camera, size: 
 /**
  * Loads detail around the viewport and drops it once it is left behind. The map
  * never waits for it. Failures are quiet and tried again when the camera rests.
+ * With `pick`, loads those areas instead of what is near.
  */
-export function useMetros(source: MetroSource | undefined, store: FrameStore, size: Size | undefined, reg: MetroRegistration | undefined): Metro[] {
+export function useMetros(source: MetroSource | undefined, store: FrameStore, size: Size | undefined, reg: MetroRegistration | undefined,
+  pick?: readonly string[]): { areas: readonly MetroArea[]; metros: Metro[] } {
   const wanted = Boolean(reg && source);
   const [loaded, bump] = useReducer((n: number) => n + 1, 0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const arrived = () => { timer.current ??= setTimeout(() => { timer.current = undefined; bump(); }, TOGETHER); };
+  const arrived = () => { timer.current ??= setTimeout(() => { timer.current = undefined; bump(); }, pick ? 0 : TOGETHER); };
   useEffect(() => () => { clearTimeout(timer.current); timer.current = undefined; }, []);
   const [attempt, setAttempt] = useState(0);
   const failed = useRef(new Map<string, number>());
@@ -71,6 +80,7 @@ export function useMetros(source: MetroSource | undefined, store: FrameStore, si
     return index?.metros.filter(m => !only || only.has(m.id)) ?? [];
   }, [index, reg?.only?.join()]);
   const key = useSyncExternalStore(store.subscribe, () => {
+    if (pick) return pick.join();
     const camera = store.get()?.camera;
     return camera && size && areas.length ? nearbyMetros(areas, camera, size).map(a => a.id).join() : '';
   }, () => '');
@@ -103,7 +113,7 @@ export function useMetros(source: MetroSource | undefined, store: FrameStore, si
     if (again) setAttempt(n => n + 1);
   }), [store]);
 
-  return useMemo(() => {
+  const metros = useMemo(() => {
     const near = new Set(key ? key.split(',') : []);
     return areas.flatMap(area => {
       const shapes = near.has(area.id) ? source?.peek(area.id) : undefined;
@@ -111,11 +121,17 @@ export function useMetros(source: MetroSource | undefined, store: FrameStore, si
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areas, key, source, loaded]);
+  return { areas, metros };
 }
 
-/** Main cities, then places from the widest spacing down, then neighborhoods. Placement skips what doesn't fit. */
-export function metroLabels(metros: readonly Metro[], reg: MetroRegistration): Label[] {
-  const room = ROOM[reg.density];
+/**
+ * Main cities, then places from the widest spacing down, then neighborhoods.
+ * Placement skips what doesn't fit. When detail shows on hover, every area in
+ * `areas` keeps its name, which is what the pointer looks for.
+ */
+export function metroLabels(metros: readonly Metro[], reg: MetroRegistration, areas: readonly MetroArea[] = metros.map(m => m.area)): Label[] {
+  const hover = reg.show === 'hover';
+  const room = ROOM[reg.density] * (hover ? ALONE : 1);
   const style = (part: string, fontSize: number, color = reg.color): CitiesRegistration => ({
     kind: 'cities', key: `${reg.key}-${part}`, scope: reg.scope, order: reg.order, cities: [], national: true, minZoom: -Infinity,
     color, halo: reg.halo, fontSize,
@@ -126,19 +142,21 @@ export function metroLabels(metros: readonly Metro[], reg: MetroRegistration): L
   const labels: Label[] = [];
 
   const center = style('center', reg.fontSize + 3);
-  for (const { area: { center: [name, state, x, y] } } of metros) {
+  const shown = new Set(hover ? metros.map(m => m.area.id) : []);
+  // The area on show comes first, so its name never makes way for a neighbor's.
+  for (const { id, center: [name, state, x, y] } of [...areas].sort((a, b) => Number(shown.has(b.id)) - Number(shown.has(a.id)))) {
     const p = { name, state, x, y };
-    labels.push(label(center, p, FADE_IN / 1000, city(p)));
+    labels.push({ ...label(center, p, (hover ? HOVER : FADE_IN) / 1000, city(p)), ...(hover && { metro: id }) });
   }
   const add = (part: 'places' | 'neighborhoods', style: CitiesRegistration, least: number) => {
     const all = metros.flatMap(({ area, shapes }) => shapes[part].map(p => ({ area, p })));
     for (const { area, p } of all.sort((a, b) => b.p.spacing - a.p.spacing)) {
       // Two metros in one state can both have a Midtown.
       const key = part === 'places' ? city(p) : `${area.id}/${p.name}`;
-      labels.push(label(style, p, Math.max(least, room / p.spacing) / 1000, key));
+      labels.push({ ...label(style, p, Math.max(least, room / p.spacing) / 1000, key), ...(hover && { revealed: true }) });
     }
   };
-  if (reg.suburbs) add('places', style('places', reg.fontSize), FADE_IN);
+  if (reg.suburbs) add('places', style('places', reg.fontSize), hover ? HOVER : FADE_IN);
   if (reg.neighborhoods) add('neighborhoods', style('neighborhoods', reg.fontSize - 1, reg.neighborhoodColor), NEIGHBORHOODS);
   return labels;
 }

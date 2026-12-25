@@ -73,6 +73,7 @@ export interface RegionRegistration extends Base {
 
 export interface MetroRegistration extends Base {
   kind: 'metros';
+  show: 'hover' | 'always';
   only?: readonly string[];
   urban: 'outline' | 'fill' | false;
   highways: boolean;

@@ -254,9 +254,13 @@ Fixed maps do not intercept scroll or touch gestures.
 ### Metro detail
 
 `<MetroDetail />` adds local context for 161 urban areas over 250,000 people:
-the edge of the built-up area, highways, suburbs and neighborhoods. It fades in
-once the map shows roughly 500 km or less across, and works with free
-navigation, a focused state or a metro view.
+the edge of the built-up area, highways, suburbs and neighborhoods. The map stays
+quiet until you ask for one. Each metro is named once the map shows roughly
+1,000 km or less across, and pointing at a name shows its detail and fades
+everything else toward the page. It stays while the pointer is over the area.
+Click or tap a name to hold it, then click the name again, click outside the
+area or press Escape to let go. Names also take keyboard focus. It works with
+free navigation, a focused state or a metro view.
 
 ```tsx
 <Map geography="county" navigation="free">
@@ -269,19 +273,22 @@ navigation, a focused state or a metro view.
 
 | Prop | Default | |
 | --- | --- | --- |
+| `show` | `'hover'` | `'always'` draws every area in view without dimming, from about 500 km across. |
 | `urban` | `'outline'` | `'fill'` tints the area instead, which shifts the colors of data underneath. `false` hides it. |
 | `highways`, `suburbs`, `neighborhoods` | `true` | |
 | `density` | `'balanced'` | `'minimal'` or `'detailed'` names |
 | `only` | every area | Census urban area ids. `useMetroAreas()` lists them with names and bounds. |
-| `urbanColor`, `highwayColor`, `color`, `halo`, `fontSize` | neutral | |
+| `urbanColor`, `highwayColor` | translucent ink | Darkens the colors underneath, like a multiply blend, so data stays readable. |
+| `color`, `halo`, `fontSize` | neutral | Names |
 | `attribution` | `true` | Credits OpenStreetMap and the other sources in the corner. If you turn it off, show the credit nearby. |
 
-It draws above every border and below names, never takes hover or clicks, and
-leaves the map unchanged when it is absent. The map never waits for it. A small
-index loads first, then only the areas near the viewport, up to 40 at a time and
-four downloads at once. Areas the view has left are dropped from the queue, and
-from memory past a limit of 12 MB (5 MB on small screens). A failed download is
-tried again the next time the map comes to rest.
+It draws above every border and below names, and leaves the map unchanged when it
+is absent. Only the metro names take the pointer. Everything else passes through
+to the units below. The map never waits for it. A small index loads first, then
+an area's file, 45 KB at most, the first time it is shown. With
+`show="always"`, areas near the viewport load instead, up to 40 at a time and four
+downloads at once. Loaded areas stay in memory up to 12 MB (5 MB on small
+screens). A failed download is tried again the next time the map comes to rest.
 
 The files come from the shape source's `metros` entry, built by
 [metro-context](../../pipeline/sources/metro-context/README.md). A source

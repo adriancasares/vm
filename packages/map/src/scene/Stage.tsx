@@ -4,6 +4,8 @@ import type { BorderLayer, FillLayer } from './compile.ts';
 import type { FrameStore } from './frames.ts';
 import { FreeLabels, LabelOverlay, labelFrame, type Label, type LabelFrame, type View } from './LabelOverlay.tsx';
 import { metroOpacity, type Metro } from '../metros/detail.ts';
+import { useFade } from '../metros/reveal.ts';
+import type { RGBA } from '../palette.ts';
 import type { MetroRegistration } from './registry.ts';
 import type { RendererProps } from './renderer.ts';
 
@@ -22,20 +24,28 @@ export interface StageProps extends Pick<RendererProps, 'id' | 'fills' | 'water'
   visibleLabels: RefObject<LabelFrame | undefined>;
   metros: readonly Metro[];
   metroStyle: MetroRegistration | undefined;
+  /** Whether revealed detail should be showing. If not, it fades and then `onHidden` is called. */
+  revealing: boolean;
+  onHidden: () => void;
+  /** The page's color. */
+  background: RGBA;
   svgOverlay?: ReactNode;
 }
 
 /** Everything that follows the camera. Renders on every frame, so what it draws is built elsewhere. */
 export function Stage({ store, Renderer, enhance, size, free, nationalZoom, fills, borders, water, labels, northeastBoxes, visibleLabels,
-  metros, metroStyle, svgOverlay, id, onHover, onClick, onFirstDraw, onError }: StageProps) {
+  metros, metroStyle, revealing, onHidden, background, svgOverlay, id, onHover, onClick, onFirstDraw, onError }: StageProps) {
   const frame = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rests = useSyncExternalStore(store.onRest, () => store.rests, () => 0);
   const zoom = frame ? frame.camera.zoom - nationalZoom : 0;
   const shown = borders.map(b => zoom >= b.reg.minZoom);
   const visible = useMemo(() => borders.filter((_, i) => shown[i]), [borders, shown.join()]);
-  const opacity = frame && metroStyle ? metroOpacity(frame.camera) : 0;
+  const hover = metroStyle?.show === 'hover';
+  const amount = useFade(hover && revealing && metros.length > 0, onHidden);
+  const opacity = frame && metroStyle ? metroOpacity(frame.camera, metroStyle.show) * (hover ? amount : 1) : 0;
   const local = useMemo(() => metroStyle && opacity > 0 && metros.length
-    ? { id: `${id}-metro`, metros, reg: metroStyle, opacity } : undefined, [id, metros, metroStyle, opacity]);
+    ? { id: `${id}-metro`, metros, reg: metroStyle, opacity, dim: hover ? background : undefined } : undefined, [id, metros, metroStyle, opacity, hover, background]);
+  const reveal = hover && local ? { metro: metros[0], opacity } : undefined;
   const view = useRef<View>(undefined);
   if (!frame) return null;
   const { camera, end, progress, outgoing } = frame;
@@ -59,7 +69,7 @@ export function Stage({ store, Renderer, enhance, size, free, nationalZoom, fill
         <g transform={projectedTransform(camera, size)}>{svgOverlay}</g>
       </svg>
     )}
-    {free ? labels.length > 0 && <FreeLabels view={view.current!} rests={rests} />
-      : overlay && <LabelOverlay {...overlay} current={camera} onHover={onHover} onClick={onClick} />}
+    {free ? labels.length > 0 && <FreeLabels view={view.current!} rests={rests} reveal={reveal} />
+      : overlay && <LabelOverlay {...overlay} current={camera} reveal={reveal} onHover={onHover} onClick={onClick} />}
   </>;
 }

@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react';
 import { rgba, type Color } from '../color.ts';
+import type { RGBA } from '../palette.ts';
 import type { ShapeSource } from '../geometry/source.ts';
 import { useShapeSource } from '../geometry/useGeometry.ts';
 import { useRegistration } from '../scene/context.tsx';
 import type { MetroRegistration } from '../scene/registry.ts';
 import type { MetroArea } from './data.ts';
 
+/** See-through, so lines darken the data's own colors instead of covering them. */
+const INK: RGBA = [10, 16, 32, 125];
+
 export interface MetroDetailProps {
+  /**
+   * `'hover'` keeps the map quiet: large metros are only named, and pointing at a
+   * name shows that area and dims the rest. A click or tap holds it. `'always'`
+   * shows every area in view. Default `'hover'`.
+   */
+  show?: MetroRegistration['show'];
   /** Census urban area ids to include. Default: all of them. See `useMetroAreas`. */
   only?: readonly string[];
   /**
-   * The built-up area. `'outline'` leaves the colors underneath readable.
+   * The edge of the built-up area. `'outline'` leaves the colors underneath readable.
    * `'fill'` tints them, so keep it for maps without data. Default `'outline'`.
    */
   urban?: 'outline' | 'fill' | false;
@@ -20,6 +30,7 @@ export interface MetroDetailProps {
   /** How crowded names may get. Default `'balanced'`. */
   density?: MetroRegistration['density'];
   urbanColor?: Color;
+  /** Darkens the colors underneath if it is translucent, as the default is. */
   highwayColor?: Color;
   /** CSS colors for names, as on `<Cities>`. */
   color?: string;
@@ -34,15 +45,15 @@ export interface MetroDetailProps {
 }
 
 /**
- * Built-up areas, highways, suburbs and neighborhoods for large metros, shown
- * once the map is close enough. Loads only what is near the viewport.
+ * Built-up areas, highways, suburbs and neighborhoods for large metros, once the
+ * map is close enough. Loads an area when it is shown.
  */
-export function MetroDetail({ only, urban = 'outline', highways = true, suburbs = true, neighborhoods = true, density = 'balanced',
-  urbanColor = '#162035', highwayColor = '#ffffff', color, halo, fontSize = 12, attribution = true }: MetroDetailProps) {
+export function MetroDetail({ show = 'hover', only, urban = 'outline', highways = true, suburbs = true, neighborhoods = true, density = 'balanced',
+  urbanColor = INK, highwayColor = INK, color, halo, fontSize = 12, attribution = true }: MetroDetailProps) {
   useRegistration('MetroDetail', base => ({
-    ...base, kind: 'metros', only, urban, highways, suburbs, neighborhoods, density, attribution, color, halo, fontSize,
+    ...base, kind: 'metros', show, only, urban, highways, suburbs, neighborhoods, density, attribution, color, halo, fontSize,
     urbanColor: rgba(urbanColor), highwayColor: rgba(highwayColor), neighborhoodColor: color ?? '#e3e9f4',
-  }), [only?.join(), urban, highways, suburbs, neighborhoods, density, attribution, color, halo, fontSize, String(urbanColor), String(highwayColor)]);
+  }), [show, only?.join(), urban, highways, suburbs, neighborhoods, density, attribution, color, halo, fontSize, String(urbanColor), String(highwayColor)]);
   return null;
 }
 

@@ -17,11 +17,10 @@ const start = <T extends string>(name: string, options: readonly T[]) => options
 const renderers = { progressive: 'Auto', webgl: 'WebGL', svg: 'SVG' } as const;
 const urbanStyles = { outline: 'Outline', fill: 'Tint', off: 'Off' } as const;
 const densities = { balanced: 'Balanced', minimal: 'Minimal', detailed: 'Detailed' } as const;
-const coverage = { all: 'All areas', pilot: 'First four', off: 'Off' } as const;
+const shows = { hover: 'On hover', always: 'Always', off: 'Off' } as const;
 const bases = { margins: '2024 margins', plain: 'Plain' } as const;
 const keys = <T extends object>(options: T) => Object.keys(options) as (keyof T & string)[];
 
-const PILOT = ['03817', '22042', '51445', '77770'];
 const ATLANTA: Bounds = [1016754, -411222, 1120891, -279740];
 // Projected meters, such as bounds=1016754,-411222,1120891,-279740. Used by perf/navigation.mjs.
 const given = query.get('bounds')?.split(',').map(Number);
@@ -52,7 +51,7 @@ export const FreeNavigation: Story = () => {
   const [unit, setUnit] = useState<MapUnit>();
   const [tilt, setTilt] = useState(Number(query.get('tilt')) || 0);
   const [renderer, setRenderer] = useState(() => start('renderer', keys(renderers)));
-  const [metros, setMetros] = useState(() => start('metros', keys(coverage)));
+  const [metros, setMetros] = useState(() => start('metros', keys(shows)));
   const [base, setBase] = useState(() => start('base', keys(bases)));
   const [urban, setUrban] = useState(() => start('urban', keys(urbanStyles)));
   const [density, setDensity] = useState<NonNullable<MetroDetailProps['density']>>(() => start('density', keys(densities)));
@@ -75,7 +74,7 @@ export const FreeNavigation: Story = () => {
     <section className="free-map">
       <header>
         <h2>Free navigation</h2>
-        <span>Drag to pan · Scroll or pinch to zoom</span>
+        <span>Drag to pan · Scroll or pinch to zoom · Point at or tap a metro’s name for detail</span>
       </header>
       <div className="free-layout">
         <div className="free-stage">
@@ -89,7 +88,7 @@ export const FreeNavigation: Story = () => {
               <Borders level="state" width={1.1} outline />
               <Cities national />
               {metros !== 'off' && (
-                <MetroDetail only={metros === 'pilot' ? PILOT : undefined} urban={urban !== 'off' && urban} density={density}
+                <MetroDetail show={metros} urban={urban !== 'off' && urban} density={density}
                   highways={highways.value} suburbs={suburbs.value} neighborhoods={neighborhoods.value} />
               )}
               {counties.value && <Labels level="county" text={countyName} minZoom={4} />}
@@ -116,7 +115,7 @@ export const FreeNavigation: Story = () => {
               {[...areas].sort((a, b) => a.name.localeCompare(b.name)).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
-          <Choice label="Metro detail" options={coverage} value={metros} onChange={setMetros} />
+          <Choice label="Metro detail" options={shows} value={metros} onChange={setMetros} />
           <Choice label="Urban area" options={urbanStyles} value={urban} onChange={setUrban} />
           <Choice label="Names" options={densities} value={density} onChange={setDensity} />
           <Choice label="Colors" options={bases} value={base} onChange={setBase} />

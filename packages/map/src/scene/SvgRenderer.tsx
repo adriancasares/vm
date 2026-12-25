@@ -2,7 +2,9 @@ import { memo, useEffect, useMemo, useRef, type MouseEvent, type ReactElement } 
 import { projectedTransform } from '../camera.ts';
 import { hasLines, type BorderLayer, type FillLayer } from './compile.ts';
 import type { Mesh } from './mesh.ts';
+import type { Lines } from '../geometry/types.ts';
 import type { Metro } from '../metros/detail.ts';
+import { surroundings } from '../metros/reveal.ts';
 import type { MetroRegistration } from './registry.ts';
 import type { PickInfo, RendererProps } from './renderer.ts';
 import { METRO } from '../metros/style.ts';
@@ -104,19 +106,20 @@ function drawBorders(layers: readonly BorderLayer[]) {
   ));
 }
 
-/** Memoized per area, so loading one leaves the others alone. */
-const MetroPaths = memo(function MetroPaths({ metro: { shapes }, reg }: { metro: Metro; reg: MetroRegistration }) {
-  const outline = borderPath(shapes.outline), roads = borderPath(shapes.roads), loops = borderPath(shapes.loops);
-  const line = (d: string, stroke: RGBA, width: number) => d && <path d={d} stroke={color(stroke)} strokeWidth={width} vectorEffect="non-scaling-stroke" />;
+/** Memoized per area, so loading one leaves the others alone. With `dim`, highways fade with the surroundings. */
+const MetroPaths = memo(function MetroPaths({ metro: { shapes }, reg, dim }: { metro: Metro; reg: MetroRegistration; dim?: RGBA }) {
+  const line = (lines: Lines, stroke: RGBA, width: number) => lines.length > 0
+    && <path d={borderPath(lines)} stroke={color(stroke)} strokeWidth={width} vectorEffect="non-scaling-stroke" />;
   const { urbanColor, highwayColor } = reg;
+  const highways = reg.highways && <>{line(shapes.roads, highwayColor, METRO.road)}{line(shapes.loops, highwayColor, METRO.loop)}</>;
   return (
     <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+      {dim && highways}
+      {dim && <path d={borderPath(surroundings(shapes))} fill={color([...dim.slice(0, 3), 255 * METRO.dim])} />}
       {reg.urban === 'fill' && <path d={borderPath(shapes.rings)} fill={color([...urbanColor.slice(0, 3), urbanColor[3] * METRO.fill])} />}
-      {reg.urban === 'outline' && <>{line(outline, METRO.light, METRO.urban[0])}{line(outline, urbanColor, METRO.urban[1])}</>}
-      {reg.highways && <>
-        {line(roads, METRO.dark, METRO.road[0])}{line(loops, METRO.dark, METRO.loop[0])}
-        {line(roads, highwayColor, METRO.road[1])}{line(loops, highwayColor, METRO.loop[1])}
-      </>}
+      {reg.urban === 'outline' && !dim && line(shapes.outline, METRO.casing.color, METRO.casing.width)}
+      {reg.urban === 'outline' && line(shapes.outline, urbanColor, METRO.outline)}
+      {!dim && highways}
     </g>
   );
 });
@@ -168,7 +171,7 @@ export function SvgRenderer({ size, camera, fills, borders, water, metros, onHov
         {waterPaths}
         {stateLines}
         {metros && <g opacity={metros.opacity} pointerEvents="none">
-          {metros.metros.map(m => <MetroPaths key={m.area.id} metro={m} reg={metros.reg} />)}
+          {metros.metros.map(m => <MetroPaths key={m.area.id} metro={m} reg={metros.reg} dim={metros.dim} />)}
         </g>}
       </g>
     </svg>
