@@ -100,10 +100,18 @@ describe('names', () => {
 it('draws over every border and leaves the standard map untouched when off', () => {
   expect(deckLayers([], [], [])).toEqual([]);
   const ids = (reg: MetroRegistration) => metroLayers({ id: 'x', metros: [metro(ATLANTA)], reg, opacity: 1 }).map(l => l.id);
-  expect(ids(style)).toEqual(['urban-casing', 'urban', 'road-casing', 'road'].map(p => `x-${ATLANTA}-${p}`));
+  expect(ids(style)).toEqual([`x-${ATLANTA}-lines`]);
   expect(ids({ ...style, urban: 'fill', highways: false })).toEqual([`x-${ATLANTA}-urban`]);
   expect(ids({ ...style, urban: false, highways: false })).toEqual([]);
-  expect(metroLayers({ id: 'x', metros: [metro(ATLANTA)], reg: style, opacity: 1 }).every(l => l.props.pickable === false)).toBe(true);
+  const shown = metro(ATLANTA);
+  const [first, again, restyled] = [style, style, { ...style }].map(reg => metroLayers({ id: 'x', metros: [shown], reg, opacity: 1 })[0].props as unknown as {
+    data: unknown[]; getWidth: (d: unknown, i: { index: number }) => number;
+  });
+  expect(again.data).toBe(first.data);
+  expect(restyled.data).not.toBe(first.data);
+  // Casings come before the lines they sit under.
+  expect(first.getWidth(0, { index: 0 })).toBeGreaterThan(first.getWidth(0, { index: shown.shapes.outline.length }));
+  expect(metroLayers({ id: 'x', metros: [shown], reg: style, opacity: 1 }).every(l => l.props.pickable === false)).toBe(true);
 });
 
 describe('loading', () => {

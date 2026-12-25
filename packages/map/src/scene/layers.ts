@@ -111,19 +111,38 @@ export function deckLayers(fills: readonly FillLayer[], borders: readonly Border
   return out;
 }
 
-const highways = new WeakMap<MetroShapes, { data: Lines; roads: number }>();
+/** One set of lines in one style. */
+interface Stroke { lines: Lines; color: RGBA; width: number }
 
-/** Separate layers per area, so loading one leaves the others' buffers alone. */
+function strokes(shapes: MetroShapes, reg: MetroLayers['reg']): Stroke[] {
+  const out: Stroke[] = [];
+  const add = (lines: Lines, color: RGBA, width: number) => { if (lines.length) out.push({ lines, color, width }); };
+  if (reg.urban === 'outline') {
+    add(shapes.outline, METRO.light, METRO.urban[0]);
+    add(shapes.outline, reg.urbanColor, METRO.urban[1]);
+  }
+  if (reg.highways) {
+    add(shapes.roads, METRO.dark, METRO.road[0]);
+    add(shapes.loops, METRO.dark, METRO.loop[0]);
+    add(shapes.roads, reg.highwayColor, METRO.road[1]);
+    add(shapes.loops, reg.highwayColor, METRO.loop[1]);
+  }
+  return out;
+}
+
+interface Drawn { reg: MetroLayers['reg']; data: Lines; styles: Stroke[] }
+/** Keeps `data` the same between frames, so deck.gl doesn't rebuild buffers. */
+const drawn = new WeakMap<MetroShapes, Drawn>();
+
+/**
+ * One layer of lines per area, plus its fill if tinted. Loading an area leaves the
+ * others' buffers alone, and the northeast has 40 areas, so layers add up. Lines
+ * in a layer draw in order, which puts each casing under its line.
+ */
 export function metroLayers({ id, metros, reg, opacity }: MetroLayers, matrix?: Float64Array): Layer[] {
   const base = { ...common, ...(matrix && { modelMatrix: matrix }), opacity, pickable: false };
   return metros.flatMap(({ area, shapes }) => {
     const out: Layer[] = [];
-    const line = (part: string, data: Lines, color: RGBA, width: number | ((index: number) => number)) => data.length && out.push(new PathLayer<number[][]>({
-      ...base, id: `${id}-${area.id}-${part}`, data, getPath: ((d: unknown) => d) as never, getColor: color,
-      getWidth: typeof width === 'number' ? width : (_, { index }) => width(index),
-      widthUnits: 'pixels', jointRounded: true, capRounded: true,
-      updateTriggers: { getColor: color.join() },
-    }));
     if (reg.urban === 'fill' && shapes.triangles.length) {
       const [r, g, b, a] = reg.urbanColor;
       out.push(new SolidPolygonLayer({
@@ -134,17 +153,17 @@ export function metroLayers({ id, metros, reg, opacity }: MetroLayers, matrix?: 
         getFillColor: [r, g, b, a * METRO.fill],
       }));
     }
-    if (reg.urban === 'outline') {
-      line('urban-casing', shapes.outline, METRO.light, METRO.urban[0]);
-      line('urban', shapes.outline, reg.urbanColor, METRO.urban[1]);
+    let lines = drawn.get(shapes);
+    if (lines?.reg !== reg) {
+      const list = strokes(shapes, reg);
+      drawn.set(shapes, (lines = { reg, data: list.flatMap(s => s.lines), styles: list.flatMap(s => s.lines.map(() => s)) }));
     }
-    if (reg.highways) {
-      let paths = highways.get(shapes);
-      if (!paths) highways.set(shapes, (paths = { data: [...shapes.roads, ...shapes.loops], roads: shapes.roads.length }));
-      const { data, roads } = paths;
-      line('road-casing', data, METRO.dark, i => (i < roads ? METRO.road : METRO.loop)[0]);
-      line('road', data, reg.highwayColor, i => (i < roads ? METRO.road : METRO.loop)[1]);
-    }
+    const { data, styles } = lines!;
+    if (data.length) out.push(new PathLayer<number[][]>({
+      ...base, id: `${id}-${area.id}-lines`, data, getPath: ((d: unknown) => d) as never,
+      getColor: (_, { index }) => styles[index].color, getWidth: (_, { index }) => styles[index].width,
+      widthUnits: 'pixels', jointRounded: true, capRounded: true,
+    }));
     return out;
   });
 }

@@ -25,6 +25,8 @@ const ROOM = { minimal: 120, balanced: 72, detailed: 45 };
 /** The most areas to hold at once. Only the Northeast comes close. */
 const MOST = 40;
 const RETRY = 5000;
+/** Areas that arrive within this many ms appear together, since each update redraws the map. */
+const TOGETHER = 100;
 
 /** In steps, so a zoom doesn't restyle layers on every frame. */
 export const metroOpacity = (camera: Camera) =>
@@ -50,6 +52,9 @@ export function nearbyMetros(areas: readonly MetroArea[], camera: Camera, size: 
 export function useMetros(source: MetroSource | undefined, store: FrameStore, size: Size | undefined, reg: MetroRegistration | undefined): Metro[] {
   const wanted = Boolean(reg && source);
   const [loaded, bump] = useReducer((n: number) => n + 1, 0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const arrived = () => { timer.current ??= setTimeout(() => { timer.current = undefined; bump(); }, TOGETHER); };
+  useEffect(() => () => { clearTimeout(timer.current); timer.current = undefined; }, []);
   const [attempt, setAttempt] = useState(0);
   const failed = useRef(new Map<string, number>());
   const index = wanted ? source!.peekIndex() : undefined;
@@ -78,7 +83,7 @@ export function useMetros(source: MetroSource | undefined, store: FrameStore, si
       if (!held.current.has(id)) held.current.set(id, { release: source.retain(id), controller: new AbortController() });
       if (source.peek(id)) continue;
       const { signal } = held.current.get(id)!.controller;
-      source.load(id, signal).then(() => { failed.current.delete(id); if (!signal.aborted) bump(); },
+      source.load(id, signal).then(() => { failed.current.delete(id); if (!signal.aborted) arrived(); },
         () => { if (!signal.aborted) failed.current.set(id, Date.now()); });
     }
     for (const [id, { release, controller }] of held.current) if (!near.has(id)) {
