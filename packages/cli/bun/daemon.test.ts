@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, test } from "bun:test";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createConnection, type Socket } from "node:net";
+import { createConnection, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { TerminalPairing } from "./pairing";
@@ -90,6 +90,28 @@ test("one server keeps independent previews until their last client exits", asyn
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a preview service left running by another version is named, not used", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mp-"));
+  const folder = join(home, ".models", "preview");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  writeFileSync(join(home, "a.notebook.md"), "# A");
+  // What a release without version reporting answers.
+  const old = createServer(socket => socket.once("data", () =>
+    socket.write(JSON.stringify({ report: "old report", path: "/preview/a-0123456789ab", fragment: "#pair=x" }) + "\n")));
+  old.listen(join(folder, "models-47834.sock"));
+  await once(old, "listening");
+  try {
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "dev", "a.notebook.md"],
+      { cwd: home, env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" });
+    expect(await child.exited).toBe(1);
+    expect(await new Response(child.stderr).text()).toContain("different version of models (older) is still running");
+    expect(await new Response(child.stdout).text()).toBe("");
+  } finally {
+    old.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 10000);
 
 test("terminal codes expire, throttle requests and cap failed attempts", () => {
   const pairing = new TerminalPairing();
