@@ -950,7 +950,7 @@ test("upload and attach a private file without listing or sharing it", async ({ 
     await expect(visitor.getByText(name)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     await page.getByRole("button", { name: "Use in new notebook" }).click();
-    await page.waitForURL("**/notebooks/*");
+    await page.waitForURL("**/notebook/*");
     const result = await page.request.get("/api/v1/notebooks/" + page.url().split("/").pop());
     const { files, entry } = await result.json();
     expect(files[entry]).toContain('ref="files/' + path.split("/").pop() + '@1"');

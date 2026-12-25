@@ -5,7 +5,7 @@ import type { ArrowTable } from "@models/data";
 import { ReadTable } from "../preview/ReadTable";
 import { AccountControls, LibraryHeader } from "../LibraryHeader";
 import { StarButton } from "../Activity";
-import { notebookItemPath, viewerPath } from "../lib/urls";
+import { notebookItemPath, notebookPath, viewerPath } from "../lib/urls";
 import { CopyLink, ReleaseLinks } from "./ReleaseLinks";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
@@ -77,7 +77,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     setBusy(true);
     try {
       const copy = await api<{ id: string }>("publications/" + id + "/fork", "POST", { version });
-      await navigate("/notebooks/" + copy.id);
+      await navigate(notebookPath(copy.id));
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
   // The download endpoint serves complete Arrow files. Bound the automatic
@@ -112,7 +112,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         {!historical && kind === "artifact" && <Link to={path}>Open artifact</Link>}
         {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
         {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? "View notebook" : "Open dataset"}</Link>}
-        {notebookId && <Link to={"/notebooks/" + notebookId}>Edit notebook</Link>}
+        {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook</Link>}
         {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
       </div>
       {!historical && kind === "notebook" && <details className="release-menu">

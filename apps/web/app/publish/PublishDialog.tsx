@@ -2,7 +2,7 @@ import type { ArtifactMeta, Visibility } from "@models/protocol";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { editorPath, thumbnailPath, viewerPath } from "../lib/urls";
+import { editorPath, notebookPath, thumbnailPath, viewerPath } from "../lib/urls";
 import type { ErrorBody } from "../server/http";
 import { ArtifactCard } from "./ArtifactCard";
 import { AvatarPicker } from "./AvatarPicker";
@@ -171,7 +171,7 @@ export function PublishDialog({ artifact, author, editor, capture, onClose }: Pr
           <small>{access[visibility]}</small>
         </label>
         {reviewNotebook && release && <p>This publication includes the entire notebook.
-          {" "}<Link to={"/notebooks/" + release.notebookId}>Review and publish from the notebook</Link>.
+          {" "}<Link to={notebookPath(release.notebookId)}>Review and publish from the notebook</Link>.
         </p>}
         {reviewInput && release && <label>
           <span><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />

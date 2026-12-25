@@ -27,10 +27,17 @@ async function openFile(page: Page, file: string) {
   await page.getByRole("button", { name: file, exact: true }).click();
 }
 
+test("old notebook links preserve the importer and focused block", async ({ page }) => {
+  await page.goto("/notebooks?import");
+  await expect(page).toHaveURL(url => url.pathname === "/notebook" && url.searchParams.has("import"));
+  await page.goto("/notebooks/abc123xyzABC?focus=map");
+  await expect(page).toHaveURL("/notebook/abc123xyzABC?focus=map");
+});
+
 test("save a private notebook, edit a source and reopen its graph", async ({ page }) => {
   const response = await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_author" } });
   expect(response.ok()).toBeTruthy();
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await expect(page.getByLabel("Notebook title")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run all" })).toBeVisible();
@@ -106,7 +113,7 @@ test("save a private notebook, edit a source and reopen its graph", async ({ pag
 test("personal worker runs county SQL and Python and promotes a standalone map", async ({ page, browser }) => {
   test.skip(!process.env.NOTEBOOK_DOCKER, "Requires the local compute image.");
   await page.request.post("/api/dev/sign-in", { data: { userId: "county_" + Date.now() } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const play = page.getByRole("button", { name: "Run features" });
   await expect(page.locator(".nd-rail .nd-play svg")).toHaveCount(3);
@@ -230,7 +237,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
     runs = next;
     for (const ws of sockets) ws.send(JSON.stringify({ type: "runs" }));
   };
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
 
   await expect(page.locator(".nb-preview")).toHaveCount(0);
@@ -381,7 +388,7 @@ test("only an artifact with input data offers Results and Data", async ({ page }
     return route.fulfill({ json: [{ id: "run", notebookId: id, revision, workerId: "w", status: "completed",
       createdAt: 1, finishedAt: 2, inputs: {}, outputs: ["rows"] }] });
   });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   const viewer = page.getByRole("region", { name: "Content viewer" });
   const table = page.getByRole("button", { name: "Open results for rows in side panel" });
   await expect(table).toBeVisible();
@@ -447,7 +454,7 @@ test("a local notebook explains how to run it without queuing", async ({ page })
   } } })).json();
   let requests = 0;
   await page.route("**/api/v1/notebooks/*/run", route => { requests++; return route.abort(); });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await expect(page.getByRole("region", { name: "Input source" })).toContainText("votes.csv");
   await page.getByRole("button", { name: "Run all" }).click();
   await expect(page.getByRole("alert")).toContainText("runs locally");
@@ -481,7 +488,7 @@ test("only this tab’s runs can open results, including inputs requested by Sho
     }
     return route.fulfill({ json: runs });
   });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await openOptions(page);
   await page.getByLabel("Active worker").selectOption("w");
   await page.keyboard.press("Escape");
@@ -528,7 +535,7 @@ test("a saved artifact opens its working notebook", async ({ page }) => {
   } });
   const { id } = await response.json();
   await page.goto("/edit/" + id);
-  await expect(page).toHaveURL(/\/notebooks\/\w+\?focus=\w+$/);
+  await expect(page).toHaveURL(/\/notebook\/\w+\?focus=\w+$/);
   const cell = page.locator(".nd-cell");
   const show = cell.getByRole("button", { name: "Show main" });
   const open = cell.getByRole("button", { name: "Open results for main in side panel" });
@@ -603,7 +610,7 @@ test("artifact checks follow live previews, edits and failures", async ({ page }
   const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
     [entry]: '```tsx id="chart"\n' + code + '\n```\n',
   } } });
-  await page.goto("/notebooks/" + (await response.json()).id);
+  await page.goto("/notebook/" + (await response.json()).id);
   const editor = page.getByLabel("chart code", { exact: true });
   const footer = page.getByRole("button", { name: "Open results for chart in side panel" });
   await page.getByRole("button", { name: "Show chart" }).click();
@@ -629,7 +636,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
       '```sql id="ok"\nSELECT 1\n```',
   } } });
   const { id, revision } = await response.json();
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await expect(page.getByRole("region", { name: "Input rows" })).toContainText("Unavailable");
   await expect(page.locator(".nd-result-status[data-state=Blocked]")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Run votes" })).toBeDisabled();
@@ -640,7 +647,7 @@ test("an unavailable file blocks its consumers before dispatch", async ({ page }
 
 test("Bubble edits and dragging a live cell preserve files, connections and execution order", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_drag" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const heading = page.locator(".tiptap > h1");
   await heading.dblclick({ position: { x: 18, y: 14 } });
@@ -703,7 +710,7 @@ test("Bubble edits and dragging a live cell preserve files, connections and exec
 
 test("clear a heading, insert a query with slash and save inline edits", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_slash" } });
-  await page.goto("/notebooks");
+  await page.goto("/library");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("button", { name: "Blank notebook" }).click();
   await expect(page.locator(".tiptap > h1")).toHaveCount(0);
@@ -753,7 +760,7 @@ test("writing between cells keeps their actions and edits attached to the right 
   const response = await page.request.post("/api/v1/notebooks", { data: { entry, files: {
     [entry]: '```sql id="one"\nSELECT 1\n```\n\n```sql id="two"\nSELECT 2\n```\n',
   } } });
-  await page.goto("/notebooks/" + (await response.json()).id);
+  await page.goto("/notebook/" + (await response.json()).id);
   const first = page.locator(".tiptap > .cell").first();
   await expect(page.getByLabel("two code", { exact: true })).toBeVisible();
   const rect = (await first.boundingBox())!;
@@ -780,7 +787,7 @@ test("writing between cells keeps their actions and edits attached to the right 
 
 test("rich edits preserve unsupported Markdown and keep its remote content inert", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_markdown" } });
-  await page.goto("/notebooks");
+  await page.goto("/library");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("button", { name: "Blank notebook" }).click();
   const requests: string[] = [];
@@ -806,7 +813,7 @@ test("rich edits preserve unsupported Markdown and keep its remote content inert
 
 test("Python keeps its indentation, highlighting and file through collapse and reload", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_python" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await (await blockOptions(page, "clusters")).getByRole("button", { name: "Open cluster.py" }).click();
   const python = page.getByRole("textbox", { name: "cluster.py", exact: true });
@@ -853,7 +860,7 @@ test("the viewer replaces files and links and returns to the current preview", a
     requests++;
     return route.fulfill({ contentType: "text/html", body: "<p>Reference page</p>" });
   });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   const right = page.getByRole("region", { name: "Content viewer" });
   const notebook = page.getByRole("region", { name: "Notebook", exact: true });
   const file = right.getByRole("textbox", { name: "view.tsx", exact: true });
@@ -947,7 +954,7 @@ test("code follows the active cell and its results while chevrons keep compariso
     return route.fulfill({ json: [{ id: "run", notebookId: id, revision, workerId: "w", status: "completed",
       createdAt: 1, finishedAt: 2, inputs: {}, outputs: ["one", "two"] }] });
   });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   const cell = (name: string) => page.getByRole("region", { name, exact: true });
   const toggle = (name: string) => cell(name).locator("button.nd-eyebrow");
   const edit = (name: string) => cell(name).locator(".cm-line").first().click();
@@ -992,7 +999,7 @@ test("the viewer keeps the selected file while focus moves between code cells", 
     "shared.sql": "SELECT 2",
   } } });
   const { id } = await response.json();
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   const selected = page.locator(".nd-cell[aria-current=true]");
   const query = page.getByRole("textbox", { name: "query code" });
   const right = page.getByRole("region", { name: "Content viewer" });
@@ -1029,7 +1036,7 @@ test("the viewer keeps the selected file while focus moves between code cells", 
 
 test("dragging a viewer tab beside the notebook and back keeps both drafts", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_move_tab" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const left = page.getByRole("tablist", { name: "Notebook tabs" });
   const right = page.getByRole("region", { name: "Content viewer" });
@@ -1089,7 +1096,7 @@ test("dragging a viewer tab beside the notebook and back keeps both drafts", asy
 
 test("consecutive drags grab the input beside the grip after cells remount", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_grips" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const inputs = page.locator(".nd-binding");
   const names = inputs.locator(".nd-identity");
@@ -1115,7 +1122,7 @@ test("consecutive drags grab the input beside the grip after cells remount", asy
 test("a drag scrolls the notebook panel and Escape cancels without changing the draft", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_scroll" } });
   await page.setViewportSize({ width: 1050, height: 520 });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   await page.getByRole("button", { name: "Execution graph" }).click();
   const pane = page.locator("[data-notebook-scroll]");
@@ -1135,7 +1142,7 @@ test("a drag scrolls the notebook panel and Escape cancels without changing the 
 
 test("the notebook heading wraps and its state avatar survives a rename", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_heading" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const heading = page.getByRole("heading", { name: "County swing clusters", level: 1 });
   const title = page.getByLabel("Notebook title");
@@ -1159,14 +1166,14 @@ test("the notebook heading wraps and its state avatar survives a rename", async 
   await expect(title).toHaveValue(name);
   await expect(avatar).toHaveAttribute("src", src);
   await page.getByRole("link", { name: "Notebooks", exact: true }).click();
-  const item = page.locator('a[href="/notebooks/' + id + '"]');
+  const item = page.locator('a[href="/notebook/' + id + '"]');
   await expect(item).toContainText(name);
   await expect(item.locator("img")).toHaveAttribute("src", src);
 });
 
 test("customize a notebook avatar without creating a source revision", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_avatar" } });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
   const trigger = page.getByRole("button", { name: "Change notebook avatar" });
   const image = trigger.locator("img");
@@ -1207,7 +1214,7 @@ test("autosave groups revisions, retries a failed save and finishes before leavi
   const { id } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: { [entry]: "# Notes\n" } } })).json();
   const path = "/api/v1/notebooks/" + id;
   const revision = (n: number) => page.getByText("Private · Revision " + n, { exact: true });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await expect(page.locator(".tiptap")).toBeVisible();
   const title = page.getByLabel("Notebook title");
   await title.fill("One");
@@ -1233,7 +1240,7 @@ test("autosave groups revisions, retries a failed save and finishes before leavi
   // Leaving right after an edit saves it without asking.
   await title.fill("Five");
   await page.getByRole("link", { name: "Notebooks", exact: true }).click();
-  await expect(page.locator('a[href="/notebooks/' + id + '"]')).toContainText("Five");
+  await expect(page.locator('a[href="/notebook/' + id + '"]')).toContainText("Five");
 });
 
 test("an imported notebook lists files that differ from GitHub", async ({ page }, info) => {
@@ -1253,7 +1260,7 @@ test("an imported notebook lists files that differ from GitHub", async ({ page }
       tree: Object.entries(blobs).map(([sha, path]) => ({ path, sha, size: files[path].length, mode: "100644", type: "blob" })) } });
     return route.fulfill({ body: files[blobs[url.split("/").at(-1)!]] });
   });
-  await page.goto("/notebooks?import");
+  await page.goto("/notebook?import");
   await page.getByText("Import from GitHub or a folder").click();
   await page.getByLabel("Public GitHub repository").fill("team/research");
   await page.getByRole("button", { name: "Find notebooks" }).click();
@@ -1296,7 +1303,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     entry, title: "Report", files: { [entry]: "# Published story", "unrelated.md": "Never shared" },
   } });
   const first = await create.json();
-  const editor = "/notebooks/" + first.id;
+  const editor = "/notebook/" + first.id;
   const publish = async (label: string) => {
     await page.goto(editor);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -1320,7 +1327,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     await visitor.request.post("/api/dev/sign-in", { data: { userId: "reader_" + Date.now() } });
     await visitor.reload();
     await visitor.getByRole("button", { name: "Fork notebook" }).click();
-    await visitor.waitForURL("**/notebooks/*");
+    await visitor.waitForURL("**/notebook/*");
     const copy = await (await visitor.request.get(path + "/" + visitor.url().split("/").at(-1))).json();
     expect(Object.keys(copy.files)).toEqual([entry]);
     expect(copy.files[entry]).toContain("# Published story");
@@ -1354,7 +1361,7 @@ test("a grouped update keeps each publication's audience", async ({ page, browse
   const shared = await release("Shared", "unlisted");
   const updated = await page.request.put(path + "/" + first.id, { data: { ...first, files: { [entry]: "# Second" } } });
   expect(updated.ok()).toBeTruthy();
-  await page.goto("/notebooks/" + first.id);
+  await page.goto("/notebook/" + first.id);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Publish and share" });
   await dialog.getByText("Update multiple publications").click();
@@ -1388,7 +1395,7 @@ test("review and clear a saved intermediate without running a worker", async ({ 
     action: "complete", id: job.id, lease: job.lease, outputs: { raw: table, total: table },
     schemas: { raw: { rows: 1, columns: ["votes (int64)"] } },
   } })).status()).toBe(204);
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await expect(page.locator(".nd-result .nb-table")).toHaveCount(2);
   await page.locator(".tiptap > p").last().click();
   await page.keyboard.press("End");
@@ -1488,7 +1495,7 @@ test("publishing choices separate notebook links from standalone releases on a p
   const entry = "report.notebook.md";
   const files = { [entry]: '```tsx id="map"\nexport default function MapView(){return <p>Map</p>}\n```' };
   const book = await (await page.request.post("/api/v1/notebooks", { data: { title: "Report", entry, files } })).json();
-  await page.goto("/notebooks/" + book.id);
+  await page.goto("/notebook/" + book.id);
   const open = page.getByRole("button", { name: "Publish", exact: true });
   const dialog = page.getByRole("dialog", { name: "Publish and share" });
   const fits = async () => expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

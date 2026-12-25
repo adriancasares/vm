@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ExecutableBlock, NotebookFiles, NotebookRevision, Run } from "@models/protocol";
 import { z } from "zod";
+import { notebookPath } from "../../lib/urls";
 import { readDocument } from "../../notebook/document-edit";
 import { blockCode, inputRefs, freshness, resultNames, resultRun } from "../../notebook/plan";
 import { ApiError, badRequest, notFound } from "../http";
@@ -69,7 +70,7 @@ export function registerNotebookFileTools(
   const store = notebooks(s.db, owner);
   const queue = executionStore(s.db);
   const origin = new URL(s.env.BETTER_AUTH_URL).origin;
-  const link = (id: string) => origin + "/notebooks/" + id;
+  const link = (id: string) => origin + notebookPath(id);
   const notebook = z.string().min(1).max(4096).describe("Notebook ID or its URL on this host");
   const path = z.string().min(1).max(LIMITS.maxPathLength).describe("Path from open_notebook, such as cluster.py");
   const reads = { readOnlyHint: true, openWorldHint: false };
@@ -78,7 +79,7 @@ export function registerNotebookFileTools(
   function resolve(value: string) {
     if (/^[A-Za-z0-9]+$/.test(value)) return value;
     const url = URL.canParse(value) ? new URL(value) : undefined;
-    const id = url?.origin === origin && /^\/notebooks\/([A-Za-z0-9]+)\/?$/.exec(url.pathname)?.[1];
+    const id = url?.origin === origin && /^\/notebooks?\/([A-Za-z0-9]+)\/?$/.exec(url.pathname)?.[1];
     if (!id) throw badRequest("Pass a notebook ID or its URL on this host.");
     return id;
   }

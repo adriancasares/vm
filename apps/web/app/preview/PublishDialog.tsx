@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { CliReceipt, CliReview } from "@models/protocol";
 import { parseNotebook } from "@models/notebook";
+import { notebookPath } from "../lib/urls";
 import { ReleaseLinks } from "../notebook/ReleaseLinks";
 import { notebookItems } from "../notebook/targets";
 import { prior, publish, review, type Resource } from "./client";
@@ -48,7 +49,7 @@ function Success({ receipt, saved, plan }: { receipt: CliReceipt; saved: boolean
     <p role="status">Version {receipt.version} is ready.</p>
     <p>{audience[plan.visibility]}</p>
     <ReleaseLinks release={{ id: receipt.id, kind, title }} items={items} />
-    <Link to={"/notebooks/" + receipt.notebookId}>Edit private notebook</Link>
+    <Link to={notebookPath(receipt.notebookId)}>Edit private notebook</Link>
     {!saved && <p role="alert">This browser couldn’t save the published version. The next publish may create a separate release.</p>}
   </>;
 }

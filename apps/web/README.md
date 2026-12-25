@@ -115,10 +115,12 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
-| `/notebooks/:id` | Private notebook editor, optionally focused on an artifact block |
+| `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
+| `/notebook?import` | Import a notebook |
+| `/notebooks/:id?` | Redirect older links to the singular route with the same query |
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |
 | `/m/:name-:id` | Open an artifact or table by its exact name in a published notebook. |
-| `/datasets`, `/notebooks`, `/files` | Redirects to Explore or the matching library section |
+| `/datasets`, `/notebook`, `/files` | Redirects to Explore or the matching library section |
 | `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Redirects to the owning notebook. Older unbound artifacts retain their original editor. |
 | `/markets` | Private comparison and creation of Polymarket models |
@@ -648,7 +650,7 @@ For single-port forwarding or a browser that blocks cross-port frames, stop
 `pnpm --filter web dev:same-origin`. It serves the frame from
 `http://localhost:2700/__preview/frame`. The iframe and CSP sandbox still keep
 model code away from the page, cookies and API. Forward just port 2700 and
-open `http://localhost:2700/notebooks`. Browser navigation to the IPv4 loopback
+open `http://localhost:2700/library`. Browser navigation to the IPv4 loopback
 address redirects to localhost to match authentication. Hosted sites still
 require a separate sandbox origin.
 With ports 2700 and 8788 free, check it with `pnpm --filter web same-origin:test`.

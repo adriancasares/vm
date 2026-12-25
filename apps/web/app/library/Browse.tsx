@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Search, SquareTerminal } from "lucide";
 import { StarButton } from "../Activity";
-import { thumbnailPath, viewerPath } from "../lib/urls";
+import { notebookPath, thumbnailPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
 import { findPreviews } from "../preview/client";
@@ -11,7 +11,7 @@ import { Toolbar, types } from "./Toolbar";
 
 function target(item: Item) {
   if (item.kind === "file") return "/library/files#file-" + item.id;
-  return item.draft ? "/notebooks/" + item.id : viewerPath(item);
+  return item.draft ? notebookPath(item.id) : viewerPath(item);
 }
 
 function Art({ item }: { item: Item }) {

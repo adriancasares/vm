@@ -166,7 +166,7 @@ test("verify a local notebook, sign in, publish twice and read it without the CL
       const id = url.split("-").at(-1);
       await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
       await expect(dialog.getByRole("link", { name: "View dataset counties" })).toHaveAttribute("href", "/m/counties-" + id);
-      await expect(dialog.getByRole("link", { name: "Edit private notebook" })).toHaveAttribute("href", /^\/notebooks\//);
+      await expect(dialog.getByRole("link", { name: "Edit private notebook" })).toHaveAttribute("href", /^\/notebook\//);
       await dialog.getByRole("button", { name: "Done" }).click();
       return url;
     }
@@ -208,7 +208,7 @@ test("find running previews from recent work only after a click", async ({ page 
   const dialog = page.getByRole("dialog", { name: "Create" });
   await dialog.getByLabel("Title").fill("Example chart");
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/notebooks\//);
+  await expect(page).toHaveURL(/\/notebook\//);
 
   let requests = 0, running = true;
   await page.route("http://127.0.0.1:47834/projects", route => {

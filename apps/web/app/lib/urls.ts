@@ -43,6 +43,8 @@ export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string
   return `/m/${encodeURIComponent(segment)}${lite ? "?lite" : ""}`;
 }
 
+export const notebookPath = (id: string) => `/notebook/${encodeURIComponent(id)}`;
+
 export const editorPath = (id: string, lite = false) => `/edit/${encodeURIComponent(id)}${lite ? "?lite" : ""}`;
 
 /** Only local review and preview paths may influence the post-sign-in destination. */

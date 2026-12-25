@@ -51,7 +51,7 @@ export function AccountControls({ user, devSignIn, google }: ReturnType<typeof l
 
 export function LibraryHeader(account: ReturnType<typeof libraryAccount>) {
   const { pathname } = useLocation();
-  const inLibrary = /^\/(library|files|notebooks)(\/|$)/.test(pathname);
+  const inLibrary = /^\/(library|files|notebook)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
       <Link prefetch="intent" className="wordmark" to="/">

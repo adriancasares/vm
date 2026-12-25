@@ -13,7 +13,7 @@ import {
 
 import type { Route } from "./+types/root";
 import type { loader as viewerLoader } from "./routes/viewer";
-import type { loader as notebookLoader } from "./routes/notebooks";
+import type { loader as notebookLoader } from "./routes/notebook";
 import "./app.css";
 import { servicesMiddleware } from "./server/context";
 
@@ -23,7 +23,7 @@ export const middleware: Route.MiddlewareFunction[] = [servicesMiddleware];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const viewer = useRouteLoaderData<typeof viewerLoader>("routes/viewer");
-  const notebook = useRouteLoaderData<typeof notebookLoader>("routes/notebooks");
+  const notebook = useRouteLoaderData<typeof notebookLoader>("routes/notebook");
   return (
     <html lang="en">
       <head>

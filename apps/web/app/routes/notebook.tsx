@@ -1,3 +1,4 @@
+import { notebookPath } from "../lib/urls";
 import { activity } from "../server/library";
 import { Link, redirect, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ import clusters from "../../../../examples/notebooks/county-clusters/clusters.no
 import sql from "../../../../examples/notebooks/county-clusters/features.sql?raw";
 import python from "../../../../examples/notebooks/county-clusters/cluster.py?raw";
 import map from "../../../../examples/notebooks/county-clusters/map.tsx?raw";
-import type { Route } from "./+types/notebooks";
+import type { Route } from "./+types/notebook";
 import "../notebook/workspace.css";
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
@@ -53,7 +54,7 @@ const example = { entry: "clusters.notebook.md", files: {
   "clusters.notebook.md": clusters, "features.sql": sql, "cluster.py": python, "map.tsx": map,
 } };
 
-export default function Notebooks({ loaderData }: Route.ComponentProps) {
+export default function Notebook({ loaderData }: Route.ComponentProps) {
   const { account, host, workspace } = loaderData;
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -64,7 +65,7 @@ export default function Notebooks({ loaderData }: Route.ComponentProps) {
     setBusy(true);
     try {
       const snapshot = await api<NotebookRevision>("notebooks", "POST", { ...source, title });
-      await navigate("/notebooks/" + snapshot.id);
+      await navigate(notebookPath(snapshot.id));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }

@@ -29,7 +29,7 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   const dialog = page.getByRole("dialog", { name: "Create" });
   await dialog.getByLabel("Title").fill("Example chart");
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/notebooks\/\w+\?focus=/);
+  await expect(page).toHaveURL(/\/notebook\/\w+\?focus=/);
   await expect(page.frameLocator("iframe").first().getByText("Hello from a model")).toBeVisible({ timeout: 15_000 });
   const notebook = page.url();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -77,7 +77,7 @@ test("Create stays visible on a phone and uploads open as private notebooks", as
     name: "example.csv", mimeType: "text/csv", buffer: Buffer.from("state,count\nNY,8\n"),
   });
   await page.getByRole("button", { name: "Create notebook" }).click();
-  await expect(page).toHaveURL(/\/notebooks\/\w+$/);
+  await expect(page).toHaveURL(/\/notebook\/\w+$/);
   await page.goto("/library/files");
   await page.getByRole("button", { name: "Star example.csv" }).click();
   await expect(page.getByRole("button", { name: "Star example.csv" })).toBeEnabled();

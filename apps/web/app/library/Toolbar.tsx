@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { ChartNoAxesCombined, ChevronDown, FileUp, Files, LayoutGrid, NotebookText, Plus, Star, Table2 } from "lucide";
 import { serializeNotebook } from "@models/notebook";
+import { notebookPath } from "../lib/urls";
 import type { action } from "../routes/home";
 import { Icon } from "../notebook/Icon";
 import { api } from "../notebook/client";
@@ -35,7 +36,7 @@ function Create({ signedIn }: { signedIn: boolean }) {
       const notebook = await api<{ id: string }>("notebooks", "POST", {
         title: file.name.replace(/\.[^.]+$/, ""), entry, files: { [entry]: source },
       });
-      await navigate("/notebooks/" + notebook.id);
+      await navigate(notebookPath(notebook.id));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -51,7 +52,7 @@ function Create({ signedIn }: { signedIn: boolean }) {
         <button onClick={() => show("artifact")}><Icon shape={ChartNoAxesCombined} />Artifact</button>
         <button onClick={() => show("dataset")}><Icon shape={Table2} />Dataset from file</button>
         <button onClick={() => show("template")}><Icon shape={LayoutGrid} />From template</button>
-        <Link to="/notebooks?import"><Icon shape={FileUp} />Import notebook</Link>
+        <Link to="/notebook?import"><Icon shape={FileUp} />Import notebook</Link>
       </>}
     </div>
     <dialog ref={dialog} className="new-artifact" aria-label="Create">

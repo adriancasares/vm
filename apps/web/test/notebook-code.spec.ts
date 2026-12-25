@@ -28,7 +28,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       "cluster.py": python,
     } } });
     expect(response.ok()).toBeTruthy();
-    await page.goto("/notebooks/" + (await response.json()).id);
+    await page.goto("/notebook/" + (await response.json()).id);
 
     const sql = page.getByLabel("close code", { exact: true });
     const token = (text: string) => sql.locator(".cm-line span").filter({ hasText: new RegExp("^" + text + "$") }).first();
@@ -92,7 +92,7 @@ test("input blocks import a release, pin or follow updates, upload and declare a
     }
     await route.fulfill({ response, json: details });
   });
-  await page.goto("/notebooks/" + id);
+  await page.goto("/notebook/" + id);
   await page.getByRole("textbox", { name: "Notebook content" }).click();
   await page.keyboard.type("/input");
   await page.keyboard.press("Enter");

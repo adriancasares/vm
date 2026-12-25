@@ -4,7 +4,7 @@ import { library } from "../server/library";
 import { Browse } from "../library/Browse";
 import { notebooks } from "../server/store/notebooks";
 import { stateMapStarter, tableStarter } from "../lib/table-starter";
-import { afterSignIn, editorPath, viewerPath } from "../lib/urls";
+import { afterSignIn, editorPath, notebookPath, viewerPath } from "../lib/urls";
 import { createArtifactFor } from "../server/api/artifacts";
 import { getServices } from "../server/context";
 import { redirectWithCookies, signInWithGoogle } from "../server/sign-in";
@@ -62,7 +62,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       const source = await notebooks(s.db, caller.user.id).save({
         title: "Untitled notebook", entry, files: { [entry]: "\n" },
       });
-      return redirect("/notebooks/" + source.id);
+      return redirect(notebookPath(source.id));
     }
     case "create": {
       const caller = await getCaller(request, s);

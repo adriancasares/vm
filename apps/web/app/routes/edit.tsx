@@ -3,7 +3,7 @@ import { ChatPrompt } from "../editor/ChatPrompt";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
 import { data, redirect, Link, useBlocker } from "react-router";
 import { PublishDialog, type Publication } from "../publish/PublishDialog";
-import { previewFrameUrl, viewerPath } from "../lib/urls";
+import { notebookPath, previewFrameUrl, viewerPath } from "../lib/urls";
 import { getServices } from "../server/context";
 import { sandboxFrameUrl } from "../server/sandbox";
 import type { ErrorBody } from "../server/http";
@@ -30,7 +30,7 @@ export async function loader({ request, params, context, url }: Route.LoaderArgs
   if (binding) {
     const search = new URLSearchParams(url.search);
     search.set("focus", binding.uid);
-    throw redirect("/notebooks/" + binding.notebookId + "?" + search);
+    throw redirect(notebookPath(binding.notebookId) + "?" + search);
   }
   const files = draftHash ? await services.store.getRevisionFiles(id, draftHash) : {};
   // PUT replaces the complete file set. Never discard supporting files.

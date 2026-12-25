@@ -68,7 +68,7 @@ it.each(Object.entries(dialects))("edits and runs notebooks over an account conn
     expect(models.filter(name => notebookTools.includes(name))).toEqual([]);
 
     const made = await call("create_notebook", { title: "Clusters", files: example });
-    expect(made).toMatchObject({ entry, errors: [], stale: [], url: origin + "/notebooks/" + made.id });
+    expect(made).toMatchObject({ entry, errors: [], stale: [], url: origin + "/notebook/" + made.id });
     expect((await call("create_notebook", { title: "None", files: { "a.py": "" } })).code).toBe("invalid_request");
     expect((await call("list_notebooks")).notebooks).toEqual([{ id: made.id, title: "Clusters", url: made.url }]);
     const stranger = await connect(await login("other"), true);
@@ -80,9 +80,10 @@ it.each(Object.entries(dialects))("edits and runs notebooks over an account conn
 
     const notebook = made.url;
     const opened = await call("open_notebook", { notebook });
+    expect(await call("open_notebook", { notebook: origin + "/notebooks/" + made.id })).toMatchObject({ url: made.url });
     expect(opened.cells.map((c: any) => [c.id, c.status])).toEqual(
       [["features", "uncomputed"], ["clusters", "uncomputed"], ["map", "uncomputed"]]);
-    expect((await call("open_notebook", { notebook: "https://elsewhere.example/notebooks/" + made.id })).code).toBe("invalid_request");
+    expect((await call("open_notebook", { notebook: "https://elsewhere.example/notebook/" + made.id })).code).toBe("invalid_request");
 
     expect((await call("run_notebook", { notebook })).code).toBe("no_worker");
     const queue = executionStore(db);
