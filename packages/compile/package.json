@@ -20,7 +20,7 @@
     "sucrase": "3.35.1"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "typescript": "7.1.2",
     "vitest": "3.2.7"
   }
 }
