@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runNotebook, snapshot, table } from "./index.ts";
@@ -73,6 +73,42 @@ test("targeted run, cache reuse, deterministic replay, stale propagation and fai
   expect(snapshot(file).outputs.unrelated.status).toBe("current");
   expect((await runNotebook(file)).outputs["project.all"].rows).toBe(3);
 }, 30000);
+
+test("errors point at the author's code instead of library internals", async () => {
+  const dir = folder();
+  const file = join(dir, "broken.notebook.md");
+  async function failure(source: string) {
+    writeFileSync(file, source);
+    return runNotebook(file).then(() => "", error => (error as Error).message);
+  }
+  const sql = await failure(block('sql id="q"', "selec 1"));
+  expect(sql).toStartWith("q: Parser Error");
+  expect(sql).toContain("LINE 1: selec 1");
+  const python = await failure(block('python id="p"', 'import json\njson.loads("{")'));
+  expect(python).toStartWith('p: line 2: json.loads("{")\njson.decoder.JSONDecodeError');
+  expect(await failure(block('python id="p"', "def broken("))).toContain("SyntaxError");
+  expect(await failure(block('python id="p"', "x = 1"))).toContain("Emit each declared table");
+  for (const text of [sql, python]) expect(text).not.toMatch(/Traceback|site-packages/);
+}, 15000);
+
+test("superseded tables are removed while cached results and run history stay", async () => {
+  const dir = folder();
+  const file = join(dir, "again.notebook.md");
+  const write = (n: number) => writeFileSync(file, block('sql id="kept"', "select 1 as a") + block('sql id="edited"', "select " + n + " as b"));
+  write(1);
+  const first = await runNotebook(file);
+  write(2);
+  const second = await runNotebook(file);
+  expect(second.outputs.kept.arrowPath).toBe(first.outputs.kept.arrowPath!);
+  expect(existsSync(second.outputs.kept.arrowPath!)).toBe(true);
+  const last = await runNotebook(file, { force: true });
+  expect(existsSync(first.outputs.kept.arrowPath!)).toBe(false);
+  expect(existsSync(second.outputs.edited.arrowPath!)).toBe(false);
+  expect(table(file, "edited").rows).toEqual([{ b: 2 }]);
+  const runs = join(dir, ".models", "runs", "again.notebook.md");
+  expect(readdirSync(join(runs, first.id!))).toEqual(["run.json"]);
+  expect(readdirSync(join(runs, last.id!))).toContain("kept.arrow");
+}, 15000);
 
 test("clear keeps samples and downstream freshness but removes nonterminal Arrow data", async () => {
   const dir = folder();

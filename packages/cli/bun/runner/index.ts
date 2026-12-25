@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { message, plan, sha, stamp, type Step } from "./plan.ts";
 import evaluator from "./evaluate.py" with { type: "text" };
@@ -182,20 +182,42 @@ async function raw(file: string, pin: NonNullable<Step["pin"]>) {
   }
 }
 
-async function evaluate(step: Step, inputs: Record<string, string>, raw: string[], out: string, cwd: string, requirements?: string) {
+async function evaluate(step: Step, inputs: Record<string, string>, raw: string[], out: string, cwd: string,
+  requirements?: string, note?: RunOptions["onProgress"]) {
   const result = join(out, step.id + ".result");
   const cmd = ["uv", "run", "--no-project", "--python", "3.12", ...libraries.flatMap(lib => ["--with", lib]),
     ...(requirements ? ["--with-requirements", requirements] : []), "python", "-I", "-B", "-c", evaluator];
-  if (!Bun.which("uv")) throw Error("Install uv to execute local Python and SQL");
+  if (!Bun.which("uv")) throw Error("Running SQL and Python needs uv. Install it with \"brew install uv\" or see https://docs.astral.sh/uv/, then try again.");
   const child = Bun.spawn(cmd, {
     cwd, env: { ...process.env, OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1" },
     stdin: new Blob([JSON.stringify({ ...step, inputs, out, raw, result })]), stdout: "ignore", stderr: "pipe",
   });
   let trace = "";
+  let installing = false;
   const decoder = new TextDecoder();
-  for await (const chunk of child.stderr) trace = (trace + decoder.decode(chunk, { stream: true })).slice(-4096);
-  if (await child.exited !== 0) throw Error(trace.trim() || "Local execution failed");
+  for await (const chunk of child.stderr) {
+    trace = (trace + decoder.decode(chunk, { stream: true })).slice(-4096);
+    if (!installing && /^\s*Downloading /m.test(trace)) {
+      installing = true;
+      note?.("Downloading Python libraries. This can take a few minutes the first time.");
+    }
+  }
+  if (await child.exited !== 0) {
+    if (existsSync(result)) throw Error(JSON.parse(readFileSync(result, "utf8")).error);
+    throw Error(trace.trim() || "Local execution failed");
+  }
   return JSON.parse(readFileSync(result, "utf8"));
+}
+
+// Tables from superseded runs are unreachable from latest.json. Drop them but
+// keep each run.json as history. Only touch files this runner names.
+function prune(dir: string, state: State) {
+  const live = new Set([state.id, ...Object.values(state.outputs).map(out => out.run)]);
+  for (const run of readdirSync(dir)) {
+    if (!/^[a-f0-9-]{36}$/.test(run) || live.has(run) || !lstatSync(join(dir, run)).isDirectory()) continue;
+    for (const file of readdirSync(join(dir, run)))
+      if (file !== "run.json" && /\.(arrow|json|result)$/.test(file)) rmSync(join(dir, run, file), { force: true });
+  }
 }
 
 // All targets in one execution share one immutable Arrow directory. Only
@@ -260,7 +282,7 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
         }));
         const raw = Object.keys(bound).filter(key => rawInputs.has(step.inputs[key]));
         const before = step.file && stamp(step.file);
-        computed = await evaluate(step, bound, raw, out, dirname(entry), requirements);
+        computed = await evaluate(step, bound, raw, out, dirname(entry), requirements, options.onProgress);
         if (step.file) {
           computed[block].fileHash = await digestFile(step.file);
           if (stamp(step.file) !== before) throw Error("Input changed during the run. Retry with a stable file.");
@@ -309,5 +331,6 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
     write(join(out, "run.json"), state);
     write(latest, state);
   }
+  prune(dir, state);
   return snapshot(file);
 }
