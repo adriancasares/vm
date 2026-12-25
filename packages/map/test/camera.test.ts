@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitBounds, focusFrame, type Camera } from '../src/camera.ts';
+import { fitBounds, focusFrame, projectedTransform, type Camera } from '../src/camera.ts';
 
 describe('state focus animation', () => {
   const national = fitBounds([-2000000, -1300000, 2000000, 1300000], 800, 520, 0);
@@ -30,6 +30,12 @@ describe('state focus animation', () => {
     const halfway = focusFrame(national, state, 0.5);
     expect(halfway.zoom).toBeCloseTo((national.zoom + state.zoom) / 2);
     offset(halfway).forEach((px, axis) => expect(px).toBeCloseTo(offset(national)[axis] / 2));
+  });
+
+  it('centers projected overlays with the same scale and north-up orientation as the map', () => {
+    const camera = fitBounds([100, -300, 300, -100], 800, 400, 0);
+    expect(projectedTransform(camera, { width: 800, height: 400 }))
+      .toBe('translate(400 200) scale(2 -2) translate(-200 200)');
   });
 
   it('retraces the same screen path on zoom-out', () => {

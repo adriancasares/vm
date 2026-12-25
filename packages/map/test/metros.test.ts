@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { US_CITIES } from '../src/cities.ts';
 import { decodeGeometry } from '../src/geometry/decode.ts';
 import { stateFips } from '../src/ids.ts';
-import { METROS, metroById, metroStates } from '../src/metros.ts';
+import { METROS, metroById, metroStates, metroView } from '../src/metros.ts';
 
 const shapes = '../../../apps/components/public/geo/shapes/';
 const read = (file: string) => JSON.parse(readFileSync(new URL(shapes + file, import.meta.url), 'utf8'));
@@ -32,6 +32,19 @@ describe('metros', () => {
       expect(Math.max(a1 - a0, b1 - b0)).toBeGreaterThan(40_000);
       expect(Math.max(a1 - a0, b1 - b0)).toBeLessThan(200_000);
     }
+  });
+
+  it('uses the custom frame for detail without changing other maps or state focus', () => {
+    const preset = metroById('chicago')!;
+    const view = metroView('chicago', [653000, 503000, 663000, 513000])!;
+    expect(view.id).toBe('chicago');
+    expect(view.bounds).toEqual([653000, 503000, 663000, 513000]);
+    expect(metroStates(view, states.stateBounds)).toEqual(['17']);
+    expect(metroStates(preset, states.stateBounds)).toContain('18');
+    expect(metroView('IL', view.bounds)).toBeUndefined();
+    expect(metroView('chicago')).toBe(preset);
+    expect(metroView('chicago', [1, 0, 1, 1])).toBe(preset);
+    expect(metroView('chicago', [0, 0, Infinity, 1])).toBe(preset);
   });
 
   it('load detail for every state the frame overlaps', () => {

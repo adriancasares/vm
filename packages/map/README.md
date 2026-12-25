@@ -31,7 +31,11 @@ Map components: geometry + rendering. React + deck.gl. Knows nothing about
   loads detail for every state the frame overlaps. `onFocusChange` reports the
   metro id; clicking a unit keeps the view, clicking outside goes national.
   Each metro is anchored on `US_CITIES` with a margin, in projected meters.
-  State border lines still come from the national file in these views.
+  Pass `metroBounds={[653000, 503000, 663000, 513000]}` with `focus="chicago"`
+  to fit a 10 km close-up. The box uses projected meters in
+  `[west, south, east, north]` order. It drives the camera and the set of
+  states loaded for detail. Omit it to restore the preset. It has no effect
+  at state or national focus. State lines still use the national file.
 - **Values**: normalize what users pass into one aligned buffer, cached by identity:
   - `Record<id, number>` — easiest for agents and hand-written data
   - `Map<id, number>`
@@ -217,6 +221,15 @@ Anchorage 1398242, Juneau 1404263 and Monterey CA 1659762.
 Project with mapshaper 0.8.10 `-proj albersusa`, as for the boundaries,
 and round to whole meters. The map tests check each point against its
 state's simplified land geometry.
+
+### Projected overlays
+
+For lightweight reference features such as a highway or a shaded urban area,
+pass SVG elements to the map's `svgOverlay` prop. Coordinates use the same
+projected meters as the shapes. Use `vectorEffect="non-scaling-stroke"` for
+widths in pixels and `fillRule="evenodd"` for polygons with holes. The overlay
+follows the camera in both renderers, above borders and water and below labels.
+It passes pointer events through to the units underneath.
 
 ## SVG rendering
 

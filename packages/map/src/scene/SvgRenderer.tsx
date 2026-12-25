@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { projectedTransform } from '../camera.ts';
 import type { FillLayer } from './compile.ts';
 import type { PickInfo, RendererProps } from './renderer.ts';
 import { borderPath, featurePaths } from './svgPaths.ts';
@@ -57,7 +58,6 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover
       stroke={color(reg.color)} strokeWidth={reg.width} strokeLinejoin="round" />
   );
   const scale = 2 ** camera.zoom;
-  const [x, y] = camera.target;
   const drawn = useRef(false);
   const visible = paths.length > 0 || borders.some(b => b.lines.length && zoom >= b.reg.minZoom);
   useEffect(() => {
@@ -80,7 +80,7 @@ export function SvgRenderer({ size, camera, zoom, fills, borders, water, onHover
           </pattern>
         ))}
       </defs>
-      <g transform={`translate(${size.width/2} ${size.height/2}) scale(${scale} ${-scale}) translate(${-x} ${-y})`}>
+      <g transform={projectedTransform(camera, size)}>
         {paths}
         {borders.filter(b => b.reg.level !== 'state').map(line)}
         {waterPaths}

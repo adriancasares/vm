@@ -2,12 +2,12 @@ import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore,
   type CSSProperties, type ReactNode,
 } from 'react';
-import { fitBounds, focusFrame, prefersReducedMotion, type Camera } from './camera.ts';
+import { fitBounds, focusFrame, prefersReducedMotion, projectedTransform, type Camera } from './camera.ts';
 import type { ShapeSource } from './geometry/source.ts';
-import type { Level } from './geometry/types.ts';
+import type { Bounds, Level } from './geometry/types.ts';
 import { useShapeSource } from './geometry/useGeometry.ts';
 import { stateFips, statePostal } from './ids.ts';
-import { metroById, metroStates } from './metros.ts';
+import { metroById, metroStates, metroView } from './metros.ts';
 import { partisan, type Palette, type RGBA } from './palette.ts';
 import { compileBorders, compileFills, compileWater, planRequests, SceneCache, type FillLayer, type Request } from './scene/compile.ts';
 import { MapContext, Ordered, type MapContextValue } from './scene/context.tsx';
@@ -31,6 +31,8 @@ export interface MapProps {
    */
   focus?: string | null;
   defaultFocus?: string | null;
+  /** Fit this box in projected meters instead of the preset while a metro is focused. */
+  metroBounds?: Bounds;
   /** The new focus as a postal code or metro id, or undefined for national. */
   onFocusChange?: (focus: string | undefined) => void;
   /** Fade states outside the focus. Default true. */
@@ -56,6 +58,8 @@ export interface MapProps {
    * map in the page's background color. Default true.
    */
   water?: boolean;
+  /** Non-interactive SVG in projected meters, above the base map and below labels. */
+  svgOverlay?: ReactNode;
   className?: string;
   /** Without a height, the map keeps the national aspect ratio. */
   style?: CSSProperties;
@@ -125,8 +129,8 @@ function useShapes(source: ShapeSource, requests: readonly Request[]) {
 }
 
 function MapRoot({
-  geography = 'state', shapes, focus: focusProp, defaultFocus, onFocusChange, dimOthers = true, clickToFocus = true,
-  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, className, style, 'aria-label': label, children,
+  geography = 'state', shapes, focus: focusProp, defaultFocus, metroBounds, onFocusChange, dimOthers = true, clickToFocus = true,
+  onHover, onClick, onFirstDraw, onRenderError, palette = partisan, northeastLabels = 'lines', padding = 24, water = true, svgOverlay, className, style, 'aria-label': label, children,
 }: MapProps) {
   const source = useShapeSource(shapes);
   const rawId = useId();
@@ -140,7 +144,9 @@ function MapRoot({
   const [ownFocus, setOwnFocus] = useState(() => resolveFocus(defaultFocus));
   const controlled = focusProp !== undefined;
   const focus = controlled ? resolveFocus(focusProp) : ownFocus;
-  const metro = focus ? metroById(focus) : undefined;
+  // Recreating an inline bounds array shouldn't restart the camera on every hover.
+  const metro = useMemo(() => metroView(focus, metroBounds),
+    [focus, metroBounds?.[0], metroBounds?.[1], metroBounds?.[2], metroBounds?.[3]]);
   const latest = useRef({ onFocusChange, onHover, onClick, focus });
   latest.current = { onFocusChange, onHover, onClick, focus };
   const setFocus = useCallback((next: string | undefined) => {
@@ -332,6 +338,11 @@ function MapRoot({
       {Renderer && camera && size && !error && (
         <Renderer id={id} size={size} camera={camera} zoom={zoom} fills={fills} borders={borders} water={waterLayers}
           onHover={handleHover} onClick={handleClick} enhance={renderer === 'progressive'} onFirstDraw={onFirstDraw} onError={setDeckError} />
+      )}
+      {Renderer && camera && size && svgOverlay && !error && (
+        <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          <g transform={projectedTransform(camera, size)}>{svgOverlay}</g>
+        </svg>
       )}
       {Renderer && camera && overlay && !error && (
         <LabelOverlay {...overlay} current={camera} onHover={handleHover} onClick={handleClick} />

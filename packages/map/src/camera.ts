@@ -12,6 +12,13 @@ export function fitBounds(bounds: Bounds, width: number, height: number, padding
 
 export type Camera = ReturnType<typeof fitBounds>;
 
+/** SVG transform shared by the basemap and projected overlays. North points up. */
+export function projectedTransform(camera: Camera, size: { width: number; height: number }) {
+  const scale = 2 ** camera.zoom;
+  const [x, y] = camera.target;
+  return `translate(${size.width/2} ${size.height/2}) scale(${scale} ${-scale}) translate(${-x} ${-y})`;
+}
+
 /** Move the tighter view's center along a straight line on screen. A linear
  * pan in projected meters would send edge states offscreen as scale grows. */
 export function focusFrame(from: Camera, to: Camera, progress: number): Camera {
