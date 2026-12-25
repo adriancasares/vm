@@ -19,7 +19,7 @@ function projectSource(doc: Notebook, selected: string | undefined, full: boolea
   const aliases = new Map<string,string>();
   const views = new Set<string>();
   for (const b of doc.blocks) {
-    if ((b.language === "tsx" || b.language === "artifact") && (!selected || b.id === selected)) {
+    if ((b.language === "tsx" || b.language === "artifact") && (full || !selected || b.id === selected)) {
       if (b.source.type === "published" || Object.keys(b.inputs).length > 1)
         throw Error("Expected a local view with at most one table: " + b.id);
       Object.values(b.inputs).forEach(name => views.add(name));
@@ -43,7 +43,7 @@ function projectSource(doc: Notebook, selected: string | undefined, full: boolea
       aliases.set(name, alias);
     }
   }
-  if (full) return { projected:doc, tables };
+  if (full) return { projected:doc, tables, target:selected };
   const projected: Notebook = { title: doc.title, inputs: {}, blocks: [] };
   for (const b of doc.blocks) {
     if (b.language === "markdown") {
@@ -93,7 +93,6 @@ export async function prepare(project:Project, options:Options = {}) {
   const { mode = "presentation", visibility = "private", target } = options;
   if (!["presentation","full","reproducible"].includes(mode) || !["private","public","unlisted"].includes(visibility))
     throw Error("Invalid sharing options.");
-  if (target && mode !== "presentation") throw Error("Choose full or reproducible for an entire notebook.");
   const {doc,summary} = describe(project);
   const selected = summary.resources.find(r => r.id === target || r.names.includes(target!));
   if (target !== undefined && !selected) throw Error("Unknown publication target: " + target);
@@ -134,17 +133,23 @@ export async function prepare(project:Project, options:Options = {}) {
   for (const ref of Object.values(doc.inputs)) {
     if (/^(local|raw)\//.test(ref)) excluded.push(ref);
   }
-  const warnings = [full ? "Includes code, declared tables and intermediate results. Check for secrets and private data."
+  const warnings = [full ? "Includes all code, inputs and calculation steps. Check for secrets and private data."
+    : kind === "dataset" ? "Includes every row and column of the selected table."
     : "Includes all rows of each selected table and the source of each selected view."];
-  if (mode === "reproducible") {
+  let verified = false;
+  if (full) {
     const proof = metadata(project,"verified");
-    if (!existsSync(proof) || !stamp(proof) || JSON.parse(readFileSync(proof,"utf8")).fingerprint !== await fingerprint(project))
+    try {
+      verified = existsSync(proof) && !!stamp(proof) &&
+        JSON.parse(readFileSync(proof,"utf8")).fingerprint === await fingerprint(project);
+    } catch { /* A stale or unreadable replay record does not prevent ordinary sharing. */ }
+    if (mode === "reproducible" && !verified)
       throw Error("Verify a fresh replay with models run " + source.entry + " --verify.");
-    warnings.push("Local replay matched. Inputs are shared as Arrow tables.");
+    if (verified) warnings.push("Local replay matched. Inputs are shared as Arrow tables.");
   }
   const title = selected ? summary.title + " · " + target : summary.title;
   if (title.length > 200) throw Error("Choose a title of at most 200 characters.");
-  const plan: Omit<CliReview,"id"> = { title, kind, mode, visibility, source, target:projection.target, tables, excluded, warnings, totalBytes };
+  const plan: Omit<CliReview,"id"> = { title, kind, mode, visibility, source, target:projection.target, tables, excluded, warnings, totalBytes, ...(verified && { verified }) };
   return { review: { id:sha(plan), ...plan, samples }, paths };
 }
 

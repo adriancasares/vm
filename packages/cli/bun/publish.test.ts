@@ -62,10 +62,22 @@ test("full includes only declared code and Arrow. Reproducible requires a matchi
   const {review} = await prepare(project,{mode:"full"});
   expect(Object.keys(review.source.files)).toEqual(["study.notebook.md","model.py","chart.tsx"]);
   expect(review.tables.map(t => t.name)).toEqual(["scores","results_all","results.all","results.top"]);
+  for (const target of ["chart","results.top"]) {
+    const landing = (await prepare(project,{target,mode:"full"})).review;
+    expect(landing.kind).toBe(target === "chart" ? "artifact" : "dataset");
+    expect(landing.target).toBe(target);
+    expect(landing.tables).toEqual(review.tables);
+    expect(landing.source).toEqual(review.source);
+    expect(landing.verified).toBeUndefined();
+    expect(landing.id).not.toBe(review.id);
+  }
   await expect(prepare(project,{mode:"reproducible"})).rejects.toThrow("--verify");
   await verify(project, () => {});
+  expect((await prepare(project,{target:"chart", mode:"full"})).review.verified).toBe(true);
+  expect((await prepare(project,{target:"chart"})).review.verified).toBeUndefined();
   expect((await prepare(project,{mode:"reproducible"})).review.tables).toEqual(review.tables);
   writeFileSync(project.file,readFileSync(project.file,"utf8") + "\nUpdated title\n");
+  expect((await prepare(project,{mode:"full"})).review.verified).toBeUndefined();
   await expect(prepare(project,{mode:"reproducible"})).rejects.toThrow("--verify");
 }, 15000);
 

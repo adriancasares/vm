@@ -6,6 +6,8 @@ or message handlers exist yet.
 - [CliReview, CliReceipt and LocalPreviewTable](src/cli.ts) connect the
   local CLI, the trusted browser and the web Worker. A review identifies
   the projected source and every Arrow file by name, byte count and hash.
+  The target determines the opening view. Mode controls the included files
+  and tables. Optional `verified` reports a matching local replay.
   A receipt names the publication version and source revision. Local samples
   and exclusions stay on loopback. CliBinding maps an entry or output to a
   publication ID. CliDestination provides its current settings and the last

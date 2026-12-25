@@ -10,7 +10,10 @@ export interface CliReview {
   mode: "presentation" | "full" | "reproducible";
   visibility: Visibility;
   source: NotebookFiles;
+  /** Result to open first, independent of how much source is included. */
   target?: string;
+  /** The local CLI matched a clean replay of the reviewed notebook. */
+  verified?: boolean;
   tables: CliTable[];
   /** Local review only. Never upload samples or excluded names. */
   samples?: Record<string, LocalPreviewTable>;

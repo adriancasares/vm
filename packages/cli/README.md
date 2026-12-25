@@ -103,8 +103,11 @@ Use separate profiles on shared machines.
   with declared files. A replay checks local results, without server attestation.
 - `publish --dry-run` lists included files, bytes and omitted tables locally.
   Remove `--dry-run` to open the browser review. The default is a private
-  presentation. Use `--target swing` for just the view, `--target counties`
-  for its dataset or `--visibility unlisted` for link sharing. The browser
+  presentation. Use `--target swing` to open on a visualization or
+  `--target counties` to open on a dataset. Add `--mode full` to include
+  the whole notebook behind that result. Without it only the selected result
+  and its dependencies are shared. Use `--mode reproducible` to require
+  a matching local replay or `--visibility unlisted` for link sharing. The browser
   uses the signed-in account. No account token is stored by the CLI.
   Use `--json` for machine-readable output from run or publish.
 - With publishing enabled, the browser can record successful publications
