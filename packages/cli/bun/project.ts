@@ -56,11 +56,12 @@ type Identity = { slug: string; id: string };
 
 // A preview ID is local routing metadata. It never grants publication rights.
 export function discover(entry = ".", active: Project[] = []): Project[] {
+  if (!existsSync(entry)) throw Error("No file or folder at " + entry + ".");
   const target = realpathSync(entry);
   const folder = lstatSync(target).isDirectory();
   const dir = folder ? target : dirname(target);
   const files = discoverNotebooks(folder ? readdirSync(dir) : [basename(target)]);
-  if (!files.length) throw Error("Expected a *.notebook.md file. Try models dev path/to/notebook.notebook.md");
+  if (!files.length) throw Error((folder ? "No notebooks in " + dir : basename(target) + " is not a notebook") + ". Notebook filenames end in .notebook.md.");
   const cache = join(dir, ".models");
   if (!existsSync(cache)) mkdirSync(cache);
   if (!lstatSync(cache).isDirectory()) throw Error("Expected a local .models directory");
