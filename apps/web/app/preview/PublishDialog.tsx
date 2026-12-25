@@ -23,7 +23,7 @@ type Settings = { path: string; name: string; mode: Mode; visibility: Visibility
 const audience = {
   private: { icon: LockKeyhole, label: "Private", note: "Only you can open this page.", action: "Publish privately" },
   unlisted: { icon: Link2, label: "Unlisted", note: "Anyone with the link can view this page and download its files and data.", action: "Publish unlisted" },
-  public: { icon: Globe, label: "Public", note: "Anyone can find this page and download its files and data.", action: "Publish publicly" },
+  public: { icon: Globe, label: "Public", note: "Public pages can appear in discovery. Visitors can download the included files and data.", action: "Publish publicly" },
 };
 const labels = { notebook: "Notebook", artifact: "Visualization", dataset: "Dataset" };
 
@@ -74,7 +74,6 @@ function Success({ result, page, target }: { result: Result; page?: Destination;
   const items = kind === "notebook"
     ? notebookItems(parseNotebook(source.files[source.entry]), plan.tables.map(t => t.name)) : [];
   return <div className="pub-success">
-    <p>{audience[visibility].note}</p>
     <div className="pub-celebrate" data-new={!page || undefined} data-ready={ready || undefined}
       onLoadCapture={() => setReady(true)} onErrorCapture={() => setReady(true)}>
       {!page && <span aria-hidden="true" className="pub-confetti">
@@ -232,7 +231,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
         {updating ? "Apply changes" : <>Review <Icon shape={ArrowRight} /></>}
       </button>
       : settings && <>
-        <small role="status">{progress || <><Icon shape={access.icon} />{access.note}</>}</small>
+        {progress && <small role="status">{progress}</small>}
         {updating && <button type="button" className="pub-settings" disabled={busy} onClick={() => setDraft(settings)}>
           <Icon shape={SlidersHorizontal} />Sharing settings
         </button>}

@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FileCode, FileText, FileX2, Info, Table2 } from "lucide";
+import { ChevronDown, FileCode, FileText, FileX2, Table2 } from "lucide";
 import { bytes, type Reviewed } from "./inventory";
 import { Icon } from "../notebook/Icon";
 import { ResultRows } from "../notebook/ResultRows";
 
 type Entry = Reviewed["entries"][number];
 
-function HoverPreview({ trigger, label, children }: { trigger: ReactNode; label?: string; children: ReactNode }) {
+function HoverPreview({ trigger, children }: { trigger: ReactNode; children: ReactNode }) {
   const preview = useRef<HTMLDivElement>(null);
   const timer = useRef<number>(undefined);
   const [open, setOpen] = useState(false);
@@ -63,7 +63,7 @@ function HoverPreview({ trigger, label, children }: { trigger: ReactNode; label?
         preview.current?.hidePopover();
       }
     }}>
-    <button type="button" onClick={show} onFocus={show} aria-expanded={open} aria-label={label}>
+    <button type="button" onClick={show} onFocus={show} aria-expanded={open}>
       {trigger}
     </button>
     <div className="pub-preview" ref={preview} popover="auto" onToggle={e => setOpen(e.newState === "open")}>
@@ -121,12 +121,7 @@ export function ReviewContents({ value, unavailable, children }: {
     : "You’ll make " + count + (count === 1 ? " file change" : " file changes") + " and publish a " + size + " page.";
 
   return <>
-    <div className="pub-included">
-      <p>{summary}</p>
-      {!!plan.warnings.length && <HoverPreview label="Sharing details" trigger={<Icon shape={Info} />}>
-        {plan.warnings.map(message => <p key={message}>{message}</p>)}
-      </HoverPreview>}
-    </div>
+    <p className="pub-included">{summary}</p>
     {children}
     <FileList>
       {changed.map(entry => <FileRow key={entry.kind + entry.name} entry={entry} plan={plan}

@@ -445,10 +445,8 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(more).toBeHidden();
         await files.evaluate(el => el.scrollTop = 0);
         await expect(more).toBeVisible();
-        await dialog.getByRole("button", { name: "Sharing details" }).hover();
-        await expect(dialog.locator(".pub-preview:popover-open")).toContainText("Check for secrets");
-        await page.keyboard.press("Escape");
-        await expect(dialog.locator("footer")).toContainText("Anyone with the link");
+        await expect(dialog.getByRole("button", { name: "Sharing details" })).toHaveCount(0);
+        await expect(dialog.locator("footer")).not.toContainText("Anyone with the link");
         await page.screenshot({ path: test.info().outputPath("review.png"), animations: "disabled" });
         await expect(table).toContainText("Unchanged");
         const rowColor = await table.evaluate(el => getComputedStyle(el).color);
@@ -519,7 +517,12 @@ test("verify, publish, update and create a separate release before reading witho
       const id = url.split("-").at(-1)!;
       expect(readFileSync(join(dir, "models.toml"), "utf8")).toContain(id);
       if (version === 2) await page.screenshot({ path: test.info().outputPath("release.png"), animations: "disabled" });
-      await dialog.getByText(/Share individual results/).click();
+      await expect(dialog.locator(".pub-success > p")).toHaveCount(0);
+      const results = dialog.getByText(/Share individual results/);
+      const gap = await results.evaluate(el => el.closest("dialog")!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(32);
+      await results.click();
       await expect(dialog.getByRole("link", { name: /View notebook/ })).toHaveCount(0);
       if (version === 2) await page.screenshot({ path: test.info().outputPath("links.png"), animations: "disabled" });
       await expect(dialog.getByRole("link", { name: "View artifact swing" })).toHaveAttribute("href", "/m/swing-" + id);
