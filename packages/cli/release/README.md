@@ -19,10 +19,13 @@ because Mac minutes cost about ten times more.
 
 ## One-time setup
 
-The public repository holds the downloads and `Formula/models.rb`. Name it
-`homebrew-<something>` so that `brew install <owner>/<something>/models` works.
-It needs one commit, such as a README, before the first release. The binaries
-contain our bundled source.
+Downloads go on this repository's Releases page, so it must be public first.
+[votermodels/homebrew-tap](https://github.com/votermodels/homebrew-tap) holds
+only `Formula/models.rb`, which each release rewrites. People install with:
+
+```sh
+brew install votermodels/tap/models
+```
 
 | Where | Name | Value |
 | --- | --- | --- |
@@ -30,8 +33,7 @@ contain our bundled source.
 | Repository secret | `APPLE_CERTIFICATE_PASSWORD` | The password chosen for that export |
 | Repository secret | `APPLE_API_KEY` | Contents of the App Store Connect `.p8` key |
 | Repository secret | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | Shown beside the key in App Store Connect |
-| `cli-release` environment secret | `RELEASE_TOKEN` | A fine-grained token with Contents write on the public repository only |
-| `cli-release` environment variable | `CLI_RELEASE_REPO` | `<owner>/homebrew-<something>` |
+| `cli-release` environment secret | `HOMEBREW_TAP_TOKEN` | A fine-grained token with Contents read and write on `votermodels/homebrew-tap` only |
 
 Limit the `cli-release` environment to `cli-v*` tags. The certificate expires
 on January 24, 2028. Builds signed before then keep working.
