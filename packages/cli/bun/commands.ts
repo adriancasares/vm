@@ -139,21 +139,21 @@ async function run(project:Project, v:Flags, screen:Screen) {
   } finally { screen.live.stop(); }
 }
 
-/** Give the person a moment to read before the browser takes over. */
-async function countdown(screen:Screen, seconds:number, signal:AbortSignal) {
-  if (!screen.err.pretty || !process.stdin.isTTY) return;
-  const reader = createInterface({ input:process.stdin });
-  const skip = new Promise<"skip">(done => reader.once("line", () => done("skip")));
-  const ended = new Promise<"ended">(done => signal.addEventListener("abort", () => done("ended"), { once:true }));
+/** Let the person read first. Resolves false if publishing ended or input closed before Enter. */
+async function pressEnter(screen:Screen, signal:AbortSignal) {
+  if (!screen.err.pretty || !process.stdin.isTTY) return true;
+  const c = paint(screen.err), reader = createInterface({ input:process.stdin });
+  process.stderr.write("  Press " + c.bold("Enter") + " to open your browser  " + c.dim("Ctrl+C to cancel"));
   try {
-    for (let left = seconds; left && !signal.aborted; left--) {
-      screen.live.start("Opening your browser in " + left, "Enter to open now, Ctrl+C to cancel");
-      const reason = await Promise.race([Bun.sleep(1000), skip, ended]);
-      // Enter moved the cursor down a line. Go back so the countdown is cleared.
-      if (reason === "skip") process.stderr.write("\x1b[1A");
-      if (reason) return;
-    }
-  } finally { screen.live.stop(); reader.close(); }
+    const pressed = await new Promise<boolean>(done => {
+      reader.once("line", () => done(true));
+      reader.once("close", () => done(false));
+      signal.addEventListener("abort", () => done(false), { once:true });
+    });
+    // Enter moved the cursor down a line. Replace the question with what follows.
+    process.stderr.write((pressed ? "\x1b[1A" : "") + "\r\x1b[2K");
+    return pressed;
+  } finally { reader.close(); }
 }
 
 async function publish(project:Project, v:Flags, screen:Screen) {
@@ -174,20 +174,22 @@ async function publish(project:Project, v:Flags, screen:Screen) {
   const waiting = () => screen.live.start("Waiting for you to publish in the browser", "Ctrl+C to cancel");
   const ended = new AbortController();
   let published:Extract<SessionEvent,{event:"published"}>|undefined;
+  let asked = false, opened = false;
   async function invite(url:string) {
     screen.data({ event:"awaiting_review", url, title:summary.title, target, mode, visibility });
-    const intro = [(v["no-open"] ? "Open the link below" : "A page will open in your browser") + " to choose what to share and who can see it.",
+    const intro = [(v["no-open"] ? "Open the link below" : "Continue in your browser") + " to choose what to share and who can see it.",
       "Nothing is uploaded until you confirm there."];
     screen.print(screen.out.pretty ? ["", "  " + c.bold("Publish " + clean(summary.title).replace(/\s+/g," ")),
       "  " + c.dim(basename(project.file) + " · " + origin.replace(/^https?:\/\//,"")), "", ...intro.map(text => "  " + text),
       ...(chosen ? ["  " + c.dim("Starting with " + chosen)] : []), ""]
       : ["Publish  " + clean(summary.title).replace(/\s+/g," "), "Publication host  " + origin, ...intro, ...(chosen ? ["Starting with " + chosen] : [])]);
     if (!v["no-open"]) {
-      await countdown(screen,3,ended.signal);
+      opened = await pressEnter(screen,ended.signal);
       if (ended.signal.aborted) return;
-      openInBrowser(url);
+      if (opened) openInBrowser(url);
     }
-    screen.print(screen.out.pretty ? [...(v["no-open"] ? [] : ["  " + c.dim("If it didn't open, use this link")]),
+    asked = true;
+    screen.print(screen.out.pretty ? [...(!opened ? [] : ["  " + c.dim("If it didn't open, use this link")]),
       "  " + c.green("➜") + "  " + c.cyan(c.link(url,url)), ""] : url);
     waiting();
   }
@@ -202,7 +204,7 @@ async function publish(project:Project, v:Flags, screen:Screen) {
       screen.data({ ...message, expiresInSeconds:120 });
       if (!screen.json) {
         showCode(message.code,message.url,screen);
-        waiting();
+        if (asked) waiting();
       }
     } else if (message.event === "published") {
       published = message;
