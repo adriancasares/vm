@@ -17,6 +17,17 @@ everything except publish. Without the Apple secrets it also skips signing.
 Pull requests that change the release files only build and run the Linux ones,
 because Mac minutes cost about ten times more.
 
+## Asking people to update
+
+Installed CLIs read [cli.json](../../../apps/web/public/cli.json) from the site
+before each command. Edit it after a release is published, then push to main.
+
+- `suggested`: older versions offer to update to this one.
+- `eol`: this version and all older ones stop working until updated. `null`
+  blocks nothing. Undo a mistake by lowering it and deploying again.
+
+Versions 0.0.1 and 0.0.2 predate the check, so neither setting reaches them.
+
 ## One-time setup
 
 Downloads go on this repository's Releases page, so it must be public first.

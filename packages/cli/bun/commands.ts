@@ -1,10 +1,11 @@
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { discover, notebookUrl, origin, selectEnvironment } from "./project.ts";
+import { discover, hosted, notebookUrl, origin, selectEnvironment } from "./project.ts";
 import { register } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
+import { checkForUpdate } from "./update.ts";
 import { version } from "../package.json";
 
 const usage = `votermodels dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
@@ -57,6 +58,11 @@ export async function command(argv:string[]) {
   const unused = Object.keys(v).find(key => key !== "env" && !flags[op].includes(key));
   if (unused) throw Error("votermodels " + op + " doesn't accept --" + unused + ". Run votermodels --help for usage.");
   selectEnvironment(v.env);
+  // Only released builds check. Running from source always uses the checkout.
+  if (Bun.main.startsWith("/$bunfs/")) {
+    const exitCode = await checkForUpdate({ version, url: hosted + "/cli.json", argv, json: v.json });
+    if (exitCode !== undefined) process.exit(exitCode);
+  }
   if (op === "dev") {
     return register({ entry:resolve(arg ?? "."), canEdit:v["allow-edit"], canRun:v["allow-run"], canPublish:v["allow-publish"] },
       report => console.log(report));

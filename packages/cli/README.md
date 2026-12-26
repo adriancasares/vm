@@ -122,6 +122,16 @@ See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
 limits and versioning. The [Texas example](../../examples/README.md)
 uses real tables, a TSX map and controls from the existing SDK.
 
+### Updates
+
+Before each command, a compiled CLI reads `https://votermodels.com/cli.json`.
+If a newer version is suggested, it asks whether to update with Homebrew, then
+runs your command with the new version. Saying no hides the question for a day.
+Scripts and installs from outside Homebrew get a one-line notice instead, and
+`--json` gets none. Versions that are no longer supported stop with an error
+until updated. Offline, the last answer applies. `--help` and `--version`
+always work. The request carries no information about you or your notebooks.
+
 ### Save a picture of an artifact
 
 **`votermodels preview` is experimental.** Its options and output may change, and
