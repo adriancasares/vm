@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { executionOrder, parseNotebook } from "@models/notebook";
 import type { ArrowTable } from "@models/data";
+import { Download } from "lucide";
+import { Icon } from "./Icon";
+import { TableSource } from "./TableSource";
 import { ReadTable } from "../preview/ReadTable";
 import { ViewerBar } from "../ViewerBar";
 import { notebookPath, viewerPath } from "../lib/urls";
@@ -28,8 +31,8 @@ export async function fetchRows(url: string, primary: boolean, signal?: AbortSig
   return readArrowTable(new Uint8Array(await response.arrayBuffer()), primary ? 50000 : 10);
 }
 
-function Table({ name, path, primary, auto, initial }: {
-  name: string; path: string; primary: boolean; auto: boolean; initial?: ArrowTable;
+function Table({ name, path, primary, auto, initial, provenance }: {
+  name: string; path: string; primary: boolean; auto: boolean; initial?: ArrowTable; provenance?: ReactNode;
 }) {
   const [sample, setSample] = useState(initial);
   const [error, setError] = useState("");
@@ -52,8 +55,8 @@ function Table({ name, path, primary, auto, initial }: {
     if (!initial && (primary || auto)) void load(abort.signal);
     return () => abort.abort();
   }, [primary, auto, url, initial]);
-  return <ReadTable name={name} primary={primary} sample={sample} actions={<>
-    <a href={url} download>Download Arrow</a>
+  return <ReadTable name={name} primary={primary} sample={sample} provenance={provenance} actions={<>
+    <a href={url} download={name + ".arrow"} title="Download Arrow file"><Icon shape={Download} />Download</a>
     {!sample && !loading && <button onClick={() => load()}>Preview rows</button>}
   </>}>
     {error && <p role="alert">{error}</p>}
@@ -94,6 +97,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   const download = releaseDownload(id, version);
   const initial = "initialTable" in loaderData ? loaderData.initialTable : undefined;
   const table = (name: string, primary = false) => <Table key={name} name={name} primary={primary}
+    provenance={primary && <TableSource page={loaderData} doc={doc} name={name} />}
     initial={initial?.name === name ? initial.rows : undefined} auto={small.has(name)} path={download} />;
   const robots = (historical || visibility !== "public") && <meta name="robots" content="noindex" />;
   const { item } = loaderData;
@@ -106,7 +110,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         <button disabled={busy} onClick={restore}>Restore v{version}</button>
       </>}
     </>}
-    {dataset && <p>Notebook input <code>datasets/{id}@{version}</code></p>}
     {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
     {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook</Link>}
     {loaderData.ownerId && !notebookId && <>
@@ -120,7 +123,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     {robots}
     <ViewerBar page={loaderData}>{options}</ViewerBar>
     <main className="dataset-body published-data">
-      {description}
       {table(loaderData.primary, true)}
     </main>
   </>;
@@ -167,8 +169,8 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
           return <ReadCode key={b.id} name={b.id} language={b.language} published={published}
             code={published ? undefined : blockCode(source, b)} file={blockFile(source, b)}
             options={!isArtifact(b) && <div className="nd-output-menu">{names.map(name =>
-              <a key={name} href={download + "&table=" + encodeURIComponent(name)} download>
-                Download Arrow{names.length > 1 && " · " + name}
+              <a key={name} href={tableUrl(download, name)} download={name + ".arrow"}>
+                Download{names.length > 1 && " · " + name}
               </a>)}</div>}>
             {!isArtifact(b) && names.map(name => table(name))}
           </ReadCode>;

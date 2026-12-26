@@ -8,7 +8,7 @@ import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
 import { LivePreview, type PreviewResult } from "../notebook/Output";
 import { LocalEditor } from "./LocalEditor";
-import { Result, TablePanel } from "./LocalResults";
+import { Result, TablePanel, tableSource } from "./LocalResults";
 import { usePreview } from "./usePreview";
 import { ReadTable } from "./ReadTable";
 import { PairingPrompt } from "./PairingPrompt";
@@ -82,25 +82,27 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     const multiple = item.outputs.length > 1;
     const view = item.mode === "preview";
     const selected = block?.includes(".") ? item.outputs.filter(o => o.name === block) : item.outputs;
+    const links = item.inputs.map((input, i) => <span key={input}>{i > 0 && ", "}
+      <Link to={localNotebookPath(project) + "#block-" + input.split(".")[0]}>{input}</Link></span>);
+    const provenance = block && selected.length <= 1 && (detail.value?.table || selected[0]?.sample)
+      ? tableSource(item, links) : undefined;
     const results = <>
       {selected.map(output => <div key={output.name}>
         {multiple && !block?.includes(".") && <div className="row">
           <Link to={localNotebookPath(project) + "/" + output.name}>{output.name}</Link>{actions(project + "/" + output.name, false, true)}
         </div>}
-        <Result output={output} primary={!!block && selected.length === 1}
+        <Result output={output} primary={!!block && selected.length === 1} provenance={provenance}
           table={block && output === selected[0] ? detail.value?.table : undefined} />
       </div>)}
-      {block && !selected.length && detail.value?.table && <ReadTable name={item.id} sample={detail.value.table} primary />}
+      {block && !selected.length && detail.value?.table &&
+        <ReadTable name={item.id} sample={detail.value.table} primary provenance={provenance} />}
       {item.mode === "declaration" && !selected.length && <p className="muted">Declaration only</p>}
     </>;
-    const dependencies = !!item.inputs.length && <div className="row local-deps">
-      Uses {item.inputs.map(input => <Link key={input}
-        to={localNotebookPath(project) + "#block-" + input.split(".")[0]}>{input}</Link>)}
-    </div>;
+    const dependencies = !provenance && !!links.length && <div className="row local-deps">Uses {links}</div>;
     const label = item.label === "Inline" ? undefined : item.label;
     if (block) return <>
       {view && <Artifact path={href} frame={frame} />}
-      {label && !item.source && <code>{label}</code>}
+      {!provenance && label && !item.source && <code>{label}</code>}
       {dependencies}
       {results}
       {item.source && <Reader>

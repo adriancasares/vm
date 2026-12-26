@@ -981,5 +981,10 @@ in here leaves the usual development host alone.
 
 With the prototype running, use
 `pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
-for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases. Published datasets display 25 rows at a time and search up
-to the first 50,000 rows. Download the Arrow file for the complete data.
+for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases.
+
+Published datasets use the same table header in the notebook side panel and
+the full page. Copy the versioned dataset reference beside the source to
+reuse it in another notebook. A result without its own dataset shows its
+parent release ID instead. Search covers all columns in the first 50,000
+rows, with 25 rows per page. **Download** saves the complete Arrow file.

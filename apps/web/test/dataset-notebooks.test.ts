@@ -52,7 +52,12 @@ for (const [name, path] of Object.entries({
 
 it("pins every public input and result to a dataset with a runnable source", () => {
   const published = new Set<string>();
-  for (const { snapshot } of bundled.values()) {
+  for (const { snapshot, datasets } of bundled.values()) {
+    for (const [name, key] of Object.entries(snapshot.tables)) {
+      const dataset = bundled.get(datasets[name].id)!;
+      expect(dataset.publication.version).toBe(datasets[name].version);
+      expect(dataset.snapshot.tables[dataset.snapshot.primary!]).toBe(key);
+    }
     published.add(snapshot.primary!);
     const plan = computation(snapshot.source);
     for (const ref of Object.values(plan.inputs)) expect(bundled.has(ref.split("/")[1].split("@")[0])).toBe(true);

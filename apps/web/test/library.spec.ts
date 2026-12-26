@@ -54,6 +54,42 @@ test("switching between tables keeps the first result visible until the next is 
   await expect(page.getByRole("navigation", { name: "Pages" })).toBeHidden();
 });
 
+test("the side panel and page identify and download the same dataset", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/p/USPres2024Co");
+  const heading = page.locator(".table-heading");
+  await expect(heading).toContainText("Computed in Python from counts, units");
+  await expect(heading).toContainText("datasets/USPres2024Co@1");
+  await heading.getByRole("link", { name: "US presidential elections by county" }).click();
+  const input = page.getByRole("region", { name: "Input counts" });
+  await input.getByRole("button", { name: "Preview rows" }).click();
+  await input.getByRole("button", { name: /Open results for counts/ }).click();
+  const table = page.locator(".release-table");
+  const checkSource = async () => {
+    await expect(table.getByRole("heading", { level: 3, name: "counts" })).toBeVisible();
+    await expect(table).toContainText("datasets/MEDSLV20Data@1");
+    await expect(table.getByRole("link", { name: "Download", exact: true })).toHaveAttribute("download", "counts.arrow");
+  };
+  await checkSource();
+  await table.getByRole("button", { name: "Copy dataset ID" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("datasets/MEDSLV20Data@1");
+  const search = table.getByRole("searchbox");
+  await search.fill("no such reporting unit");
+  await expect(table.getByText("No rows match your search.")).toBeVisible();
+  await table.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(table.locator("tbody tr")).toHaveCount(25);
+  await page.getByRole("button", { name: "5 other pages" }).click();
+  await page.getByRole("link", { name: "counts", exact: true }).click();
+  await expect(page.locator(".published-data")).toBeVisible();
+  await checkSource();
+  const pending = page.waitForEvent("download");
+  await table.getByRole("link", { name: "Download", exact: true }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("counts.arrow");
+  expect(await download.failure()).toBeNull();
+});
+
 test("the compact viewer keeps sharing and notebook navigation usable on a phone", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

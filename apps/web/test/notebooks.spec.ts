@@ -147,7 +147,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   const exact = await firstValue.getAttribute("title");
   await expect(page.locator(".nd-result .nd-fade")).toHaveCount(0);
   const options = await blockOptions(page, "features");
-  await expect(options.getByRole("link", { name: "Download Arrow" })).toBeVisible();
+  await expect(options.getByRole("link", { name: "Download", exact: true })).toBeVisible();
   await expect(options.getByRole("button", { name: "Open results" })).toBeVisible();
   await page.keyboard.press("Escape");
   const footer = page.getByRole("button", { name: "Open results for features in side panel" });

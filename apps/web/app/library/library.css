@@ -35,7 +35,7 @@
 .stepper button { padding: .4rem; border-radius: 50%; display: grid; background: transparent; }
 .stepper button:disabled { opacity: .35; cursor: default; }
 .browse-tools { gap: .55rem; }
-.browse-tools :is(label, select), .dataset-body input {
+.browse-tools :is(label, select) {
   border: 1px solid var(--line); border-radius: .55rem; padding: 0 .7rem; font-size: .82rem;
   height: 2.2rem; color: var(--muted); background: var(--bg); box-sizing: border-box; font-weight: 500;
 }

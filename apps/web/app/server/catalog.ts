@@ -10,7 +10,10 @@ import type { Services } from "./services";
 const sources = import.meta.glob<string>("../../../../datasets/public/*.notebook.md",
   { eager: true, import: "default", query: "?raw" });
 const objects = new Map<string, string>();
-export const bundled = new Map<string, { publication: Publication; snapshot: Snapshot }>();
+type DatasetInfo = Pick<Publication, "id" | "title" | "version">;
+export const bundled = new Map<string, {
+  publication: Publication; snapshot: Snapshot; datasets: Record<string, DatasetInfo>;
+}>();
 
 // The public build is a read-only publisher. A fork receives normal frozen
 // grants, including the exact inputs used to reproduce the selected table.
@@ -24,9 +27,13 @@ for (const { id, title, description, notebook, primary, sha256 } of releases) {
   const target = targets(doc).find(t => t.kind === "dataset" && t.name === primary);
   if (!target) throw Error("Missing notebook output " + primary);
   const keys: Record<string, string> = {};
+  const datasets: Record<string, DatasetInfo> = {};
   for (const name of exposedTables(doc, target, "full")) {
     const ref = doc.inputs[name];
-    const table = ref ? releases.find(r => ref === "datasets/" + r.id + "@1")?.primary : name;
+    const dataset = ref ? releases.find(r => ref === "datasets/" + r.id + "@1")
+      : releases.find(r => r.notebook === notebook && r.primary === name);
+    if (dataset) datasets[name] = { id: dataset.id, title: dataset.title, version: 1 };
+    const table = ref ? dataset?.primary : name;
     if (!table || !Object.hasOwn(tables, table)) throw Error("Missing public table " + name);
     const { hash, bytes } = tables[table];
     const key = "releases/models/" + hash;
@@ -34,6 +41,7 @@ for (const { id, title, description, notebook, primary, sha256 } of releases) {
     objects.set(key, bytes);
   }
   bundled.set(id, {
+    datasets,
     publication: { id, kind: "dataset", title, description, version: 1, visibility: "public", sharing: "full",
       owner_id: "system:models", notebook_id: notebook, uid: null, output: null, updated_at: 0 },
     snapshot: { source: { entry, files: { [entry]: source } }, tables: keys, primary, visibility: "public", sharing: "full" },

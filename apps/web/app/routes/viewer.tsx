@@ -1,4 +1,5 @@
 import { useRecordView } from "../Activity";
+import { bundled } from "../server/catalog";
 import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
@@ -70,6 +71,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
         resultsOnly: snapshot.sharing === "final" || snapshot.manifest?.mode === "presentation",
         ownerId: caller?.user.id === p.owner_id ? p.owner_id : undefined,
+        datasets: bundled.get(p.id)?.datasets,
         icon: presentation?.icon, thumbnail: presentation?.thumbnail,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });

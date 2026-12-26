@@ -13,7 +13,7 @@ import { PlayButton } from "../notebook/PlayButton";
 import { ResultFooter, ResultStatus } from "../notebook/ResultFooter";
 import { useViewer } from "../notebook/Tabs";
 import { saveLocal, type Output, type Summary } from "./client";
-import { Result, states, TablePanel } from "./LocalResults";
+import { Result, states, TablePanel, tableSource } from "./LocalResults";
 import { ReadTable } from "./ReadTable";
 import { usePreview } from "./usePreview";
 
@@ -162,7 +162,8 @@ function LocalArtifact({ project, frame, block, toolbar, input, code, onPreview,
     {run && <button disabled={running} onClick={() => run(block.id)}>Run inputs</button>}
   </div>;
   const output = input && outputs.get(input);
-  return <ArtifactView toolbar={toolbar} data={input && <ReadTable name={input} sample={value?.table} primary />}>
+  return <ArtifactView toolbar={toolbar} data={input &&
+    <ReadTable name={input} sample={value?.table} primary provenance={tableSource(value?.item)} />}>
     {output && output.status !== "current" && <p className="muted">Showing the last successful data.</p>}
     {error && <p role="alert">{error}</p>}
     <LivePreview frame={frame} code={code} published="" onPreview={onPreview} localTable={value?.table} />

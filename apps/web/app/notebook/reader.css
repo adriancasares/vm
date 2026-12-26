@@ -32,9 +32,8 @@
 .nb-reader .nb-heading h1::after { content: none; }
 .nb-reader .nb-avatar { width: fit-content; }
 .nb-work .nb-output .read-table { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: .75rem; }
-.nb-work .nb-output .read-table .table-scroll { flex: 1; }
+.nb-work .nb-output .read-table .table-scroll { flex: 1; min-height: 8rem; }
 .nb-work .nb-output .table-scroll th { position: sticky; top: 0; }
-.nb-work .nb-output .read-table input { flex: 1; min-width: 6rem; padding: .4rem; }
 .nb-work .nb-output .read-table .pagination { gap: .25rem; }
 .nb-work .nb-output .read-table .pagination button { font-size: .75rem; }
 .nb-work .nb-output .read-table .counts { margin-bottom: 0; }
