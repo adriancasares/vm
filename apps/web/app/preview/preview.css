@@ -45,7 +45,6 @@
 .local-pair .primary { background: var(--gold); color: var(--ink); font-weight: 500; }
 .local-pair .muted { font-size: .8rem; }
 
-.local-reader .nb-saved { white-space: nowrap; }
 .local-reader .nb-source > [role="status"] { padding: .4rem .8rem; color: var(--accent); }
 
 .local-reader .table-toolbar .run-details {

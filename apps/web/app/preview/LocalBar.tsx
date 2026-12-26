@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BadgeCheck, Laptop, Play, Upload } from "lucide";
 import { ViewerHeader, type PageLink } from "../ViewerHeader";
 import { localNotebookPath, viewerPath } from "../lib/urls";
+import type { useDraft } from "../notebook/draft";
 import { Icon } from "../notebook/Icon";
 import { localPage } from "../pageLinks";
 
@@ -19,10 +20,22 @@ export interface LocalBarProps {
   verify?: () => void;
   publish?: () => void;
   tools?: ReactNode;
-  saved?: ReactNode;
+  draft?: ReturnType<typeof useDraft>;
 }
 
-export function LocalBar({ project, pages, account, title, entry, block, kind, disabled, onTitle, run, verify, publish, tools, saved }: LocalBarProps) {
+function LocalIndicator({ draft }: Pick<LocalBarProps, "draft">) {
+  if (draft?.dirty && draft.error && !draft.conflict && !draft.saving) {
+    return <button className="local-indicator" type="button" title="Try saving locally again (⌘/Ctrl + S)"
+      onClick={() => draft.save().catch(() => {})}><Icon shape={Laptop} />Retry save</button>;
+  }
+  const label = !draft ? "Local" : !draft.dirty ? "Saved locally" : draft.conflict ? "Not saved" : "Saving…";
+  return <span className="local-indicator" role="status" data-saved={draft && !draft.dirty || undefined}
+    title={draft ? label : "Local notebook on this computer"}>
+    <Icon shape={Laptop} /><span>{label}</span>
+  </span>;
+}
+
+export function LocalBar({ project, pages, account, title, entry, block, kind, disabled, onTitle, run, verify, publish, tools, draft }: LocalBarProps) {
   const base = localNotebookPath(project);
   const current = block ? base + "/" + block : base;
   const notebook = localPage(project, title);
@@ -31,9 +44,8 @@ export function LocalBar({ project, pages, account, title, entry, block, kind, d
   if (block) links.push({ kind: kind ?? "dataset", name: block, path: current, id: project.slice(-12), local: true });
   const runLabel = block ? "Run" : "Run all";
   return <ViewerHeader title={block ?? title} onTitle={onTitle} pages={[...links, ...pages]} current={current}
-    besideTitle={<span className="local-indicator" title="Local notebook on this computer"><Icon shape={Laptop} />Local</span>}
+    besideTitle={<LocalIndicator draft={draft} />}
     actions={<>
-      {saved}
       {run && <button className="viewer-secondary" disabled={disabled} onClick={() => run()} title={runLabel}>
         <Icon shape={Play} /><span>{runLabel}</span>
       </button>}

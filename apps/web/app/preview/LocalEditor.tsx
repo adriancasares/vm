@@ -95,8 +95,8 @@ export function LocalEditor({ project, block, disk, summary, frame, account, pag
     <EditorWorkspace documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
       title={title} setTitle={rename} viewer={viewer} resultsVersion={0}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
-      localHeader={(tools, onTitle, saved) => <LocalBar project={project} title={title.trim() || disk.title}
-        pages={pages} entry={disk.entry} account={account} tools={tools} onTitle={onTitle} saved={saved} disabled={running}
+      localHeader={(tools, onTitle) => <LocalBar project={project} title={title.trim() || disk.title}
+        pages={pages} entry={disk.entry} account={account} tools={tools} onTitle={onTitle} draft={draft} disabled={running}
         run={onRun} verify={onRun && (() => run(undefined, true))} publish={summary.canPublish ? () => publish() : undefined} />}
       onRun={onRun} running={running}
       renderClear={() => <p className="muted">Run all clears earlier intermediate tables after their last use.</p>}

@@ -82,7 +82,9 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await expect(page).toHaveURL(preview.split("#")[0]);
     const title = page.getByLabel("Notebook title");
     await expect(title).toHaveValue("Local study");
-    await expect(page.locator(".nb-saved")).toHaveText("Saved locally");
+    const badge = page.locator(".viewer-bar .local-indicator");
+    await expect(badge).toHaveText("Saved locally");
+    await expect(page.locator(".viewer-actions .nb-saved")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     await expect(page.frameLocator("iframe").getByText("Ready")).toBeVisible();
@@ -95,9 +97,16 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await expect.poll(() => readFileSync(entry, "utf8")).toContain("Updated view");
     expect(readFileSync(entry, "utf8")).toContain("Notes [coverage](/docs/data-availability) today changed");
     const code = page.getByLabel("rows code");
+    await page.route(url => url.pathname === "/edit", route => route.fulfill({
+      status: 503, json: { error: "Temporary save error" },
+    }), { times: 1 });
     await code.fill("select 2 as n");
+    await expect(badge).toHaveText("Saving…");
     await code.press("ControlOrMeta+s");
+    await expect(badge).toHaveText("Retry save");
+    await badge.click();
     await expect.poll(() => readFileSync(sql, "utf8")).toBe("select 2 as n");
+    await expect(badge).toHaveText("Saved locally");
     await page.reload();
     await expect(title).toHaveValue("Updated");
     await expect(code).toHaveText("select 2 as n");
@@ -113,6 +122,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await file.press("ControlOrMeta+s");
     const reload = page.getByRole("button", { name: "Reload from disk" });
     await expect(reload).toBeVisible();
+    await expect(badge).toHaveText("Not saved");
     await expect(code).toHaveText("select 4 as n");
     expect(readFileSync(sql, "utf8")).toBe("select 5 as n");
     page.once("dialog", d => d.accept());
@@ -183,7 +193,8 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     await expect(bar).toHaveCSS("color-scheme", "dark");
     await expect(bar).toHaveCSS("background-color", "rgb(32, 35, 38)");
     await expect(page.locator(".nb-page")).toHaveCSS("color-scheme", "light dark");
-    await expect(bar.getByText("Local", { exact: true })).toBeVisible();
+    await expect(bar.getByText("Saved locally", { exact: true })).toBeVisible();
+    await expect(bar.getByText("Local", { exact: true })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Run all" })).toHaveClass(/viewer-secondary/);
     await expect(bar.getByRole("button", { name: "Publish" })).toHaveClass(/primary/);
     await expect(bar.getByRole("button", { name: "Notebook files" })).toBeHidden();

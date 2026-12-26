@@ -179,9 +179,9 @@
 .local-indicator svg { width: .95rem; height: .95rem; }
 .page-local { display: grid; place-items: center; height: 100%; box-sizing: border-box; border-radius: 0; }
 .page-local svg { width: 1.95rem; height: 1.95rem; stroke-width: 1.55; }
-.viewer-actions .nb-saved { font: 400 .8rem var(--models-font-sans); margin-right: .45rem; }
+.local-indicator { border: none; white-space: nowrap; }
+button.local-indicator:hover { background: var(--selected); }
 @media (max-width: 48rem) {
-  .viewer-actions .nb-saved { display: none; }
   .local-indicator { padding: .1rem .25rem; font-size: .7rem; }
   .local-indicator svg { display: none; }
   .viewer-actions > :is(a, button) span {
@@ -197,4 +197,9 @@
   .viewer-pages-toggle { font-size: .78rem; padding: .1rem 0; }
   .viewer-pages-toggle:focus-visible { outline-offset: -2px; }
   #viewer-pages { left: 1rem; }
+}
+
+@media (max-width: 26rem) {
+  .local-indicator[data-saved] svg { display: block; }
+  .local-indicator[data-saved] span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 }

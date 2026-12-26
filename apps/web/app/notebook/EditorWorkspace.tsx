@@ -18,7 +18,7 @@ type Props = Omit<DocumentProps, "header" | "heading" | "quick"> & {
   options?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
   notices: ReactNode;
-  localHeader?: (tools: ReactNode, onTitle: () => void, saved: ReactNode) => ReactNode;
+  localHeader?: (tools: ReactNode, onTitle: () => void) => ReactNode;
 };
 
 /** The storage backend supplies permissions, results and its own options. */
@@ -44,7 +44,7 @@ export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publ
     ? <button className="nb-save" type="button" disabled={draft.saving} title="Try saving again (⌘/Ctrl + S)"
       onClick={() => { save().catch(() => {}); }}>Save</button>
     : <span className="muted nb-saved" data-unsaved={(dirty && conflict) || undefined}>
-      {!dirty ? localHeader ? "Saved locally" : "Saved" : conflict ? "Not saved" : "Saving…"}</span>;
+      {!dirty ? "Saved" : conflict ? "Not saved" : "Saving…"}</span>;
   const extra = <>
     <div className="notebook-editor nb-edit">
       <div className="quick" ref={quick} onClick={e => {
@@ -90,7 +90,7 @@ export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publ
     {localHeader?.(<>
       <div className="nb-head nb-tools"><NotebookTools source={source} viewer={viewer} parentPopover="viewer-options" /></div>
       {extra}
-    </>, editTitle, saveStatus)}
+    </>, editTitle)}
     <Document {...document} quick={quick} header={header}
       heading={<header className="nb-heading">
         {avatar}
