@@ -26,6 +26,17 @@ test("the brand and main navigation stay aligned across pages", async ({ page })
   expect(await wordmark.evaluate(node => node.getBoundingClientRect().left)).toBeCloseTo(left);
 });
 
+test("the source notebook leaves the dataset description on the table page", async ({ page }) => {
+  await page.goto("/p/USPres2024Co");
+  await expect(page.locator(".release-description")).toContainText("3,144 mapped reporting units");
+  const bar = page.locator(".viewer-bar");
+  await bar.getByRole("button", { name: /other pages?/ }).click();
+  await bar.getByRole("link", { name: "Notebook", exact: true }).click();
+  await expect(page.locator(".notebook-editor")).toContainText("How the reporting units line up");
+  await expect(page.locator(".release-description")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Coverage is partial");
+});
+
 test("the compact viewer keeps sharing and notebook navigation usable on a phone", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

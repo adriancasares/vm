@@ -142,7 +142,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   return <main className="nb nb-editor">
     {robots}
     <ReaderWorkspace id={notebookId ?? id} title={title} source={source} steps={steps} table={name => table(name, true)}
-      heading={description} renderHeader={(tools, onTitle) =>
+      heading={kind === "notebook" ? description : undefined} renderHeader={(tools, onTitle) =>
         <ViewerBar page={loaderData} tools={tools} onTitle={onTitle}>{options}</ViewerBar>}>
         {doc.blocks.map((b, i) => {
           if (b.language === "markdown") return <ReaderProse key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
