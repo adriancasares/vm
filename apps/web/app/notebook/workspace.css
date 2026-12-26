@@ -74,7 +74,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb .nb-head :is(a, button:enabled):hover, .nb-strip button:hover, .nb .nb-footer button:hover {
   color: var(--fg); background: var(--soft);
 }
-.nb .nb-head .primary { background: var(--gold); color: var(--ink); padding: .45rem .8rem; }
+.nb .nb-head .primary { font-family: var(--models-font-display); background: var(--gold); color: var(--ink); padding: .45rem .8rem; }
 .nb .nb-head .primary:enabled:hover { color: var(--ink); background: var(--gold-hover); }
 .nb .nb-head .nb-save:enabled { color: var(--accent); background: var(--tint); padding-inline: .75rem; }
 .nb .nb-head .nb-more svg, .nb-back svg { width: 1.12rem; height: 1.12rem; }

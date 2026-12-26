@@ -11,7 +11,14 @@ test("the brand and main navigation stay aligned across pages", async ({ page })
   const icon = page.locator('link[rel="icon"]');
   await expect(icon).toHaveAttribute("href", "/favicon.svg");
   await expect(wordmark.locator("img")).toHaveAttribute("src", "/favicon.svg");
-  await expect(page.locator(".masthead").getByRole("button", { name: "Create" })).toBeVisible();
+  const create = page.locator(".masthead").getByRole("button", { name: "Create" });
+  await expect(create).toBeVisible();
+  await expect(create).toHaveCSS("font-family", /Rubik/);
+  await expect(create).toHaveCSS("font-weight", "500");
+  await expect(page.locator(".browse-heading h1")).toHaveCSS("font-family", /Rubik/);
+  const cardTitle = page.locator(".content-item h3").first();
+  await expect(cardTitle).toHaveCSS("font-family", /Figtree/);
+  await expect(cardTitle).toHaveCSS("font-weight", "500");
   const left = await wordmark.evaluate(node => node.getBoundingClientRect().left);
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Docs" }).click();

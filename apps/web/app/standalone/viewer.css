@@ -14,7 +14,7 @@ section{gap:24px;flex-wrap:wrap;border-top:1px solid #e1e4e4;margin:20px 0 12px;
 section>div{flex:1 1 230px}
 button{border:1px solid #e1e4e4;background:white;border-radius:7px;color:#222528;padding:7px 14px;font:14px var(--models-font-sans);cursor:pointer}
 button:hover{background:#fafaf8}
-button.normal{background:#ffdc56;border-color:#ebc93e}
+button.normal{font:500 14px var(--models-font-display);background:#ffdc56;border-color:#ebc93e}
 button.normal:hover{background:#ffcf31}
 button:disabled{opacity:.6}
 @media(max-width:760px){

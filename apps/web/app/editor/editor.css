@@ -24,7 +24,7 @@ body { margin: 0; }
   select{background:var(--raised);border-color:var(--line);max-width:100%}
   button:hover:not(:disabled),select:hover{background:var(--raised)}
   button:disabled{color:var(--muted);opacity:.6;cursor:default}
-  button.primary{background:var(--accent);color:#222528;font-weight:500;padding-inline:12px}
+  button.primary{font-family:var(--models-font-display);background:var(--accent);color:#222528;font-weight:500;padding-inline:12px}
   button.primary:hover:not(:disabled){background:#ffcf31}
   button.primary:disabled{background:var(--raised);color:var(--muted);opacity:1}
   .chat-trigger{border-color:var(--line);anchor-name:--ask-chat}

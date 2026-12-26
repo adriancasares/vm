@@ -25,7 +25,7 @@
 .pub :is(button,summary,a,input):focus-visible, .pub-segments label:has(:focus-visible) {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-.pub .pub-action, .pub a.pub-action { background: var(--gold); color: var(--ink); border-color: transparent; padding-inline: 1rem; }
+.pub .pub-action, .pub a.pub-action { font-family: var(--models-font-display); background: var(--gold); color: var(--ink); border-color: transparent; padding-inline: 1rem; }
 .pub .pub-action:enabled:hover, .pub a.pub-action:hover { background: var(--gold-hover); }
 .pub-steps { display: flex; gap: .28rem; width: 7rem; }
 .pub-steps span { flex: 1; height: 2px; border-radius: 2px; background: var(--line); overflow: hidden; }
