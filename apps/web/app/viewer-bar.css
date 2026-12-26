@@ -199,7 +199,7 @@ button.local-indicator:hover { background: var(--selected); }
   #viewer-pages { left: 1rem; }
 }
 
-@media (max-width: 26rem) {
-  .local-indicator[data-saved] svg { display: block; }
-  .local-indicator[data-saved] span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+@media (max-width: 23rem) {
+  .local-indicator[role=status]:not([data-conflict]) svg { display: block; }
+  .local-indicator[role=status]:not([data-conflict]) span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 }

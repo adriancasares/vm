@@ -50,7 +50,7 @@ is selected. **Run all** uses the selected worker. A standalone artifact
 offers **Show artifact** and needs no worker. A local-only recipe explains
 how to run it with the CLI.
 
-Local edits show **Saved locally**. [Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
+[Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
 creates a read-only version. In the publishing browser, the owner can
 choose **Edit** to return to the editor. Opening a publication
 never probes the CLI.
@@ -179,7 +179,8 @@ controls in place, including when the text changes on disk. The preview
 updates when its TSX or input table changes. **View data** uses the
 same rows as the artifact.
 
-The laptop badge shows **Saved locally** after edits reach disk and **Local** in read-only previews. Use **Run all**
+The laptop badge shows **Local dev** while editing and **Local** in read-only
+previews. It only reports save failures and file conflicts. Use **Run all**
 or **Publish** from the top bar and **More** for files, the graph and verification.
 When signed in, **Other pages** links to the matching publications for this
 account. The preview checks the project’s saved publication IDs and browser

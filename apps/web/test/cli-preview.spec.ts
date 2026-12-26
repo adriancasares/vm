@@ -83,7 +83,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     const title = page.getByLabel("Notebook title");
     await expect(title).toHaveValue("Local study");
     const badge = page.locator(".viewer-bar .local-indicator");
-    await expect(badge).toHaveText("Saved locally");
+    await expect(badge).toHaveText("Local dev");
     await expect(page.locator(".viewer-actions .nb-saved")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
@@ -101,12 +101,12 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
       status: 503, json: { error: "Temporary save error" },
     }), { times: 1 });
     await code.fill("select 2 as n");
-    await expect(badge).toHaveText("Saving…");
+    await expect(badge).toHaveText("Local dev");
     await code.press("ControlOrMeta+s");
     await expect(badge).toHaveText("Retry save");
     await badge.click();
     await expect.poll(() => readFileSync(sql, "utf8")).toBe("select 2 as n");
-    await expect(badge).toHaveText("Saved locally");
+    await expect(badge).toHaveText("Local dev");
     await page.reload();
     await expect(title).toHaveValue("Updated");
     await expect(code).toHaveText("select 2 as n");
@@ -193,8 +193,8 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     await expect(bar).toHaveCSS("color-scheme", "dark");
     await expect(bar).toHaveCSS("background-color", "rgb(32, 35, 38)");
     await expect(page.locator(".nb-page")).toHaveCSS("color-scheme", "light dark");
-    await expect(bar.getByText("Saved locally", { exact: true })).toBeVisible();
-    await expect(bar.getByText("Local", { exact: true })).toHaveCount(0);
+    await expect(bar.getByText("Local dev", { exact: true })).toBeVisible();
+    await expect(bar).not.toContainText(/Saved locally|Saving…/);
     await expect(bar.getByRole("button", { name: "Run all" })).toHaveClass(/viewer-secondary/);
     await expect(bar.getByRole("button", { name: "Publish" })).toHaveClass(/primary/);
     await expect(bar.getByRole("button", { name: "Notebook files" })).toBeHidden();

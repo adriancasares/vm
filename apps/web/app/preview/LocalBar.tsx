@@ -28,10 +28,10 @@ function LocalIndicator({ draft }: Pick<LocalBarProps, "draft">) {
     return <button className="local-indicator" type="button" title="Try saving locally again (⌘/Ctrl + S)"
       onClick={() => draft.save().catch(() => {})}><Icon shape={Laptop} />Retry save</button>;
   }
-  const label = !draft ? "Local" : !draft.dirty ? "Saved locally" : draft.conflict ? "Not saved" : "Saving…";
-  return <span className="local-indicator" role="status" data-saved={draft && !draft.dirty || undefined}
-    title={draft ? label : "Local notebook on this computer"}>
-    <Icon shape={Laptop} /><span>{label}</span>
+  const conflict = draft?.dirty && draft.conflict;
+  return <span className="local-indicator" role="status" data-conflict={conflict || undefined}
+    title={conflict ? "Files changed on disk" : "Local notebook on this computer"}>
+    <Icon shape={Laptop} /><span>{conflict ? "Not saved" : draft ? "Local dev" : "Local"}</span>
   </span>;
 }
 
