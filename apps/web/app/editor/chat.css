@@ -16,7 +16,7 @@
 
 .chat-box :is(h1, h2, p) { margin: 0; }
 .chat-box :is(h1, h2) { font-size: 1.3rem; letter-spacing: -.035em; }
-.chat-box label, .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 600; }
+.chat-box label, .chat-box form { display: grid; gap: .5rem; min-width: 0; font-weight: 500; }
 .chat-box textarea, .chat-box input {
   font: .86rem/1.4 var(--models-font-mono);
   width: 100%;
@@ -28,6 +28,6 @@
   border-radius: .5rem;
   resize: vertical;
 }
-.chat-box .primary { background: #245946; color: white; white-space: nowrap; }
+.chat-box .primary { background: var(--gold); color: var(--ink); white-space: nowrap; }
 .chat-box button:disabled { opacity: .55; cursor: default; }
 .chat-box small { color: var(--muted); }

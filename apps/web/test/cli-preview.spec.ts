@@ -82,7 +82,9 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await expect(page).toHaveURL(preview.split("#")[0]);
     const title = page.getByLabel("Notebook title");
     await expect(title).toHaveValue("Local study");
-    await expect(page.locator(".nb-saved")).toHaveText("Saved locally");
+    const badge = page.locator(".viewer-bar .local-indicator");
+    await expect(badge).toHaveText("Local dev");
+    await expect(page.locator(".viewer-actions .nb-saved")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Run all" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     await expect(page.frameLocator("iframe").getByText("Ready")).toBeVisible();
@@ -95,14 +97,22 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await expect.poll(() => readFileSync(entry, "utf8")).toContain("Updated view");
     expect(readFileSync(entry, "utf8")).toContain("Notes [coverage](/docs/data-availability) today changed");
     const code = page.getByLabel("rows code");
+    await page.route(url => url.pathname === "/edit", route => route.fulfill({
+      status: 503, json: { error: "Temporary save error" },
+    }), { times: 1 });
     await code.fill("select 2 as n");
+    await expect(badge).toHaveText("Local dev");
     await code.press("ControlOrMeta+s");
+    await expect(badge).toHaveText("Retry save");
+    await badge.click();
     await expect.poll(() => readFileSync(sql, "utf8")).toBe("select 2 as n");
+    await expect(badge).toHaveText("Local dev");
     await page.reload();
     await expect(title).toHaveValue("Updated");
     await expect(code).toHaveText("select 2 as n");
     writeFileSync(sql, "select 3 as n");
     await expect(code).toHaveText("select 3 as n");
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("button", { name: "Notebook files" }).click();
     await page.getByRole("button", { name: "rows.sql", exact: true }).click();
     const file = page.getByLabel("rows.sql", { exact: true }).locator(".cm-content");
@@ -112,6 +122,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
     await file.press("ControlOrMeta+s");
     const reload = page.getByRole("button", { name: "Reload from disk" });
     await expect(reload).toBeVisible();
+    await expect(badge).toHaveText("Not saved");
     await expect(code).toHaveText("select 4 as n");
     expect(readFileSync(sql, "utf8")).toBe("select 5 as n");
     page.once("dialog", d => d.accept());
@@ -154,9 +165,9 @@ test("moving local prose keeps the interactive artifact until its table changes"
     await expect.poll(() => readFileSync(entry, "utf8")).toMatch(/Second paragraph.*First paragraph/s);
     // Wait for the first input poll after autosave, including on older CLIs.
     await page.waitForResponse(res => new URL(res.url()).searchParams.get("path")?.endsWith("/votes") === true);
-    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("button", { name: "View data", exact: true }).click();
     await expect(page.locator(".nb-preview").getByRole("cell", { name: "6" })).toBeVisible();
-    await page.getByRole("button", { name: "Results", exact: true }).click();
+    await page.getByRole("button", { name: "Back to results", exact: true }).click();
     await expect(button).toHaveText("6 votes selected");
     writeFileSync(entry, "External note\n\n" + readFileSync(entry, "utf8"));
     await expect(page.locator(".tiptap")).toContainText("External note");
@@ -177,10 +188,25 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
   const { preview, stop } = await start(page, dir);
   try {
     await page.goto(preview);
+    const bar = page.locator(".viewer-bar");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(bar).toHaveCSS("color-scheme", "dark");
+    await expect(bar).toHaveCSS("background-color", "rgb(32, 35, 38)");
+    await expect(page.locator(".nb-page")).toHaveCSS("color-scheme", "light dark");
+    await expect(bar.getByText("Local dev", { exact: true })).toBeVisible();
+    await expect(bar).not.toContainText(/Saved locally|Saving…/);
+    await expect(bar.getByRole("button", { name: "Run all" })).toHaveClass(/viewer-secondary/);
+    await expect(bar.getByRole("button", { name: "Publish" })).toHaveClass(/primary/);
+    await expect(bar.getByRole("button", { name: "Notebook files" })).toBeHidden();
     await page.getByLabel("rows code").fill("select 42 as n");
     page.once("dialog", d => d.accept());
-    await page.getByRole("button", { name: "Run rows", exact: true }).click();
+    await bar.getByRole("button", { name: "Run all", exact: true }).click();
     await expect(page.locator(".nb-preview").getByRole("cell", { name: "42" })).toBeVisible();
+    const panel = page.locator(".nb-preview");
+    await expect(panel.locator(".local-stats")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("local-toolbar.png"), animations: "disabled" });
+    await panel.getByRole("button", { name: "Run details" }).click();
+    await expect(panel.locator("time")).toBeVisible();
     expect(readFileSync(entry, "utf8")).toContain("select 42 as n");
     await page.getByLabel("Notebook title").fill("Published study");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -232,12 +258,15 @@ async function checkReader(page: Page) {
   await tsx.getByRole("button", { name: "Details for swing" }).click();
   await tsx.getByRole("button", { name: "Show code for swing" }).click();
   await expect(tsx.locator(".cm-content")).toBeVisible();
-  await viewer.getByRole("button", { name: "Data", exact: true }).click();
+  await viewer.getByRole("button", { name: "View data", exact: true }).click();
   await expect(viewer.getByRole("table", { name: "counties results" })).toBeVisible();
-  await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  await viewer.getByRole("button", { name: "Back to results", exact: true }).click();
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await more.click();
   await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(viewer.locator(".nd-graph")).toBeVisible();
   await viewer.getByRole("button", { name: "Back to results" }).click();
+  await more.click();
   await page.getByRole("button", { name: "Notebook files" }).click();
   await page.locator(".nb-files button").filter({ hasText: "swing.tsx" }).click();
   await expect(viewer.locator(".cm-content")).toHaveAttribute("aria-readonly", "true");
@@ -286,6 +315,8 @@ test("verify, publish, update and create a separate release before reading witho
     await page.reload();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     page.on("dialog", dialog => dialog.accept());
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await more.click();
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page.getByText("The verification run matched the original results.")).toBeVisible({ timeout: 60000 });
     await expect(page.frameLocator("iframe").first().getByText("R +3.22 pp")).toBeVisible();
@@ -313,10 +344,13 @@ test("verify, publish, update and create a separate release before reading witho
     await expect(page.locator(".nb-preview iframe")).toBeVisible();
 
     const user = "cli-" + Date.now();
+    await more.click();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByLabel("Local user ID").fill(user);
     await page.getByRole("button", { name: "Sign in locally" }).click();
+    await more.click();
     await expect(page.getByText(user, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page).toHaveURL(bare);
 
     const dialog = page.getByRole("dialog");
@@ -332,7 +366,7 @@ test("verify, publish, update and create a separate release before reading witho
     const dialogSize = () => dialog.evaluate(el => [el.clientWidth, el.clientHeight]);
     async function publish(version: number, separate = false) {
       uploads.length = 0;
-      await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      await page.locator(".viewer-bar").getByRole("button", { name: "Publish" }).click();
       const progress = dialog.getByRole("progressbar");
       await expect(progress).toHaveAttribute("aria-valuemax", "3");
       await expect(progress).toHaveAttribute("aria-valuenow", "1");
@@ -542,11 +576,12 @@ test("verify, publish, update and create a separate release before reading witho
     // The project alone is enough to find an existing publication in a fresh browser.
     await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("models:publication:")).forEach(k => localStorage.removeItem(k)));
     expect(await publish(2)).toBe(release);
-    expect(await publish(1, true)).not.toBe(release);
+    const separateRelease = await publish(1, true);
+    expect(separateRelease).not.toBe(release);
     expect(readFileSync(join(dir, "models.toml"), "utf8").match(/\[\[publications\]\]/g)).toHaveLength(2);
     async function resultPage(kind: "visualization" | "dataset", full: boolean) {
       uploads.length = 0;
-      await page.locator(".local-toolbar").getByRole("button", { name: "Publish" }).click();
+      await page.locator(".viewer-bar").getByRole("button", { name: "Publish" }).click();
       const view = kind === "visualization";
       await dialog.getByRole("button", { name: "Create a new page" }).click();
       const label = view ? "Visualization · swing" : "Dataset · counties";
@@ -591,11 +626,40 @@ test("verify, publish, update and create a separate release before reading witho
     const justMap = await resultPage("visualization", false);
     const data = await resultPage("dataset", true);
     const justData = await resultPage("dataset", false);
-    await page.goto(release);
-    await expect(page.getByRole("link", { name: /Edit notebook/ })).toHaveCount(0);
-    await page.getByRole("link", { name: "Open local notebook" }).click();
+    const menu = page.getByRole("navigation", { name: "Pages", exact: true });
+    const pages = page.getByRole("button", { name: /other pages/ });
+    await pages.click();
+    await expect(menu.locator('[aria-current="page"]')).toHaveAccessibleName(title);
+    await expect(menu.locator(".page-local svg")).toBeVisible();
+    await expect(menu.locator(".page-cover:empty")).toHaveCount(0);
+    await expect(menu.locator('a[href="' + justData + '"]')).toBeAttached();
+    await page.screenshot({ path: test.info().outputPath("local-pages.png"), animations: "disabled" });
+    const paths = await menu.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")));
+    expect(paths).toEqual(expect.arrayContaining([link.pathname, release, separateRelease, map, justMap, data, justData]));
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(paths).toContain("/m/counties-" + release.split("-").at(-1));
+    const count = (paths.length - 1) + " other pages";
+    await expect(pages).toHaveText(count);
+    await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("models:publication:")).forEach(k => localStorage.removeItem(k)));
+    await page.reload();
+    await pages.click();
+    await menu.locator('a[href="' + release + '"]').click();
+    await expect(page).toHaveURL(new URL(release, bare).href);
+    await expect(page.getByRole("button", { name: "Remix" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", link.pathname);
+    await expect(pages).toHaveText(count);
+    await pages.click();
+    expect(await menu.getByRole("link").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(paths);
+    await expect(menu.locator(".page-cover:empty")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("published-pages.png"), animations: "disabled" });
+    await menu.getByText("Edit on your computer", { exact: true }).click();
     await expect(page).toHaveURL(bare);
     await expect(page.getByText(/How to edit locally/)).toBeVisible();
+    await pages.click();
+    await menu.locator('a[href="' + map + '"]').click();
+    await expect(pages).toHaveText(count);
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await expect(page).toHaveURL(bare);
     await page.close();
     await stop();
 
@@ -612,13 +676,20 @@ test("verify, publish, update and create a separate release before reading witho
           await expect(guest.getByRole("cell", { name: "Harris County", exact: true })).toBeVisible();
         }
         const full = url === map || url === data;
-        await guest.getByRole("link", { name: full ? "View notebook" : "View source", exact: true }).click();
+        const pages = guest.getByRole("button", { name: full ? "7 other pages" : "1 other page", exact: true });
+        await pages.click();
+        const menu = guest.getByRole("navigation", { name: "Pages", exact: true });
+        await expect(menu.getByRole("link")).toHaveCount(full ? 8 : 2);
+        await menu.getByRole("link", { name: full ? "Full Notebook" : "Source", exact: true }).click();
         await expect(guest.locator(".nb-reader")).toBeVisible();
         await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
-        if (full) await expect(guest.getByText("Sign in to fork")).toBeVisible();
+        await guest.getByRole("button", { name: "Remix", exact: true }).click();
+        await expect(guest.getByText("Sign in to remix")).toBeVisible();
       }
       await guest.goto(release);
-      await expect(guest.getByRole("link", { name: "Open local notebook" })).toHaveCount(0);
+      await guest.getByRole("button", { name: /other pages/ }).click();
+      await expect(guest.getByText("Edit on your computer")).toHaveCount(0);
+      await guest.keyboard.press("Escape");
       await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
       const frame = guest.frameLocator("iframe").first();
       await expect(frame.getByText("R +3.22 pp")).toBeVisible();

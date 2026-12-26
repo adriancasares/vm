@@ -12,7 +12,7 @@ title = "US presidential elections by county"
 ```input id="units" ref="datasets/USCounty2024@1"
 ```
 
-Combine Kansas City with Jackson County before calculating the margin. Keep only units matching the 2024 map. Former Connecticut counties, earlier Alaska districts, statewide ballots and a few unmatched reporting units fall out. The 3,104 units shared across years support comparisons. Only 2024 includes the 40 Alaska House districts. [Coverage is partial](/docs/data-availability). Do not derive national totals.
+Combine Kansas City with Jackson County before calculating the margin. Keep only units matching the 2024 map. Former Connecticut counties, earlier Alaska districts, statewide ballots and a few unmatched reporting units fall out. The 3,104 units shared across years support comparisons. Only 2024 includes the 40 Alaska House districts.
 
 ```python id="returns" inputs=["counts","units"] outputs=["y2016","y2020","y2024"]
 import pyarrow as pa

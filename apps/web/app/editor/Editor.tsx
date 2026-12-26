@@ -32,10 +32,7 @@ interface EditorProps {
   resetSource?: string;
 }
 
-const logo = <svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true">
-  <path fill="#4f9a7a" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z"/>
-  <path fill="#a6d3b4" d="m10 3 8 5v17l-8-5z"/>
-</svg>;
+const logo = <img src="/favicon.svg" width="22" height="22" alt="" />;
 
 export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, brand, actions,
                          sourceStatus, previewLink, resetSource }: EditorProps) {

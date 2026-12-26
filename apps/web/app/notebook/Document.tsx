@@ -9,7 +9,7 @@ import type { PreviewResult, OutputProps } from "./Output";
 import type { RunActivity } from "./RunStatus";
 import { ResultFooter } from "./ResultFooter";
 import { Prose } from "./Prose";
-import type { Tab, Viewer } from "./Tabs";
+import type { View, Viewer } from "./useViewer";
 import { ExecutionGraph, NotebookPanels, type ViewerToolbar } from "./NotebookPanels";
 import "./document.css";
 
@@ -41,8 +41,6 @@ export interface DocumentProps {
 export function Document({ focus, header, renderClear, heading, source, onChange, runningBlock, activity, runs, running, onRun, renderOutput, renderInput, quick, resultsVersion, documentVersion, viewer,
   parsed: { doc, error } }: DocumentProps) {
   const [issue, setIssue] = useState("");
-  const { left, right } = viewer;
-  const showingNotebook = left.active?.kind === "notebook";
   // Reload source editors independently of live results in the viewer.
   const [entryVersion, setEntryVersion] = useState(0);
   const [activeCode, setActiveCode] = useState<string>();
@@ -73,7 +71,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
   // The worker only names a cell during a step. Keep queue and setup progress
   // on the requested cell, or the first executable cell for Run all.
   function activityCell() {
-    if (!activity || !showingNotebook) return;
+    if (!activity) return;
     const { run } = activity;
     const request = viewer.pendingResult.current;
     const target = request?.id === run.id && request.target ? find(request.target) : undefined;
@@ -104,7 +102,6 @@ export function Document({ focus, header, renderClear, heading, source, onChange
       return !names.length || names.some(name => run.outputs.includes(name));
     });
     if (!block) return;
-    if (!isArtifact(block) && left.tabs.some(tab => tab.kind === "result" && tab.value === block.id)) return;
     viewer.inspect(block.id);
   }, [doc, runs, viewer]);
 
@@ -119,18 +116,18 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     }
     viewer.inspect(key);
   }
-  function blockFor(tab?: Tab) {
-    if (tab?.kind === "result") return find(tab.value);
-    if (tab?.kind !== "file") return;
-    const origin = tab.sourceBlock && blocks.find(b => b.id === tab.sourceBlock);
-    if (origin && blockFile(source, origin) === tab.value) return origin;
-    return blocks.find(b => blockFile(source, b) === tab.value);
+  function blockFor(view?: View) {
+    if (view?.kind === "result") return find(view.value);
+    if (view?.kind !== "file") return;
+    const origin = view.sourceBlock && blocks.find(b => b.id === view.sourceBlock);
+    if (origin && blockFile(source, origin) === view.value) return origin;
+    return blocks.find(b => blockFile(source, b) === view.value);
   }
-  const current = blockFor(right.active);
+  const current = blockFor(viewer.active);
   // Opening a file can reveal its cell. Receiving results must keep the reading position.
   const reveal = useCallback((cell: HTMLElement | null) => {
-    if (cell && showingNotebook && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
-  }, [showingNotebook]);
+    if (cell && !cell.contains(document.activeElement)) cell.scrollIntoView({ block: "nearest" });
+  }, []);
   function write(next: NotebookFiles) { setIssue(""); onChange(next); }
   function openEntry() { setIssue(""); viewer.openFile(source.entry); }
   function follow(href: string) {
@@ -145,11 +142,11 @@ export function Document({ focus, header, renderClear, heading, source, onChange
     setIssue("Could not find this file in the notebook.");
   }
 
-  function content(tab: Tab, toolbar?: ViewerToolbar) {
-    const { kind, value } = tab;
+  function content(view: View, toolbar?: ViewerToolbar) {
+    const { kind, value } = view;
     if (kind === "file") {
       if (!Object.hasOwn(source.files, value)) return <p className="muted">This file is no longer linked.</p>;
-      return <FileEditor key={documentVersion} file={value} source={source} block={blockFor(tab)} running={running} onRun={onRun}
+      return <FileEditor key={documentVersion} file={value} source={source} block={blockFor(view)} running={running} onRun={onRun}
         inspect={inspect} change={code => {
           if (value === source.entry) setEntryVersion(v => v + 1);
           write(changeFile(source, value, code));
@@ -169,9 +166,8 @@ export function Document({ focus, header, renderClear, heading, source, onChange
   }
 
   return <NotebookPanels viewer={viewer} header={header} content={content}
-    artifact={name => { const block = find(name); return !!block && isArtifact(block); }}
     notice={(error || issue) && <div className="nd-warning" role="alert">
-      {error || issue} {right.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
+      {error || issue} {viewer.active?.value !== source.entry && <button type="button" onClick={openEntry}>Edit source</button>}
     </div>}
     footer={activity?.onCancel && !reporting && <div className="nd-result">
       <ResultFooter name="Notebook" status={{ state: "Running" }} activity={activity} />
@@ -189,9 +185,8 @@ export function Document({ focus, header, renderClear, heading, source, onChange
               const compute = !isArtifact(block);
               const savedPreview = previews.get(block.id);
               const preview = savedPreview?.version === resultsVersion ? savedPreview.result : undefined;
-              const mounted = (tab: Tab) => tab.kind === "result" && tab.value === block.id;
               return <section className="nd-cell" aria-label={block.id}
-                aria-current={selected || undefined} ref={selected && (right.active?.kind === "file" || block.uid === focus) ? reveal : undefined}
+                aria-current={selected || undefined} ref={selected && (viewer.active?.kind === "file" || block.uid === focus) ? reveal : undefined}
                 onFocus={event => {
                   if (event.target.closest(".nd-code")) activate(block.id, event.currentTarget);
                 }}
@@ -208,7 +203,7 @@ export function Document({ focus, header, renderClear, heading, source, onChange
                     renderOutput={(menu, playSlot, inspect) => <Fragment key={resultsVersion}>{renderOutput({
                       source, block, display: "inline", menu, playSlot, inspect, preview,
                       activity: reporting?.id === block.id ? activity : undefined,
-                      shown: !!preview || left.tabs.some(mounted) || right.tabs.some(mounted),
+                      shown: !!preview || viewer.result?.value === block.id,
                     })}</Fragment>}
                     published={block.source.type === "published" ? block.source.reference : undefined}
                     code={file ? source.files[file] : block.source.type === "inline" ? block.source.code : undefined}

@@ -9,9 +9,15 @@
 .release-body.dataset-body { max-width: none; }
 .dataset-body .release-table { border-top: 1px solid var(--line); padding-top: 1rem; }
 .dataset-body .release-table .row { gap: 1rem; }
-.dataset-body .release-table a { margin-left: auto; }
 .dataset-body .table-scroll { max-height: 60vh; }
 .dataset-body th { position: sticky; top: 0; }
 
 .release-artifact .nb-frame { flex: 1; }
-.release-artifact .chrome, .release-page .chrome { overflow-wrap: anywhere; }
+main.published-data { max-width: 76rem; padding: 1.25rem clamp(1rem, 4vw, 3rem); }
+.published-data .release-table {
+  display: flex; flex-direction: column; border: none; padding: 0;
+  max-height: max(26rem, 100dvh - 60px - 2.5rem);
+}
+.published-data .table-scroll { min-height: 10rem; max-height: none; }
+.release-description { overflow-wrap: anywhere; color: var(--muted); }
+.nb-reader .release-description { margin-top: .75rem; }

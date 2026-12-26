@@ -20,14 +20,31 @@ async function create(page: Page, starter = "hello", source?: string, visibility
   return page.url();
 }
 
-test("docs use the reading font for headings and tables and the interface font for navigation", async ({ page }) => {
+test("docs use Lato for article text and Figtree for navigation and tables", async ({ page }) => {
   await page.goto("/docs/data-availability");
   const article = page.locator(".docs-page article");
-  for (const selector of ["h1", "h2", "p", "td"]) {
-    await expect(article.locator(selector).first()).toHaveCSS("font-family", /Lato/);
+  for (const selector of ["h1", "h2", "h3", "h4"]) {
+    const heading = article.locator(selector).first();
+    await expect(heading).toHaveCSS("font-family", /Lato/);
+    await expect(heading).toHaveCSS("font-weight", "700");
   }
-  await expect(page.locator(".docs-nav a").first()).toHaveCSS("font-family", /Manrope/);
-  await expect(page.locator(".masthead nav a").first()).toHaveCSS("font-family", /Manrope/);
+  await expect(article.locator("p").first()).toHaveCSS("font-family", /Lato/);
+  await expect(article.locator("td").first()).toHaveCSS("font-family", /Figtree/);
+  await expect(page.locator(".docs-toc h2")).toHaveCSS("font-family", /Figtree/);
+  await expect(page.locator(".docs-nav a").first()).toHaveCSS("font-family", /Figtree/);
+  await expect(page.locator(".masthead nav a").first()).toHaveCSS("font-family", /Figtree/);
+});
+
+test("the agent guide and component gallery follow the docs heading style", async ({ page }) => {
+  await page.goto("/docs/agents");
+  await expect(page.locator(".agent-guide h1")).toHaveCSS("font-family", /Lato/);
+  await expect(page.locator(".agent-guide h2").first()).toHaveCSS("font-family", /Lato/);
+  await page.goto("/docs/component-gallery?component=Typography");
+  await expect(page.locator(".section-heading h1")).toHaveCSS("font-family", /Lato/);
+  const example = page.getByRole("article", { name: "Typography" });
+  await expect(example.locator(".component-caption h2")).toHaveCSS("font-family", /Lato/);
+  await expect(example.getByText("A closer race")).toHaveCSS("font-family", /Lato/);
+  await expect(example.getByText("A closer race")).toHaveCSS("font-weight", "700");
 });
 
 test("a page load restores a missing session cache from the signed session token", async ({ page }) => {
@@ -1556,7 +1573,7 @@ test("public presidential tables preview, download and seed a private county map
   await page.getByRole("button", { name: "Use in new notebook" }).click();
   await expect(page.getByRole("region", { name: "Input data" })).toContainText("2024 US presidential election by county");
   await page.goto("/p/USPres2024Co");
-  await page.getByRole("button", { name: "Fork notebook" }).click();
+  await page.getByRole("button", { name: "Remix", exact: true }).click();
   await expect(page.getByRole("region", { name: "Input counts" })).toContainText("Saved snapshot");
   await page.goto("/datasets?view=public");
   await page.getByRole("button", { name: "Create county swing map" }).click();

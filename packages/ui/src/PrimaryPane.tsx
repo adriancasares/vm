@@ -116,7 +116,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
               style={{ ...button, flex: '0 1 auto', minWidth: showGrip ? 64 : 40, width: 'max-content', height: 32, gap: 2,
                 padding: !showGrip ? '5px 4px' : spacePerTab < 95 ? '5px 5px 5px 0' : '5px 10px 5px 4px', borderRadius: 7, touchAction: 'none', userSelect: 'none', cursor: 'grab',
                 opacity: moving?.id === id && !moving.closing ? 0.5 : 1,
-                ...(active === id && { background: '#e6f1eb', color: colors.accent, fontWeight: 750 }) }}>
+                ...(active === id && { background: '#fff5cc', color: colors.accent, fontWeight: 500 }) }}>
               {showGrip && <span style={{ display: 'flex', opacity: 0.65 }}><Icon name="grip" /></span>}
               <span style={truncate}>{title(id)}</span>
             </button>)}
@@ -190,7 +190,7 @@ export function PrimaryPane({ primary, items, positions = defaults }: {
               ? <span style={{ ...truncate, maxWidth: '90%', padding: '1px 6px', borderRadius: 4,
                   background: 'white', color: colors.accent }}>{title(moving.id)}</span>
               : <Icon name={place === 'pip' ? 'float' : place} />}
-            <strong style={{ ...typography.control, fontWeight: 750, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
+            <strong style={{ ...typography.control, fontWeight: 500, overflowWrap: 'anywhere' }}>{labels[place]}</strong>
             <span style={{ ...truncate, maxWidth: '100%', opacity: 0.78 }}>{hint}</span>
           </button>
         </div>;

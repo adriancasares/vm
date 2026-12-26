@@ -1,16 +1,15 @@
-import { StarButton, useRecordView } from "../Activity";
+import { useRecordView } from "../Activity";
+import { bundled } from "../server/catalog";
 import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
-import { parseNotebook } from "@models/notebook";
-import { notebookItems } from "../notebook/targets";
-import { CopyLink } from "../notebook/ReleaseLinks";
-import PublishedNotebook from "../notebook/PublishedNotebook";
-import { artifactBinding, localSource } from "../server/publications";
+import { ViewerBar } from "../ViewerBar";
+import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
+import { artifactRelease, localSource, otherResults } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
-import { avatarLabel, avatarPath } from "../publish/options";
-import { editorPath, notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
+import { avatarPath } from "../publish/options";
+import { notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
 import { discoveryHeaders, markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
 import { canRead } from "../server/api/artifacts";
@@ -42,18 +41,24 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const artifact = await s.store.getArtifact(id);
   const mark = caller && await activity(s, caller.user.id, id);
   const starred = !!Number(mark?.starred);
-  if (!artifact || url.searchParams.get("view") === "notebook" || url.searchParams.has("version")) {
+  const view = url.searchParams.get("view");
+  const resultView = view === "dataset" || view === "artifact";
+  if (!artifact || view === "notebook" || resultView || url.searchParams.has("version")) {
     try {
       const query = url.searchParams;
       const { p, snapshot, version } = await visibleRelease(s, id, caller?.user.id,
         query.has("version") ? Number(query.get("version")) : undefined);
-      const { source, tables } = snapshot;
-      const items = p.kind === "notebook" ? notebookItems(parseNotebook(source.files[source.entry]), Object.keys(tables)) : [];
-      const item = notebookItem(p, items, params.id, query.get("view"));
+      const items = otherResults(p, snapshot);
+      const item = p.kind === "notebook" || resultView ? notebookItem(p, items, params.id, view) : undefined;
+      if (!item && resultView && p.kind !== "notebook") throw redirect(viewerPath(p), { headers: viewerHeaders });
       const path = item ? notebookItemPath(p, item) : viewerPath(p);
       if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
-      return data({ page: "release" as const, item, items, resultsOnly: snapshot.manifest?.mode === "presentation", favicon: undefined, starred, pageUrl: url.origin + path,
+      const presentation = p.kind === "artifact" && version === p.version ? artifact?.presentation : undefined;
+      return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
+        resultsOnly: snapshot.sharing === "final" || snapshot.manifest?.mode === "presentation",
         ownerId: caller?.user.id === p.owner_id ? p.owner_id : undefined,
+        datasets: bundled.get(p.id)?.datasets,
+        icon: presentation?.icon, thumbnail: presentation?.thumbnail,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
     } catch (e) {
@@ -64,8 +69,10 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   // Same rule as the API: private artifacts 404 for everyone but the owner.
   if (!artifact || !canRead(artifact, caller?.user.id)) throw data("Not found", { status: 404 });
 
-  const release = artifact.publishedHash && await artifactBinding(s, artifact.id);
-  const local = release && localSource(release.notebookId);
+  const binding = artifact.publishedHash ? await artifactRelease(s, artifact.id) : undefined;
+  const release = binding?.p;
+  const snapshot = binding?.snapshot;
+  const local = release && localSource(release.notebook_id);
   const editing = !local && artifact.visibility === "public" && artifact.publishedHash
     ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null;
   const responseHeaders = editing ? discoveryHeaders(editing) : viewerHeaders;
@@ -99,15 +106,19 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
   return data({
-    page: "artifact" as const, starred, id: artifact.id,
+    page: "artifact" as const, kind: "artifact" as const, starred, id: artifact.id,
     version: release ? release.version : 0,
     resultsOnly: release && release.sharing === "final",
-    runInput: release && release.hasInput ? { publication: artifact.id, version: release.version } : undefined,
+    items: release && snapshot && snapshot.hash === artifact.publishedHash &&
+      (release.visibility !== "private" || isOwner) ? otherResults(release, snapshot) : [],
+    runInput: release && snapshot?.primary ? { publication: artifact.id, version: release.version } : undefined,
     title: artifact.title,
     visibility: artifact.visibility,
     hash,
     lite,
-    signedIn: !!caller,
+    account: libraryAccount(s.env, caller),
+    ownerId: isOwner ? artifact.ownerId : undefined,
+    local,
     canEdit: isOwner && !!frame && !local,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
@@ -115,11 +126,31 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     pageUrl: origin + path,
     editing,
     icon,
+    thumbnail: artifact.presentation?.thumbnail,
     favicon: icon && avatarPath(icon, "tab"),
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
       ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,
   }, { headers: responseHeaders });
+}
+
+// Keep the previous view in place while switching to a table in the same release.
+// Initial visits and large downloads still render the viewer shell immediately.
+export async function clientLoader({ serverLoader, request }: Route.ClientLoaderArgs) {
+  const page = await serverLoader();
+  if (page.page !== "release" || !location.pathname.endsWith("-" + page.id)) return page;
+  const view = new URL(request.url).searchParams.get("view");
+  const name = page.item ? (page.item.kind === "dataset" ? page.item.name : undefined)
+    : page.kind === "dataset" && view !== "notebook" ? page.primary : undefined;
+  if (!name || (page.tableBytes?.[name] ?? 0) > 1024 * 1024) return page;
+  const url = tableUrl(releaseDownload(page.id, page.version), name);
+  try {
+    const rows = await fetchRows(url, true, request.signal);
+    return { ...page, initialTable: { name, rows } };
+  } catch {
+    // The table component handles retry and error display.
+    return page;
+  }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -130,7 +161,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { tagName: "link", rel: "canonical", href: loaderData.pageUrl },
   ];
   const { title, pageUrl, ogImage, visibility } = loaderData;
-  const description = loaderData.description || `${title} — an interactive model on models. Model, not results.`;
+  const description = loaderData.description || `${title} — an interactive model on Models.`;
   return [
     { title: `${title} · models` },
     { name: "description", content: description },
@@ -151,40 +182,26 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
-  const owner = loaderData.page === "release" ? !!loaderData.ownerId : loaderData.canEdit;
-  useRecordView(owner ? loaderData.id : undefined);
+  useRecordView(loaderData.ownerId ? loaderData.id : undefined);
   if (loaderData.page === "release") return <PublishedNotebook key={loaderData.pageUrl + loaderData.version} loaderData={loaderData} />;
-  const { title, frameSrc, isDraft, preview, editing } = loaderData;
+  const { frameSrc, preview, editing } = loaderData;
   return (
     <div className="viewer">
-      {/* Host chrome: drawn by the trusted host, outside the sandbox, so user code can't remove or fake it. */}
-      <header className="chrome">
-        <div className="row">
-          <Link to="/">models</Link>
-          {loaderData.icon && <img className="state-avatar" width={38} height={38}
-            src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
-          <h1>{title}</h1>
-          {loaderData.signedIn && (owner || loaderData.visibility === "public") &&
-            <StarButton id={loaderData.id} title={title} saved={loaderData.starred} />}
-          {!isDraft && loaderData.hash && <CopyLink path={viewerPath(loaderData)} label="artifact" />}
-          {!!loaderData.version && <Link to="?view=notebook">{loaderData.resultsOnly ? "View source" : "View notebook"}</Link>}
-          {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
-          {editing && <span className="agent-link">
-            <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
-            <span role="tooltip" id="agent-instructions">
-              Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
-              Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
-              If you can only fetch pages, ask the user to connect Models with write access using this guide.
-              For direct HTTP access, send an empty <code>{`POST ${editing.edit}`}</code>.
-              Keep tokens private and share only the preview URL.
-            </span>
-          </span>}
-          {isDraft && <span className="badge">draft (only you can see this)</span>}
-        </div>
-        <span className="label-model">Model, not results</span>
-      </header>
+      <ViewerBar key={loaderData.id} page={loaderData}>
+        {loaderData.description && <p>{loaderData.description}</p>}
+        {editing && <>
+          <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
+          <span hidden id="agent-instructions">
+            Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
+            Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
+            If you can only fetch pages, ask the user to connect Models with write access using this guide.
+            For direct HTTP access, send an empty <code>{`POST ${editing.edit}`}</code>.
+            Keep tokens private and share only the preview URL.
+          </span>
+        </>}
+      </ViewerBar>
       {preview && frameSrc ? (
-        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
+        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={!!loaderData.account.user} result={preview} src={frameSrc} />
       ) : (
         <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}

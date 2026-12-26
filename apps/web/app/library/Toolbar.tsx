@@ -8,9 +8,7 @@ import { Icon } from "../notebook/Icon";
 import { api } from "../notebook/client";
 import "./library.css";
 
-export const types = { all: LayoutGrid, artifact: ChartNoAxesCombined, dataset: Table2, notebook: NotebookText, file: Files };
-
-function Create({ signedIn }: { signedIn: boolean }) {
+export function Create({ signedIn }: { signedIn: boolean }) {
   const menu = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState("artifact");
@@ -95,7 +93,7 @@ function Create({ signedIn }: { signedIn: boolean }) {
   </>;
 }
 
-export function Toolbar({ personal, signedIn }: { personal: boolean; signedIn: boolean }) {
+export function Toolbar({ personal }: { personal: boolean }) {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
   const selected = personal ? pathname.endsWith("/files") ? "files" : params.get("tab") ?? "notebook"
@@ -115,6 +113,5 @@ export function Toolbar({ personal, signedIn }: { personal: boolean; signedIn: b
           <Icon shape={shape} />{label}
         </Link>)}
     </nav>
-    <Create signedIn={signedIn} />
   </div>;
 }

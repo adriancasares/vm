@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { executionOrder, serializeNotebook } from "@models/notebook";
 import type { NotebookFiles, NotebookRevision } from "@models/protocol";
@@ -11,9 +11,10 @@ import { ArtifactView, LivePreview, type OutputProps } from "../notebook/Output"
 import { blockCode, isArtifact, resultNames } from "../notebook/plan";
 import { PlayButton } from "../notebook/PlayButton";
 import { ResultFooter, ResultStatus } from "../notebook/ResultFooter";
-import { useViewer } from "../notebook/Tabs";
+import { useViewer } from "../notebook/useViewer";
 import { saveLocal, type Output, type Summary } from "./client";
-import { Result, states, TablePanel } from "./LocalResults";
+import { LocalBar, type LocalBarProps } from "./LocalBar";
+import { Result, states, TablePanel, tableSource } from "./LocalResults";
 import { ReadTable } from "./ReadTable";
 import { usePreview } from "./usePreview";
 
@@ -24,6 +25,7 @@ interface Props {
   summary: Summary;
   frame: string | null;
   account: ReactNode;
+  pages: LocalBarProps["pages"];
   notices: ReactNode;
   disabled: boolean;
   writable: boolean;
@@ -32,10 +34,9 @@ interface Props {
   review: (path: string) => void;
 }
 
-export function LocalEditor({ project, block, disk, summary, frame, account, notices, disabled, writable, saved, execute, review }: Props) {
+export function LocalEditor({ project, block, disk, summary, frame, account, pages, notices, disabled, writable, saved, execute, review }: Props) {
   const [source, setSource] = useState<NotebookFiles>(disk);
   const [version, setVersion] = useState(0);
-  const options = useRef<HTMLDivElement>(null);
   const viewer = useViewer(block ?? summary.resources.find(item => item.mode === "preview")?.id);
   const parsed = useMemo(() => readDocument(source), [source]);
   const { doc } = parsed;
@@ -91,11 +92,12 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
     },
   };
   return <InputLookup value={inputs}>
-    <EditorWorkspace local documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
-      title={title} setTitle={rename} options={options} viewer={viewer} resultsVersion={0}
+    <EditorWorkspace documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
+      title={title} setTitle={rename} viewer={viewer} resultsVersion={0}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
-      publishing={<>{account}{summary.canPublish && <button disabled={running} onClick={() => publish()}>Publish</button>}</>}
-      tools={summary.canRun && <button disabled={running} onClick={() => run(undefined, true)}>Verify</button>}
+      localHeader={(tools, onTitle) => <LocalBar project={project} title={title.trim() || disk.title}
+        pages={pages} entry={disk.entry} account={account} tools={tools} onTitle={onTitle} draft={draft} disabled={running}
+        run={onRun} verify={onRun && (() => run(undefined, true))} publish={summary.canPublish ? () => publish() : undefined} />}
       onRun={onRun} running={running}
       renderClear={() => <p className="muted">Run all clears earlier intermediate tables after their last use.</p>}
       renderInput={name => <TablePanel path={project + "/" + name} output={outputs.get(name)} />}
@@ -109,7 +111,6 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
         </p>}
         {notices}
       </>}>
-      <span className="muted">Editing {disk.entry} on this computer</span>
       {!summary.canRun && <p>To run SQL or Python, run votermodels open without <code>--read-only</code>.</p>}
       {!summary.canPublish && <p>To publish, run votermodels open without <code>--read-only</code>.</p>}
     </EditorWorkspace>
@@ -162,7 +163,8 @@ function LocalArtifact({ project, frame, block, toolbar, input, code, onPreview,
     {run && <button disabled={running} onClick={() => run(block.id)}>Run inputs</button>}
   </div>;
   const output = input && outputs.get(input);
-  return <ArtifactView toolbar={toolbar} data={input && <ReadTable name={input} sample={value?.table} primary />}>
+  return <ArtifactView toolbar={toolbar} data={input &&
+    <ReadTable name={input} sample={value?.table} primary provenance={tableSource(value?.item)} />}>
     {output && output.status !== "current" && <p className="muted">Showing the last successful data.</p>}
     {error && <p role="alert">{error}</p>}
     <LivePreview frame={frame} code={code} published="" onPreview={onPreview} localTable={value?.table} />

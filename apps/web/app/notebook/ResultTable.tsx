@@ -50,7 +50,7 @@ export function ResultTable({ id, name, menu, took, multiple, inspect, status, a
     {multiple && inspect && <button type="button" onClick={() => inspect(name)}>
       <Icon shape={PanelRightOpen} />Open {name}
     </button>}
-    <a href={url(shown.id)} download={name + ".arrow"}>{menu ? "Download Arrow" : "Arrow ↓"}</a>
+    <a href={url(shown.id)} download={name + ".arrow"} title="Download Arrow file">Download</a>
     <PromoteTable key={shown.id} runId={shown.id} name={name} />
   </>;
   const rows = <ResultRows key={start} data={data} full={full} name={name} />;

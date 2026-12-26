@@ -13,13 +13,18 @@ Each family is distributed under the SIL Open Font License in its Fontsource pac
 
 | Role in `typography` | CSS variable | Default |
 | --- | --- | --- |
-| display | `--models-font-display` | Follows the body font unless overridden |
-| control, label, caption, value | `--models-font-sans` | Manrope, variable 200–800 |
-| heading, body | `--models-font-body` | Lato, regular and bold with italics |
+| display, heading | `--models-font-display` | Rubik Medium (500) |
+| control, label, caption, value | `--models-font-sans` | Figtree, regular and medium |
+| body | `--models-font-body` | Lato, regular and bold with italics |
 | code | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
 
-Use Lato for headings and prose, Manrope for controls, fixed labels and
-tabular numbers, and IBM Plex Mono for code. For a Crimson Text headline, set
+Use Rubik Medium for the wordmark, app headers and primary actions.
+Library titles, notebook headings and Docs headings use Lato Bold
+(`--models-font-title` at 700). Model frames set `--models-font-display` to
+the title font. Plain headings there use 700. When spreading
+`typography.heading` or `typography.display`, set `fontWeight: 700` for the
+same weight. Use Figtree for controls, labels and tabular numbers, Lato for
+prose and IBM Plex Mono for code. For a Crimson Text headline, set
 `--models-font-display: var(--models-font-serif)` on a wrapper.
 
 Use the style objects directly on semantic elements. Set the variables on
@@ -37,8 +42,8 @@ export function Summary() {
 }
 ```
 
-`colors` exposes ink, muted, line, accent, dem and rep with matching
-`--models-*` overrides. The sandbox provides its own document styles.
+`colors` exposes ink, muted, line, accent, highlight, dem and rep with matching
+`--models-*` overrides. Use accent for text and highlight for fills with dark ink. The sandbox provides its own document styles.
 Artifact TSX can import the JS exports without importing CSS.
 
 ## Arrange views with Pane

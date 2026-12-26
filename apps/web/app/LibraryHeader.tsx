@@ -20,21 +20,22 @@ function Account({ name }: { name: string }) {
   </>;
 }
 
-export function AccountControls({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
+export function AccountControls({ user, devSignIn, google, viewer }: ReturnType<typeof libraryAccount> & { viewer?: string }) {
   const { pathname, search } = useLocation();
-  const preview = pathname.startsWith("/notebook/local/") && <input type="hidden" name="preview" value={pathname + search} />;
+  const destination = viewer ? <input type="hidden" name="viewer" value={viewer} />
+    : pathname.startsWith("/notebook/local/") && <input type="hidden" name="preview" value={pathname + search} />;
   return <>
     {user && <Account name={user.name} />}
     {google && (
       <Form method="post" action="/?index" reloadDocument>
-        {preview}
+        {destination}
         <button className="primary" name="intent" value="google">Sign in with Google</button>
       </Form>
     )}
     {devSignIn && <>
       <button popoverTarget="local-login">Sign in</button>
       <form id="local-login" popover="auto" className="account-panel local-login" method="post" action="/api/dev/sign-in">
-        {preview}
+        {destination}
         <label>
           Local user ID
           <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}
@@ -49,24 +50,34 @@ export function AccountControls({ user, devSignIn, google }: ReturnType<typeof l
   </>;
 }
 
-export function LibraryHeader(account: ReturnType<typeof libraryAccount>) {
+export function ViewerLogo() {
+  return <Link prefetch="intent" className="viewer-logo" to="/" aria-label="Models">
+    <img src="/favicon.svg" width="26" height="26" alt="" />
+  </Link>;
+}
+
+function Wordmark() {
+  return <Link prefetch="intent" className="wordmark" to="/" aria-label="Models">
+    <img src="/favicon.svg" width="30" height="30" alt="" />
+    Models
+  </Link>;
+}
+
+export function LibraryHeader({ children, ...account }: React.PropsWithChildren<ReturnType<typeof libraryAccount>>) {
   const { pathname } = useLocation();
   const inLibrary = /^\/(library|files|notebook)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
-      <Link prefetch="intent" className="wordmark" to="/">
-        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
-          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
-        </svg>
-        Models
-      </Link>
+      <Wordmark />
       <nav aria-label="Main">
         <NavLink prefetch="intent" to="/" end>Explore</NavLink>
         <Link prefetch="intent" to="/library" aria-current={inLibrary ? "page" : undefined}>My Library</Link>
         <NavLink prefetch="intent" to="/docs">Docs</NavLink>
       </nav>
-      <AccountControls {...account} />
+      <div className="masthead-actions">
+        <AccountControls {...account} />
+        {children}
+      </div>
     </header>
   );
 }

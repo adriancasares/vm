@@ -1,3 +1,4 @@
+import { previewCaptures } from "./scripts/preview-captures.ts";
 import { publicTables } from "./scripts/public-tables.ts";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { reactRouter } from "@react-router/dev/vite";
@@ -19,7 +20,7 @@ export default defineConfig(({ command }) => {
   const port = prototype ? 2730 : 2700;
   const host = "http://localhost:" + port;
   return {
-    plugins: [publicTables(), {
+    plugins: [publicTables(), previewCaptures(), {
       name: "local-auth-origin",
       configureServer(server) {
         // Forwarded ports are often opened by IP. Auth, the frame parent and

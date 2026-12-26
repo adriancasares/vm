@@ -6,7 +6,7 @@ export const bar = 38;
 export const button: CSSProperties = {
   ...typography.caption, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
   cursor: 'pointer', border: 0, borderRadius: 5, background: 'transparent', padding: 6,
-  color: colors.muted, fontWeight: 650, outlineOffset: -2,
+  color: colors.muted, fontWeight: 500, outlineOffset: -2,
 };
 export const edge = '1px solid ' + colors.line;
 export const shadow = '0 10px 32px #152b2530, 0 2px 6px #152b2514';
@@ -139,7 +139,7 @@ export function usePaneSurface(signature: string, onCancel?: () => void) {
       // Follow the pointer continuously across the middle of the workspace.
       left: 0, top: clamp(badge.y - 64, 4, Math.max(4, size.height - 38)),
       transform: `translateX(clamp(4px, calc(${badge.x}px - 50%), calc(${size.width - 4}px - 100%)))`,
-      background: 'white', color: colors.ink, fontWeight: 700, padding: '5px 10px', borderRadius: 6,
+      background: 'white', color: colors.ink, fontWeight: 500, padding: '5px 10px', borderRadius: 6,
       border: edge, boxShadow: shadow, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '40%',
     }}>{badge.title}</div>
   </>;

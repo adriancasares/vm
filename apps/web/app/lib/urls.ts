@@ -50,9 +50,12 @@ export const editorPath = (id: string, lite = false) => `/edit/${encodeURICompon
 // Pairing grants and CLI receipts are keyed by the original loopback path.
 export const localNotebookPath = (path: string) => path.replace("/preview/", "/notebook/local/");
 
-/** Only local review and preview paths may influence the post-sign-in destination. */
-export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDataEntryValue | null) {
+/** Reconstruct only supported local destinations after sign-in. */
+export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDataEntryValue | null, viewer?: FormDataEntryValue | null) {
   if (typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review)) return "/review/" + review;
+  if (typeof viewer === "string" && /^\/m\/(?:[a-zA-Z0-9._%-]+-)?[a-zA-Z0-9]{12}(?:\?view=(?:notebook|dataset|artifact))?$/.test(viewer)) {
+    return viewer;
+  }
   if (typeof preview === "string") {
     const [path, query, extra] = preview.split("?");
     if (extra !== undefined || !/^\/(?:preview|notebook\/local)\/[a-z0-9-]+-[a-f0-9]{12}(?:\/[\w-]+(?:\.[\w-]+)?)?$/.test(path)) return "/";
@@ -69,9 +72,11 @@ export interface NotebookItem {
 type Release = Pick<ArtifactMeta, "id" | "title">;
 
 // Block IDs are case-sensitive. Slugifying them would merge e.g. total_us and total-us.
-export function notebookItemPath(release: Release, item: NotebookItem) {
+export function notebookItemPath(release: Release & { kind?: string }, item: NotebookItem) {
   const path = `/m/${encodeURIComponent(item.name)}-${release.id}`;
-  return path === viewerPath(release) ? path + "?view=" + item.kind : path;
+  // Standalone releases need an explicit view so stale title links still open the main result.
+  return (release.kind && release.kind !== "notebook") || path === viewerPath(release)
+    ? path + "?view=" + item.kind : path;
 }
 
 export function notebookItem(release: Release, items: NotebookItem[], segment: string, view: string | null) {

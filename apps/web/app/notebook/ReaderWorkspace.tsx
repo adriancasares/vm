@@ -1,15 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { Link } from "react-router";
-import { ArrowLeft, Network } from "lucide";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { resolveFile } from "@models/notebook";
 import type { NotebookFiles } from "@models/protocol";
-import { Files, ReadFile } from "./Files";
-import { Icon } from "./Icon";
+import { NotebookTools, ReadFile } from "./Files";
 import { NotebookAvatar, notebookIcon } from "./NotebookAvatar";
 import { ExecutionGraph, NotebookPanels, type GraphStep } from "./NotebookPanels";
 import { ArtifactView, type PreviewResult } from "./Output";
 import { Prose } from "./Prose";
-import { useViewer, type Viewer } from "./Tabs";
+import { useViewer, type Viewer } from "./useViewer";
 import "./workspace.css";
 import "./document.css";
 
@@ -22,27 +19,23 @@ export const ReaderContext = createContext<{
   viewer: Viewer; steps: ReadStep[]; source: NotebookFiles; states: Record<string, PreviewResult["state"]>;
 } | null>(null);
 
-export function ReaderWorkspace({ id, title, source, steps, table, tools, heading, children, local }: {
+export function ReaderWorkspace({ id, title, source, steps, table, renderHeader, heading, children, local }: {
   id: string; title: string; source: NotebookFiles; steps: ReadStep[]; table: (key: string) => ReactNode;
-  tools: ReactNode; heading?: ReactNode; children: ReactNode; local?: boolean;
+  renderHeader: (controls: ReactNode, onTitle: () => void) => ReactNode;
+  heading?: ReactNode; children: ReactNode; local?: boolean;
 }) {
   const viewer = useViewer(steps.find(step => step.preview)?.id);
   const [states, setStates] = useState<Record<string, PreviewResult["state"]>>({});
   const find = (name: string) => steps.find(step => step.id === name.split(".")[0]);
-  const header = <header className="nb-head nb-tools">
-    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library"><Icon shape={ArrowLeft} /></Link>
-    <button type="button" className="nb-caption" onClick={event => {
-      viewer.open("notebook", "Notebook");
-      event.currentTarget.closest(".nb-source")?.querySelector(".nb-page")?.scrollTo(0, 0);
-    }}><span>{title}</span></button>
-    {Object.keys(source.files).length > 0 && <Files source={source} viewer={viewer} />}
-    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
-      <Icon shape={Network} />
-    </button>
-    {tools}
-  </header>;
-  return <div className="nb-work nb-reader">
-    <NotebookPanels header={header} viewer={viewer} artifact={name => !!find(name)?.preview}
+  const workspace = useRef<HTMLDivElement>(null);
+  function showNotebook() {
+    workspace.current?.querySelector(".nb-page")?.scrollTo(0, 0);
+  }
+  return <div className="nb-work nb-reader" ref={workspace}>
+    {renderHeader(<div className="nb-head nb-tools">
+      <NotebookTools source={source} viewer={viewer} parentPopover="viewer-options" />
+    </div>, showNotebook)}
+    <NotebookPanels header={null} viewer={viewer}
       content={({ kind, value }, toolbar) => {
         if (kind === "file") return <ReadFile file={value} source={source} />;
         if (kind === "graph") return <ExecutionGraph title={local ? "Notebook dependencies" : undefined}

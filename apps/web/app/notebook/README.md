@@ -35,18 +35,13 @@ full-height viewer on the right. It starts at 33% of the window width.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
 The width stays the same as you switch items or reopen the viewer in this
 notebook. Double-click the edge to reset it. On phones, the viewer appears
-below the notebook. Switch between **Results** and **Data** when a preview has
-a table input. Escape closes the viewer at any width.
+below the notebook. Choose **View data** to inspect a preview’s input table.
+**Back to results** restores the interactive preview. Escape closes the viewer at any width.
 
 The viewer keeps its current item while you focus or edit other cells.
 Use **Run**, **Show** or the result footer to select a different result.
 A file or result highlights the corresponding block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
-
-Drag the view name onto the notebook to put it beside a pinned **Notebook**
-tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
-edge. Press Escape during a drag to cancel. The notebook tab bar disappears
-when the last extra tab moves away or closes.
 
 **Notebook options** (… in the header) contains editing commands,
 revision information, run history, worker setup, agent access and imports.
@@ -55,9 +50,9 @@ is selected. **Run all** uses the selected worker. A standalone artifact
 offers **Show artifact** and needs no worker. A local-only recipe explains
 how to run it with the CLI.
 
-Local edits show **Saved locally**. [Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
+[Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
 creates a read-only version. In the publishing browser, the owner can
-follow **Open local notebook** back to the editor. Opening a publication
+choose **Edit** to return to the editor. Opening a publication
 never probes the CLI.
 
 ## Document
@@ -120,8 +115,8 @@ The popover and preview panel offer Arrow downloads and publishing actions.
 Open **Publish** to choose a notebook, artifact or dataset. The dialog
 saves your working revision, lists included tables and requests confirmation
 before sharing. Releases pin source and Arrow results separately.
-Use **Share links** on an existing notebook release to copy a link to
-the notebook or a particular result. Each link has the same audience.
+Use **Other pages** beside the published title to switch between the
+notebook and its results. **Copy link** shares the current view. Each link has the same audience.
 To give one result a different audience, publish it separately.
 See [Share a result](../../../../docs/notebooks.md#share-a-result) for updates,
 forks, withdrawal and rollback.
@@ -139,9 +134,9 @@ a required input.
 
 ## Code
 
-Cells and source tabs use CodeMirror with [VS Code's colors](code-theme.ts),
+Cells and source files use CodeMirror with [VS Code's colors](code-theme.ts),
 shortcuts and basic suggestions. The theme follows the system's light or dark
-setting. Source tabs add line numbers, folding and find. In a cell,
+setting. Source files add line numbers, folding and find. In a cell,
 Cmd/Ctrl + F searches the page. SQL highlighting uses a short
 [DuckDB word list](code-language.ts), so common column names stay plain.
 
@@ -181,8 +176,15 @@ The local editor checks the entire source revision through the paired
 CLI and saves only changed files. It can display a TSX draft over existing
 local results. Moving or editing prose keeps the open artifact and its
 controls in place, including when the text changes on disk. The preview
-updates when its TSX or input table changes. The **Data** tab uses the
+updates when its TSX or input table changes. **View data** uses the
 same rows as the artifact.
+
+The laptop badge shows **Local dev** while editing and **Local** in read-only
+previews. It only reports save failures and file conflicts. Use **Run all**
+or **Publish** from the top bar and **More** for files, the graph and verification.
+When signed in, **Other pages** links to the matching publications for this
+account. The preview checks the project’s saved publication IDs and browser
+receipts. Read-only sessions can use existing browser receipts.
 
 `--read-only` turns off editing, **Run all**, cell runs, **Verify** and
 **Publish**. Running and publishing save pending edits first.
@@ -191,18 +193,22 @@ covers external edits and conflicts.
 
 ## Reading a notebook
 
-The default read-only CLI preview and published notebook share the editor’s code cells
+The read-only CLI preview and published notebook share the editor’s code cells
 and resizable viewer in read-only mode. The first available artifact opens
 beside the notebook, or below it on phones. Use **Show** or **Open results**
-to choose another artifact or table. **Data** shows the input to an artifact
+to choose another artifact or table. **View data** shows the input to an artifact
 without discarding its interactive state. Files and the graph use the same
-viewer, including **Back to results**, draggable tabs and Escape. A local
+viewer, including **Back to results** and Escape. A local
 preview lists the supporting code files sent by the CLI. A published
 notebook lists the files included in its release.
 
 Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
-interactive artifact mounted. For a standalone release, use **View notebook**
-to read the source included in that release. To change a published notebook,
-fork it or open your own working copy.
+interactive artifact mounted. For a standalone release, choose **Full Notebook**
+or **Source** under **Other pages** to read the included source. Use **More → Files** for the
+notebook Markdown and supporting files or **More → Execution graph** to
+inspect dependencies. Readers can choose **Remix** for a private copy. Owners
+use **Edit** to return to the working notebook. A linked local notebook
+also appears under **Other pages**. Opening a publication never contacts
+the CLI. Local links are private to the owner in this browser.

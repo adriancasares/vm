@@ -1,4 +1,5 @@
 import { data, redirect } from "react-router";
+import { Create } from "../library/Toolbar";
 import { LibraryHeader } from "../LibraryHeader";
 import { library } from "../server/library";
 import { Browse } from "../library/Browse";
@@ -50,7 +51,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   switch (form.get("intent")) {
     case "google":
-      return signInWithGoogle(s, request, afterSignIn(form.get("review"), form.get("preview")));
+      return signInWithGoogle(s, request, afterSignIn(form.get("review"), form.get("preview"), form.get("viewer")));
     case "sign-out": {
       const res = await s.auth.api.signOut({ headers: request.headers, asResponse: true });
       return redirectWithCookies("/", res);
@@ -101,7 +102,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return <main className="library">
     <title>{personal ? "My Library · Models" : "Explore · Models"}</title>
     {!personal && <link rel="alternate" type="text/markdown" href="/.md" />}
-    <LibraryHeader {...account} />
+    <LibraryHeader {...account}><Create signedIn={!!account.user} /></LibraryHeader>
     <Browse key={String(personal)} items={items} personal={personal} signedIn={!!account.user} />
   </main>;
 }

@@ -1,20 +1,34 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { FileCode, FolderOpen } from "lucide";
+import { FileCode, FolderOpen, Network } from "lucide";
 import { resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
 import { changeFile } from "./document-edit";
 import { PlayButton } from "./PlayButton";
 import { Icon } from "./Icon";
 import { sourceArchive } from "./repository";
-import type { Viewer } from "./Tabs";
+import type { Viewer } from "./useViewer";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
-export function Files({ source, onChange, viewer }: {
+interface FileTools {
   source: NotebookFiles;
   onChange?: (next: NotebookFiles) => void;
   viewer: Viewer;
-}) {
+  parentPopover?: string;
+}
+
+export function NotebookTools(props: FileTools) {
+  const { parentPopover, viewer } = props;
+  return <>
+    {Object.keys(props.source.files).length > 0 && <Files {...props} />}
+    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph"
+      popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}>
+      <Icon shape={Network} />{parentPopover && "Execution graph"}
+    </button>
+  </>;
+}
+
+function Files({ source, onChange, viewer, parentPopover }: FileTools) {
   const menu = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const current = viewer.active?.kind === "file" ? viewer.active : undefined;
@@ -42,6 +56,7 @@ export function Files({ source, onChange, viewer }: {
     <div id="nb-files" popover="auto" className="nb-files" ref={menu}>
       <strong>Notebook files</strong>
       {Object.keys(source.files).map(file => <button type="button" key={file} onClick={() => select(file)}
+        popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}
         aria-current={current?.value === file || undefined}><Icon shape={FileCode} />{file}</button>)}
       {source.entry && <div className="nd-bar">
         <button type="button" onClick={async () => {
@@ -60,7 +75,7 @@ export function Files({ source, onChange, viewer }: {
           const files = { ...source.files };
           delete files[path];
           onChange({ ...source, files });
-          viewer.close(current);
+          viewer.back();
           menu.current?.hidePopover();
           setError("");
         }}>Delete file</button>}

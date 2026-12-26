@@ -65,7 +65,7 @@ export function MarginChart({ rows, label = 'Item', format = signed, minExtent =
       <div tabIndex={scrollable ? 0 : undefined} role="region" aria-label={label + ' margins'}
         onScroll={event => setFirst(Math.max(0, Math.floor(event.currentTarget.scrollTop / rowHeight)))}
         style={{ overflowY: 'auto', maxHeight: (visibleRows + 1) * rowHeight, outlineOffset: 2 }}>
-        <div style={{ ...grid, ...typography.caption, position: 'sticky', top: 0, zIndex: 1, fontWeight: 700,
+        <div style={{ ...grid, ...typography.caption, position: 'sticky', top: 0, zIndex: 1, fontWeight: 500,
           color: colors.muted, background: 'white', borderBottom: '1px solid ' + colors.line }}>
           <span style={truncate}>{label}</span>
           <span style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 4, minWidth: 0 }}>
@@ -86,9 +86,9 @@ export function MarginChart({ rows, label = 'Item', format = signed, minExtent =
               <div key={id} role="listitem" aria-posinset={index + 1} aria-setsize={count}
                 style={{ ...grid, position: 'absolute', insetInline: 0, top: index * rowHeight,
                   background: index % 2 ? 'color-mix(in srgb, currentColor 3%, transparent)' : undefined }}>
-                <span title={label} style={{ ...truncate, fontWeight: 600 }}>{label}</span>
+                <span title={label} style={{ ...truncate, fontWeight: 500 }}>{label}</span>
                 <MarginBar value={value} extent={extent} color={color} />
-                <span title={text} style={{ ...truncate, color, fontWeight: 700, textAlign: 'right' }}>{text}</span>
+                <span title={text} style={{ ...truncate, color, fontWeight: 500, textAlign: 'right' }}>{text}</span>
               </div>
             );
           })}

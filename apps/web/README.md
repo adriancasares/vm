@@ -180,11 +180,28 @@ Keep anything private out of loader data unless the visitor can read it.
 Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
+Reserve Rubik Medium for the wordmark, app headers and primary actions.
+Use Lato Bold for content titles, library headings such as **All public
+content**, and headings throughout Docs. Use Lato Regular for prose.
+Navigation, the table of contents, controls and tables use Figtree.
+The default favicon doubles as the masthead mark. Published notebooks and
+models can still supply their own favicon.
+Use yellow with dark text for primary actions and the darker accent for links
+on light backgrounds.
 
 Hovering or focusing a main navigation link or a public release card lets
 React Router prefetch the destination. Private and unpublished cards wait for
 a click so browsing the gallery never triggers draft compilation. The host
 keeps account data private and shows a progress bar after 150 ms of navigation.
+
+**Prototype:** on the local host, library cards and the Pages menu can show a
+captured map or chart, a notebook page with its main result, or a dataset's first
+rows. With the dev server running, use `node scripts/capture-previews.mjs` from
+`apps/web`. The script captures each release and its linked result pages. Set
+`ORIGIN=http://localhost:2730` for the prototype server and
+`ACCOUNT=dev` to include that local account's private releases. Captures stay in
+`.wrangler/previews` and never enter a build. [ContentPreview](app/library/ContentPreview.tsx)
+falls back to the avatar. Rendering and storing previews at publish is still to do.
 
 The gallery renders cards on the server, with a state avatar or the Models
 mark for missing thumbnails. After changing the national shapes, regenerate
@@ -604,12 +621,22 @@ clients that omit the field retain unconditional saves.
 The dev command builds the sandbox and demo data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
+[ViewerBar](app/ViewerBar.tsx) keeps the title, related views and link
+sharing above each published artifact, dataset and notebook. Viewer titles
+use Figtree Semibold. **Remix** creates a private notebook from the current
+release. Signing in returns to the selected view without creating a copy.
+**More** shows access, version history and available editing actions.
+In a published notebook, **More** also includes **Files** and **Execution graph**.
+
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
 The final ID identifies the release. After checking access, the host
 matches the prefix against the notebook snapshot's artifact IDs and table
 names, including named outputs like `counts.by_state`. Matching is case
-sensitive. **Share links** in the reader lists these destinations. They all
-have the notebook's audience. A standalone dataset or artifact retains its
+sensitive. **Other pages** beside the title shows the notebook, the primary result
+and the other results in a fixed order. A checkmark identifies the current page.
+Full releases that open on one result also expose
+the remaining results with an explicit `?view=artifact` or `?view=dataset`.
+Use **Copy link** on the desired view. All views have the same audience. A standalone dataset or artifact retains its
 own ID and permissions.
 
 The notebook title takes priority in a tie. An item link then includes
@@ -954,5 +981,12 @@ in here leaves the usual development host alone.
 
 With the prototype running, use
 `pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
-for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases. Published datasets display 25 rows at a time and search up
-to the first 50,000 rows. Download the Arrow file for the complete data.
+for desktop and mobile smoke tests. To run against the regular dev server,
+set `VIEWER_TEST_URL=http://localhost:2700` for that command. Tests use
+synthetic local accounts, private drafts and private releases.
+
+Published datasets use the same table header in the notebook side panel and
+the full page. Copy the versioned dataset reference beside the source to
+reuse it in another notebook. A result without its own dataset shows its
+parent release ID instead. Search covers all columns in the first 50,000
+rows, with 25 rows per page. **Download** saves the complete Arrow file.

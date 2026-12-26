@@ -8,8 +8,9 @@ on its own. You can start with any of the three.
 
 Open [Datasets](/datasets) to search by title or ID. Each table has a
 release page with a preview, Arrow download, versioned input and notebook.
-Choose **Use in new notebook** to start with the result. Choose **Fork
-notebook** on the release to work with its source and frozen inputs.
+On a dataset page, choose **More → Use in new notebook** to start with
+the result. Choose **Remix** to copy the shared source and frozen inputs
+into a private notebook.
 
 Try [2024 presidential results](/p/USPres2024Co) with the
 [county reference table](/p/USCounty2024). Join on `id` to keep the
@@ -129,7 +130,7 @@ privately**, **Publish unlisted** or **Publish publicly**.
 **Full notebook** lets readers inspect all the code, inputs and calculation
 steps and fork the shared work. For example, select a map under **Show first**
 and leave the checkbox checked. Your link opens the map. Readers can follow
-**View notebook** to see how you made it.
+**Other pages → Full Notebook** to see how you made it.
 
 Clear the checkbox to share **Results only**. What readers get depends on
 the opening view.
@@ -167,7 +168,7 @@ ID and optional result. Keep unlisted IDs private. A private preview and
 a public report can use the same notebook with different settings and links.
 Publishing an update to one leaves the other unchanged.
 
-In the browser you used to publish, **Open local notebook** takes you back
+In the browser you used to publish, **More → Open local notebook** takes you back
 to the local preview while the CLI is running. Older publications may still
 have a separate hosted draft in My Library.
 
@@ -190,10 +191,10 @@ your access to files and the network. Only run notebooks you trust.
 
 ## Write a notebook
 
-Start in the **Notebook** tab. Select text to format it, type `/` to insert
+Start in the notebook. Select text to format it, type `/` to insert
 a block or drag its grip to reorder it. Inline code is editable in place.
 For a file preview, open **…** and choose the filename to edit the full
-source in another tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
+source in the side panel. **Files** also opens the underlying `*.notebook.md`. Closing the panel
 keeps your draft. Edits save automatically. Cmd/Ctrl + S keeps the current revision.
 
 Hover over or focus a block to reveal **Run** and **…**. Use Cmd/Ctrl +
@@ -202,7 +203,7 @@ drag grip to see the language, change inputs, copy or hide code, and manage
 the block. Choose **Open results** or **Open preview** in the same popover
 to inspect a table or artifact beside the notebook. **Full screen** expands
 the result and Escape restores the panels.
-Web links and the execution graph also open in preview tabs.
+Web links and the execution graph open in the same side panel. Choose **Back to results** to return to the preview.
 
 Markdown determines reading
 order. Block IDs and input names determine execution order. Moving a block
@@ -334,8 +335,8 @@ For a notebook published at `/m/report-a8Kx3mPq9zRt`, the link
 `/m/map-a8Kx3mPq9zRt` opens the `map` artifact and
 `/m/counts-a8Kx3mPq9zRt` opens the `counts` table. The name before
 the ID is case-sensitive. If it no longer matches a result, the link opens
-the notebook. Find the current links under **Share links** in the published
-notebook or under **Publish → Your releases** in the editor.
+the notebook. Choose a view under **Other pages** beside the title, then
+choose **Copy link**. The editor lists links under **Publish → Your releases**.
 
 In a hosted draft, choose what to include for a separate artifact or dataset.
 
@@ -356,11 +357,12 @@ Choose **Manage** then **Update published version**, or select several
 publications to update with their existing sharing settings. Review the outcome
 of each update. One failure does not undo other successful updates.
 
-Open a release to inspect its source, preview or download Arrow tables, or
-**Fork notebook** to make an editable copy of what was shared. Viewing a
-release works with the worker offline. Owners can use **Previous version** and
-**Restore** to reissue an older snapshot to the current audience. Restoring
-leaves the working draft alone. **Withdraw** makes a publication private.
+Use **Files** in the notebook reader to inspect the published source or
+download it. Choose **Remix** to make an editable copy.
+Viewing a release works with the worker offline. Owners can choose
+**More → Previous version**, then **More → Restore** to reissue an older
+snapshot to the current audience. Restoring leaves the working draft alone.
+**Withdraw** makes a publication private.
 Existing forks, downstream snapshots and downloaded copies remain available.
 
 ## Work with Git and agents
