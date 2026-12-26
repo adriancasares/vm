@@ -1,6 +1,7 @@
 // Capture previews of the public content on the local host, for the library prototype.
 // Start `pnpm --filter web dev`, then run `node scripts/capture-previews.mjs` from apps/web.
 // Set ACCOUNT=dev to include that local account's private and unlisted releases.
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { cardPreview, smallPreview } from "./resize-preview.mjs";
@@ -55,19 +56,21 @@ async function firstRows(page) {
   });
 }
 
-async function notebook(page, id) {
+async function notebook(page) {
   const text = await page.evaluate(() => [...document.querySelectorAll(".notebook-editor p")]
     .filter(p => !p.closest(".read-table, details, [role=alert], .nb-frame"))
     .map(p => p.textContent.trim()).find(t => t.length > 30)?.slice(0, 400));
-  const capture = { text };
-  // The last chart is usually the conclusion. Fall back to a table.
-  const links = await page.locator("#viewer-pages a[data-kind=artifact]").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
   const table = await firstRows(page).catch(() => undefined);
-  for (const link of links.reverse()) {
-    await page.goto(link);
-    try { return { ...capture, ...await drawing(page, id) }; } catch { /* Try the previous one. */ }
-  }
-  return { ...capture, table };
+  return { text, table };
+}
+
+async function capture(page, kind, key) {
+  if (kind === "notebook") return notebook(page);
+  if (kind === "dataset") return { table: await firstRows(page) };
+  // Sibling URLs include the release ID and sometimes a query. Keep filenames
+  // stable and within the dev server's twelve-character image allowlist.
+  const id = key.startsWith("/") ? createHash("sha256").update(key).digest("hex").slice(0, 12) : key;
+  return drawing(page, id);
 }
 
 // Opening a page would otherwise count as a view and reorder recent work.
@@ -107,17 +110,29 @@ const queue = [...items];
 await Promise.all(Array.from({ length: 6 }, async () => {
   const page = await context.newPage();
   for (let item; (item = queue.shift());) {
-    const { kind, path } = item;
-    const id = path.slice(-12);
-    try {
-      await page.goto(origin + path);
-      captures[id] = kind === "artifact" ? await drawing(page, id)
-        : kind === "dataset" ? { table: await firstRows(page) } : await notebook(page, id);
-      console.log("✓", kind, path);
-    } catch (e) { console.log("✗", kind, path, "·", e.message.split("\n")[0]); }
+    const id = item.path.slice(-12);
+    const pages = [item];
+    for (const { kind, path } of pages) {
+      try {
+        await page.goto(origin + path);
+        if (path === item.path) {
+          // Discover siblings just once, even if the primary drawing fails.
+          const links = await page.locator("#viewer-pages a[data-kind=artifact], #viewer-pages a[data-kind=dataset]")
+            .evaluateAll(nodes => nodes.map(a => ({ kind: a.dataset.kind, path: a.getAttribute("href") })));
+          pages.push(...links.filter(link => link.path !== item.path));
+        }
+        const key = path === item.path ? id : path;
+        captures[key] = await capture(page, kind, key);
+        // The last successful chart is usually the notebook's conclusion.
+        if (item.kind === "notebook" && kind === "artifact" && captures[id]) {
+          captures[id] = { text: captures[id].text, ...captures[key] };
+        }
+        console.log("✓", kind, path);
+      } catch (e) { console.log("✗", kind, path, "·", e.message.split("\n")[0]); }
+    }
   }
 }));
 await writeFile(new URL("manifest.json", folder), JSON.stringify(captures, null, 2));
 await context.request.post(origin + "/__previews/reload");
 await browser.close();
-console.log(Object.keys(captures).length + " of " + items.length + " captured");
+console.log(Object.keys(captures).length + " pages captured");
