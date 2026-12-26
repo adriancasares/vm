@@ -13,10 +13,23 @@ In a second terminal run
 pnpm --filter @models/cli compile
 cli=./packages/cli/models
 file=examples/notebooks/texas-swing/weights.notebook.md
-"$cli" run "$file" --env local --verify
-"$cli" publish "$file" --env local --mode reproducible --dry-run
-"$cli" dev "$file" --env local --allow-edit --allow-run --allow-publish
+"$cli" config set env local
+"$cli" run "$file" --verify
+"$cli" publish "$file" --mode reproducible --dry-run
+"$cli" dev "$file"
 ```
+
+| Command | What it does |
+| --- | --- |
+| `dev` | Open a notebook or folder live in the browser. `--read-only` stops the browser from changing or running anything. |
+| `run` | Run a notebook on this computer. |
+| `publish` | Review in the browser, then print the page link. |
+| `preview` | [Save a picture](#save-a-picture-of-an-artifact) of an artifact. |
+| `stop` | End every preview, including ones in lost terminals. |
+| `config` | Show or change the default site. |
+| `trust`, `untrust` | [Choose which projects can run](#trusted-projects). |
+
+Run `models <command> --help` for every option.
 
 Open a printed `/notebook/local/…` notebook or block link to pair this browser. Keep these
 links private. Each notebook has one invitation per command, shared by
@@ -39,21 +52,47 @@ one still asks for a code. Restart older `models dev` sessions to use this.
 Keep the CLI running on the same computer as the browser. A preview URL
 doesn't share your notebook with other people. Share the published release URL.
 
-**Only use trusted notebooks.**
-Run and Verify execute code on your device with your access to the filesystem
-and network. Omit all three permissions for a read-only preview. Keep the command open
-while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
+Keep the command open while using the preview. Stop it with Ctrl+C to revoke
+that terminal's grants. If you lost the terminal, `models stop` ends every
+preview and any run started from a browser. It asks the service to exit, then
+forces it. Browsers stay paired.
+
+### Trusted projects
+
+Notebook code runs with your access to the filesystem and network. The first
+time you use `run` or `dev` in a project, the CLI asks whether you trust it.
+If you say no, `dev` opens read-only and `run` stops.
+
+One answer covers the Git repository and its worktrees, or the folder and its
+subfolders outside Git. A repository inside a trusted folder asks separately.
+Answers are saved in `~/.models/trusted.json`, never in the project. Trust
+covers code you pull later. **It doesn't limit what the code can do.**
+
+Without a terminal the command stops and names the folder. Use `models trust`
+to save an answer, or `--trust` for one command in CI. `models trust --list`
+shows every trusted project.
+
+### Scripts and agents
+
+In a terminal, output has color and live progress. Piped output is plain text
+with the same facts. Set `NO_COLOR` to turn off color. Results go to stdout,
+and progress goes to stderr.
+
+Use `--json` for output that scripts read. Each line on stdout is one JSON value,
+including errors, which look like `{"error":"…"}` with exit code 1. An untrusted
+project adds `"code":"untrusted"`. `dev` and `publish` stay open and print one
+event per line, starting with `ready` or `awaiting_review`. `publish` ends with
+`published` and exits. Add `--no-open` to keep it from opening a browser.
 
 ### Edit from the browser
 
-Start `models dev path/to/study.notebook.md --allow-edit` to let paired
-browsers save Markdown and linked SQL, Python and TSX files back to disk.
-A directory grants access to each notebook it serves. Only enable editing
-for a trusted browser profile. A second terminal can add permissions until
-it disconnects. Restart older preview daemons before using this flag.
+With `models dev path/to/study.notebook.md`, paired browsers can run and publish
+the notebook, and save Markdown and linked SQL, Python and TSX files back to disk.
+A directory grants access to each notebook it serves. Only pair a browser
+profile you trust, or use `--read-only`. A second terminal can add permissions
+until it disconnects.
 
-Editing, running (`--allow-run`) and publishing (`--allow-publish`) are
-independent. Edits use the paired loopback connection. Each save checks
+Edits use the paired loopback connection. Each save checks
 the contents of the entry and linked sources against the loaded revision.
 If another editor changed them, reload or reconcile the drafts first.
 Each changed file is replaced atomically. A batch of files is not a
@@ -72,8 +111,8 @@ and cannot be symlinks or hard links.
 
 ### Choose a destination
 
-Use the same flag for `run`, `dev` and `publish`. Press Ctrl+C in all open
-preview and publication terminals before switching environments.
+Save a default with `models config set env local`, or use `--env` for one
+command. Run `models stop` before switching between sites.
 
 | Flag | Browser, dataset downloads and publication |
 | --- | --- |
@@ -81,8 +120,8 @@ preview and publication terminals before switching environments.
 | `--env production` | `https://votermodels.com` with Google sign-in and live storage |
 
 There is no separate staging deployment. The CLI rejects `--env staging`.
-Omitting the flag uses `MODELS_ORIGIN` if set to either URL, otherwise
-production. Computation always runs on your machine. The folder keeps
+Without the flag, the CLI uses `MODELS_ORIGIN` if set to either URL, then
+`~/.models/config.toml`, then production. Computation always runs on your machine. The folder keeps
 the last run across environments, so rerun with the destination flag to
 resolve its dataset pins before publishing. Browser pairing, sign-in and
 release history are separate for each site.
@@ -90,8 +129,8 @@ release history are separate for each site.
 The current daemon uses a per-user Unix socket
 and one loopback port, 47834. Allow local network access in the browser.
 Pairing is tied to the browser profile and the local file, independent of
-the signed-in Models account. To revoke all remembered pairings, stop
-all CLI sessions and delete the `.grant` files in `~/.models/preview/`.
+the signed-in Models account. To revoke all remembered pairings, run
+`models stop` and delete the `.grant` files in `~/.models/preview/`.
 Use separate profiles on shared machines.
 
 - `dev` also accepts a directory of notebooks. Stable preview IDs live in
@@ -110,8 +149,7 @@ Use separate profiles on shared machines.
   and its dependencies are shared. Use `--mode reproducible` to require
   a matching local replay or `--visibility unlisted` for link sharing. The browser
   uses the signed-in account. No account token is stored by the CLI.
-  Use `--json` for machine-readable output from run or publish.
-- With publishing enabled, the browser can record successful publications
+- The browser can record successful publications
   in `models.toml` beside the notebook. Each `[[publications]]` entry contains
   the notebook filename, site origin, release ID and optional block or output
   target. Multiple entries may share a target. Keep the file with the project

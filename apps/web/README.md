@@ -37,8 +37,8 @@ Each notebook has a private
 grant stored in the browser and outside the checkout in a user-only directory.
 The browser derives a bearer token for the current daemon using HMAC-SHA256
 over its random nonce. The host API never receives these credentials.
-Edit, run and publish permissions last only while a terminal opts in.
-With `--allow-edit` the CLI includes the source and its revision in the
+Edit, run and publish permissions last only while a terminal is open.
+Unless it uses `--read-only`, the CLI includes the source and its revision in the
 paired response. Browser saves go to the loopback `/edit` endpoint. A 409
 means the files changed on disk. The shared editor keeps the unsaved draft.
 The untrusted frame
@@ -140,7 +140,7 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
-| `/notebook/local/:project/:block?` | Paired local notebook, editable with `--allow-edit` |
+| `/notebook/local/:project/:block?` | Paired local notebook, editable unless `models dev` uses `--read-only` |
 | `/notebook?import` | Import a notebook |
 | `/notebooks/:id?` | Redirect older links to the singular route with the same query |
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |

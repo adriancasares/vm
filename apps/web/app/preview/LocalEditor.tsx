@@ -42,7 +42,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
   const [emptyTitle, setEmptyTitle] = useState(false);
   const title = emptyTitle ? "" : doc?.title ?? disk.title;
   const draft = useDraft(disk, source, title, disk.revision, async (base, next) => {
-    if (!writable) throw Error("Restart models dev with --allow-edit to save these changes.");
+    if (!writable) throw Error("Restart models dev without --read-only to save these changes.");
     const result = await saveLocal(project, base, next);
     saved({ ...base, ...next, ...result, title: title.trim() || base.title });
     return result;
@@ -102,7 +102,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
       renderOutput={output => <LocalOutput {...output} project={project} frame={frame} outputs={outputs}
         running={running} run={onRun} publish={summary.canPublish ? publish : undefined} />}
       notices={<>
-        {!writable && <p role="alert">Local editing disconnected. Restart models dev with --allow-edit to save. Your draft is still here.</p>}
+        {!writable && <p role="alert">Local editing disconnected. Restart models dev to save. Your draft is still here.</p>}
         {conflict && dirty && <p className="nb-history" role="alert">
           Files changed on disk. Autosave is paused. Download your draft from Files before discarding edits.{" "}
           <button onClick={() => { if (confirm("Discard your unsaved edits and use the files on disk?")) load(); }}>Reload from disk</button>
@@ -110,8 +110,8 @@ export function LocalEditor({ project, block, disk, summary, frame, account, not
         {notices}
       </>}>
       <span className="muted">Editing {disk.entry} on this computer</span>
-      {!summary.canRun && <p>To run SQL or Python, start models dev with <code>--allow-run</code>.</p>}
-      {!summary.canPublish && <p>To publish, start models dev with <code>--allow-publish</code>.</p>}
+      {!summary.canRun && <p>To run SQL or Python, start models dev without <code>--read-only</code>.</p>}
+      {!summary.canPublish && <p>To publish, start models dev without <code>--read-only</code>.</p>}
     </EditorWorkspace>
   </InputLookup>;
 }
