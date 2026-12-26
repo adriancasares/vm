@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation, useRevalidator } from "react-router";
+import { ViewerLogo } from "../LibraryHeader";
 import Preview from "../editor/LocalPreview";
 import { localIdPattern } from "../lib/local-user";
 import { previewFrameUrl, viewerPath } from "../lib/urls";
@@ -94,11 +95,10 @@ export default function Review({ loaderData, actionData }: Route.ComponentProps)
     <title>{title + " · Temporary edit · Models"}</title>
     <header className="chrome">
       <div className="row">
-        <Link to="/">Models</Link><h1>{title}</h1>
+        <ViewerLogo /><h1>{title}</h1>
         <a href={viewerPath(parent)} target="_blank" rel="noopener">View original ↗</a>
         <button aria-pressed={code} onClick={() => showCode(!code)}>{code ? "Show preview" : "View source"}</button>
       </div>
-      <span className="label-model">Model, not results</span>
     </header>
     <section className="review-bar" aria-label="Temporary edit">
       <div>

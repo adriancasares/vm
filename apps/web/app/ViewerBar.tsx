@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Ellipsis, Link2 } from "lucide";
 import { Link } from "react-router";
 import { StarButton } from "./Activity";
-import { AccountControls, Wordmark } from "./LibraryHeader";
+import { AccountControls, ViewerLogo } from "./LibraryHeader";
 import { notebookItemPath, viewerPath } from "./lib/urls";
 import { Icon } from "./notebook/Icon";
 import { NotebookAvatar } from "./notebook/NotebookAvatar";
@@ -49,7 +49,7 @@ function RelatedView({ page, reading }: { page: Page; reading: boolean }) {
   return <Link to="?view=notebook" title={label}><Icon shape={releaseIcons.notebook} /><span>{label}</span></Link>;
 }
 
-// Keep identity, sharing and the model disclaimer in the trusted host, above the sandbox.
+// Keep identity and sharing in the trusted host, above the sandbox.
 export function ViewerBar({ page, tools, onTitle, children }: {
   page: Page; tools?: ReactNode; onTitle?: () => void; children?: ReactNode;
 }) {
@@ -61,12 +61,9 @@ export function ViewerBar({ page, tools, onTitle, children }: {
   const historical = release && version !== release.latest;
   const draft = page.page === "artifact" && page.isDraft;
   const reading = !!onTitle;
-  const status = [
-    draft ? "Private draft" : historical ? "Viewing v" + version : "",
-    kind === "artifact" && !reading && "Model, not results",
-  ].filter(Boolean).join(" · ");
+  const status = draft ? "Private draft" : historical ? "Viewing v" + version : "";
   return <header className="chrome viewer-bar">
-    <Wordmark />
+    <ViewerLogo />
     {page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
     <div className="viewer-title">
       {onTitle ? <button onClick={onTitle} title={title}>{title}</button> : <h1 title={title}>{title}</h1>}

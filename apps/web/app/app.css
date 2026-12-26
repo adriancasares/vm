@@ -388,6 +388,9 @@ body:has(.new-artifact[open]) { overflow: hidden; }
 }
 
 .chrome {
+  position: relative;
+  z-index: 4;
+  box-shadow: 0 2px 5px #10182812, 0 7px 20px #10182814;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -402,22 +405,24 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   margin: 0;
 }
 
-.label-model {
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  padding: 0.15rem 0.55rem;
-  border-radius: 4px;
-  background: #ffe9a8;
-  color: #4a3800;
-  white-space: nowrap;
+.viewer-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 1px 3px #10182814;
+  margin-right: .25rem;
 }
+.viewer-logo:hover { background: var(--chrome); }
 
 @media (max-width: 32rem) {
   .chrome { flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start; }
   .chrome .row { display: contents; }
-  .chrome .label-model { margin-left: auto; }
 }
 
 .empty {

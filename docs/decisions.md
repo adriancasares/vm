@@ -35,7 +35,7 @@ ready, errors, console, params schema, param changes, resize out. (For scale,
 county RGBA is ~13 KB and precinct ~680 KB, so even if we needed to, it'd be fine.)
 
 **Trusted chrome lives in the host, around the frame.** Params panel (drawn from
-the iframe's `paramsSchema`), share/fork, the "Model, not results" label.
+the iframe's `paramsSchema`), sharing and remix controls.
 User code can't draw or fake these.
 
 **One shared sandbox origin on a separate registrable domain.**
@@ -134,9 +134,6 @@ with a view per map (browsers cap live WebGL contexts at ~16 per page).
 on the server (link previews), and in tests.
 
 ## Product
-
-**Model, not results.** Projections are labeled automatically in the frame and
-in link previews; users can't turn it off.
 
 **No live election-night results.** Different business (AP licensing). We do
 certified results and models. The [proposed replay pilot](roadmap.md#5-election-replay-and-live-pilot)

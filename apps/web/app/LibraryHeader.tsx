@@ -49,7 +49,13 @@ export function AccountControls({ user, devSignIn, google }: ReturnType<typeof l
   </>;
 }
 
-export function Wordmark() {
+export function ViewerLogo() {
+  return <Link prefetch="intent" className="viewer-logo" to="/" aria-label="Models">
+    <img src="/favicon.svg" width="26" height="26" alt="" />
+  </Link>;
+}
+
+function Wordmark() {
   return <Link prefetch="intent" className="wordmark" to="/" aria-label="Models">
     <img src="/favicon.svg" width="30" height="30" alt="" />
     Models

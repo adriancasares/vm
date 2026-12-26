@@ -368,7 +368,9 @@ test("a public link gives an agent a temporary live preview, a reader a copy and
     await reader.goto("/m/" + id);
     await expect(reader.frameLocator("iframe").getByText("Published")).toBeVisible();
     expect(loads).toBe(1);
-    await expect(reader.getByText("Model, not results", { exact: true })).toBeVisible();
+    const bar = reader.locator(".viewer-bar");
+    await expect(bar.getByRole("link", { name: "Models", exact: true }).locator("img")).toBeVisible();
+    await expect(bar).not.toHaveCSS("box-shadow", "none");
     await reader.getByRole("button", { name: "More", exact: true }).click();
     await reader.getByRole("link", { name: "Edit with an agent" }).click();
     await expect(reader.getByText(mcp, { exact: true })).toBeVisible();

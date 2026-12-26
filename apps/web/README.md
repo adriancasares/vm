@@ -621,8 +621,7 @@ after SDK or sandbox changes. The standalone playground still runs separately.
 
 [ViewerBar](app/ViewerBar.tsx) keeps the title, related views and link
 sharing above each published artifact, dataset and notebook. **More** shows
-access, version history and the available editing or fork actions. The
-host keeps the model disclaimer outside the sandbox. **Files** in the
+access, version history and the available editing or fork actions. **Files** in the
 reader opens the published source, including the notebook itself.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.

@@ -133,7 +133,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { tagName: "link", rel: "canonical", href: loaderData.pageUrl },
   ];
   const { title, pageUrl, ogImage, visibility } = loaderData;
-  const description = loaderData.description || `${title} — an interactive model on models. Model, not results.`;
+  const description = loaderData.description || `${title} — an interactive model on Models.`;
   return [
     { title: `${title} · models` },
     { name: "description", content: description },
