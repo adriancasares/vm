@@ -2,12 +2,16 @@
 .datasets .dataset-heading p { margin-top: .5rem; }
 .datasets .error { margin-bottom: 1rem; }
 .datasets h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.datasets .dataset-heading h1, .datasets article h2 {
+  font-family: var(--models-font-title);
+  font-weight: 700;
+}
 .datasets article { padding: 1.25rem 0; border-top: 1px solid var(--line); }
 .datasets article .muted { margin: .25rem 0 .75rem; font-size: .95rem; }
 .datasets article .row { gap: .75rem; }
 .datasets article > .row:last-child { margin-top: 1rem; }
 .datasets article button { padding: .3rem .7rem; background: transparent; }
-.datasets article a, .datasets summary, .space-meter { font: 600 .875rem var(--models-font-sans); }
+.datasets article a, .datasets summary, .space-meter { font: 500 .875rem var(--models-font-sans); }
 .datasets summary { cursor: pointer; }
 .datasets aside { padding: 1.4rem; background: var(--chrome); border-radius: 1rem; align-self: start; }
 .datasets input[type=file] { padding: .6rem; max-width: 100%; }

@@ -23,14 +23,14 @@ export interface ToggleProps extends ControlProps<boolean> {
 
 const field: CSSProperties = { display: 'grid', gap: 6, minWidth: 0, ...typography.control };
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10 };
-const caption: CSSProperties = { fontWeight: 600 };
+const caption: CSSProperties = { fontWeight: 500 };
 const accentColor = colors.accent;
 
 // Browser engines expose different thumb selectors. Keep them in separate rules.
 const thumbSize = 20;
 const thumb = `appearance: none; box-sizing: border-box; width: ${thumbSize}px; height: ${thumbSize}px;
-  border-radius: 50%; background: white; border: 3px solid ${accentColor};
-  box-shadow: 0 1px 3px #132a2133, 0 0 0 var(--models-slider-halo, 0px) color-mix(in srgb, ${accentColor} 15%, transparent);`;
+  border-radius: 50%; background: ${colors.ink}; border: 2px solid white;
+  box-shadow: 0 1px 3px #22252833, 0 0 0 var(--models-slider-halo, 0px) color-mix(in srgb, ${accentColor} 15%, transparent);`;
 const sliderStyles = `
   input[data-models-slider]::-webkit-slider-thumb { ${thumb} }
   input[data-models-slider]::-moz-range-thumb { ${thumb} }
@@ -54,7 +54,7 @@ export function Slider({ param, format = String, disabled, className, style }: S
         <style>{sliderStyles}</style>
         <div aria-hidden="true" style={{ position: 'absolute', insetInline: thumbSize / 2, height: 6,
           borderRadius: 6, background: colors.line, outline: '1px solid transparent' }}>
-          <div style={{ height: '100%', borderRadius: 'inherit', width: progress * 100 + '%', background: accentColor }} />
+          <div style={{ height: '100%', borderRadius: 'inherit', width: progress * 100 + '%', background: colors.highlight }} />
         </div>
         <input id={id} type="range" data-models-slider="" min={schema.min} max={schema.max} step={schema.step}
           value={value} aria-valuetext={formatted} disabled={disabled}
@@ -71,8 +71,8 @@ function SwitchTrack({ checked }: { checked: boolean }) {
   return (
     <span aria-hidden="true" dir="ltr" style={{ display: 'flex', alignItems: 'center', flexShrink: 0,
       boxSizing: 'border-box', width: 38, height: 22, padding: 2, border: '1px solid transparent',
-      borderRadius: 20, background: checked ? accentColor : '#727e79', transition: 'background 140ms' }}>
-      <span style={{ boxSizing: 'border-box', width: 16, height: 16, background: 'white',
+      borderRadius: 20, background: checked ? colors.highlight : '#727780', transition: 'background 140ms' }}>
+      <span style={{ boxSizing: 'border-box', width: 16, height: 16, background: checked ? colors.ink : 'white',
         border: '1px solid transparent', borderRadius: '50%', boxShadow: '0 1px 3px #0003',
         transform: checked ? 'translateX(16px)' : 'none', transition: 'transform 140ms' }} />
     </span>
@@ -82,7 +82,7 @@ function SwitchTrack({ checked }: { checked: boolean }) {
 export function Toggle({ param, variant = 'switch', disabled, className, style }: ToggleProps) {
   const { schema, value, setValue } = param;
   const button = variant === 'button';
-  const indicatorBorder = !value ? '#727e79' : button ? '#ffffff8c' : accentColor;
+  const indicatorBorder = !value ? '#727780' : accentColor;
   const state = button ? { 'aria-pressed': value } : { role: variant, 'aria-checked': value };
   return (
     <button type="button" {...state} disabled={disabled} onClick={() => setValue(!value)} className={className}
@@ -91,12 +91,12 @@ export function Toggle({ param, variant = 'switch', disabled, className, style }
         cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
         ...(button && { padding: '7px 12px', justifyContent: 'center', gap: 7, borderRadius: 20,
           border: `1px solid ${value ? accentColor : '#8b909988'}`,
-          background: value ? accentColor : 'transparent', color: value ? 'white' : 'inherit' }), ...style }}>
+          background: value ? colors.highlight : 'transparent', color: value ? colors.ink : 'inherit' }), ...style }}>
       {variant === 'switch' ? <SwitchTrack checked={value} /> : (
         <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', flexShrink: 0,
           boxSizing: 'border-box', width: 18, height: 18, borderRadius: button ? '50%' : 5,
           border: `1.5px solid ${indicatorBorder}`,
-          background: value ? accentColor : 'transparent', color: 'white' }}>
+          background: value ? colors.highlight : 'transparent', color: colors.ink }}>
           {value && <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
             strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3.3 3.3L13 4.6" /></svg>}
         </span>

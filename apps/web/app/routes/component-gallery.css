@@ -13,9 +13,9 @@
   padding: .5rem .85rem;
 }
 .component-filters button[aria-pressed=true] {
-  background: #245946;
-  color: white;
-  border-color: #245946;
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--gold-border);
 }
 .component-workspace {
   display: grid;
@@ -40,8 +40,8 @@
 .component-sample {
   anchor-name: --component-sample;
   color-scheme: light;
-  color: #192f29;
-  background: #f3f7f3;
+  color: #222528;
+  background: #fafaf8;
   border-bottom: 1px solid #d8dfd9;
   height: 12rem;
   display: grid;
@@ -96,7 +96,7 @@
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--fg);
-  font: 550 .875rem var(--models-font-sans);
+  font: 500 .875rem var(--models-font-sans);
   box-shadow: 0 8px 32px #102b2424, 0 1px 4px #102b240f;
 }
 @supports (top: anchor(bottom)) {
@@ -168,7 +168,7 @@
   height: min(73dvh, 48rem);
   background: white;
   color-scheme: light;
-  color: #192f29;
+  color: #222528;
   border-radius: .8rem;
   border: 1px solid #ccd8cf;
   overflow: hidden;
@@ -179,7 +179,7 @@
   align-items: center;
   gap: .4rem;
   padding: .55rem;
-  background: #f6f8f5;
+  background: #fafaf8;
 }
 .component-tabs { border-bottom: 1px solid #dde1dc; }
 .component-tabs nav { padding: .15rem; overflow-x: auto; margin-right: auto; }
@@ -217,7 +217,7 @@
   color: #52655e;
   font: .75rem var(--models-font-sans);
 }
-.component-status [role=status] { margin-right: auto; color: #245946; font-weight: 700; }
+.component-status [role=status] { margin-right: auto; color: var(--accent); font-weight: 500; }
 .component-status button { border-color: #d8dfd9; background: white; }
 .component-status button:disabled { opacity: .5; cursor: default; }
 @media (min-width: 801px) {

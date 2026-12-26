@@ -153,7 +153,7 @@ function Draft({ entry, source, frameSrc, author, lite, ...initial }:
     <Editor allowInput={text.includes("selectedTable")} initialSource={source} entry={entry} frameSrc={frameSrc} onChange={setText}
       brand={logo => <Link className="brand" to="/" aria-label="My artifacts" title="My artifacts">{logo}</Link>}
       heading={<>
-        <span className="page" title={title}>{title}</span>
+        <span className="page content-title" title={title}>{title}</span>
         <a className="view" href={viewerPath(artifact, lite)} target="_blank" rel="noopener"
           aria-label={publishedHash ? "View published" : "View saved"} title={publishedHash ? "View published" : "View saved"}>
           <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">

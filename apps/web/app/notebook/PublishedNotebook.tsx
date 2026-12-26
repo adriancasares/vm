@@ -155,7 +155,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     const back = path + (historical ? "?version=" + version : "");
     const header = <header className="chrome">
       <div className="row">
-        <Link to={back}>← {title}</Link>
+        <Link className="content-title" to={back}>← {title}</Link>
         <span className="badge">{item.kind} · v{version} · {visibility}</span>
         <h1>{item.name}</h1>
       </div>

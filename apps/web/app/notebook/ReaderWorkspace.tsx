@@ -30,7 +30,9 @@ export function ReaderWorkspace({ id, title, source, steps, table, tools, headin
   const [states, setStates] = useState<Record<string, PreviewResult["state"]>>({});
   const find = (name: string) => steps.find(step => step.id === name.split(".")[0]);
   const header = <header className="nb-head nb-tools">
-    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library"><Icon shape={ArrowLeft} /></Link>
+    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
+      <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
+    </Link>
     <button type="button" className="nb-caption" onClick={event => {
       viewer.open("notebook", "Notebook");
       event.currentTarget.closest(".nb-source")?.querySelector(".nb-page")?.scrollTo(0, 0);

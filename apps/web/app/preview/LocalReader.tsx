@@ -149,7 +149,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     {pageTitle}
     <div className="row local-toolbar">
       <span className="badge">Local notebook</span>
-      <Link to={localNotebookPath(project)}>{summary.title}</Link>
+      <Link className="content-title" to={localNotebookPath(project)}>{summary.title}</Link>
       {controls}
     </div>
     <h1>{title}</h1>

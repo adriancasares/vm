@@ -4,23 +4,19 @@
   color-scheme: light dark;
   font-family: var(--models-font-body);
   line-height: 1.5;
-  --fg: #192f29;
-  --muted: #52655e;
-  --bg: #fcfcf9;
-  --line: #d8dfd9;
-  --accent: #245946;
-  --chrome: #f3f3f1;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #eee;
-    --muted: #999;
-    --bg: #141414;
-    --line: #333;
-    --accent: #a1d9c5;
-    --chrome: #1e1e1e;
-  }
+  --ink: #222528;
+  --fg: light-dark(var(--ink), #f1f2f3);
+  --muted: light-dark(#626970, #a9afb6);
+  --bg: light-dark(#fafaf8, #17191b);
+  --surface: light-dark(white, #202326);
+  --line: light-dark(#e1e4e4, #383c40);
+  --chrome: light-dark(#f0f1ef, #292c2f);
+  --accent: light-dark(#735500, #ffdc56);
+  --gold: #ffdc56;
+  --gold-border: #ebc93e;
+  --gold-hover: #ffcf31;
+  --highlight: #f2c433;
+  --selected: color-mix(in srgb, var(--gold) 23%, var(--surface));
 }
 
 body {
@@ -35,7 +31,7 @@ body {
   z-index: 10;
   height: 2px;
   pointer-events: none;
-  background: var(--accent);
+  background: var(--highlight);
 }
 
 .navigation-progress[aria-hidden="true"] {
@@ -113,13 +109,44 @@ code, pre {
   font-family: var(--models-font-mono);
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--models-font-body);
+h2, h3, h4, h5, h6 {
+  font-family: var(--models-font-sans);
+  font-weight: 500;
+  letter-spacing: -.015em;
+}
+
+/* Repeated card titles and sidebar labels also use h2. Opt in only major sections. */
+h1, .section-heading h2, .new-artifact h2, .nb-publications header h2 {
+  font-family: var(--models-font-display);
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+
+.content-title, .chrome h1, .release-body h1,
+.component-gallery .section-heading h1, .component-caption h2,
+:is(.docs-page article, .agent-guide, .nd-prose) :is(h1,h2,h3,h4,h5,h6),
+.nd .tiptap > :is(h1,h2,h3,h4,h5,h6) {
+  font-family: var(--models-font-title);
+  font-weight: 700;
+}
+
+table {
+  font-family: var(--models-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  font-weight: 500;
 }
 
 button, input, select, .chrome, .viewer .controls {
   font-family: var(--models-font-sans);
   font-size: 0.875rem;
+}
+
+button.primary, button.commit {
+  font-family: var(--models-font-display);
+  font-weight: 500;
 }
 
 .library {
@@ -131,7 +158,7 @@ button, input, select, .chrome, .viewer .controls {
   margin: 0;
 }
 
-.masthead, .masthead nav, .wordmark, .pagination {
+.masthead, .masthead nav, .masthead-actions, .wordmark, .pagination {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -139,40 +166,64 @@ button, input, select, .chrome, .viewer .controls {
 }
 
 .masthead {
-  min-height: 4.25rem;
-  border-bottom: 1px solid var(--line);
-  font-size: .9rem;
-  font-weight: 650;
-  gap: clamp(1rem, 4vw, 3rem);
+  min-height: 60px;
+  /* Keep the links in the same place across different page widths. */
+  --bar-width: min(1230px, 94vw, 100vw - 2rem);
+  width: var(--bar-width);
+  margin-inline: calc(50% - var(--bar-width) / 2);
+  gap: 34px;
+  font-size: .875rem;
+  font-weight: 450;
+  /* Extend the surface and rule past the page gutters without widening the page. */
+  border-image: linear-gradient(var(--surface) calc(100% - 1px), var(--line) 0) fill 0 // 0 100vw;
 }
 
 .masthead a { text-decoration: none; }
-.masthead nav { overflow-x: auto; margin-right: auto; gap: 1.5rem; align-self: stretch; }
+.masthead nav { gap: 25px; align-self: stretch; }
 .masthead nav a {
   display: flex;
   align-items: center;
   align-self: stretch;
+  white-space: nowrap;
   color: var(--muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
 }
 
-.masthead nav a:is([aria-current], :hover) {
-  color: var(--accent);
-  border-color: currentColor;
+.masthead nav a:hover { color: var(--fg); }
+.masthead nav a[aria-current] {
+  color: var(--fg);
+  box-shadow: inset 0 -3px var(--highlight);
 }
 
 .wordmark {
-  gap: .45rem;
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: -.05em;
+  gap: 7px;
+  color: var(--fg);
+  font: 500 1.625rem/1.1 var(--models-font-display);
+  letter-spacing: -.03em;
 }
 
-.library button { font-weight: 650; padding: .5rem 1rem; }
+.masthead-actions { margin-left: auto; min-width: 0; gap: .9rem; }
+.masthead-actions > button:not(.primary) { background: transparent; border-color: transparent; padding-inline: .3rem; }
+.masthead-actions > button:not(.primary):hover { text-decoration: underline; }
+.masthead-actions > form:not([popover]) { flex: none; }
+.masthead-actions:has(.create-trigger) > form:not([popover]) .primary {
+  font-family: var(--models-font-sans);
+  background: transparent;
+  color: var(--fg);
+  padding-inline: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+.masthead-actions:has(.create-trigger) > form:not([popover]) .primary:hover { text-decoration: underline; }
+.library button { font-weight: 500; padding: .5rem 1rem; }
 .library button:hover { border-color: var(--accent); }
-.library .primary { background: #245946; border-color: #245946; color: white; }
-.library .primary:hover { background: #183f32; }
+.library .primary {
+  background: var(--gold);
+  border-color: var(--gold-border);
+  color: var(--ink);
+  border-radius: 7px;
+  box-shadow: 0 1px 2px #2221;
+}
+.library .primary:hover { background: var(--gold-hover); border-color: var(--gold-border); }
 .library .account-toggle {
   display: flex;
   align-items: center;
@@ -188,7 +239,7 @@ button, input, select, .chrome, .viewer .controls {
 
 .account-panel, .new-artifact {
   box-sizing: border-box;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--fg);
   border-radius: .9rem;
   border: 1px solid var(--line);
@@ -197,7 +248,7 @@ button, input, select, .chrome, .viewer .controls {
   max-width: calc(100vw - 2rem);
 }
 
-.masthead [popovertarget] { anchor-name: --account-toggle; }
+.masthead-actions > button[popovertarget]:not(.create-trigger) { anchor-name: --account-toggle; }
 .account-panel {
   position: absolute;
   position-anchor: --account-toggle;
@@ -222,7 +273,7 @@ button, input, select, .chrome, .viewer .controls {
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
-  font: 650 .9rem var(--models-font-sans);
+  font: 500 .9rem var(--models-font-sans);
 }
 .section-heading :is(h1, h2) {
   font-size: clamp(1.35rem, 3vw, 1.8rem);
@@ -272,7 +323,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
 .create label {
   display: grid;
   gap: 0.25rem;
-  font: 600 0.875rem var(--models-font-sans);
+  font: 500 0.875rem var(--models-font-sans);
   min-width: 0;
 }
 
@@ -294,6 +345,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   display: none;
 }
 
+.create input[name=title] { font-family: var(--models-font-title); }
 .create textarea { resize: vertical; }
 
 .custom-source textarea {
@@ -307,11 +359,20 @@ body:has(.new-artifact[open]) { overflow: hidden; }
 
 @media (max-width: 680px) {
   .masthead { gap: .25rem .5rem; flex-wrap: wrap; padding-top: .75rem; }
-  .wordmark { margin-right: auto; }
-  .masthead nav { order: 1; width: 100%; min-height: 2.75rem; gap: .25rem; justify-content: space-between; font-size: clamp(.72rem, 3.15vw, .9rem); }
-  .masthead > .muted, .masthead > form:not([popover]) { text-align: end; font-size: .75rem; }
+  .wordmark { font-size: 1.3125rem; }
+  .wordmark img { width: 24px; height: 24px; }
+  .masthead-actions { gap: .3rem; }
+  .masthead-actions .account-toggle { max-width: min(27vw, 8rem); }
+  .masthead-actions .account-panel { right: 1rem; }
+  .masthead nav { order: 1; width: 100%; min-height: 2.75rem; gap: 1.5rem; font-size: .875rem; }
+  .masthead-actions > .muted, .masthead-actions > form:not([popover]) { text-align: end; font-size: .75rem; }
   .library .masthead button, .library .section-heading button { padding: .5rem .65rem; font-size: .8rem; }
   .section-heading { font-size: .8rem; }
+}
+
+@media (max-width: 390px) {
+  .masthead-actions:has(> form:not([popover])) { gap: .7rem; }
+  .masthead:has(.masthead-actions > form:not([popover])) .wordmark { font-size: 0; gap: 0; }
 }
 
 .error {
@@ -343,7 +404,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
 
 .label-model {
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   padding: 0.15rem 0.55rem;

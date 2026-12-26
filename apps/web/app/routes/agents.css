@@ -5,7 +5,7 @@
 .agent-grid section, .agents form, .agents fieldset, .agents label { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .agent-grid section { padding: 1.4rem; border: 1px solid var(--line); border-radius: .9rem; }
 .agents fieldset { margin: 0; padding: 0; border: 0; }
-.agents label { font: 650 .88rem var(--models-font-sans); gap: .4rem; }
+.agents label { font: 500 .88rem var(--models-font-sans); gap: .4rem; }
 .agents input, .agents select {
   box-sizing: border-box;
   border: 1px solid var(--line);

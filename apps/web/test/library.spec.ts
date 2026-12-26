@@ -3,16 +3,41 @@ import { expect, test } from "@playwright/test";
 // Run against the separate prototype worktree. Only write private test data.
 test.use({ baseURL: "http://localhost:2730" });
 
+test("the brand and main navigation stay aligned across pages", async ({ page }) => {
+  await page.goto("/");
+  const wordmark = page.getByRole("link", { name: "Models", exact: true });
+  await expect(wordmark).toHaveCSS("font-family", /Rubik/);
+  await expect(wordmark).toHaveCSS("font-weight", "500");
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute("href", "/favicon.svg");
+  await expect(wordmark.locator("img")).toHaveAttribute("src", "/favicon.svg");
+  const create = page.locator(".masthead").getByRole("button", { name: "Create" });
+  await expect(create).toBeVisible();
+  await expect(create).toHaveCSS("font-family", /Rubik/);
+  await expect(create).toHaveCSS("font-weight", "500");
+  await expect(page.locator(".browse-heading h1")).toHaveCSS("font-family", /Lato/);
+  const cardTitle = page.locator(".content-item h3").first();
+  await expect(cardTitle).toHaveCSS("font-family", /Lato/);
+  await expect(cardTitle).toHaveCSS("font-weight", "700");
+  const left = await wordmark.evaluate(node => node.getBoundingClientRect().left);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Docs" }).click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("Docs");
+  expect(await wordmark.evaluate(node => node.getBoundingClientRect().left)).toBeCloseTo(left);
+});
+
 test("public links, saved datasets and notebook authorship", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Explore", "My Library", "Docs"]);
   await expect(page.getByText("Your recent work")).toHaveCount(0);
   await page.goto("/p/USStates2024");
   await expect(page).toHaveURL(/\/m\/us-states-and-electoral-votes-USStates2024$/);
+  await expect(page.locator(".release-body h1")).toHaveCSS("font-family", /Lato/);
   await page.getByLabel("Search rows").fill("Michigan");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByText("View notebook", { exact: true }).click();
   await expect(page.getByText("Notebook source", { exact: true })).toBeVisible();
+  await expect(page.locator(".nb-heading h1")).toHaveCSS("font-family", /Lato/);
   await page.request.post("/api/dev/sign-in", { data: { userId: "library_" + Date.now() } });
   await page.goto("/?type=dataset");
   const star = page.getByRole("button", { name: "Star US states and electoral votes" });
@@ -27,6 +52,7 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("button", { name: "Artifact", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create" });
+  await expect(dialog.getByLabel("Title")).toHaveCSS("font-family", /Lato/);
   await dialog.getByLabel("Title").fill("Example chart");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/notebook\/\w+\?focus=/);

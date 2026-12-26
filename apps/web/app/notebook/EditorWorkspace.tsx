@@ -42,7 +42,7 @@ export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publ
   const header = <>
     <header className="nb-head nb-tools">
       <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
-        <Icon shape={ArrowLeft} />
+        <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
       </Link>
       <button type="button" className="nb-caption" title="Edit title" onClick={() => {
         viewer.open("notebook", "Notebook");

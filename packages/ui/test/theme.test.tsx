@@ -15,9 +15,10 @@ it('renders scoped font roles without loading CSS or requiring a browser', () =>
   expect(render(<Tooltip x={0} y={0}>Arizona</Tooltip>)).toContain(typography.caption.fontFamily);
 });
 
-it('pairs headings with prose and values with controls', () => {
+it('pairs headings with display type and values with controls', () => {
   expect(typography.display.fontFamily).toContain(typography.body.fontFamily);
-  expect(typography.heading.fontFamily).toBe(typography.body.fontFamily);
+  expect(typography.heading.fontFamily).toBe(typography.display.fontFamily);
+  expect(typography.heading.fontWeight).toBe(500);
   expect(typography.control.fontFamily).toContain('--models-font-sans');
   expect(typography.value.fontFamily).toBe(typography.control.fontFamily);
   expect(typography.body.fontFamily).toContain('--models-font-body');

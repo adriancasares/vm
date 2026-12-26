@@ -136,9 +136,6 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
-      '@fontsource-variable/inter':
-        specifier: 5.3.2
-        version: 5.3.2
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -471,9 +468,15 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fontsource-variable/figtree':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/manrope':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource-variable/rubik':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/crimson-text':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1157,11 +1160,14 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+  '@fontsource-variable/figtree@6.0.0':
+    resolution: {integrity: sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw==}
 
   '@fontsource-variable/manrope@5.3.2':
     resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
+
+  '@fontsource-variable/rubik@6.0.0':
+    resolution: {integrity: sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA==}
 
   '@fontsource/crimson-text@5.3.1':
     resolution: {integrity: sha512-lmXEP7OUFimlNlNfXdlc0Q1BZB2a6+uaosjAH6lolLo+JatT3QpN4K0qARplX6JD+B2FeIM2w8lqhetcNDHn9Q==}
@@ -5428,9 +5434,11 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/inter@5.3.2': {}
+  '@fontsource-variable/figtree@6.0.0': {}
 
   '@fontsource-variable/manrope@5.3.2': {}
+
+  '@fontsource-variable/rubik@6.0.0': {}
 
   '@fontsource/crimson-text@5.3.1': {}
 

@@ -3,6 +3,7 @@
 .release-links > div { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .55rem 0; }
 .release-links > div + div { border-top: 1px solid var(--line); }
 .release-links a { display: grid; flex: 1; min-width: 4rem; text-decoration: none; }
+.release-links a strong { font-family: var(--models-font-title); }
 .release-links a:hover strong { text-decoration: underline; }
 .release-links small { color: var(--muted); font-size: .77rem; }
 .release-links small:first-child { text-transform: capitalize; }

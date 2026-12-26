@@ -122,7 +122,7 @@ export function SelectList({ id, anchor, matches, index, value, virtualize, form
               outline: i === index ? '1px solid transparent' : undefined,
               background: i === index ? 'color-mix(in srgb, currentColor 9%, Canvas)' : undefined }}>
             {content(option, label)}
-            {option === value && <span aria-hidden="true" style={{ fontWeight: 700 }}>✓</span>}
+            {option === value && <span aria-hidden="true" style={{ fontWeight: 500 }}>✓</span>}
           </div>;
         })}
       </div>

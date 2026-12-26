@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Search, SquareTerminal } from "lucide";
 import { StarButton } from "../Activity";
-import { localNotebookPath, notebookPath, thumbnailPath, viewerPath } from "../lib/urls";
+import { localNotebookPath, notebookPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
-import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
 import { findPreviews } from "../preview/client";
 import type { Item } from "../server/library";
+import { CardIcon, ContentPreview } from "./ContentPreview";
 import { Toolbar, types } from "./Toolbar";
 
 function target(item: Item) {
@@ -14,20 +14,13 @@ function target(item: Item) {
   return item.draft ? notebookPath(item.id) : viewerPath(item);
 }
 
-function Art({ item }: { item: Item }) {
-  if (item.thumbnail) return <img className="cover-photo" src={thumbnailPath(item.id, item.thumbnail)} alt="" />;
-  if (item.kind === "notebook" || item.kind === "artifact") {
-    return <NotebookAvatar icon={item.icon ?? notebookIcon(item.id)} size={78} />;
-  }
-  return <Icon shape={types[item.kind]} />;
-}
-
 function Card({ item, signedIn, compact = false }: { item: Item; signedIn: boolean; compact?: boolean }) {
   return <article className={"content-item" + (compact ? " compact" : "")} data-kind={item.kind}>
     <Link to={target(item)} prefetch={item.visibility === "public" ? "intent" : "none"}>
-      <div className="cover"><Art item={item} /></div>
+      <div className="cover"><ContentPreview item={item} small={compact} /></div>
       <div className="card-copy">
-        <div className="byline"><Icon shape={types[item.kind]} /><span>{item.kind}</span>
+        {!compact && <CardIcon item={item} />}
+        <div className="byline"><span>{item.kind}</span>
           {compact ? item.draft ? " · Working copy" : item.visibility && " · " + item.visibility
             : item.owned ? "· You" : item.author && "· " + item.author}
         </div>
@@ -102,14 +95,16 @@ function Recent({ items }: { items: Item[] }) {
 }
 
 function NotebookRow({ item, releases }: { item: Item; releases: Item[] }) {
+  // The working copy has no capture of its own. Show what it last published.
+  const release = releases.find(p => p.kind === "notebook") ?? releases.find(p => p.kind === "artifact");
   return <article className="book-row">
     <Link className="book-title" to={target(item)}>
-      <Art item={item} /><h3>{item.title}</h3>
+      <span className="book-mark"><ContentPreview item={item} source={release} small /></span><h3>{item.title}</h3>
     </Link>
     <div className="outputs">
       {releases.length === 0 && <span>Draft</span>}
       {releases.map(p => <Link key={p.id} to={target(p)} title={p.visibility + " " + p.kind + " · " + p.title}>
-        <Icon shape={types[p.kind]} />{p.title === item.title ? "View " + p.kind : p.title}{p.visibility !== "public" && " · " + p.visibility}
+        <Icon shape={types[p.kind]} />{p.title === item.title ? "View " + p.kind : <span className="content-title">{p.title}</span>}{p.visibility !== "public" && " · " + p.visibility}
       </Link>)}
     </div>
     <time>{new Date(item.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>
@@ -155,7 +150,7 @@ export function Browse({ items, personal, signedIn }: { items: Item[]; personal:
   }).sort((a, b) => order === "title" ? a.title.localeCompare(b.title)
     : order === "view" ? b.viewed - a.viewed : starred ? b.starred - a.starred : b.date - a.date);
   return <>
-    <Toolbar personal={personal} signedIn={signedIn} />
+    <Toolbar personal={personal} />
     {personal && !signedIn ? <p className="empty-list">Sign in to see your notebooks, stars and files.</p> : <>
       {!personal && recent.length > 0 && <Recent key={kind} items={recent} />}
       <section className="content-list">

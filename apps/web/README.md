@@ -180,11 +180,26 @@ Keep anything private out of loader data unless the visitor can read it.
 Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
+Reserve Rubik Medium for the wordmark, app headers and primary actions.
+Use Lato Bold for content titles, library headings such as **All public
+content**, and headings throughout Docs. Use Lato Regular for prose.
+Navigation, the table of contents, controls and tables use Figtree.
+The default favicon doubles as the masthead mark. Published notebooks and
+models can still supply their own favicon.
+Use yellow with dark text for primary actions and the darker accent for links
+on light backgrounds.
 
 Hovering or focusing a main navigation link or a public release card lets
 React Router prefetch the destination. Private and unpublished cards wait for
 a click so browsing the gallery never triggers draft compilation. The host
 keeps account data private and shows a progress bar after 150 ms of navigation.
+
+**Prototype:** on the local host, library cards can show a captured map or chart,
+a notebook page with its main result, or a dataset's first rows. With the dev
+server running, use `node scripts/capture-previews.mjs` from `apps/web`. Set
+`ACCOUNT=dev` to include that local account's private releases. Captures stay in
+`.wrangler/previews` and never enter a build. [ContentPreview](app/library/ContentPreview.tsx)
+falls back to the avatar. Rendering and storing previews at publish is still to do.
 
 The gallery renders cards on the server, with a state avatar or the Models
 mark for missing thumbnails. After changing the national shapes, regenerate
