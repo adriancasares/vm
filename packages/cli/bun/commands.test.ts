@@ -19,7 +19,7 @@ afterAll(() => rmSync(home, { recursive: true, force: true }));
 // Every command gets its own home, so tests never touch real settings.
 function models(...args: string[]) {
   const { MODELS_ORIGIN, ...env } = process.env;
-  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, cli, ...args], { cwd: dir, env: { ...env, ...shared, HOME: home } });
+  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, cli, ...args], { cwd: dir, env: { ...env, ...shared, HOME: home, FORCE_COLOR: "1" } });
   return { exitCode, out: stdout.toString().trim(), err: stderr.toString().trim() };
 }
 const json = (...args: string[]) => JSON.parse(models(...args, "--json").out);
@@ -34,6 +34,7 @@ test("version, help and mistakes give one clear line and the right exit code", (
     expect(exitCode).toBe(1);
     expect(err).toContain(text);
     expect(err.split("\n")).toHaveLength(1);
+    expect(err).not.toContain("\x1b");
   };
   fails(["runn"], "Unknown command runn");
   fails(["run", "--bogus"], "Unknown option '--bogus'. Run models --help");

@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import type { CliReview } from "@models/protocol";
+import { homeFolder } from "./settings.ts";
 import type { Listing, SessionEvent } from "./daemon.ts";
 import type { Output, Progress } from "./runner/index.ts";
 
@@ -24,6 +25,8 @@ export function paint({ color }: Look): Paint {
   return { ...styles, link: (text: string, url: string) => color ? `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\` : text } as Paint;
 }
 
+/** Shorten the home folder the way a shell does. */
+export const tilde = (path: string) => clean(path === homeFolder() || path.startsWith(homeFolder() + "/") ? "~" + path.slice(homeFolder().length) : path);
 export const plural = (count: number, noun: string) => count.toLocaleString("en-US") + " " + noun + (count === 1 ? "" : "s");
 export const duration = (ms: number) => ms < 59_950 ? (ms / 1000).toFixed(1) + "s"
   : Math.floor(Math.round(ms / 1000) / 60) + "m " + Math.round(ms / 1000) % 60 + "s";
@@ -34,7 +37,7 @@ const pad = (names: string[]) => Math.min(28, Math.max(0, ...names.map(n => n.le
 
 export function errorText(message: string, look: Look) {
   const c = paint(look);
-  return look.pretty ? c.red("✗") + " " + clean(message).trim() : clean(message);
+  return look.pretty ? "\n  " + c.red("✗") + " " + clean(message).trim().replace(/\n/g, "\n    ") + "\n" : clean(message);
 }
 
 /** Outputs a run left behind, such as other blocks after --target. */
@@ -42,8 +45,9 @@ export function outputLines(outputs: Record<string, Output>, look: Look) {
   if (!look.pretty) return Object.entries(outputs).map(([name, o]) =>
     name + "  " + o.status + (o.rows == null ? "" : " · " + o.rows + " rows") + (o.cached ? " · cached" : ""));
   const c = paint(look), width = pad(Object.keys(outputs));
-  return Object.entries(outputs).map(([name, o]) => "  " + (o.status === "current" ? c.green("✓") : c.dim("○")) + " " + name.padEnd(width) + "  " +
-    c.dim([o.status === "current" ? "" : o.status, o.rows == null ? "" : plural(o.rows, "row"), o.cached ? "cached" : ""].filter(Boolean).join(" · ")));
+  const mark = { current: c.green("✓"), failed: c.red("✗") } as Record<string, string>;
+  return Object.entries(outputs).map(([name, o]) => "  " + (mark[o.status] ?? c.dim("○")) + " " + name.padEnd(width) + "  " +
+    c.dim([o.status === "current" ? "" : o.status === "uncomputed" ? "not run yet" : o.status, o.rows == null ? "" : plural(o.rows, "row"), o.cached ? "cached" : ""].filter(Boolean).join(" · ")));
 }
 
 export function reviewLines(review: CliReview, origin: string, look: Look) {
@@ -178,7 +182,7 @@ export function runProgress(screen: Screen, names: string[]) {
     if (status === "running") return screen.live.start(block.padEnd(width));
     const named = Object.entries(outputs);
     const rows = named.map(([name, count]) => count === undefined ? "" : (named.length > 1 ? name.slice(block.length + 1) + " " : "") + plural(count, "row")).filter(Boolean).join(", ");
-    const detail = [rows, status === "cached" ? "cached" : durationMs === undefined ? "" : duration(durationMs)].filter(Boolean).join(" · ");
+    const detail = [rows, status === "cached" ? "cached" : !durationMs || durationMs < 50 ? "" : duration(durationMs)].filter(Boolean).join(" · ");
     screen.note("  " + (status === "failed" ? c.red("✗") : c.green("✓")) + " " + block.padEnd(width) + "  " + c.dim(status === "failed" ? "failed" : detail));
   };
   return { show, counts };

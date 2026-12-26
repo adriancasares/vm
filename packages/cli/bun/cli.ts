@@ -99,7 +99,8 @@ if (import.meta.main) {
     screen.live.stop();
     const text = message(error);
     if (screen.json) screen.data({ error: text, ...(error instanceof CommandError && { code: error.code }) });
-    else console.error(errorText(text, screen.err));
+    // console.error adds its own color, even to piped output with FORCE_COLOR.
+    else screen.note(errorText(text, screen.err));
     process.exit(1);
   }
 }

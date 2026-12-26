@@ -5,7 +5,7 @@ import { describe, discover, notebookUrl, origin, selectEnvironment, type Projec
 import { register, stopService, type SessionEvent } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { commands, flagsFor, helpLines } from "./help.ts";
-import { clean, duration, eventText, listingLines, outputLines, paint, plural, reviewLines, runProgress, type Screen } from "./output.ts";
+import { clean, duration, errorText, eventText, listingLines, outputLines, paint, plural, reviewLines, runProgress, tilde, type Screen } from "./output.ts";
 import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
 import { isEnvironment, saveEnvironment, userFile } from "./settings.ts";
@@ -57,7 +57,7 @@ async function allowed(project:Project, screen:Screen, once?:boolean) {
   if (screen.json || !process.stdin.isTTY || !screen.err.pretty) throw new CommandError("This " + unit + " isn't trusted yet: " + clean(path) + ". " +
     "Its notebooks can run code with access to your files and network. If you trust it, run models trust " + JSON.stringify(clean(path)) + ".", "untrusted");
   const c = paint(screen.err);
-  screen.note(["", "  First time using models in " + c.bold(clean(path)), "",
+  screen.note(["", "  First time using models in " + c.bold(tilde(path)), "",
     "  Notebooks here can run code on your computer, with access to your files", "  and network. Only continue if you trust where this " + unit + " came from.", ""]);
   if (!/^y(es)?$/i.test((await ask("  Trust this " + unit + "? " + c.dim("(y/N)") + " ")).trim())) return false;
   trust(folder);
@@ -85,7 +85,7 @@ async function dev(entry:string|undefined, v:Flags, screen:Screen) {
       screen.data({ event:"ready", ...listing });
       screen.print(listingLines(listing,screen.out));
       if (readOnly && listing.notebooks.some(n => n.edit || n.run || n.publish))
-        screen.note("Another terminal still allows browser changes to this notebook. Run models stop to end every preview.");
+        screen.note((screen.err.pretty ? "  " : "") + "Another terminal still allows browser changes to this notebook. Run models stop to end every preview.");
     } else if (message.event === "pairing") {
       screen.data({ ...message, expiresInSeconds:120 });
       if (!screen.json) showCode(message.code,message.url,screen);
@@ -126,13 +126,14 @@ async function run(project:Project, v:Flags, screen:Screen) {
   try {
     const result = await execute(project,{target:v.target,force:v.force,inputs,onProgress:progress.show});
     const { completed, cached } = progress.counts;
+    if (v.verify && screen.err.pretty) screen.note(["", "  " + c.dim("Again in a clean folder"), ""]);
     if (v.verify) checked = await verify(project,runProgress(screen,ids).show);
     screen.data(result);
     // The progress lines already listed finished blocks in this terminal.
     const rest = Object.fromEntries(Object.entries(result.outputs).filter(([,o]) => !screen.together || o.status !== "current"));
     if (Object.keys(rest).length) screen.print(outputLines(rest,screen.out));
     if (screen.err.pretty) screen.note(["", "  " + c.green("✓") + " " + [completed && "Ran " + plural(completed,"block"),
-      cached && (completed ? "reused " : "Reused ") + plural(cached,"result")].filter(Boolean).join(", ") + c.dim(" in " + duration(performance.now() - started)),
+      cached && (completed ? "reused " : "Reused ") + plural(cached,"result")].filter(Boolean).join(", ") + c.dim(!completed ? "" : " in " + duration(performance.now() - started)),
       ...(checked === undefined ? [] : ["  " + c.green("✓") + " Verified. " + plural(checked,"result") + " matched a clean run"]), ""]);
     else if (checked !== undefined) screen.note("Verified " + checked + " outputs against a fresh replay");
   } finally { screen.live.stop(); }
@@ -186,7 +187,7 @@ async function preview(project:Project, v:Flags, screen:Screen) {
     const c = paint(screen.err);
     for (const line of result.console) screen.note("  " + c.dim(clean(line)));
     for (const line of result.warnings) screen.note("  " + c.yellow("!") + " " + clean(line));
-    if (result.error) screen.note((screen.err.pretty ? c.red("✗") + " " : "") + clean(result.target + " failed. No picture was saved.\n" + result.error));
+    if (result.error) screen.note(errorText(result.target + " failed. No picture was saved.\n" + result.error,screen.err));
     else screen.print(screen.out.pretty ? "  " + paint(screen.out).green("✓") + " Saved " + result.image : result.image!);
   }
   if (result.error) process.exitCode = 1;
@@ -220,7 +221,7 @@ function manageTrust(op:string, folder:string, v:Flags, screen:Screen) {
   if (v.list) {
     const projects = trustedProjects();
     screen.data({ projects });
-    return screen.print(projects.length ? projects.map(p => (screen.out.pretty ? "  " : "") + clean(p.path)) : (screen.out.pretty ? "  " : "") + "No trusted projects yet.");
+    return screen.print(projects.length ? projects.map(p => (screen.out.pretty ? "  " : "") + (screen.out.pretty ? tilde(p.path) : clean(p.path))) : (screen.out.pretty ? "  " : "") + "No trusted projects yet.");
   }
   if (op === "trust") {
     const path = trust(folder);
