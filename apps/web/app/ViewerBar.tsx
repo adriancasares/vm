@@ -127,7 +127,6 @@ export function ViewerBar({ page, tools, onTitle, children }: {
     </div>
     {!compact && star}
     <div className="viewer-actions">
-      {!compact && tools}
       {!!version && canShare && <Remix page={page} />}
       {canShare && <CopyLink path={current} label={item ? kind + " " + title : source ? "source" : kind} />}
       <button className="viewer-more" popoverTarget="viewer-options" title="More" aria-label="More">
@@ -139,7 +138,8 @@ export function ViewerBar({ page, tools, onTitle, children }: {
           <span>{kind}{!!version && " · v" + version} · {visibility}</span>
           {!!version && !item && <span>{page.resultsOnly || release?.sharing === "final" ? "Results only" : "Full notebook"}</span>}
         </div>
-        {compact && (star || tools) && <div className="row">{star}{tools}</div>}
+        {tools}
+        {compact && star && <div className="row">{star}</div>}
         {children}
         <nav aria-label="Models"><Link to="/library">My Library</Link><Link to="/docs">Docs</Link></nav>
         {account.user ? <AccountControls {...account} /> : <button popoverTarget="viewer-sign-in">Sign in</button>}

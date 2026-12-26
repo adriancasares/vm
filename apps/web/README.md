@@ -626,14 +626,15 @@ sharing above each published artifact, dataset and notebook. Viewer titles
 use Figtree Semibold. **Remix** creates a private notebook from the current
 release. Signing in returns to the selected view without creating a copy.
 **More** shows access, version history and available editing actions.
-**Files** opens the published source, including the notebook itself.
+In a published notebook, **More** also includes **Files** and **Execution graph**.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
 The final ID identifies the release. After checking access, the host
 matches the prefix against the notebook snapshot's artifact IDs and table
 names, including named outputs like `counts.by_state`. Matching is case
 sensitive. **Other pages** beside the title shows the notebook, the primary result
-and the other results in a fixed order. A checkmark identifies the current page. Full releases that open on one result also expose
+and the other results in a fixed order. A checkmark identifies the current page.
+Full releases that open on one result also expose
 the remaining results with an explicit `?view=artifact` or `?view=dataset`.
 Use **Copy link** on the desired view. All views have the same audience. A standalone dataset or artifact retains its
 own ID and permissions.

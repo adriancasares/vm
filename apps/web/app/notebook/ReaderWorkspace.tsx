@@ -35,10 +35,12 @@ export function ReaderWorkspace({ id, title, source, steps, table, tools, render
     viewer.open("notebook", "Notebook");
     workspace.current?.querySelector(".nb-page")?.scrollTo(0, 0);
   }
+  const menu = renderHeader ? "viewer-options" : undefined;
   const controls = <>
-    {Object.keys(source.files).length > 0 && <Files source={source} viewer={viewer} />}
-    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
-      <Icon shape={Network} />
+    {Object.keys(source.files).length > 0 && <Files source={source} viewer={viewer} parentPopover={menu} />}
+    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph"
+      popoverTarget={menu} popoverTargetAction={menu && "hide"}>
+      <Icon shape={Network} />{menu && "Execution graph"}
     </button>
   </>;
   const header = !renderHeader && <header className="nb-head nb-tools">

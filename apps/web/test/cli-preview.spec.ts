@@ -203,7 +203,7 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
   }
 });
 
-async function checkReader(page: Page) {
+async function checkReader(page: Page, published = false) {
   const sql = page.getByRole("region", { name: "counties", exact: true });
   const code = sql.locator(".cm-content");
   await expect(code).toHaveAttribute("aria-readonly", "true");
@@ -235,9 +235,12 @@ async function checkReader(page: Page) {
   await viewer.getByRole("button", { name: "Data", exact: true }).click();
   await expect(viewer.getByRole("table", { name: "counties results" })).toBeVisible();
   await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  const more = page.getByRole("button", { name: "More", exact: true });
+  if (published) await more.click();
   await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(viewer.locator(".nd-graph")).toBeVisible();
   await viewer.getByRole("button", { name: "Back to results" }).click();
+  if (published) await more.click();
   await page.getByRole("button", { name: "Notebook files" }).click();
   await page.locator(".nb-files button").filter({ hasText: "swing.tsx" }).click();
   await expect(viewer.locator(".cm-content")).toHaveAttribute("aria-readonly", "true");
@@ -633,7 +636,7 @@ test("verify, publish, update and create a separate release before reading witho
       await guest.getByRole("combobox", { name: "Weight by" }).click();
       await guest.getByRole("option", { name: "2016 votes" }).click();
       await expect(frame.getByText("D +2.86 pp")).toBeVisible();
-      await checkReader(guest);
+      await checkReader(guest, true);
       await expect(frame.getByText("D +2.86 pp")).toBeVisible();
       await expect(frame.getByLabel("Texas county swing")).toBeVisible();
       expect(local).toEqual([]);

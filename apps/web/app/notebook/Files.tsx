@@ -10,7 +10,8 @@ import type { Viewer } from "./Tabs";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
-export function Files({ source, onChange, viewer }: {
+export function Files({ source, onChange, viewer, parentPopover }: {
+  parentPopover?: string;
   source: NotebookFiles;
   onChange?: (next: NotebookFiles) => void;
   viewer: Viewer;
@@ -42,6 +43,7 @@ export function Files({ source, onChange, viewer }: {
     <div id="nb-files" popover="auto" className="nb-files" ref={menu}>
       <strong>Notebook files</strong>
       {Object.keys(source.files).map(file => <button type="button" key={file} onClick={() => select(file)}
+        popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}
         aria-current={current?.value === file || undefined}><Icon shape={FileCode} />{file}</button>)}
       {source.entry && <div className="nd-bar">
         <button type="button" onClick={async () => {

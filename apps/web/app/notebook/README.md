@@ -204,7 +204,7 @@ Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, choose **Full Notebook**
-or **Source** under **Other pages** to read the included source. Open **Files** for the
-notebook Markdown and supporting files. On small screens, look under
-**More** for **Files** and the execution graph. Choose **Remix** for a
+or **Source** under **Other pages** to read the included source. Use **More → Files** for the
+notebook Markdown and supporting files or **More → Execution graph** to
+inspect dependencies. Choose **Remix** for a
 private copy or **More** to return to your original working copy.

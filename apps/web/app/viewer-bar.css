@@ -32,7 +32,7 @@
   gap: .45rem;
   flex: none;
 }
-.viewer-actions > :is(a, button), .viewer-actions .nb-head {
+.viewer-actions > :is(a, button) {
   display: inline-flex;
   align-items: center;
   gap: .4rem;
@@ -60,7 +60,6 @@
 }
 .viewer-actions > .release-copy:hover { background: var(--gold-hover); }
 .viewer-actions > .viewer-more svg { width: 1.2rem; height: 1.2rem; }
-.viewer-actions .nb-head { gap: .1rem; padding: 0; }
 .viewer-popover, .viewer-actions > input {
   position: fixed;
   inset: 3.5rem 1rem auto auto;
@@ -146,7 +145,14 @@
 .viewer-meta span:first-of-type { text-transform: capitalize; }
 .viewer-meta { border-bottom: 1px solid var(--line); padding-bottom: .75rem; margin-bottom: .35rem; }
 #viewer-options > nav:not(.viewer-meta + nav) { border-top: 1px solid var(--line); padding-top: .35rem; margin-top: .35rem; }
-#viewer-options > :is(a, button), #viewer-options > nav a, #viewer-options > form:not([popover]) button {
+#viewer-options > .nb-head { display: contents; }
+#viewer-options .nb-files-toggle span { display: inline; }
+#viewer-options .nb-files {
+  inset: 3.5rem clamp(.5rem, 100vw - 20rem, 20.5rem) auto auto;
+  max-height: calc(100dvh - 4rem);
+}
+#viewer-options > .nb-head > button { justify-content: flex-start; }
+#viewer-options > .nb-head > button, #viewer-options > :is(a, button), #viewer-options > nav a, #viewer-options > form:not([popover]) button {
   display: flex;
   align-items: center;
   gap: .4rem;
@@ -164,7 +170,7 @@
 .viewer-actions .account-panel { inset: 3.5rem 1rem auto auto; }
 
 @media (max-width: 48rem) {
-  .viewer-actions > :is(a, button) span, .viewer-actions > .nb-head .nb-files-toggle span {
+  .viewer-actions > :is(a, button) span {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
   }
   .viewer-bar .viewer-actions > :is(a, button) { box-sizing: border-box; justify-content: center; width: 2.25rem; padding: 0; }
