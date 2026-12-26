@@ -140,11 +140,11 @@ export async function register(request: Registration, ready:(report:string, path
       }
       // An upgrade replaces the binary but not a preview service already running.
       if (running !== version) {
-        console.error("A different version of models (" + (running ?? "older") + ") is still running. " +
-          "Press Ctrl+C in your other models terminals, then try again.");
+        console.error("A different version of votermodels (" + (running ?? "older") + ") is still running. " +
+          "Press Ctrl+C in your other votermodels terminals, then try again.");
         process.exit(1);
       }
-      if (!fragment || (request.canEdit && !canEdit)) throw Error("Stop the old Models preview daemon and try again.");
+      if (!fragment || (request.canEdit && !canEdit)) throw Error("Stop the old preview service and try again.");
       ready(report,path,fragment);
     });
     socket.write(JSON.stringify({ ...request, host:origin, codes:true }) + "\n");

@@ -154,7 +154,7 @@ function InputSummary({ source, label }: { source: Selection; label: string }) {
     detail = hosted.version === "latest" ? "Follow latest" : "Pinned v" + hosted.version;
   } else if (kind === "raw") {
     text = value.slice(4);
-    detail = "Read by models run";
+    detail = "Read by votermodels run";
   } else if (kind === "local") text = value.slice(6);
   else if (!hosted) text = "Unknown source";
   return <div className="nd-input-summary">

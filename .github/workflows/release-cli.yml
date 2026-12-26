@@ -55,7 +55,7 @@ jobs:
         run: pnpm --filter @models/cli typecheck && pnpm --filter @models/cli test
       - run: packages/cli/release/build.sh build
       - name: Run a notebook on Linux arm64
-        run: packages/cli/test/smoke.sh build/linux-arm64/models
+        run: packages/cli/test/smoke.sh build/linux-arm64/votermodels
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: builds
@@ -75,7 +75,7 @@ jobs:
         with:
           enable-cache: false
       - name: Run a notebook on Linux x64
-        run: chmod +x build/linux-x64/models && packages/cli/test/smoke.sh build/linux-x64/models
+        run: chmod +x build/linux-x64/votermodels && packages/cli/test/smoke.sh build/linux-x64/votermodels
 
   # Mac minutes cost about ten times more, so pull requests skip these jobs.
   sign:
@@ -90,7 +90,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
-      - run: chmod +x build/darwin-*/models
+      - run: chmod +x build/darwin-*/votermodels
       - name: Sign and notarize
         env:
           CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -117,14 +117,14 @@ jobs:
           security import "$RUNNER_TEMP/intermediate.cer" -k "$keychain"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
-          APPLE_API_KEY_FILE="$RUNNER_TEMP/key.p8" packages/cli/release/sign.sh build/darwin-*/models
+          APPLE_API_KEY_FILE="$RUNNER_TEMP/key.p8" packages/cli/release/sign.sh build/darwin-*/votermodels
       - name: Remove the signing credentials
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/key.p8"
       - name: Run a notebook on an Apple silicon Mac
-        run: packages/cli/test/smoke.sh build/darwin-arm64/models
+        run: packages/cli/test/smoke.sh build/darwin-arm64/votermodels
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: mac-builds
@@ -144,7 +144,7 @@ jobs:
         with:
           enable-cache: false
       - name: Run a notebook on an Intel Mac
-        run: chmod +x build/darwin-x64/models && packages/cli/test/smoke.sh build/darwin-x64/models
+        run: chmod +x build/darwin-x64/votermodels && packages/cli/test/smoke.sh build/darwin-x64/votermodels
 
   publish:
     needs: [build, linux-x64, sign, mac-x64]
@@ -177,13 +177,13 @@ jobs:
           packages/cli/release/package.sh build dist "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
           # A retry replaces the files, so they always match the formula below.
           gh release view "$tag" > /dev/null 2>&1 ||
-            gh release create "$tag" --verify-tag --title "models ${tag#cli-v}" --notes "Models command line ${tag#cli-v}."
+            gh release create "$tag" --verify-tag --title "votermodels ${tag#cli-v}" --notes "Voter Models command line ${tag#cli-v}."
           gh release upload "$tag" --clobber dist/*.tar.gz dist/SHA256SUMS
       # Last, so the formula never points at a missing download.
       - name: Point Homebrew at the new files
         run: |
           export GH_TOKEN="$TAP_TOKEN"
-          file="repos/$TAP/contents/Formula/models.rb"
+          file="repos/$TAP/contents/Formula/votermodels.rb"
           sha=$(gh api "$file" --jq .sha 2>/dev/null) || sha=
-          gh api --method PUT "$file" -f message="models ${GITHUB_REF_NAME#cli-v}" \
-            -f content="$(base64 -w0 dist/models.rb)" ${sha:+-f sha="$sha"} --jq .commit.html_url
+          gh api --method PUT "$file" -f message="votermodels ${GITHUB_REF_NAME#cli-v}" \
+            -f content="$(base64 -w0 dist/votermodels.rb)" ${sha:+-f sha="$sha"} --jq .commit.html_url

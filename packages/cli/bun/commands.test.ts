@@ -22,7 +22,7 @@ test("version, help and mistakes give one clear line and the right exit code", (
       expect(err.split("\n")).toHaveLength(1);
     };
     fails(["runn"], "Unknown command runn");
-    fails(["run", "--bogus"], "Unknown option '--bogus'. Run models --help");
+    fails(["run", "--bogus"], "Unknown option '--bogus'. Run votermodels --help");
     fails(["run", "--allow-edit"], "doesn't accept --allow-edit");
     fails(["run", "a", "b"], "takes one path");
     fails(["run", "missing.notebook.md"], "No file or folder at missing.notebook.md");

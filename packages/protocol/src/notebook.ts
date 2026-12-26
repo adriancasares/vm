@@ -26,7 +26,7 @@ export type Block = { language: "markdown"; content: string } | InputBlock | Exe
   | { language: "clear"; id: string; uid?: string };
 export interface Notebook {
   title?: string;
-  /** Run with the models CLI. The host never queues this notebook for a worker. */
+  /** Run with the votermodels CLI. The host never queues this notebook for a worker. */
   run?: "local";
   inputs: Record<string, string>; // alias -> owner/dataset@version or @latest, or raw/name in a local notebook
   blocks: Block[];

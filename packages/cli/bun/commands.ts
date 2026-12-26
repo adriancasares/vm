@@ -7,14 +7,14 @@ import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
 import { version } from "../package.json";
 
-const usage = `models dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
-models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
-models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
+const usage = `votermodels dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
+votermodels run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
+votermodels publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
   [--visibility unlisted|private|public] [--dry-run] [--json]
-models preview [file.notebook.md] [--target artifact] [--out file.png] [--size 900x700]
+votermodels preview [file.notebook.md] [--target artifact] [--out file.png] [--size 900x700]
   [--param name=value] [--wait seconds] [--browser webkit|chrome] [--json]
   Experimental. Save a picture of an artifact with your latest local results.
-models --version
+votermodels --version
 
 All commands accept --env local or --env production (default).
 An explicit --env overrides MODELS_ORIGIN. There is no staging host.
@@ -42,7 +42,7 @@ function parse(argv:string[]) {
 export async function command(argv:string[]) {
   let parsed;
   try { parsed = parse(argv); }
-  catch (error) { throw Error((error as Error).message.split(". ")[0] + ". Run models --help for usage."); }
+  catch (error) { throw Error((error as Error).message.split(". ")[0] + ". Run votermodels --help for usage."); }
   const {positionals:[op,arg,...extra],values:v} = parsed;
   if (v.version || op === "version") return console.log(version);
   if (v.help || op === "help" || !op) return console.log(usage);
@@ -52,10 +52,10 @@ export async function command(argv:string[]) {
     publish:["target","mode","visibility","dry-run","json"],
     preview:["target","out","size","param","wait","browser","json"],
   };
-  if (!Object.hasOwn(flags,op)) throw Error("Unknown command " + op + ". Run models --help for usage.");
-  if (extra.length) throw Error("models " + op + " takes one path. Run models --help for usage.");
+  if (!Object.hasOwn(flags,op)) throw Error("Unknown command " + op + ". Run votermodels --help for usage.");
+  if (extra.length) throw Error("votermodels " + op + " takes one path. Run votermodels --help for usage.");
   const unused = Object.keys(v).find(key => key !== "env" && !flags[op].includes(key));
-  if (unused) throw Error("models " + op + " doesn't accept --" + unused + ". Run models --help for usage.");
+  if (unused) throw Error("votermodels " + op + " doesn't accept --" + unused + ". Run votermodels --help for usage.");
   selectEnvironment(v.env);
   if (op === "dev") {
     return register({ entry:resolve(arg ?? "."), canEdit:v["allow-edit"], canRun:v["allow-run"], canPublish:v["allow-publish"] },
@@ -66,7 +66,7 @@ export async function command(argv:string[]) {
   const project = projects[0];
   const log = (line:string) => { if (!v.json) console.log(line); };
   if (op === "preview") {
-    if (!v.json) console.error("models preview is experimental. Its options and output may change.");
+    if (!v.json) console.error("votermodels preview is experimental. Its options and output may change.");
     const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param});
     if (v.json) console.log(JSON.stringify(result));
     else {

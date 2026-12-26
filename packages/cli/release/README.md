@@ -21,10 +21,10 @@ because Mac minutes cost about ten times more.
 
 Downloads go on this repository's Releases page, so it must be public first.
 [votermodels/homebrew-tap](https://github.com/votermodels/homebrew-tap) holds
-only `Formula/models.rb`, which each release rewrites. People install with:
+only `Formula/votermodels.rb`, which each release rewrites. People install with:
 
 ```sh
-brew install votermodels/tap/models
+brew install votermodels/tap/votermodels
 ```
 
 | Where | Name | Value |
@@ -38,13 +38,20 @@ brew install votermodels/tap/models
 Limit the `cli-release` environment to `cli-v*` tags. The certificate expires
 on January 24, 2028. Builds signed before then keep working.
 
+## Moving from the old name
+
+Version 0.0.1 was called `models`. Once a release has written
+`Formula/votermodels.rb`, delete `Formula/models.rb` from the Homebrew
+repository and add `formula_renames.json` containing
+`{ "models": "votermodels" }`. Homebrew then moves existing installs on upgrade.
+
 ## By hand
 
 Each step is a script that also runs on a Mac.
 
 ```sh
 packages/cli/release/build.sh /tmp/build
-packages/cli/release/sign.sh /tmp/build/darwin-*/models   # certificate in the keychain
-packages/cli/test/smoke.sh /tmp/build/darwin-arm64/models
+packages/cli/release/sign.sh /tmp/build/darwin-*/votermodels   # certificate in the keychain
+packages/cli/test/smoke.sh /tmp/build/darwin-arm64/votermodels
 packages/cli/release/package.sh /tmp/build /tmp/dist https://example.com/v0.1.0
 ```

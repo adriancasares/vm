@@ -68,7 +68,7 @@ to update notebooks that follow the latest release.
 ## Preview and publish from a local folder
 
 Start with the [Bun CLI setup](../packages/cli/README.md). Open the link
-printed by `models dev`. A preview shows your local files and latest results
+printed by `votermodels dev`. A preview shows your local files and latest results
 alongside the usual Models map, controls and tables. A preview link only
 works on the computer running the command. The default is read-only.
 
@@ -76,7 +76,7 @@ To edit the folder from the same browser workspace as a private notebook,
 add `--allow-edit`. For example, from the repository root run
 
 ```sh
-./packages/cli/models dev examples/notebooks/texas-swing/weights.notebook.md --env local --allow-edit
+./packages/cli/votermodels dev examples/notebooks/texas-swing/weights.notebook.md --env local --allow-edit
 ```
 
 Use **Files** for the Markdown entry or edit prose and cells in place.
@@ -97,12 +97,12 @@ code you trust. It runs with your access to files and the network. **Verify**
 repeats the notebook in a clean folder and compares output hashes.
 
 To check an artifact's appearance from a script or coding agent, try the
-experimental [`models preview`](../packages/cli/README.md#save-a-picture-of-an-artifact)
+experimental [`votermodels preview`](../packages/cli/README.md#save-a-picture-of-an-artifact)
 command. It saves a PNG of an artifact with your latest local results.
 
 ## Publish from your computer
 
-Start `models dev` with `--allow-publish`, sign in and choose **Publish**.
+Start `votermodels dev` with `--allow-publish`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
 Start with **Select a page**. The next steps depend on your choice.
@@ -144,7 +144,7 @@ discovery. Only you can open a private page.
 
 **Verified locally** appears in review when the CLI has matched the full
 notebook’s outputs in a clean replay. Verification adds no files. Use
-`models publish --mode reproducible` to require a matching replay.
+`votermodels publish --mode reproducible` to require a matching replay.
 
 Keep large raw inputs local and share a derived table with Results only.
 Raw inputs and cleared results cannot be included in a full release. The
@@ -155,7 +155,7 @@ most 50 files and 256 KiB per file. A view can bind one table.
 
 The page is a read-only snapshot that works after you stop the CLI.
 Use **View page** or copy its link. Keep editing the original files
-locally. To edit in the browser, run `models dev` with `--allow-edit` and
+locally. To edit in the browser, run `votermodels dev` with `--allow-edit` and
 click the prose. For unsupported formatting, use **Edit Markdown** in place.
 
 After publishing, the CLI records the destination in `models.toml` beside the
@@ -175,7 +175,7 @@ Some notebooks clean large raw files or take longer than a worker allows.
 Mark one with `run = "local"` in its front matter. In a hosted draft, **How to run locally** and individual
 block runs explain how to use the CLI.
 
-Run it from a checkout with the [models CLI](../packages/cli/README.md).
+Run it from a checkout with the [votermodels CLI](../packages/cli/README.md).
 
 ```sh
 node packages/cli/src/main.ts run path/to/clean.notebook.md --check

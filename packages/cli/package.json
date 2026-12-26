@@ -1,14 +1,14 @@
 {
   "name": "@models/cli",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
-  "bin": { "models": "./src/main.ts" },
+  "bin": { "votermodels": "./src/main.ts" },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run test/ --testTimeout 20000 && bun test ./bun",
-    "compile": "bun build --compile bun/cli.ts --outfile models",
-    "smoke": "pnpm compile && test/smoke.sh ./models"
+    "compile": "bun build --compile bun/cli.ts --outfile votermodels",
+    "smoke": "pnpm compile && test/smoke.sh ./votermodels"
   },
   "dependencies": {
     "@models/compile": "workspace:*",

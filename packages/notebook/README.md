@@ -53,7 +53,7 @@ Run `pnpm --filter @models/notebook typecheck` and `pnpm --filter @models/notebo
 
 Set `run = "local"` in front matter for a notebook that needs large downloads
 or a long run. The web host won't queue it. Use the
-[models CLI](../cli/README.md) instead. No other value is accepted.
+[votermodels CLI](../cli/README.md) instead. No other value is accepted.
 
 In a local notebook an input can refer to a raw file by its name in `raw.json`.
 

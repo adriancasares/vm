@@ -8,16 +8,16 @@ out=$(cd "$2" && pwd)
 version=$(jq -r .version "$here/../package.json")
 cd "$1"
 for platform in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
-  chmod 755 "$platform/models" # artifact downloads drop the executable bit
-  tar -czf "$out/models-$platform.tar.gz" -C "$platform" models
+  chmod 755 "$platform/votermodels" # artifact downloads drop the executable bit
+  tar -czf "$out/votermodels-$platform.tar.gz" -C "$platform" votermodels
 done
 cd "$out"
-if command -v sha256sum >/dev/null; then sha256sum models-*.tar.gz; else shasum -a 256 models-*.tar.gz; fi > SHA256SUMS
-sum() { awk -v file="models-$1.tar.gz" '$2 == file { print $1 }' SHA256SUMS; }
-link() { printf '      url "%s/models-%s.tar.gz"\n      sha256 "%s"\n' "$url" "$1" "$(sum "$1")"; }
+if command -v sha256sum >/dev/null; then sha256sum votermodels-*.tar.gz; else shasum -a 256 votermodels-*.tar.gz; fi > SHA256SUMS
+sum() { awk -v file="votermodels-$1.tar.gz" '$2 == file { print $1 }' SHA256SUMS; }
+link() { printf '      url "%s/votermodels-%s.tar.gz"\n      sha256 "%s"\n' "$url" "$1" "$(sum "$1")"; }
 url=$3
-cat > models.rb <<EOF
-class Models < Formula
+cat > votermodels.rb <<EOF
+class Votermodels < Formula
   desc "Run, preview and publish Voter Models notebooks"
   homepage "https://votermodels.com"
   version "$version"
@@ -42,11 +42,11 @@ $(link linux-x64)
   end
 
   def install
-    bin.install "models"
+    bin.install "votermodels"
   end
 
   test do
-    assert_equal version.to_s, shell_output("#{bin}/models --version").strip
+    assert_equal version.to_s, shell_output("#{bin}/votermodels --version").strip
   end
 end
 EOF

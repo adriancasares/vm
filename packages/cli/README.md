@@ -11,7 +11,7 @@ In a second terminal run
 
 ```sh
 pnpm --filter @models/cli compile
-cli=./packages/cli/models
+cli=./packages/cli/votermodels
 file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" run "$file" --env local --verify
 "$cli" publish "$file" --env local --mode reproducible --dry-run
@@ -25,7 +25,7 @@ removes the invitation from the address bar and remembers this notebook.
 
 If you open a bookmark on an unpaired browser profile, or the invitation has
 expired, select **Request pairing code**. Look in the terminal running
-`models dev` for this notebook. Check the site and project, enter the eight
+`votermodels dev` for this notebook. Check the site and project, enter the eight
 digits in that browser, and select **Connect**. The code works once, expires
 after two minutes and allows five guesses. You can request a new code after
 30 seconds. The latest code replaces the previous one. The terminal prints
@@ -34,7 +34,7 @@ the code on stderr. Ignore requests you didn't initiate.
 With recent work on the Explore page, select **Find local notebooks** to
 list every notebook this CLI is serving, including ones you haven't paired.
 The daemon shares only their preview routes with the site. Opening an unpaired
-one still asks for a code. Restart older `models dev` sessions to use this.
+one still asks for a code. Restart older `votermodels dev` sessions to use this.
 
 Keep the CLI running on the same computer as the browser. A preview URL
 doesn't share your notebook with other people. Share the published release URL.
@@ -46,7 +46,7 @@ while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
 
 ### Edit from the browser
 
-Start `models dev path/to/study.notebook.md --allow-edit` to let paired
+Start `votermodels dev path/to/study.notebook.md --allow-edit` to let paired
 browsers save Markdown and linked SQL, Python and TSX files back to disk.
 A directory grants access to each notebook it serves. Only enable editing
 for a trusted browser profile. A second terminal can add permissions until
@@ -61,7 +61,7 @@ filesystem transaction.
 
 Editing text or moving paragraphs leaves the current table and artifact
 open. The CLI checks saved result files for changes before reading the
-full rows again. Restart running `models dev` sessions after upgrading
+full rows again. Restart running `votermodels dev` sessions after upgrading
 to use this optimization.
 
 Use a filesystem editor to create or link new files and local inputs.
@@ -124,7 +124,7 @@ uses real tables, a TSX map and controls from the existing SDK.
 
 ### Save a picture of an artifact
 
-**`models preview` is experimental.** Its options and output may change, and
+**`votermodels preview` is experimental.** Its options and output may change, and
 it relies on a browser API that Bun also marks as experimental.
 
 Use it to check how an artifact looks without opening a browser, for example
@@ -153,7 +153,7 @@ pairing or sign-in is needed. The command needs a connection to the host.
 A failed artifact prints its error, exits with status 1 and saves no picture.
 The command waits for the picture to stop changing, so check for a loading
 message before trusting it. Private datasets need a local copy from
-`models run --input`. Live market prices show as unavailable. Requests to
+`votermodels run --input`. Live market prices show as unavailable. Requests to
 other sites are blocked, as they are after publishing.
 
 See [Releasing the CLI](release/README.md) for signed builds and Homebrew.
