@@ -49,6 +49,9 @@ export interface CliManifest {
 }
 
 export interface CliDestination extends CliReceipt {
+  /** Sibling views in the current snapshot, excluding the opening result. */
+  items?: { kind: "artifact" | "dataset"; name: string }[];
+  resultsOnly?: boolean;
   icon?: StateIcon;
   kind: CliReview["kind"];
   title: string;

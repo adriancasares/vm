@@ -11,7 +11,10 @@ or message handlers exist yet.
   A receipt names the publication version and source revision. Local samples
   and exclusions stay on loopback. CliBinding maps an entry or output to a
   publication ID. CliDestination provides the current settings, optional
-  page avatar and last reviewed source and table digests.
+  page avatar and last reviewed source and table digests. Its optional
+  `items` list contains the other published results, for example
+  `[{ kind: "dataset", name: "counties" }]`. A results-only destination
+  sets `resultsOnly` and omits siblings from the unpublished notebook.
 - [Notebook, RunPlan, Job and Run](src/notebook.ts) connect the
   [parser](../notebook/README.md), web host and
   [personal worker](../../workers/local/README.md). The worker receives

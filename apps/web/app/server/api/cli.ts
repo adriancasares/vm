@@ -6,7 +6,7 @@ import { viewerPath } from "../../lib/urls";
 import { blockCode, computation, isArtifact } from "../../notebook/plan";
 import { exposedTables, targets, type Target } from "../../notebook/targets";
 import { ApiError, badRequest, handle, methodNotAllowed, notFound, readBytes } from "../http";
-import { localSource, publicationById, project, readSnapshot, type Publication, type Snapshot } from "../publications";
+import { localSource, otherResults, publicationById, project, readSnapshot, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { newId } from "../store/id";
@@ -204,13 +204,18 @@ export function cliApi(request: Request, s: Services, operation: string) {
         .leftJoin("artifact as a", j => j.onRef("p.id", "=", "a.id").onRef("p.owner_id", "=", "a.owner_id"))
         .selectAll("p").select(["r.snapshot", "r.revision", "a.presentation"]).where("p.id", "in", ids.data)
         .where("p.owner_id", "=", owner).orderBy("p.updated_at", "desc").execute();
-      return json(rows.map(p => ({
-        id: p.id, notebookId: p.notebook_id.replace(/^local:/, ""), version: p.version,
-        revision: localSource(p.notebook_id) ? String(p.version) : p.revision,
-        title: p.title, visibility: p.visibility, kind: p.kind, url: viewerPath(p),
-        icon: card(p.presentation).presentation?.icon,
-        manifest: (JSON.parse(p.snapshot) as Snapshot).manifest,
-      } satisfies CliDestination)));
+      return json(rows.map(p => {
+        const snapshot = JSON.parse(p.snapshot) as Snapshot;
+        return {
+          id: p.id, notebookId: p.notebook_id.replace(/^local:/, ""), version: p.version,
+          revision: localSource(p.notebook_id) ? String(p.version) : p.revision,
+          title: p.title, visibility: p.visibility, kind: p.kind, url: viewerPath(p),
+          icon: card(p.presentation).presentation?.icon,
+          manifest: snapshot.manifest,
+          items: otherResults(p, snapshot),
+          resultsOnly: snapshot.sharing === "final" || snapshot.manifest?.mode === "presentation",
+        } satisfies CliDestination;
+      }));
     }
     const method = operation === "part" ? "PUT" : "POST";
     if (request.method !== method) return methodNotAllowed(method);

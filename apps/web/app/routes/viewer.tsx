@@ -3,11 +3,9 @@ import { bundled } from "../server/catalog";
 import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
-import { parseNotebook } from "@models/notebook";
-import { notebookItems, targets } from "../notebook/targets";
 import { ViewerBar } from "../ViewerBar";
 import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
-import { artifactRelease, localSource, type Publication, type Snapshot } from "../server/publications";
+import { artifactRelease, localSource, otherResults } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarPath } from "../publish/options";
@@ -35,17 +33,6 @@ export const middleware: Route.MiddlewareFunction[] = [
     }
   },
 ];
-
-// Full releases can open on a result. List its siblings from the same frozen
-// snapshot, excluding the result already served at the main URL.
-function otherResults(p: Publication, snapshot: Snapshot) {
-  if (snapshot.sharing !== "full") return [];
-  const { source, tables } = snapshot;
-  const doc = parseNotebook(source.files[source.entry]);
-  const primary = p.kind === "dataset" ? snapshot.primary
-    : p.kind === "artifact" ? targets(doc).find(t => t.kind === "artifact" && t.uid === p.uid)?.name : undefined;
-  return notebookItems(doc, Object.keys(tables)).filter(item => item.kind !== p.kind || item.name !== primary);
-}
 
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);

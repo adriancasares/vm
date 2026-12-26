@@ -3,6 +3,7 @@ import type { Selectable } from "kysely";
 import { parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
 import type { ArtifactMeta, CliManifest, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
 import { artifactSource } from "./artifact-notebook";
+import { notebookItems, targets } from "../notebook/targets";
 import { blockCode } from "../notebook/plan";
 import { badRequest, notFound } from "./http";
 import type { Services } from "./services";
@@ -23,6 +24,17 @@ export interface Snapshot {
   visibility: Visibility;
   sharing: Publication["sharing"];
   runId?: string;
+}
+
+// Full releases can open on a result. List its siblings from the same frozen
+// snapshot, excluding the result already served at the main URL.
+export function otherResults(p: Publication, snapshot: Snapshot) {
+  if (snapshot.sharing !== "full") return [];
+  const { source, tables } = snapshot;
+  const doc = parseNotebook(source.files[source.entry]);
+  const primary = p.kind === "dataset" ? snapshot.primary
+    : p.kind === "artifact" ? targets(doc).find(t => t.kind === "artifact" && t.uid === p.uid)?.name : undefined;
+  return notebookItems(doc, Object.keys(tables)).filter(item => item.kind !== p.kind || item.name !== primary);
 }
 
 export async function publicationById(s: Services, id: string) {
