@@ -205,5 +205,6 @@ four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, choose **Notebook**
 or **Source** under **Other pages** to read the included source. Open **Files** for the
-notebook Markdown and supporting files. Use **More** to fork a notebook
-or return to your working copy.
+notebook Markdown and supporting files. On small screens, look under
+**More** for **Files** and the execution graph. Choose **Remix** for a
+private copy or **More** to return to your original working copy.

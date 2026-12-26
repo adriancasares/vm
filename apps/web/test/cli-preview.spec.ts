@@ -620,10 +620,8 @@ test("verify, publish, update and create a separate release before reading witho
         await menu.getByRole("link", { name: full ? "Notebook" : /Source/ }).click();
         await expect(guest.locator(".nb-reader")).toBeVisible();
         await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
-        if (full) {
-          await guest.getByRole("button", { name: "More", exact: true }).click();
-          await expect(guest.getByText("Sign in to fork")).toBeVisible();
-        }
+        await guest.getByRole("button", { name: "Remix", exact: true }).click();
+        await expect(guest.getByText("Sign in to remix")).toBeVisible();
       }
       await guest.goto(release);
       await guest.getByRole("button", { name: "More", exact: true }).click();

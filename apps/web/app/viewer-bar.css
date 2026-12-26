@@ -47,6 +47,10 @@
   white-space: nowrap;
 }
 .viewer-actions > :is(a, button):hover { background: var(--chrome); }
+.viewer-actions > .remix { box-shadow: inset 0 0 0 1px var(--line); }
+.viewer-actions > .remix:disabled { opacity: .6; }
+#viewer-sign-in { padding: 1rem; }
+#viewer-sign-in p { margin: .4rem 0 1rem; color: var(--muted); }
 .viewer-actions > .release-copy {
   background: var(--gold);
   color: var(--ink);
@@ -133,19 +137,20 @@
   font: 500 .875rem/1.4 var(--models-font-sans);
 }
 #viewer-options :is(a, button):hover { background: var(--chrome); }
-#viewer-options .account-panel { inset: 3.5rem 1rem auto auto; }
+.viewer-actions .account-panel { inset: 3.5rem 1rem auto auto; }
 
 @media (max-width: 48rem) {
-  .viewer-actions > :is(a, button) span, .viewer-actions .nb-files-toggle span {
+  .viewer-actions > :is(a, button) span, .viewer-actions > .nb-head .nb-files-toggle span {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
   }
   .viewer-bar .viewer-actions > :is(a, button) { box-sizing: border-box; justify-content: center; width: 2.25rem; padding: 0; }
   .viewer-actions > :is(a, button) svg { width: 1.05rem; height: 1.05rem; }
   .viewer-actions, .chrome.viewer-bar { gap: .2rem; }
   .viewer-bar .state-avatar { display: none; }
-  .viewer-title { flex-direction: column; align-items: flex-start; gap: 0; }
+  .viewer-title { overflow: hidden; flex-direction: column; align-items: flex-start; gap: 0; }
   .viewer-title > div { max-width: 100%; }
   .viewer-title > div :is(h1, button) { font-size: 1rem; }
   .other-pages { font-size: .78rem; padding: .1rem 0; }
+  .other-pages:focus-visible { outline-offset: -2px; }
   #viewer-pages { left: 1rem; }
 }

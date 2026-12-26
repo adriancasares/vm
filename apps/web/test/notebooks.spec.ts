@@ -1340,8 +1340,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     await expect(visitor.getByText("New working draft")).toHaveCount(0);
     await visitor.request.post("/api/dev/sign-in", { data: { userId: "reader_" + Date.now() } });
     await visitor.reload();
-    await visitor.getByRole("button", { name: "More", exact: true }).click();
-    await visitor.getByRole("button", { name: "Fork notebook" }).click();
+    await visitor.getByRole("button", { name: "Remix", exact: true }).click();
     await visitor.waitForURL("**/notebook/*");
     const copy = await (await visitor.request.get(path + "/" + visitor.url().split("/").at(-1))).json();
     expect(Object.keys(copy.files)).toEqual([entry]);
@@ -1353,6 +1352,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     await options.click();
     await page.getByRole("link", { name: /Previous version/ }).click();
     await expect(page.getByText("Viewing v1")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remix", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Copy .* link/ })).toHaveCount(0);
     await options.click();
     page.once("dialog", d => d.accept());

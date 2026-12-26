@@ -73,13 +73,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  async function fork() {
-    setBusy(true);
-    try {
-      const copy = await api<{ id: string }>("publications/" + id + "/fork", "POST", { version });
-      await navigate(notebookPath(copy.id));
-    } catch (e) { setError((e as Error).message); setBusy(false); }
-  }
   // The download endpoint serves complete Arrow files. Bound the automatic
   // previews per table and per page, leaving larger results one click away.
   let remaining = 4 * 1024 * 1024;
@@ -109,7 +102,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       <LocalOrigin account={loaderData.ownerId} releaseId={id} />
       <p>To edit, run <code>votermodels open</code> in the original project.</p>
     </>}
-    {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
     {error && <p role="alert">{error}</p>}
   </>;
   const description = loaderData.description && <p className="release-description">{loaderData.description}</p>;

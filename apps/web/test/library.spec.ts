@@ -47,12 +47,23 @@ test("the compact viewer keeps sharing and notebook navigation usable on a phone
   await bar.getByRole("button", { name: "Copy source link" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(dataset + "?view=notebook");
   await bar.getByRole("button", { name: "More", exact: true }).click();
-  await expect(bar.getByText("Sign in to fork")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Notebook files" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(bar.getByText("Sign in to fork")).toBeHidden();
+  await expect(bar.getByRole("button", { name: "Notebook files" })).toBeHidden();
   await pages.click();
   await bar.getByRole("link", { name: /US states and electoral votes/ }).click();
   await expect(page).toHaveURL(dataset);
+  const remix = bar.getByRole("button", { name: "Remix", exact: true });
+  await remix.click();
+  await expect(bar.getByText("Sign in to remix")).toBeVisible();
+  await bar.getByRole("button", { name: "Sign in", exact: true }).click();
+  await bar.getByLabel("Local user ID").fill("remix_" + Date.now());
+  await bar.getByRole("button", { name: "Sign in locally" }).click();
+  await expect(bar.getByText("Sign in to remix")).toHaveCount(0);
+  await expect(page).toHaveURL(dataset);
+  await remix.click();
+  await expect(page).toHaveURL(/\/notebook\/\w+$/);
+  await expect(page.getByLabel("Notebook title")).toHaveValue("US states and electoral votes");
 });
 
 test("public links, saved datasets and notebook authorship", async ({ page }) => {

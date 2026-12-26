@@ -20,21 +20,22 @@ function Account({ name }: { name: string }) {
   </>;
 }
 
-export function AccountControls({ user, devSignIn, google }: ReturnType<typeof libraryAccount>) {
+export function AccountControls({ user, devSignIn, google, viewer }: ReturnType<typeof libraryAccount> & { viewer?: string }) {
   const { pathname, search } = useLocation();
-  const preview = pathname.startsWith("/notebook/local/") && <input type="hidden" name="preview" value={pathname + search} />;
+  const destination = viewer ? <input type="hidden" name="viewer" value={viewer} />
+    : pathname.startsWith("/notebook/local/") && <input type="hidden" name="preview" value={pathname + search} />;
   return <>
     {user && <Account name={user.name} />}
     {google && (
       <Form method="post" action="/?index" reloadDocument>
-        {preview}
+        {destination}
         <button className="primary" name="intent" value="google">Sign in with Google</button>
       </Form>
     )}
     {devSignIn && <>
       <button popoverTarget="local-login">Sign in</button>
       <form id="local-login" popover="auto" className="account-panel local-login" method="post" action="/api/dev/sign-in">
-        {preview}
+        {destination}
         <label>
           Local user ID
           <input name="userId" defaultValue="dev" required maxLength={32} pattern={localIdPattern}

@@ -9,8 +9,8 @@ on its own. You can start with any of the three.
 Open [Datasets](/datasets) to search by title or ID. Each table has a
 release page with a preview, Arrow download, versioned input and notebook.
 On a dataset page, choose **More → Use in new notebook** to start with
-the result. To work with the source and frozen inputs, open the notebook
-view and choose **More → Fork notebook**.
+the result. Choose **Remix** to copy the shared source and frozen inputs
+into a private notebook.
 
 Try [2024 presidential results](/p/USPres2024Co) with the
 [county reference table](/p/USCounty2024). Join on `id` to keep the
@@ -168,7 +168,7 @@ ID and optional result. Keep unlisted IDs private. A private preview and
 a public report can use the same notebook with different settings and links.
 Publishing an update to one leaves the other unchanged.
 
-In the browser you used to publish, **Open local notebook** takes you back
+In the browser you used to publish, **More → Open local notebook** takes you back
 to the local preview while the CLI is running. Older publications may still
 have a separate hosted draft in My Library.
 
@@ -358,11 +358,11 @@ publications to update with their existing sharing settings. Review the outcome
 of each update. One failure does not undo other successful updates.
 
 Use **Files** in the notebook reader to inspect the published source or
-download it. Choose **More → Fork notebook** to make an editable copy.
+download it. Choose **Remix** to make an editable copy.
 Viewing a release works with the worker offline. Owners can choose
 **More → Previous version**, then **More → Restore** to reissue an older
-snapshot to the current audience. Restoring
-leaves the working draft alone. **Withdraw** makes a publication private.
+snapshot to the current audience. Restoring leaves the working draft alone.
+**Withdraw** makes a publication private.
 Existing forks, downstream snapshots and downloaded copies remain available.
 
 ## Work with Git and agents

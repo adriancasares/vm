@@ -620,9 +620,11 @@ The dev command builds the sandbox and demo data before starting both servers. R
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 [ViewerBar](app/ViewerBar.tsx) keeps the title, related views and link
-sharing above each published artifact, dataset and notebook. **More** shows
-access, version history and the available editing or fork actions. **Files** in the
-reader opens the published source, including the notebook itself.
+sharing above each published artifact, dataset and notebook. Viewer titles
+use Figtree Semibold. **Remix** creates a private notebook from the current
+release. Signing in returns to the selected view without creating a copy.
+**More** shows access, version history and available editing actions.
+**Files** opens the published source, including the notebook itself.
 
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
 The final ID identifies the release. After checking access, the host

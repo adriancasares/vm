@@ -1573,7 +1573,7 @@ test("public presidential tables preview, download and seed a private county map
   await page.getByRole("button", { name: "Use in new notebook" }).click();
   await expect(page.getByRole("region", { name: "Input data" })).toContainText("2024 US presidential election by county");
   await page.goto("/p/USPres2024Co");
-  await page.getByRole("button", { name: "Fork notebook" }).click();
+  await page.getByRole("button", { name: "Remix", exact: true }).click();
   await expect(page.getByRole("region", { name: "Input counts" })).toContainText("Saved snapshot");
   await page.goto("/datasets?view=public");
   await page.getByRole("button", { name: "Create county swing map" }).click();
