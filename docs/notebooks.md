@@ -130,7 +130,7 @@ privately**, **Publish unlisted** or **Publish publicly**.
 **Full notebook** lets readers inspect all the code, inputs and calculation
 steps and fork the shared work. For example, select a map under **Show first**
 and leave the checkbox checked. Your link opens the map. Readers can follow
-**Other pages → Notebook** to see how you made it.
+**Other pages → Full Notebook** to see how you made it.
 
 Clear the checkbox to share **Results only**. What readers get depends on
 the opening view.

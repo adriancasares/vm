@@ -1492,10 +1492,10 @@ test("notebook link hints open one released artifact or dataset with the noteboo
     const path = "/m/field-report-" + id;
     await visitor.goto("/m/old-title-" + id + "?lite");
     await expect(visitor).toHaveURL(url => url.pathname === path && url.searchParams.has("lite"));
-    const pages = visitor.getByRole("button", { name: "3 other pages" });
-    const menu = visitor.getByRole("navigation", { name: "Other pages" });
+    const pages = visitor.getByRole("button", { name: "3 other pages", exact: true });
+    const menu = visitor.getByRole("navigation", { name: "Pages", exact: true });
     await pages.click();
-    await expect(menu.getByRole("link")).toHaveCount(3);
+    await expect(menu.getByRole("link")).toHaveCount(4);
     const map = "/m/us-map-" + id;
     const table = "/m/counts-" + id;
     await expect(menu.getByRole("link", { name: /us-map/ })).toHaveAttribute("href", map);
@@ -1504,7 +1504,7 @@ test("notebook link hints open one released artifact or dataset with the noteboo
     await expect(visitor.frameLocator("iframe").getByText("42 votes")).toBeVisible();
     await expect(visitor.locator('link[rel=canonical]')).toHaveAttribute("href", new URL(map, visitor.url()).href);
     await pages.click();
-    await expect(menu.getByRole("link", { name: /us-map/ })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "us-map", exact: true })).toHaveAttribute("aria-current", "page");
     await menu.getByRole("link", { name: /Field report/ }).click();
     await expect(visitor.getByRole("heading", { name: "Report notes" })).toBeVisible();
     await visitor.goto(table);

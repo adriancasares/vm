@@ -56,10 +56,6 @@
 }
 .content-item:hover, .content-item:focus-within { border-color: color-mix(in srgb, var(--accent) 70%, var(--bg)); }
 .content-item > a { display: block; height: 100%; text-decoration: none; color: inherit; outline-offset: -3px; }
-.content-item[data-kind=notebook] { --paper: color-mix(in srgb, var(--bg) 77%, #e4c08d); }
-.content-item[data-kind=dataset] { --paper: color-mix(in srgb, var(--bg) 79%, #93b8dd); }
-.cover { aspect-ratio: 16 / 9; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--paper); overflow: hidden; }
-.cover svg { color: #537e9d; width: 3rem; height: 3rem; stroke-width: 1.2; }
 .card-copy { padding: 1rem 1.1rem 1.15rem; min-width: 0; }
 .byline { font-size: .76rem; font-weight: 500; color: var(--muted); gap: .35rem; min-height: 1.25rem; }
 .byline span { text-transform: capitalize; }

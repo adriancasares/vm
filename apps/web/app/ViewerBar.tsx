@@ -1,43 +1,63 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Ellipsis, GitFork } from "lucide";
+import { Check, ChevronDown, Ellipsis, LayoutGridPlus } from "lucide";
 import { Link, useNavigate } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls, ViewerLogo } from "./LibraryHeader";
 import { notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
+import { ContentPreview } from "./library/ContentPreview";
 import { api } from "./notebook/client";
 import { Icon } from "./notebook/Icon";
 import { NotebookAvatar } from "./notebook/NotebookAvatar";
-import { CopyLink, releaseIcons } from "./notebook/ReleaseLinks";
+import { CopyLink } from "./notebook/ReleaseLinks";
 import type { Route } from "./routes/+types/viewer";
 import "./viewer-bar.css";
 
 type Page = Route.ComponentProps["loaderData"];
 
-function OtherPages({ page, current }: { page: Page; current: string }) {
+function Pages({ page, current }: { page: Page; current: string }) {
+  const [open, setOpen] = useState(false);
   if (!page.version) return null;
   const base = viewerPath(page);
   const historical = page.page === "release" && page.version !== page.latest;
-  const pages = [{
+  const notebook = {
     kind: "notebook" as const,
-    name: page.kind === "notebook" ? page.title : page.resultsOnly ? "Source" : "Notebook",
+    name: page.kind === "notebook" ? page.title : page.resultsOnly ? "Source" : "Full Notebook",
     path: base + (page.kind === "notebook" ? "" : "?view=notebook"),
-  }];
+  };
   const results = page.items.map(item => ({ ...item, path: notebookItemPath(page, item) }));
   if (page.kind !== "notebook" && !(historical && page.kind === "artifact")) {
     results.unshift({ kind: page.kind, name: page.title, path: base });
   }
-  const others = [...pages, ...results].filter(p => p.path !== current);
-  if (!others.length) return null;
+  if (!results.length) return null;
   return <>
-    <button className="other-pages" popoverTarget="viewer-pages">
-      {others.length} other {others.length === 1 ? "page" : "pages"} <Icon shape={ChevronDown} />
+    <button type="button" className="viewer-pages-toggle" popoverTarget="viewer-pages">
+      {results.length} other {results.length === 1 ? "page" : "pages"} <Icon shape={ChevronDown} />
     </button>
-    <nav id="viewer-pages" popover="auto" className="viewer-popover" aria-label="Other pages">
-      {others.map(({ kind, name, path }) => {
+    <nav id="viewer-pages" popover="auto" className="viewer-popover" aria-label="Pages"
+      onToggle={e => {
+        setOpen(e.newState === "open");
+        if (e.newState === "open") e.currentTarget.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+      }}>
+      {[notebook, ...results].map(({ kind, name, path }) => {
         const suffix = historical ? (path.includes("?") ? "&" : "?") + "version=" + page.version : "";
-        return <Link key={path} to={path + suffix} data-kind={kind}>
-          <Icon shape={releaseIcons[kind]} /><span>{name}</span>
-          {name.toLowerCase() !== kind && <small>{kind}</small>}
+        const selected = path === current;
+        const label = kind !== "notebook" ? kind
+          : page.kind === "notebook" ? (page.resultsOnly ? "Notebook" : "Full Notebook") : undefined;
+        // The source notebook borrows its release cover. Each result has its own capture.
+        const source = !historical && (path === base || kind === "notebook") ? page : { id: path + suffix };
+        return <Link key={path} to={path + suffix} data-kind={kind} aria-label={name}
+          aria-current={selected ? "page" : undefined}
+          onClick={e => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (selected) e.preventDefault();
+            e.currentTarget.closest("nav")?.hidePopover();
+          }}>
+          <div className="page-cover" aria-hidden="true">
+            {open && <div className="cover"><ContentPreview source={source}
+              item={{ kind, id: page.id, icon: path === base ? page.icon : undefined }} /></div>}
+          </div>
+          <span>{name}{label && <small>{label}</small>}</span>
+          {selected && <Icon shape={Check} />}
         </Link>;
       })}
     </nav>
@@ -62,7 +82,7 @@ function Remix({ page }: { page: Page }) {
   return <>
     <button type="button" className="remix" disabled={busy} title="Remix in a private notebook"
       popoverTarget={page.account.user ? undefined : "viewer-sign-in"} onClick={page.account.user ? remix : undefined}>
-      <Icon shape={GitFork} /><span>{busy ? "Remixing…" : "Remix"}</span>
+      <Icon shape={LayoutGridPlus} /><span>{busy ? "Remixing…" : "Remix"}</span>
     </button>
     {error && <div className="viewer-popover remix-error" role="alert">
       {error} <button onClick={() => setError("")}>Dismiss</button>
@@ -103,7 +123,7 @@ export function ViewerBar({ page, tools, onTitle, children }: {
         {onTitle ? <button onClick={onTitle} title={title}>{title}</button> : <h1 title={title}>{title}</h1>}
         {status && <small>{status}</small>}
       </div>
-      <OtherPages page={page} current={current} />
+      <Pages page={page} current={current} />
     </div>
     {!compact && star}
     <div className="viewer-actions">

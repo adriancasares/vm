@@ -66,8 +66,11 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
       if (!item && resultView && p.kind !== "notebook") throw redirect(viewerPath(p), { headers: viewerHeaders });
       const path = item ? notebookItemPath(p, item) : viewerPath(p);
       if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
-      return data({ page: "release" as const, item, items, resultsOnly: snapshot.manifest?.mode === "presentation", favicon: undefined, starred, pageUrl: url.origin + path,
+      const presentation = p.kind === "artifact" && version === p.version ? artifact?.presentation : undefined;
+      return data({ page: "release" as const, item, items, favicon: undefined, starred, pageUrl: url.origin + path,
+        resultsOnly: snapshot.sharing === "final" || snapshot.manifest?.mode === "presentation",
         ownerId: caller?.user.id === p.owner_id ? p.owner_id : undefined,
+        icon: presentation?.icon, thumbnail: presentation?.thumbnail,
         ...publicView(p, snapshot, caller?.user.id), version, latest: p.version, sharing: snapshot.sharing,
         frame: sandboxFrameUrl(s), account: libraryAccount(s.env, caller) }, { headers: viewerHeaders });
     } catch (e) {
@@ -135,6 +138,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     pageUrl: origin + path,
     editing,
     icon,
+    thumbnail: artifact.presentation?.thumbnail,
     favicon: icon && avatarPath(icon, "tab"),
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail

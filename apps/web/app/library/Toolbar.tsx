@@ -8,8 +8,6 @@ import { Icon } from "../notebook/Icon";
 import { api } from "../notebook/client";
 import "./library.css";
 
-export const types = { all: LayoutGrid, artifact: ChartNoAxesCombined, dataset: Table2, notebook: NotebookText, file: Files };
-
 export function Create({ signedIn }: { signedIn: boolean }) {
   const menu = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);

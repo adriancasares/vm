@@ -6,8 +6,8 @@ import { localNotebookPath, notebookPath, viewerPath } from "../lib/urls";
 import { Icon } from "../notebook/Icon";
 import { findPreviews } from "../preview/client";
 import type { Item } from "../server/library";
-import { CardIcon, ContentPreview } from "./ContentPreview";
-import { Toolbar, types } from "./Toolbar";
+import { CardIcon, ContentPreview, types } from "./ContentPreview";
+import { Toolbar } from "./Toolbar";
 
 function target(item: Item) {
   if (item.kind === "file") return "/library/files#file-" + item.id;

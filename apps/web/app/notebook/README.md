@@ -203,7 +203,7 @@ notebook lists the files included in its release.
 Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
-interactive artifact mounted. For a standalone release, choose **Notebook**
+interactive artifact mounted. For a standalone release, choose **Full Notebook**
 or **Source** under **Other pages** to read the included source. Open **Files** for the
 notebook Markdown and supporting files. On small screens, look under
 **More** for **Files** and the execution graph. Choose **Remix** for a

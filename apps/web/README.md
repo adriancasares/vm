@@ -632,8 +632,8 @@ Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
 The final ID identifies the release. After checking access, the host
 matches the prefix against the notebook snapshot's artifact IDs and table
 names, including named outputs like `counts.by_state`. Matching is case
-sensitive. **Other pages** beside the title lists the other views of
-the same snapshot. Full releases that open on one result also expose
+sensitive. **Other pages** beside the title shows the notebook, the primary result
+and the other results in a fixed order. A checkmark identifies the current page. Full releases that open on one result also expose
 the remaining results with an explicit `?view=artifact` or `?view=dataset`.
 Use **Copy link** on the desired view. All views have the same audience. A standalone dataset or artifact retains its
 own ID and permissions.
