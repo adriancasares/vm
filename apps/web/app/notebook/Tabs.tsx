@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { ArrowLeft, X, type IconNode } from "lucide";
+import { ArrowLeft, GripVertical, X, type IconNode } from "lucide";
 import { Icon } from "./Icon";
 
 export type Tab = { kind: "notebook" | "file" | "link" | "graph" | "result"; value: string; sourceBlock?: string };
@@ -132,12 +132,21 @@ export function Tabs({ viewer, side, describe, children }: {
   }
   if (side === "right" && active) {
     const [name, icon] = describe(active);
+    const dismiss = <button type="button" aria-label={"Close " + name} title="Close viewer (Esc)"
+      onClick={viewer.dismiss}><Icon shape={X} /></button>;
+    if (active.kind === "result") return <div className="nb-strip nb-result-tools">
+      {children}
+      <div className="nb-result-grip" title={"Drag " + name + " beside the notebook"} {...drag(active)}>
+        <Icon shape={GripVertical} />
+      </div>
+      {dismiss}
+    </div>;
     return <div className="nb-strip nb-context">
       {tabs.length > 1 && <button type="button" aria-label="Back to results" title="Back to results"
         onClick={() => viewer.close(active)}><Icon shape={ArrowLeft} /></button>}
       <div className="nb-context-name" title={name} {...drag(active)}><Icon shape={icon} /><span>{name}</span></div>
       {children}
-      <button type="button" aria-label={"Close " + name} title="Close viewer (Esc)" onClick={viewer.dismiss}><Icon shape={X} /></button>
+      {dismiss}
     </div>;
   }
   return <div className="nb-strip">

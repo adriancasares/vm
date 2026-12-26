@@ -71,6 +71,8 @@ test("the side panel and page identify and download the same dataset", async ({ 
     await expect(table.getByRole("link", { name: "Download", exact: true })).toHaveAttribute("download", "counts.arrow");
   };
   await checkSource();
+  await expect(page.locator(".nb-preview .nb-context-name")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Close counts" })).toBeVisible();
   await table.getByRole("button", { name: "Copy dataset ID" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("datasets/MEDSLV20Data@1");
   const search = table.getByRole("searchbox");

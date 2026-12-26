@@ -158,7 +158,17 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-source { container: notebook / inline-size; }
 .nb-preview { background: var(--bg); }
 .nb-head, .nb-preview > .nb-strip { min-height: 2.9rem; box-sizing: border-box; }
-.nb-preview > .nb-strip { padding: .45rem .8rem; border-bottom: 1px solid var(--line); }
+.nb-preview > .nb-context { padding: .45rem .8rem; border-bottom: 1px solid var(--line); }
+.nb-result-tools { order: 1; padding: .4rem .75rem; gap: .15rem; color: var(--muted); }
+.nb-result-tools .nb-viewer-tools { flex: 1; max-width: none; }
+.nb-result-tools .nb-footer { justify-content: flex-start; }
+.nb-result-grip { display: grid; place-items: center; margin-left: auto; padding: .25rem; cursor: grab; }
+.nb-result-grip:hover { color: var(--fg); }
+/* A standalone table has room for these controls beside its own heading. */
+.nb-preview:has(.nb-output:not([hidden]) > .release-table) > .nb-result-tools:not(:has(.nb-viewer-tools > :not([hidden]))) {
+  position: absolute; top: .75rem; right: .75rem; padding: 0; min-height: 0; z-index: 1;
+}
+.nb-preview .table-heading h3, .nb-preview .local-stats { padding-right: 3.75rem; }
 .nb-viewer-frame:not([hidden]) {
   display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
 }

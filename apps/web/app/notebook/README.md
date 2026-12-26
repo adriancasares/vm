@@ -43,8 +43,8 @@ Use **Run**, **Show** or the result footer to select a different result.
 A file or result highlights the corresponding block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
 
-Drag the view name onto the notebook to put it beside a pinned **Notebook**
-tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
+Drag the grip beside the close button or the file name onto the notebook
+to put the view beside a pinned **Notebook** tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
 edge. Press Escape during a drag to cancel. The notebook tab bar disappears
 when the last extra tab moves away or closes.
 
