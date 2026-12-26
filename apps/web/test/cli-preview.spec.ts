@@ -613,7 +613,11 @@ test("verify, publish, update and create a separate release before reading witho
           await expect(guest.getByRole("cell", { name: "Harris County", exact: true })).toBeVisible();
         }
         const full = url === map || url === data;
-        await guest.getByRole("link", { name: full ? "View notebook" : "View source", exact: true }).click();
+        const pages = guest.getByRole("button", { name: full ? "7 other pages" : "1 other page", exact: true });
+        await pages.click();
+        const menu = guest.getByRole("navigation", { name: "Other pages" });
+        await expect(menu.getByRole("link")).toHaveCount(full ? 7 : 1);
+        await menu.getByRole("link", { name: full ? "Notebook" : /Source/ }).click();
         await expect(guest.locator(".nb-reader")).toBeVisible();
         await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
         if (full) {

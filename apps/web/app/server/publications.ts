@@ -66,12 +66,18 @@ export async function bindArtifact(s: Services, artifact: ArtifactMeta, notebook
   }).execute();
 }
 
-export async function artifactBinding(s: Services, id: string) {
+export async function artifactRelease(s: Services, id: string) {
   const p = await publicationById(s, id);
   if (p?.kind !== "artifact" || !p.uid) return;
-  const release = await readSnapshot(s, p);
+  return { p: { ...p, uid: p.uid }, snapshot: await readSnapshot(s, p) };
+}
+
+export async function artifactBinding(s: Services, id: string) {
+  const binding = await artifactRelease(s, id);
+  if (!binding) return;
+  const { p, snapshot } = binding;
   return { notebookId: p.notebook_id, uid: p.uid, version: p.version, sharing: p.sharing,
-    hasInput: !!release?.primary };
+    hasInput: !!snapshot?.primary };
 }
 
 export function frozenAlias(block?: ExecutableBlock) {

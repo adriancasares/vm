@@ -130,7 +130,7 @@ privately**, **Publish unlisted** or **Publish publicly**.
 **Full notebook** lets readers inspect all the code, inputs and calculation
 steps and fork the shared work. For example, select a map under **Show first**
 and leave the checkbox checked. Your link opens the map. Readers can follow
-**View notebook** to see how you made it.
+**Other pages → Notebook** to see how you made it.
 
 Clear the checkbox to share **Results only**. What readers get depends on
 the opening view.
@@ -335,8 +335,8 @@ For a notebook published at `/m/report-a8Kx3mPq9zRt`, the link
 `/m/map-a8Kx3mPq9zRt` opens the `map` artifact and
 `/m/counts-a8Kx3mPq9zRt` opens the `counts` table. The name before
 the ID is case-sensitive. If it no longer matches a result, the link opens
-the notebook. Find the current links under **Share links** in the published
-notebook or under **Publish → Your releases** in the editor.
+the notebook. Choose a view under **Other pages** beside the title, then
+choose **Copy link**. The editor lists links under **Publish → Your releases**.
 
 In a hosted draft, choose what to include for a separate artifact or dataset.
 

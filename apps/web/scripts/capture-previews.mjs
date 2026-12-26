@@ -61,7 +61,7 @@ async function notebook(page, id) {
     .map(p => p.textContent.trim()).find(t => t.length > 30)?.slice(0, 400));
   const capture = { text };
   // The last chart is usually the conclusion. Fall back to a table.
-  const links = await page.locator(".release-links a[data-kind=artifact]").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
+  const links = await page.locator("#viewer-pages a[data-kind=artifact]").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
   const table = await firstRows(page).catch(() => undefined);
   for (const link of links.reverse()) {
     await page.goto(link);

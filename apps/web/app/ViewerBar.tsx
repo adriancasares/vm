@@ -1,52 +1,46 @@
 import type { ReactNode } from "react";
-import { Ellipsis, Link2 } from "lucide";
+import { ChevronDown, Ellipsis } from "lucide";
 import { Link } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls, ViewerLogo } from "./LibraryHeader";
 import { notebookItemPath, viewerPath } from "./lib/urls";
 import { Icon } from "./notebook/Icon";
 import { NotebookAvatar } from "./notebook/NotebookAvatar";
-import { CopyLink, ReleaseLinks, releaseIcons } from "./notebook/ReleaseLinks";
+import { CopyLink, releaseIcons } from "./notebook/ReleaseLinks";
 import type { Route } from "./routes/+types/viewer";
 import "./viewer-bar.css";
 
 type Page = Route.ComponentProps["loaderData"];
 
-function Share({ page, reading }: { page: Page; reading: boolean }) {
-  const path = viewerPath(page);
-  if (page.page === "artifact") {
-    return !page.isDraft && page.hash && <CopyLink path={path} label="artifact" />;
-  }
-  if (page.version !== page.latest) return null;
-  if (page.item) return <CopyLink path={notebookItemPath(page, page.item)} label={page.item.kind + " " + page.item.name} />;
-  if (page.kind === "notebook" && page.items.length) return <>
-    <button className="share-links" popoverTarget="viewer-links" aria-label="Share links">
-      <Icon shape={Link2} /><span>Share links</span>
-    </button>
-    <div id="viewer-links" popover="auto" className="viewer-popover">
-      <ReleaseLinks release={page} items={page.items} />
-    </div>
-  </>;
-  const source = reading && page.kind !== "notebook";
-  return <CopyLink path={path + (source ? "?view=notebook" : "")} label={source ? "source" : page.kind} />;
-}
-
-function RelatedView({ page, reading }: { page: Page; reading: boolean }) {
+function OtherPages({ page, current }: { page: Page; current: string }) {
   if (!page.version) return null;
-  if (page.page === "release") {
-    if (page.item) {
-      const back = viewerPath(page) + (page.version === page.latest ? "" : "?version=" + page.version);
-      return <Link to={back} aria-label={"View notebook " + page.title} title={page.title}>
-        <Icon shape={releaseIcons.notebook} /><span>View notebook</span>
-      </Link>;
-    }
-    if (page.kind === "notebook" || page.version !== page.latest) return null;
-    if (reading) return <Link to={viewerPath(page)} title={"Open " + page.kind}>
-      <Icon shape={releaseIcons[page.kind]} /><span>Open {page.kind}</span>
-    </Link>;
+  const base = viewerPath(page);
+  const historical = page.page === "release" && page.version !== page.latest;
+  const pages = [{
+    kind: "notebook" as const,
+    name: page.kind === "notebook" ? page.title : page.resultsOnly ? "Source" : "Notebook",
+    path: base + (page.kind === "notebook" ? "" : "?view=notebook"),
+  }];
+  const results = page.items.map(item => ({ ...item, path: notebookItemPath(page, item) }));
+  if (page.kind !== "notebook" && !(historical && page.kind === "artifact")) {
+    results.unshift({ kind: page.kind, name: page.title, path: base });
   }
-  const label = page.resultsOnly ? "View source" : "View notebook";
-  return <Link to="?view=notebook" title={label}><Icon shape={releaseIcons.notebook} /><span>{label}</span></Link>;
+  const others = [...pages, ...results].filter(p => p.path !== current);
+  if (!others.length) return null;
+  return <>
+    <button className="other-pages" popoverTarget="viewer-pages">
+      {others.length} other {others.length === 1 ? "page" : "pages"} <Icon shape={ChevronDown} />
+    </button>
+    <nav id="viewer-pages" popover="auto" className="viewer-popover" aria-label="Other pages">
+      {others.map(({ kind, name, path }) => {
+        const suffix = historical ? (path.includes("?") ? "&" : "?") + "version=" + page.version : "";
+        return <Link key={path} to={path + suffix} data-kind={kind}>
+          <Icon shape={releaseIcons[kind]} /><span>{name}</span>
+          {name.toLowerCase() !== kind && <small>{kind}</small>}
+        </Link>;
+      })}
+    </nav>
+  </>;
 }
 
 // Keep identity and sharing in the trusted host, above the sandbox.
@@ -57,24 +51,28 @@ export function ViewerBar({ page, tools, onTitle, children }: {
   const release = page.page === "release" ? page : undefined;
   const item = release?.item;
   const title = item?.name ?? page.title;
-  const kind = item?.kind ?? release?.kind ?? "artifact";
+  const kind = item?.kind ?? page.kind;
   const historical = release && version !== release.latest;
   const draft = page.page === "artifact" && page.isDraft;
-  const reading = !!onTitle;
+  const source = !!onTitle && page.kind !== "notebook";
+  const current = item ? notebookItemPath(page, item) : viewerPath(page) + (source ? "?view=notebook" : "");
+  const canShare = page.page === "artifact" ? !draft && !!page.hash : !historical;
   const status = draft ? "Private draft" : historical ? "Viewing v" + version : "";
   return <header className="chrome viewer-bar">
     <ViewerLogo />
     {page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
     <div className="viewer-title">
-      {onTitle ? <button onClick={onTitle} title={title}>{title}</button> : <h1 title={title}>{title}</h1>}
-      {status && <small>{status}</small>}
+      <div>
+        {onTitle ? <button onClick={onTitle} title={title}>{title}</button> : <h1 title={title}>{title}</h1>}
+        {status && <small>{status}</small>}
+      </div>
+      <OtherPages page={page} current={current} />
     </div>
     {!item && account.user && (page.ownerId || visibility === "public") &&
       <StarButton id={id} title={title} saved={page.starred} />}
     <div className="viewer-actions">
       {tools}
-      <RelatedView page={page} reading={reading} />
-      <Share page={page} reading={reading} />
+      {canShare && <CopyLink path={current} label={item ? kind + " " + title : source ? "source" : kind} />}
       <button className="viewer-more" popoverTarget="viewer-options" title="More" aria-label="More">
         <Icon shape={Ellipsis} />
       </button>

@@ -120,8 +120,8 @@ The popover and preview panel offer Arrow downloads and publishing actions.
 Open **Publish** to choose a notebook, artifact or dataset. The dialog
 saves your working revision, lists included tables and requests confirmation
 before sharing. Releases pin source and Arrow results separately.
-Use **Share links** on an existing notebook release to copy a link to
-the notebook or a particular result. Each link has the same audience.
+Use **Other pages** beside the published title to switch between the
+notebook and its results. **Copy link** shares the current view. Each link has the same audience.
 To give one result a different audience, publish it separately.
 See [Share a result](../../../../docs/notebooks.md#share-a-result) for updates,
 forks, withdrawal and rollback.
@@ -203,7 +203,7 @@ notebook lists the files included in its release.
 Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
-interactive artifact mounted. For a standalone release, use **View notebook**
-or **View source** to read the included source. Open **Files** for the
+interactive artifact mounted. For a standalone release, choose **Notebook**
+or **Source** under **Other pages** to read the included source. Open **Files** for the
 notebook Markdown and supporting files. Use **More** to fork a notebook
 or return to your working copy.

@@ -54,7 +54,7 @@ function Table({ name, path, primary, auto }: { name: string; path: string; prim
 export default function PublishedNotebook({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { page: "release" }> }) {
   const { source, title, version, id, kind, visibility, account, frame, notebookId } = loaderData;
   const location = useLocation();
-  const dataset = kind === "dataset" && new URLSearchParams(location.search).get("view") !== "notebook";
+  const dataset = !loaderData.item && kind === "dataset" && new URLSearchParams(location.search).get("view") !== "notebook";
   const path = viewerPath(loaderData);
   const doc = parseNotebook(source.files[source.entry]);
   const navigate = useNavigate();

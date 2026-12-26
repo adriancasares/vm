@@ -3,11 +3,11 @@ import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
 import { parseNotebook } from "@models/notebook";
-import { notebookItems } from "../notebook/targets";
+import { notebookItems, targets } from "../notebook/targets";
 import { ViewerBar } from "../ViewerBar";
 import { LocalOrigin } from "../notebook/NotebookLocation";
 import PublishedNotebook from "../notebook/PublishedNotebook";
-import { artifactBinding, localSource } from "../server/publications";
+import { artifactRelease, localSource, type Publication, type Snapshot } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarPath } from "../publish/options";
@@ -36,6 +36,17 @@ export const middleware: Route.MiddlewareFunction[] = [
   },
 ];
 
+// Full releases can open on a result. List its siblings from the same frozen
+// snapshot, excluding the result already served at the main URL.
+function otherResults(p: Publication, snapshot: Snapshot) {
+  if (snapshot.sharing !== "full") return [];
+  const { source, tables } = snapshot;
+  const doc = parseNotebook(source.files[source.entry]);
+  const primary = p.kind === "dataset" ? snapshot.primary
+    : p.kind === "artifact" ? targets(doc).find(t => t.kind === "artifact" && t.uid === p.uid)?.name : undefined;
+  return notebookItems(doc, Object.keys(tables)).filter(item => item.kind !== p.kind || item.name !== primary);
+}
+
 export async function loader({ request, context, params, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
@@ -43,14 +54,16 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const artifact = await s.store.getArtifact(id);
   const mark = caller && await activity(s, caller.user.id, id);
   const starred = !!Number(mark?.starred);
-  if (!artifact || url.searchParams.get("view") === "notebook" || url.searchParams.has("version")) {
+  const view = url.searchParams.get("view");
+  const resultView = view === "dataset" || view === "artifact";
+  if (!artifact || view === "notebook" || resultView || url.searchParams.has("version")) {
     try {
       const query = url.searchParams;
       const { p, snapshot, version } = await visibleRelease(s, id, caller?.user.id,
         query.has("version") ? Number(query.get("version")) : undefined);
-      const { source, tables } = snapshot;
-      const items = p.kind === "notebook" ? notebookItems(parseNotebook(source.files[source.entry]), Object.keys(tables)) : [];
-      const item = notebookItem(p, items, params.id, query.get("view"));
+      const items = otherResults(p, snapshot);
+      const item = p.kind === "notebook" || resultView ? notebookItem(p, items, params.id, view) : undefined;
+      if (!item && resultView && p.kind !== "notebook") throw redirect(viewerPath(p), { headers: viewerHeaders });
       const path = item ? notebookItemPath(p, item) : viewerPath(p);
       if (!item && url.pathname !== path) throw redirect(path + url.search, { headers: viewerHeaders });
       return data({ page: "release" as const, item, items, resultsOnly: snapshot.manifest?.mode === "presentation", favicon: undefined, starred, pageUrl: url.origin + path,
@@ -65,8 +78,10 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   // Same rule as the API: private artifacts 404 for everyone but the owner.
   if (!artifact || !canRead(artifact, caller?.user.id)) throw data("Not found", { status: 404 });
 
-  const release = artifact.publishedHash && await artifactBinding(s, artifact.id);
-  const local = release && localSource(release.notebookId);
+  const binding = artifact.publishedHash ? await artifactRelease(s, artifact.id) : undefined;
+  const release = binding?.p;
+  const snapshot = binding?.snapshot;
+  const local = release && localSource(release.notebook_id);
   const editing = !local && artifact.visibility === "public" && artifact.publishedHash
     ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null;
   const responseHeaders = editing ? discoveryHeaders(editing) : viewerHeaders;
@@ -100,10 +115,12 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const origin = url.origin;
   const icon = artifact.presentation?.icon;
   return data({
-    page: "artifact" as const, starred, id: artifact.id,
+    page: "artifact" as const, kind: "artifact" as const, starred, id: artifact.id,
     version: release ? release.version : 0,
     resultsOnly: release && release.sharing === "final",
-    runInput: release && release.hasInput ? { publication: artifact.id, version: release.version } : undefined,
+    items: release && snapshot && snapshot.hash === artifact.publishedHash &&
+      (release.visibility !== "private" || isOwner) ? otherResults(release, snapshot) : [],
+    runInput: release && snapshot?.primary ? { publication: artifact.id, version: release.version } : undefined,
     title: artifact.title,
     visibility: artifact.visibility,
     hash,

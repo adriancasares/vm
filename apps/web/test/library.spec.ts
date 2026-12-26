@@ -39,7 +39,9 @@ test("the compact viewer keeps sharing and notebook navigation usable on a phone
   await fits();
   await bar.getByRole("button", { name: "Copy dataset link" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(dataset);
-  await bar.getByRole("link", { name: "View notebook" }).click();
+  const pages = bar.getByRole("button", { name: /other pages?/ });
+  await pages.click();
+  await bar.getByRole("link", { name: "Notebook", exact: true }).click();
   await expect(page.locator(".nb-heading h1")).toBeVisible();
   await fits();
   await bar.getByRole("button", { name: "Copy source link" }).click();
@@ -48,7 +50,8 @@ test("the compact viewer keeps sharing and notebook navigation usable on a phone
   await expect(bar.getByText("Sign in to fork")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(bar.getByText("Sign in to fork")).toBeHidden();
-  await bar.getByRole("link", { name: "Open dataset" }).click();
+  await pages.click();
+  await bar.getByRole("link", { name: /US states and electoral votes/ }).click();
   await expect(page).toHaveURL(dataset);
 });
 
@@ -58,10 +61,12 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await expect(page.getByText("Your recent work")).toHaveCount(0);
   await page.goto("/p/USStates2024");
   await expect(page).toHaveURL(/\/m\/us-states-and-electoral-votes-USStates2024$/);
-  await expect(page.locator(".viewer-bar h1")).toHaveCSS("font-family", /Lato/);
+  await expect(page.locator(".viewer-bar h1")).toHaveCSS("font-family", /Figtree/);
   await page.getByLabel("Search rows").fill("Michigan");
   await expect(page.locator("tbody tr")).toHaveCount(1);
-  await page.getByText("View notebook", { exact: true }).click();
+  await page.getByRole("button", { name: /other pages?/ }).click();
+  await page.getByRole("link", { name: "Notebook", exact: true }).click();
+  await expect(page.locator(".viewer-title button").first()).toHaveCSS("font-family", /Figtree/);
   await page.getByRole("button", { name: "Notebook files" }).click();
   await page.getByRole("button", { name: "geography.notebook.md" }).click();
   await expect(page.getByRole("textbox", { name: "geography.notebook.md" })).toHaveAttribute("readonly", "");

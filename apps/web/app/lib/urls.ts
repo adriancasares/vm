@@ -69,9 +69,11 @@ export interface NotebookItem {
 type Release = Pick<ArtifactMeta, "id" | "title">;
 
 // Block IDs are case-sensitive. Slugifying them would merge e.g. total_us and total-us.
-export function notebookItemPath(release: Release, item: NotebookItem) {
+export function notebookItemPath(release: Release & { kind?: string }, item: NotebookItem) {
   const path = `/m/${encodeURIComponent(item.name)}-${release.id}`;
-  return path === viewerPath(release) ? path + "?view=" + item.kind : path;
+  // Standalone releases need an explicit view so stale title links still open the main result.
+  return (release.kind && release.kind !== "notebook") || path === viewerPath(release)
+    ? path + "?view=" + item.kind : path;
 }
 
 export function notebookItem(release: Release, items: NotebookItem[], segment: string, view: string | null) {
