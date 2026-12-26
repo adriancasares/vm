@@ -16,29 +16,30 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" config set env local
 "$cli" run "$file" --verify
 "$cli" publish "$file" --mode reproducible --dry-run
-"$cli" dev "$file"
+"$cli" open "$file"
 ```
 
 | Command | What it does |
 | --- | --- |
-| `dev` | Open a notebook or folder live in the browser. `--read-only` stops the browser from changing or running anything. |
+| `open` | Work on a notebook or folder in the browser. `--read-only` stops the browser from changing or running anything. |
 | `run` | Run a notebook on this computer. |
 | `publish` | Choose what to share in the browser, then print the page link. |
-| `preview` | [Save a picture](#save-a-picture-of-an-artifact) of an artifact. |
+| `screenshot` | [Save a picture](#save-a-picture-of-an-artifact) of an artifact. |
 | `stop` | End every preview, including ones in lost terminals. |
 | `config` | Show or change the default site. |
 | `trust`, `untrust` | [Choose which projects can run](#trusted-projects). |
 
 Run `models <command> --help` for every option.
 
-Open a printed `/notebook/local/…` notebook or block link to pair this browser. Keep these
+`open` opens the notebook and pairs this browser. You can also use a printed
+`/notebook/local/…` notebook or block link. Keep these
 links private. Each notebook has one invitation per command, shared by
 its block links. It is single-use and expires after ten minutes. The browser
 removes the invitation from the address bar and remembers this notebook.
 
 If you open a bookmark on an unpaired browser profile, or the invitation has
 expired, select **Request pairing code**. Look in the terminal running
-`models dev` for this notebook. Check the site and project, enter the eight
+`models open` for this notebook. Check the site and project, enter the eight
 digits in that browser, and select **Connect**. The code works once, expires
 after two minutes and allows five guesses. You can request a new code after
 30 seconds. The latest code replaces the previous one. The terminal prints
@@ -47,7 +48,7 @@ the code on stderr. Ignore requests you didn't initiate.
 With recent work on the Explore page, select **Find local notebooks** to
 list every notebook this CLI is serving, including ones you haven't paired.
 The daemon shares only their preview routes with the site. Opening an unpaired
-one still asks for a code. Restart older `models dev` sessions to use this.
+one still asks for a code. Restart older `models open` sessions to use this.
 
 Keep the CLI running on the same computer as the browser. A preview URL
 doesn't share your notebook with other people. Share the published release URL.
@@ -60,8 +61,8 @@ forces it. Browsers stay paired.
 ### Trusted projects
 
 Notebook code runs with your access to the filesystem and network. The first
-time you use `run` or `dev` in a project, the CLI asks whether you trust it.
-If you say no, `dev` opens read-only and `run` stops.
+time you use `run` or `open` in a project, the CLI asks whether you trust it.
+If you say no, `open` opens read-only and `run` stops.
 
 One answer covers the Git repository and its worktrees, or the folder and its
 subfolders outside Git. A repository inside a trusted folder asks separately.
@@ -80,13 +81,13 @@ and progress goes to stderr.
 
 Use `--json` for output that scripts read. Each line on stdout is one JSON value,
 including errors, which look like `{"error":"…"}` with exit code 1. An untrusted
-project adds `"code":"untrusted"`. `dev` and `publish` stay open and print one
+project adds `"code":"untrusted"`. `open` and `publish` stay open and print one
 event per line, starting with `ready` or `awaiting_review`. `publish` ends with
 `published` and exits. Add `--no-open` to keep it from opening a browser.
 
 ### Edit from the browser
 
-With `models dev path/to/study.notebook.md`, paired browsers can run and publish
+With `models open path/to/study.notebook.md`, paired browsers can run and publish
 the notebook, and save Markdown and linked SQL, Python and TSX files back to disk.
 A directory grants access to each notebook it serves. Only pair a browser
 profile you trust, or use `--read-only`. A second terminal can add permissions
@@ -100,7 +101,7 @@ filesystem transaction.
 
 Editing text or moving paragraphs leaves the current table and artifact
 open. The CLI checks saved result files for changes before reading the
-full rows again. Restart running `models dev` sessions after upgrading
+full rows again. Restart running `models open` sessions after upgrading
 to use this optimization.
 
 Use a filesystem editor to create or link new files and local inputs.
@@ -133,7 +134,7 @@ the signed-in Models account. To revoke all remembered pairings, run
 `models stop` and delete the `.grant` files in `~/.models/preview/`.
 Use separate profiles on shared machines.
 
-- `dev` also accepts a directory of notebooks. Stable preview IDs live in
+- `open` also accepts a directory of notebooks. Stable preview IDs live in
   `.models/preview.json`. Ignore the whole `.models/` directory in Git. It
   includes local input paths, cached data, runs and verification records.
 - `run` resolves pinned public datasets like `datasets/USCounty2024@1`
@@ -163,7 +164,7 @@ uses real tables, a TSX map and controls from the existing SDK.
 
 ### Save a picture of an artifact
 
-**`models preview` is experimental.** Its options and output may change, and
+**`models screenshot` is experimental.** Its options and output may change, and
 it relies on a browser API that Bun also marks as experimental.
 
 Use it to check how an artifact looks without opening a browser, for example
@@ -171,7 +172,7 @@ from a coding agent.
 
 ```sh
 "$cli" run "$file" --env local
-"$cli" preview "$file" --env local --target swing --param "weights=2016 votes" --json
+"$cli" screenshot "$file" --env local --target swing --param "weights=2016 votes" --json
 ```
 
 It compiles the artifact on this computer, opens the chosen host in a hidden

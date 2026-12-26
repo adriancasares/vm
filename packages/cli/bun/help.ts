@@ -15,11 +15,11 @@ const trustOnce: [string, string] = ["--trust", "Trust this project for one comm
 
 /** The one list of commands and flags. Parsing and help both read it. */
 export const commands: Record<string, Command> = {
-  dev: {
-    summary: "Open a notebook, or a folder of them, live in your browser",
-    usage: "models dev [folder|file.notebook.md]",
-    options: [["--read-only", "Don't let the browser edit, run or publish"], trustOnce, ...shared],
-    notes: "Paired browsers can edit, run and publish. The first time in a project, it asks whether you trust it.\nStays open until you press Ctrl+C. With --json, prints one event per line.",
+  open: {
+    summary: "Work on a notebook, or a folder of them, in your browser",
+    usage: "models open [folder|file.notebook.md]",
+    options: [["--read-only", "Don't let the browser edit, run or publish"], ["--no-open", "Print the link without opening it"], trustOnce, ...shared],
+    notes: "Paired browsers can edit, run and publish. The first time in a project, it asks whether you trust it.\nA folder with several notebooks prints a link for each. So does piped output.\nStays open until you press Ctrl+C. With --json, prints one event per line.",
   },
   run: {
     summary: "Run a notebook on this computer",
@@ -45,9 +45,9 @@ export const commands: Record<string, Command> = {
     ],
     notes: "You make the final choices in the browser, and nothing is uploaded until you confirm there.\nThe command waits for that, then prints the page link.\nWith --json, prints one event per line.",
   },
-  preview: {
+  screenshot: {
     summary: "Save a picture of a chart or map (experimental)",
-    usage: "models preview [file.notebook.md]",
+    usage: "models screenshot [file.notebook.md]",
     options: [
       ["--target artifact", "Which chart or map, if there are several"],
       ["--out file.png", "Where to save it"],
@@ -59,7 +59,7 @@ export const commands: Record<string, Command> = {
     ],
   },
   stop: {
-    summary: "Stop every preview, including ones in lost terminals",
+    summary: "Close every open notebook, including ones in lost terminals",
     usage: "models stop",
     options: [["--json", "Print JSON for scripts and agents"]],
     notes: "Also ends runs started from the browser. Browsers stay paired.",

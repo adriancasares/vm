@@ -27,7 +27,7 @@ function openInBrowser(url:string) {
 
 function parse(argv:string[]) {
   const removed = argv.find(arg => /^--allow-(edit|run|publish)$/.test(arg));
-  if (removed) throw Error(removed + " is no longer needed. models dev allows it by default, and --read-only turns it off.");
+  if (removed) throw Error(removed + " is no longer needed. models open allows it by default, and --read-only turns it off.");
   return parseArgs({args:argv,allowPositionals:true,options:{
     "read-only":{type:"boolean"}, "dry-run":{type:"boolean"}, "no-open":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},trust:{type:"boolean"},list:{type:"boolean"},
@@ -64,7 +64,7 @@ async function allowed(project:Project, screen:Screen, once?:boolean) {
   return true;
 }
 
-async function dev(entry:string|undefined, v:Flags, screen:Screen) {
+async function openNotebooks(entry:string|undefined, v:Flags, screen:Screen) {
   const projects = discover(entry);
   let readOnly = !!v["read-only"];
   if (!readOnly && !await allowed(projects[0],screen,v.trust)) {
@@ -84,6 +84,8 @@ async function dev(entry:string|undefined, v:Flags, screen:Screen) {
       const { listing } = message;
       screen.data({ event:"ready", ...listing });
       screen.print(listingLines(listing,screen.out));
+      // Agents and scripts get the link. A person expects the page.
+      if (screen.together && !v["no-open"] && listing.notebooks.length === 1) openInBrowser(listing.notebooks[0].url);
       if (readOnly && listing.notebooks.some(n => n.edit || n.run || n.publish))
         screen.note((screen.err.pretty ? "  " : "") + "Another terminal still allows browser changes to this notebook. Run models stop to end every preview.");
     } else if (message.event === "pairing") {
@@ -219,8 +221,8 @@ async function publish(project:Project, v:Flags, screen:Screen) {
   screen.print(screen.out.pretty ? ["  " + c.green("✓") + " Published", "  " + c.green("➜") + "  " + c.cyan(c.link(published.url,published.url)), ""] : "Published  " + published.url);
 }
 
-async function preview(project:Project, v:Flags, screen:Screen) {
-  if (!screen.json) screen.note((screen.err.pretty ? "  " : "") + "models preview is experimental. Its options and output may change.");
+async function picture(project:Project, v:Flags, screen:Screen) {
+  if (!screen.json) screen.note((screen.err.pretty ? "  " : "") + "models screenshot is experimental. Its options and output may change.");
   if (screen.err.pretty) screen.live.start("Drawing");
   const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param})
     .finally(() => screen.live.stop());
@@ -284,6 +286,9 @@ export async function command(argv:string[], screen:Screen) {
   const arg = args[0];
   if (v.version || op === "version") return console.log(version);
   const topic = op === "help" ? arg : op;
+  // Names used before the first release, and still shown by older copies of the site.
+  const renamed = { dev:"open", preview:"screenshot" }[topic ?? ""];
+  if (renamed) throw Error("models " + topic + " is now models " + renamed + ".");
   if (topic !== undefined && !Object.hasOwn(commands,topic)) throw Error("Unknown command " + clean(topic) + ". Run models --help for usage.");
   if (v.help || op === "help" || !op) return console.log(helpLines(version,screen.out,topic).join("\n"));
   if (args.length > 1 && op !== "config") throw Error("models " + op + " takes one path. Run models " + op + " --help for usage.");
@@ -296,8 +301,8 @@ export async function command(argv:string[], screen:Screen) {
   }
   if (op === "trust" || op === "untrust") return manageTrust(op,arg ?? ".",v,screen);
   selectEnvironment(v.env);
-  if (op === "dev") return dev(arg,v,screen);
+  if (op === "open") return openNotebooks(arg,v,screen);
   const projects = discover(arg);
   if (projects.length !== 1) throw Error("Choose one notebook to " + op + ": " + projects.map(p => basename(p.file)).join(", "));
-  return (op === "run" ? run : op === "publish" ? publish : preview)(projects[0],v,screen);
+  return (op === "run" ? run : op === "publish" ? publish : picture)(projects[0],v,screen);
 }

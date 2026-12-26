@@ -174,7 +174,7 @@ for named outputs and TOML settings.
 
 ## Editing a local notebook
 
-With `models dev`, [LocalEditor](../preview/LocalEditor.tsx)
+With `models open`, [LocalEditor](../preview/LocalEditor.tsx)
 and [Workspace](Workspace.tsx) share [EditorWorkspace](EditorWorkspace.tsx),
 the document, code cells, save queue, viewer and keyboard shortcuts.
 The local editor checks the entire source revision through the paired

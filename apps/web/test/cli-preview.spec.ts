@@ -16,7 +16,7 @@ const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.
 async function start(page: Page, dir: string, access?: { canEdit?: boolean; canRun?: boolean; canPublish?: boolean }) {
   // First launch of a newly compiled binary can take longer than the
   // daemon's two-second wait for a registration on macOS.
-  expect(execFileSync(binary, ["dev", "--help"], { encoding: "utf8" })).toContain("--read-only");
+  expect(execFileSync(binary, ["open", "--help"], { encoding: "utf8" })).toContain("--read-only");
   const home = mkdtempSync(join(tmpdir(), "nb-"));
   const folder = join(home, ".models", "preview");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -47,7 +47,7 @@ async function start(page: Page, dir: string, access?: { canEdit?: boolean; canR
     });
   `], { cwd: new URL("../../../packages/cli/", import.meta.url),
     env: { ...env, HOME: home, TEST_REQUEST: JSON.stringify({ entry: dir, ...access }) }, stdio: ["ignore", "pipe", "pipe"] })
-    : spawn(binary, ["dev", dir, "--trust"], { env: { ...env, HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
+    : spawn(binary, ["open", dir, "--trust"], { env: { ...env, HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
   const exited = once(cli, "exit");
   const stop = async () => {
     if (!cli.killed) cli.kill();
@@ -665,7 +665,7 @@ test("find running previews from recent work only after a click", async ({ page 
   await page.screenshot({ path: test.info().outputPath("found.png") });
   running = false;
   await find.click();
-  await expect(find).toContainText("Start or restart models dev");
+  await expect(find).toContainText("Run models open");
   await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("missing.png") });
 });

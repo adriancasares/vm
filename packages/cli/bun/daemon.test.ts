@@ -101,7 +101,7 @@ test("a preview service left running by another version is named, not used", asy
   old.listen(join(folder, "models-47834.sock"));
   await once(old, "listening");
   try {
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "dev", "a.notebook.md", "--trust"],
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "open", "a.notebook.md", "--trust"],
       { cwd: home, env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" });
     expect(await child.exited).toBe(1);
     expect(await new Response(child.stderr).text()).toContain("different version of models (older) is still running. Run models stop");

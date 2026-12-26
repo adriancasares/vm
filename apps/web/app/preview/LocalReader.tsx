@@ -129,7 +129,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     {needsPairing && <PairingPrompt project={project} connected={resume} />}
     {verified && <p role="status">The verification run matched the original results.</p>}
     {!disk && <details><summary>Local preview · How to edit locally</summary>
-      Run <code>models dev</code> without <code>--read-only</code> and open the printed link.
+      Run <code>models open</code> without <code>--read-only</code> and open the printed link.
     </details>}
     {block && !current && <p role="alert">This block is no longer available.</p>}
     {error && <p role="alert">{error} Showing the last preview while reconnecting.</p>}

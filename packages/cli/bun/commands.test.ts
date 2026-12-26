@@ -31,8 +31,8 @@ const json = (...args: string[]) => JSON.parse(models(...args, "--json").out);
 test("version, help and mistakes give one clear line and the right exit code", () => {
   for (const arg of ["--version", "-v", "version"]) expect(models(arg)).toEqual({ exitCode: 0, out: version, err: "" });
   expect(models("--help").out).toContain("models <command>");
-  expect(models("dev", "--help").out).toContain("--read-only");
-  expect(models("help", "dev")).toEqual(models("dev", "-h"));
+  expect(models("open", "--help").out).toContain("--read-only");
+  expect(models("help", "open")).toEqual(models("open", "-h"));
   const fails = (args: string[], text: string) => {
     const { exitCode, err } = models(...args);
     expect(exitCode).toBe(1);
@@ -42,7 +42,7 @@ test("version, help and mistakes give one clear line and the right exit code", (
   };
   fails(["runn"], "Unknown command runn");
   fails(["run", "--bogus"], "Unknown option '--bogus'. Run models --help");
-  fails(["dev", "--allow-edit"], "--allow-edit is no longer needed");
+  fails(["open", "--allow-edit"], "--allow-edit is no longer needed");
   fails(["run", "--read-only"], "doesn't accept --read-only");
   fails(["run", "a", "b"], "takes one path");
   fails(["run", "missing.notebook.md"], "No file or folder at missing.notebook.md");
@@ -51,7 +51,9 @@ test("version, help and mistakes give one clear line and the right exit code", (
   fails(["run", "notes.md"], "notes.md is not a notebook");
   writeFileSync(join(dir, "one.notebook.md"), '# One\n\n```sql id="n"\nselect 1 as n\n```');
   fails(["run"], "run models trust");
-  fails(["dev"], "run models trust");
+  fails(["open"], "run models trust");
+  fails(["dev"], "models dev is now models open");
+  fails(["preview", "one.notebook.md"], "models preview is now models screenshot");
   writeFileSync(join(dir, "two.notebook.md"), "# Study");
   fails(["run"], "Choose one notebook to run: one.notebook.md, two.notebook.md");
 }, 20000);

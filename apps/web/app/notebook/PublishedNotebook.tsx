@@ -120,7 +120,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       </div>
       {owner && <p className="muted">{notebookId
         ? "This release is read-only. Edit a draft and publish an update to change what readers see."
-        : "Published from local files. Open the original project with models dev to edit and publish an update."}</p>}
+        : "Published from local files. Open the original project with models open to edit and publish an update."}</p>}
       {!historical && kind === "notebook" && <details className="release-menu">
         <summary>Share links</summary>
         <ReleaseLinks release={loaderData} items={items} />
