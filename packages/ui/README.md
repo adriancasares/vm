@@ -13,12 +13,12 @@ Each family is distributed under the SIL Open Font License in its Fontsource pac
 
 | Role in `typography` | CSS variable | Default |
 | --- | --- | --- |
-| display | `--models-font-display` | Follows the body font unless overridden |
-| control, label, caption, value | `--models-font-sans` | Manrope, variable 200–800 |
-| heading, body | `--models-font-body` | Lato, regular and bold with italics |
+| display, heading | `--models-font-display` | Rubik Medium (500) |
+| control, label, caption, value | `--models-font-sans` | Figtree, regular and medium |
+| body | `--models-font-body` | Lato, regular and bold with italics |
 | code | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
 
-Use Lato for headings and prose, Manrope for controls, fixed labels and
+Use Rubik for headings, Lato for prose, Figtree for controls, fixed labels and
 tabular numbers, and IBM Plex Mono for code. For a Crimson Text headline, set
 `--models-font-display: var(--models-font-serif)` on a wrapper.
 
@@ -37,8 +37,8 @@ export function Summary() {
 }
 ```
 
-`colors` exposes ink, muted, line, accent, dem and rep with matching
-`--models-*` overrides. The sandbox provides its own document styles.
+`colors` exposes ink, muted, line, accent, highlight, dem and rep with matching
+`--models-*` overrides. Use accent for text and highlight for fills with dark ink. The sandbox provides its own document styles.
 Artifact TSX can import the JS exports without importing CSS.
 
 ## Arrange views with Pane

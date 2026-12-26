@@ -341,7 +341,7 @@ function Arrange({ trigger, group, groups, title, canFloat, close, onActivate, o
         {orientation === 'vertical' ? 'Use horizontal tabs' : 'Use vertical tabs'}
       </button>}
     {targets.length > 0 && <>
-      <label style={{ display: 'grid', gap: 6, padding: 4, fontWeight: 700 }}>
+      <label style={{ display: 'grid', gap: 6, padding: 4, fontWeight: 500 }}>
         Move {title(active)} relative to
         <select autoFocus value={target} onChange={event => setTarget(event.target.value)}
           style={select}>

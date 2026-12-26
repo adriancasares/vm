@@ -100,8 +100,9 @@ const hash = createHash("sha256").update(map).digest("base64");
 await writeFile(outdir + "/frame.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model preview</title><link crossorigin="anonymous" rel="stylesheet" href="./fonts.css"><style>
-body{margin:0;font:14px/1.45 var(--models-font-body);color:#212b31}
-h1{font:normal clamp(26px,5vw,40px)/1.1 var(--models-font-display,var(--models-font-body));letter-spacing:-.025em;margin:0 0 12px}
+body{margin:0;font:14px/1.45 var(--models-font-body);color:#222528}
+h1,h2,h3,h4,h5,h6{font-family:var(--models-font-display);font-weight:500;letter-spacing:-.03em}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.1;margin:0 0 12px}
 button,input,select,output{font-family:var(--models-font-sans)}
 button{font-size:inherit;cursor:pointer}
 code,pre{font-family:var(--models-font-mono)}

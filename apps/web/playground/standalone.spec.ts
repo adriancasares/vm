@@ -14,7 +14,7 @@ test("the published map is visible with scripts disabled", async ({ browser, bas
     expect(response!.headers()["content-security-policy"]).toContain("sandbox allow-scripts");
     await expect(page.locator("path[data-state]")).toHaveCount(51);
     await expect(page.locator('path[data-state="20"]')).toBeVisible();
-    await expect(page.getByRole("heading")).toHaveCSS("font-family", /Lato/);
+    await expect(page.getByRole("heading")).toHaveCSS("font-family", /Rubik/);
     await expect(page.getByText("23 Democratic")).toBeVisible();
     await expect(page.getByRole("slider")).toBeDisabled();
     await expect(page.getByRole("switch", { name: "State borders" })).toBeDisabled();

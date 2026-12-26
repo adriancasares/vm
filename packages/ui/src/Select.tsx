@@ -140,7 +140,7 @@ export function Select({ param, format = String, renderOption, searchable, onSea
   );
   return (
     <div className={className} style={{ display: 'grid', gap: 6, minWidth: 0, ...typography.control, ...style }}>
-      <label id={id + '-label'} htmlFor={id} style={{ fontWeight: 600 }}>{schema.label ?? schema.name}</label>
+      <label id={id + '-label'} htmlFor={id} style={{ fontWeight: 500 }}>{schema.label ?? schema.name}</label>
       <div ref={trigger} style={{ minWidth: 0 }}>
         {editable ? (
           <div style={{ ...frame, position: 'relative' }}>

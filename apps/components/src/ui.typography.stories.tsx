@@ -4,18 +4,19 @@ import type { CSSProperties } from 'react';
 
 export default { title: 'UI' };
 
-const names = ['Manrope', 'Lato', 'Crimson Text', 'IBM Plex Mono', 'System mono'];
+const names = ['Figtree', 'Lato', 'Rubik', 'Manrope', 'Crimson Text', 'IBM Plex Mono', 'System mono'];
 const families = [
-  'var(--models-font-manrope)', 'var(--models-font-lato)', 'var(--models-font-crimson)',
+  'var(--models-font-figtree)', 'var(--models-font-lato)', 'var(--models-font-rubik)',
+  'var(--models-font-manrope)', 'var(--models-font-crimson)',
   'var(--models-font-plex)', 'ui-monospace, monospace',
 ];
 const stack: CSSProperties = { display: 'grid', gap: 20, alignContent: 'start', minWidth: 0 };
 
 export const Typography: Story = () => {
-  const sans = useParam('sans', 'Manrope', { label: 'Interface', options: names.slice(0, 2) });
-  const body = useParam('body', 'Lato', { label: 'Body', options: names.slice(0, 3) });
-  const display = useParam('display', 'Lato', { label: 'Headline', options: names.slice(0, 3) });
-  const mono = useParam('mono', 'IBM Plex Mono', { label: 'Code', options: names.slice(3) });
+  const sans = useParam('sans', 'Figtree', { label: 'Interface', options: names.slice(0, 4) });
+  const body = useParam('body', 'Lato', { label: 'Body', options: names.slice(0, 5) });
+  const display = useParam('display', 'Rubik', { label: 'Headline', options: names.slice(0, 5) });
+  const mono = useParam('mono', 'IBM Plex Mono', { label: 'Code', options: names.slice(5) });
   const votes = useParam('votes', 268, { label: 'Democratic votes', min: 200, max: 338 });
   const family = (name: string) => families[names.indexOf(name)];
   const theme = {
@@ -26,7 +27,7 @@ export const Typography: Story = () => {
   } as CSSProperties;
 
   return (
-    <div style={{ ...stack, gap: 32, padding: 'clamp(16px, 4vw, 48px)', background: '#f8f9f5', color: colors.ink }}>
+    <div style={{ ...stack, gap: 32, padding: 'clamp(16px, 4vw, 48px)', background: '#fafaf8', color: colors.ink }}>
       <header>
         <div style={{ ...typography.label, color: colors.accent }}>Models / Design system</div>
         <h1 style={{ ...typography.heading, margin: '6px 0 0', fontSize: '2rem' }}>Typography</h1>
