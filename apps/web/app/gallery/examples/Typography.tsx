@@ -1,11 +1,11 @@
 import { typography, useParam } from "@models/ui";
 
 export default function Model() {
-  const face = useParam("face", "Rubik", {
-    label: "Heading font", options: ["Rubik", "Figtree", "Manrope", "Crimson", "Lato", "Plex"],
+  const face = useParam("face", "Lato", {
+    label: "Heading font", options: ["Lato", "Rubik", "Figtree", "Manrope", "Crimson", "Plex"],
   });
   const size = useParam("size", 22, { label: "Heading size", min: 14, max: 32 });
-  const weight = useParam("weight", 500, { label: "Heading weight", min: 400, max: 800, step: 100 });
+  const weight = useParam("weight", 700, { label: "Heading weight", min: 400, max: 800, step: 100 });
   const role = useParam("role", "body", { label: "Text style", options: Object.keys(typography) });
   const align = useParam("align", "left", { label: "Alignment", options: ["left", "center", "right"] });
   const label = useParam("label", true, { label: "Show label" });

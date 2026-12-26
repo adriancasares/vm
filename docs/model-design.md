@@ -39,11 +39,22 @@ answer moved. Start with one question and one comparison.
    exclusions and the most consequential assumption. Separate reported
    values, estimates, projections and market prices. Label simulated data.
 
-Use `typography.heading`, `value`, `body` and `caption` from
-[`@models/ui`](../packages/ui/src/theme.ts) for hierarchy. Start with
-16 px outer padding, 8 px between related items and 24 px between sections.
-Use `colors.ink` for text, `muted` for context, `line` for dividers and
-`accent` for the active choice. Reserve party colors for party meaning.
+## Typography and color
+
+Use Lato Bold for model titles and section headings, as in notebooks and
+Docs. In a model frame, a plain `h1` or `h2` already uses Lato Bold. Use
+Lato Regular for explanations and Figtree for controls, labels and numbers.
+The [typography example](/docs/component-gallery?component=Typography)
+lets you try those choices with a sample headline and value.
+
+Use [`@models/ui`](../packages/ui/src/theme.ts) styles such as `typography.body`
+for prose, `typography.value` for tabular figures and `typography.caption`
+for context. Start with 16 px outer padding, 8 px between related items
+and 24 px between sections.
+
+Use `colors.ink` for text, `colors.muted` for context and `colors.line` for
+dividers. Pair `colors.highlight` with dark text for a selected control.
+Use `colors.accent` for links on a light background. Reserve party colors for party meaning.
 Repeat color distinctions with labels or patterns. Keep units, precision
 and scale consistent across views.
 
