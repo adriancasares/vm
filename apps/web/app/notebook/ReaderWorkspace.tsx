@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, Network } from "lucide";
 import { resolveFile } from "@models/notebook";
@@ -22,28 +22,35 @@ export const ReaderContext = createContext<{
   viewer: Viewer; steps: ReadStep[]; source: NotebookFiles; states: Record<string, PreviewResult["state"]>;
 } | null>(null);
 
-export function ReaderWorkspace({ id, title, source, steps, table, tools, heading, children, local }: {
+export function ReaderWorkspace({ id, title, source, steps, table, tools, renderHeader, heading, children, local }: {
   id: string; title: string; source: NotebookFiles; steps: ReadStep[]; table: (key: string) => ReactNode;
-  tools: ReactNode; heading?: ReactNode; children: ReactNode; local?: boolean;
+  renderHeader?: (controls: ReactNode, onTitle: () => void) => ReactNode;
+  tools?: ReactNode; heading?: ReactNode; children: ReactNode; local?: boolean;
 }) {
   const viewer = useViewer(steps.find(step => step.preview)?.id);
   const [states, setStates] = useState<Record<string, PreviewResult["state"]>>({});
   const find = (name: string) => steps.find(step => step.id === name.split(".")[0]);
-  const header = <header className="nb-head nb-tools">
-    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
-      <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
-    </Link>
-    <button type="button" className="nb-caption" onClick={event => {
-      viewer.open("notebook", "Notebook");
-      event.currentTarget.closest(".nb-source")?.querySelector(".nb-page")?.scrollTo(0, 0);
-    }}><span>{title}</span></button>
+  const workspace = useRef<HTMLDivElement>(null);
+  function showNotebook() {
+    viewer.open("notebook", "Notebook");
+    workspace.current?.querySelector(".nb-page")?.scrollTo(0, 0);
+  }
+  const controls = <>
     {Object.keys(source.files).length > 0 && <Files source={source} viewer={viewer} />}
     <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph">
       <Icon shape={Network} />
     </button>
+  </>;
+  const header = !renderHeader && <header className="nb-head nb-tools">
+    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
+      <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
+    </Link>
+    <button type="button" className="nb-caption" onClick={showNotebook}><span>{title}</span></button>
+    {controls}
     {tools}
   </header>;
-  return <div className="nb-work nb-reader">
+  return <div className="nb-work nb-reader" ref={workspace}>
+    {renderHeader?.(<div className="nb-head nb-tools">{controls}</div>, showNotebook)}
     <NotebookPanels header={header} viewer={viewer} artifact={name => !!find(name)?.preview}
       content={({ kind, value }, toolbar) => {
         if (kind === "file") return <ReadFile file={value} source={source} />;

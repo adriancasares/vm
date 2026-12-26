@@ -1,0 +1,121 @@
+.chrome.viewer-bar {
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  min-height: 60px;
+  gap: .55rem;
+  padding: .5rem clamp(.75rem, 2vw, 2rem);
+  background: var(--surface);
+}
+.viewer-bar .wordmark {
+  flex: none;
+  padding-right: 1.1rem;
+  border-right: 1px solid var(--line);
+  margin-right: .45rem;
+  text-decoration: none;
+}
+.viewer-title { min-width: 0; }
+.viewer-title :is(h1, button) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  font: 700 1.08rem/1.3 var(--models-font-title);
+  letter-spacing: -.02em;
+}
+.viewer-title small { display: block; color: var(--muted); line-height: 1.35; }
+.viewer-bar .save-item, .viewer-bar img { flex: none; }
+.viewer-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex: none;
+}
+.viewer-actions > :is(a, button), .viewer-actions .nb-head {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  background: transparent;
+  color: var(--fg);
+  border: none;
+  border-radius: .45rem;
+  min-height: 2.2rem;
+  padding: 0 .65rem;
+  font: 500 .875rem var(--models-font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.viewer-actions > :is(a, button):hover { background: var(--chrome); }
+.viewer-actions > :is(.release-copy, .share-links) {
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--models-font-display);
+  padding: 0 .85rem;
+  box-shadow: inset 0 0 0 1px var(--gold-border);
+}
+.viewer-actions > :is(.release-copy, .share-links):hover { background: var(--gold-hover); }
+.viewer-actions > .viewer-more svg { width: 1.2rem; height: 1.2rem; }
+.viewer-actions .nb-head { gap: .1rem; padding: 0; }
+.viewer-popover, .viewer-actions > input {
+  position: fixed;
+  inset: 3.5rem 1rem auto auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(19rem, 100vw - 2rem);
+  max-height: calc(100dvh - 4rem);
+  padding: .65rem;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  box-shadow: 0 8px 32px #10292121;
+  overflow-wrap: anywhere;
+}
+.viewer-actions > input { z-index: 4; }
+#viewer-links { width: min(30rem, 100vw - 2rem); padding: .75rem 1rem; }
+.viewer-meta, #viewer-options > nav { display: grid; }
+.viewer-meta, #viewer-options > :is(p, span, small) {
+  padding: .45rem .6rem;
+  font-size: .82rem;
+  color: var(--muted);
+  margin: 0;
+}
+.viewer-meta strong { color: var(--fg); font: 700 1rem/1.35 var(--models-font-title); margin-bottom: .25rem; }
+.viewer-meta span:first-of-type { text-transform: capitalize; }
+.viewer-meta { border-bottom: 1px solid var(--line); padding-bottom: .75rem; margin-bottom: .35rem; }
+#viewer-options > nav:not(.viewer-meta + nav) { border-top: 1px solid var(--line); padding-top: .35rem; margin-top: .35rem; }
+#viewer-options > :is(a, button), #viewer-options > nav a, #viewer-options > form:not([popover]) button {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: .4rem;
+  background: none;
+  color: var(--fg);
+  text-decoration: none;
+  padding: .5rem .6rem;
+  font: 500 .875rem/1.4 var(--models-font-sans);
+}
+#viewer-options :is(a, button):hover { background: var(--chrome); }
+#viewer-options .account-panel { inset: 3.5rem 1rem auto auto; }
+
+@media (max-width: 48rem) {
+  .viewer-bar .wordmark { font-size: 0; padding-right: .6rem; gap: 0; margin: 0 .25rem 0 0; }
+  .viewer-actions > :is(a, button) span, .viewer-actions .nb-files-toggle span {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  .viewer-bar .viewer-actions > :is(a, button) { box-sizing: border-box; justify-content: center; width: 2.25rem; padding: 0; }
+  .viewer-actions > :is(a, button) svg { width: 1.05rem; height: 1.05rem; }
+  .viewer-actions, .chrome.viewer-bar { gap: .2rem; }
+  .viewer-bar .state-avatar { display: none; }
+  .viewer-title :is(h1, button) { font-size: 1rem; }
+}

@@ -3,10 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { executionOrder, parseNotebook } from "@models/notebook";
 import type { ArrowTable } from "@models/data";
 import { ReadTable } from "../preview/ReadTable";
-import { AccountControls, LibraryHeader } from "../LibraryHeader";
-import { StarButton } from "../Activity";
-import { notebookItemPath, notebookPath, viewerPath } from "../lib/urls";
-import { CopyLink, ReleaseLinks } from "./ReleaseLinks";
+import { ViewerBar } from "../ViewerBar";
+import { notebookPath, viewerPath } from "../lib/urls";
 import { LocalOrigin } from "./NotebookLocation";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
@@ -54,7 +52,7 @@ function Table({ name, path, primary, auto }: { name: string; path: string; prim
 }
 
 export default function PublishedNotebook({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { page: "release" }> }) {
-  const { source, title, version, id, kind, visibility, sharing, account, frame, notebookId } = loaderData;
+  const { source, title, version, id, kind, visibility, account, frame, notebookId } = loaderData;
   const location = useLocation();
   const dataset = kind === "dataset" && new URLSearchParams(location.search).get("view") !== "notebook";
   const path = viewerPath(loaderData);
@@ -94,49 +92,35 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   const table = (name: string, primary = false) => <Table key={name} name={name} primary={primary}
     auto={small.has(name)} path={download} />;
   const robots = (historical || visibility !== "public") && <meta name="robots" content="noindex" />;
-  const { item, items } = loaderData;
-  const info = <>
-      <div className="row"><span className="badge">{kind} · v{version}</span>
-        <span className="muted">{visibility} · {loaderData.resultsOnly || sharing === "final" ? "Results only" : "Full notebook"}</span>
-      </div>
-      <div className="row">{dataset && <h1>{title}</h1>}
-        {account.user && (owner || visibility === "public") && <StarButton id={id} title={title} saved={loaderData.starred} />}</div>
-      {loaderData.description && <p>{loaderData.description}</p>}
-      {owner && loaderData.latest > 1 && <div className="row">
-        {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
-        {historical && <>
-          <Link to={"?version=" + (version + 1)}>Next version →</Link>
-          <Link to={path}>Latest · v{loaderData.latest}</Link>
-          <button disabled={busy} onClick={restore}>Restore v{version}</button>
-        </>}
-      </div>}
-      <div className="row">
-        {!historical && kind === "artifact" && <Link to={path}>Open artifact</Link>}
-        {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
-        {kind === "dataset" && !historical && <Link to={dataset ? "?view=notebook" : path}>{dataset ? loaderData.resultsOnly ? "View source" : "View notebook" : "Open dataset"}</Link>}
-        {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook · Hosted</Link>}
-        {loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} releaseId={id} />}
-        {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
-      </div>
-      {owner && <p className="muted">{notebookId
-        ? "This release is read-only. Edit a draft and publish an update to change what readers see."
-        : "Published from local files. Open the original project with votermodels open to edit and publish an update."}</p>}
-      {!historical && kind === "notebook" && <details className="release-menu">
-        <summary>Share links</summary>
-        <ReleaseLinks release={loaderData} items={items} />
-      </details>}
-      {!historical && dataset && <CopyLink path={path} label="dataset" />}
-      {error && <p role="alert">{error}</p>}
+  const { item } = loaderData;
+  const options = <>
+    {owner && loaderData.latest > 1 && <>
+      {version > 1 && <Link to={"?version=" + (version - 1)}>← Previous version</Link>}
+      {historical && <>
+        <Link to={"?version=" + (version + 1)}>Next version →</Link>
+        <Link to={path}>Latest · v{loaderData.latest}</Link>
+        <button disabled={busy} onClick={restore}>Restore v{version}</button>
+      </>}
+    </>}
+    {dataset && <p>Notebook input <code>datasets/{id}@{version}</code></p>}
+    {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
+    {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook</Link>}
+    {loaderData.ownerId && !notebookId && <>
+      <LocalOrigin account={loaderData.ownerId} releaseId={id} />
+      <p>To edit, run <code>votermodels open</code> in the original project.</p>
+    </>}
+    {!dataset && !historical && (account.user ? <button disabled={busy} onClick={fork}>Fork notebook</button> : <span className="muted">Sign in to fork</span>)}
+    {error && <p role="alert">{error}</p>}
   </>;
-  if (dataset && loaderData.primary) return <main className="library datasets release-page">
+  const description = loaderData.description && <p className="release-description">{loaderData.description}</p>;
+  if (dataset && loaderData.primary) return <>
     {robots}
-    <LibraryHeader {...account} />
-    <section className="release-body dataset-body">
-      {info}
+    <ViewerBar page={loaderData}>{options}</ViewerBar>
+    <main className="dataset-body published-data">
+      {description}
       {table(loaderData.primary, true)}
-      <p className="muted">Notebook input <code>datasets/{id}@{version}</code></p>
-    </section>
-  </main>;
+    </main>
+  </>;
   const steps: ReadStep[] = executionOrder(doc).map(b => {
     const inputs = Object.values(b.inputs);
     // The preview reloads its sandbox whenever the input binding changes.
@@ -152,19 +136,11 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     };
   });
   if (item) {
-    const back = path + (historical ? "?version=" + version : "");
-    const header = <header className="chrome">
-      <div className="row">
-        <Link className="content-title" to={back}>← {title}</Link>
-        <span className="badge">{item.kind} · v{version} · {visibility}</span>
-        <h1>{item.name}</h1>
-      </div>
-      {!historical && <CopyLink path={notebookItemPath(loaderData, item)} label={item.kind + " " + item.name} />}
-    </header>;
-    if (item.kind === "dataset") return <div className="release-page">
+    const header = <ViewerBar page={loaderData} />;
+    if (item.kind === "dataset") return <>
       {robots}{header}
-      <main className="release-body dataset-body">{table(item.name, true)}</main>
-    </div>;
+      <main className="dataset-body published-data">{table(item.name, true)}</main>
+    </>;
     const preview = steps.find(step => step.id === item.name)?.preview;
     return <div className="viewer release-artifact">
       {robots}{header}
@@ -174,7 +150,8 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   return <main className="nb nb-editor">
     {robots}
     <ReaderWorkspace id={notebookId ?? id} title={title} source={source} steps={steps} table={name => table(name, true)}
-      tools={<AccountControls {...account} />} heading={<div className="reader-info">{info}</div>}>
+      heading={description} renderHeader={(tools, onTitle) =>
+        <ViewerBar page={loaderData} tools={tools} onTitle={onTitle}>{options}</ViewerBar>}>
         {doc.blocks.map((b, i) => {
           if (b.language === "markdown") return <ReaderProse key={i} content={b.content} pageTitle={i === 0 ? title : undefined} />;
           if (b.language === "clear") return <p key={b.id}>Free up space</p>;
@@ -193,7 +170,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
             {!isArtifact(b) && names.map(name => table(name))}
           </ReadCode>;
         })}
-        <details><summary>Notebook source</summary><pre>{source.files[source.entry]}</pre></details>
     </ReaderWorkspace>
   </main>;
 }

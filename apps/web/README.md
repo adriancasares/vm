@@ -619,6 +619,12 @@ clients that omit the field retain unconditional saves.
 The dev command builds the sandbox and demo data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
+[ViewerBar](app/ViewerBar.tsx) keeps the title, related views and link
+sharing above each published artifact, dataset and notebook. **More** shows
+access, version history and the available editing or fork actions. The
+host keeps the model disclaimer outside the sandbox. **Files** in the
+reader opens the published source, including the notebook itself.
+
 Viewer links include the current title, as in `/m/state-swing-a8Kx3mPq9zRt`.
 The final ID identifies the release. After checking access, the host
 matches the prefix against the notebook snapshot's artifact IDs and table

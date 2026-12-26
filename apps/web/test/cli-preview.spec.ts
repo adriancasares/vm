@@ -592,6 +592,7 @@ test("verify, publish, update and create a separate release before reading witho
     const data = await resultPage("dataset", true);
     const justData = await resultPage("dataset", false);
     await page.goto(release);
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await expect(page.getByRole("link", { name: /Edit notebook/ })).toHaveCount(0);
     await page.getByRole("link", { name: "Open local notebook" }).click();
     await expect(page).toHaveURL(bare);
@@ -615,10 +616,15 @@ test("verify, publish, update and create a separate release before reading witho
         await guest.getByRole("link", { name: full ? "View notebook" : "View source", exact: true }).click();
         await expect(guest.locator(".nb-reader")).toBeVisible();
         await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
-        if (full) await expect(guest.getByText("Sign in to fork")).toBeVisible();
+        if (full) {
+          await guest.getByRole("button", { name: "More", exact: true }).click();
+          await expect(guest.getByText("Sign in to fork")).toBeVisible();
+        }
       }
       await guest.goto(release);
+      await guest.getByRole("button", { name: "More", exact: true }).click();
       await expect(guest.getByRole("link", { name: "Open local notebook" })).toHaveCount(0);
+      await guest.keyboard.press("Escape");
       await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
       const frame = guest.frameLocator("iframe").first();
       await expect(frame.getByText("R +3.22 pp")).toBeVisible();

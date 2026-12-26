@@ -56,16 +56,15 @@ async function firstRows(page) {
 }
 
 async function notebook(page, id) {
-  const text = await page.evaluate(() => [...document.querySelectorAll(".nb p")]
-    .filter(p => !p.closest(".reader-info, .read-table, details, [role=alert], .nb-frame"))
+  const text = await page.evaluate(() => [...document.querySelectorAll(".notebook-editor p")]
+    .filter(p => !p.closest(".read-table, details, [role=alert], .nb-frame"))
     .map(p => p.textContent.trim()).find(t => t.length > 30)?.slice(0, 400));
   const capture = { text };
   // The last chart is usually the conclusion. Fall back to a table.
-  const links = await page.locator(".release-menu a").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
+  const links = await page.locator(".release-links a[data-kind=artifact]").evaluateAll(nodes => [...new Set(nodes.map(a => a.href))]);
   const table = await firstRows(page).catch(() => undefined);
   for (const link of links.reverse()) {
     await page.goto(link);
-    if (!/^artifact/.test(await page.locator(".release-artifact .badge").textContent({ timeout: 1500 }).catch(() => ""))) continue;
     try { return { ...capture, ...await drawing(page, id) }; } catch { /* Try the previous one. */ }
   }
   return { ...capture, table };

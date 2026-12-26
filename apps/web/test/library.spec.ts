@@ -26,17 +26,45 @@ test("the brand and main navigation stay aligned across pages", async ({ page })
   expect(await wordmark.evaluate(node => node.getBoundingClientRect().left)).toBeCloseTo(left);
 });
 
+test("the compact viewer keeps sharing and notebook navigation usable on a phone", async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/p/USStates2024");
+  const dataset = page.url();
+  const bar = page.locator(".viewer-bar");
+  const fits = async () => {
+    await expect(bar).toBeVisible();
+    expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= 60)).toBe(true);
+  };
+  await fits();
+  await bar.getByRole("button", { name: "Copy dataset link" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(dataset);
+  await bar.getByRole("link", { name: "View notebook" }).click();
+  await expect(page.locator(".nb-heading h1")).toBeVisible();
+  await fits();
+  await bar.getByRole("button", { name: "Copy source link" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(dataset + "?view=notebook");
+  await bar.getByRole("button", { name: "More", exact: true }).click();
+  await expect(bar.getByText("Sign in to fork")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bar.getByText("Sign in to fork")).toBeHidden();
+  await bar.getByRole("link", { name: "Open dataset" }).click();
+  await expect(page).toHaveURL(dataset);
+});
+
 test("public links, saved datasets and notebook authorship", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText(["Explore", "My Library", "Docs"]);
   await expect(page.getByText("Your recent work")).toHaveCount(0);
   await page.goto("/p/USStates2024");
   await expect(page).toHaveURL(/\/m\/us-states-and-electoral-votes-USStates2024$/);
-  await expect(page.locator(".release-body h1")).toHaveCSS("font-family", /Lato/);
+  await expect(page.locator(".viewer-bar h1")).toHaveCSS("font-family", /Lato/);
   await page.getByLabel("Search rows").fill("Michigan");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByText("View notebook", { exact: true }).click();
-  await expect(page.getByText("Notebook source", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Notebook files" }).click();
+  await page.getByRole("button", { name: "geography.notebook.md" }).click();
+  await expect(page.getByRole("textbox", { name: "geography.notebook.md" })).toHaveAttribute("readonly", "");
   await expect(page.locator(".nb-heading h1")).toHaveCSS("font-family", /Lato/);
   await page.request.post("/api/dev/sign-in", { data: { userId: "library_" + Date.now() } });
   await page.goto("/?type=dataset");
@@ -71,6 +99,8 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
     const viewer = await page.context().newPage();
     await viewer.goto(href!);
     await expect(viewer.getByRole("heading", { name: "Example chart" })).toBeVisible();
+    await expect(viewer.getByRole("link", { name: "Edit notebook" })).toBeHidden();
+    await viewer.getByRole("button", { name: "More", exact: true }).click();
     await viewer.getByRole("link", { name: "Edit notebook" }).click();
     await expect(viewer).toHaveURL(kind === "artifact" ? notebook : notebook.split("?")[0]);
     await viewer.close();

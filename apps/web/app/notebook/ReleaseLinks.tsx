@@ -36,7 +36,7 @@ export function ReleaseLinks({ release, items, includePage = true }: {
     {items.length > 0 && <p>Each link opens a different view of the same page. All links give readers the same access.</p>}
     {links.map(({ kind, name, path }) => <div key={path}>
       <Icon shape={releaseIcons[kind]} />
-      <a href={path} target="_blank" rel="noopener" aria-label={`View ${kind} ${name}`}>
+      <a href={path} data-kind={kind} target="_blank" rel="noopener" aria-label={`View ${kind} ${name}`}>
         <small>{kind}</small><strong>{name} ↗</strong>
         <small className="release-path">{path}</small>
       </a>

@@ -1340,6 +1340,7 @@ test("notebook links pin a release, fork the visible source and restore without 
     await expect(visitor.getByText("New working draft")).toHaveCount(0);
     await visitor.request.post("/api/dev/sign-in", { data: { userId: "reader_" + Date.now() } });
     await visitor.reload();
+    await visitor.getByRole("button", { name: "More", exact: true }).click();
     await visitor.getByRole("button", { name: "Fork notebook" }).click();
     await visitor.waitForURL("**/notebook/*");
     const copy = await (await visitor.request.get(path + "/" + visitor.url().split("/").at(-1))).json();
@@ -1348,10 +1349,17 @@ test("notebook links pin a release, fork the visible source and restore without 
     expect(await publish("Update published version")).toBe(url);
     await page.goto(url);
     await expect(page.getByRole("heading", { name: "New working draft" })).toBeVisible();
+    const options = page.getByRole("button", { name: "More", exact: true });
+    await options.click();
     await page.getByRole("link", { name: /Previous version/ }).click();
+    await expect(page.getByText("Viewing v1")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Copy .* link/ })).toHaveCount(0);
+    await options.click();
     page.once("dialog", d => d.accept());
     await page.getByRole("button", { name: "Restore v1" }).click();
-    await expect(page.getByText("notebook · v3")).toBeVisible();
+    await expect(page.getByText("Viewing v1")).toHaveCount(0);
+    await options.click();
+    await expect(page.locator(".viewer-meta")).toContainText("notebook · v3");
     await visitor.goto(url);
     await expect(visitor.getByRole("heading", { name: "Published story" })).toBeVisible();
     expect((await (await page.request.get(path + "/" + first.id)).json()).files[entry]).toBe("# New working draft");

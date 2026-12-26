@@ -1,15 +1,16 @@
-import { StarButton, useRecordView } from "../Activity";
+import { useRecordView } from "../Activity";
 import { activity } from "../server/library";
 import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
 import { parseNotebook } from "@models/notebook";
 import { notebookItems } from "../notebook/targets";
-import { CopyLink } from "../notebook/ReleaseLinks";
+import { ViewerBar } from "../ViewerBar";
+import { LocalOrigin } from "../notebook/NotebookLocation";
 import PublishedNotebook from "../notebook/PublishedNotebook";
 import { artifactBinding, localSource } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
-import { avatarLabel, avatarPath } from "../publish/options";
+import { avatarPath } from "../publish/options";
 import { editorPath, notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
 import { discoveryHeaders, markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
@@ -107,7 +108,9 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     visibility: artifact.visibility,
     hash,
     lite,
-    signedIn: !!caller,
+    account: libraryAccount(s.env, caller),
+    ownerId: isOwner ? artifact.ownerId : undefined,
+    local,
     canEdit: isOwner && !!frame && !local,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
@@ -151,40 +154,28 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Viewer({ loaderData }: Route.ComponentProps) {
-  const owner = loaderData.page === "release" ? !!loaderData.ownerId : loaderData.canEdit;
-  useRecordView(owner ? loaderData.id : undefined);
+  useRecordView(loaderData.ownerId ? loaderData.id : undefined);
   if (loaderData.page === "release") return <PublishedNotebook key={loaderData.pageUrl + loaderData.version} loaderData={loaderData} />;
-  const { title, frameSrc, isDraft, preview, editing } = loaderData;
+  const { frameSrc, preview, editing } = loaderData;
   return (
     <div className="viewer">
-      {/* Host chrome: drawn by the trusted host, outside the sandbox, so user code can't remove or fake it. */}
-      <header className="chrome">
-        <div className="row">
-          <Link to="/">models</Link>
-          {loaderData.icon && <img className="state-avatar" width={38} height={38}
-            src={avatarPath(loaderData.icon, "header")} alt={avatarLabel(loaderData.icon)} />}
-          <h1>{title}</h1>
-          {loaderData.signedIn && (owner || loaderData.visibility === "public") &&
-            <StarButton id={loaderData.id} title={title} saved={loaderData.starred} />}
-          {!isDraft && loaderData.hash && <CopyLink path={viewerPath(loaderData)} label="artifact" />}
-          {!!loaderData.version && <Link to="?view=notebook">{loaderData.resultsOnly ? "View source" : "View notebook"}</Link>}
-          {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
-          {editing && <span className="agent-link">
-            <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
-            <span role="tooltip" id="agent-instructions">
-              Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
-              Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
-              If you can only fetch pages, ask the user to connect Models with write access using this guide.
-              For direct HTTP access, send an empty <code>{`POST ${editing.edit}`}</code>.
-              Keep tokens private and share only the preview URL.
-            </span>
-          </span>}
-          {isDraft && <span className="badge">draft (only you can see this)</span>}
-        </div>
-        <span className="label-model">Model, not results</span>
-      </header>
+      <ViewerBar key={loaderData.id} page={loaderData}>
+        {loaderData.description && <p>{loaderData.description}</p>}
+        {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
+        {loaderData.local && loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} releaseId={loaderData.id} />}
+        {editing && <>
+          <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
+          <span hidden id="agent-instructions">
+            Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
+            Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
+            If you can only fetch pages, ask the user to connect Models with write access using this guide.
+            For direct HTTP access, send an empty <code>{`POST ${editing.edit}`}</code>.
+            Keep tokens private and share only the preview URL.
+          </span>
+        </>}
+      </ViewerBar>
       {preview && frameSrc ? (
-        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={loaderData.signedIn} result={preview} src={frameSrc} />
+        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={!!loaderData.account.user} result={preview} src={frameSrc} />
       ) : (
         <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}

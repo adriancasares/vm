@@ -8,8 +8,9 @@ on its own. You can start with any of the three.
 
 Open [Datasets](/datasets) to search by title or ID. Each table has a
 release page with a preview, Arrow download, versioned input and notebook.
-Choose **Use in new notebook** to start with the result. Choose **Fork
-notebook** on the release to work with its source and frozen inputs.
+On a dataset page, choose **More → Use in new notebook** to start with
+the result. To work with the source and frozen inputs, open the notebook
+view and choose **More → Fork notebook**.
 
 Try [2024 presidential results](/p/USPres2024Co) with the
 [county reference table](/p/USCounty2024). Join on `id` to keep the
@@ -356,10 +357,11 @@ Choose **Manage** then **Update published version**, or select several
 publications to update with their existing sharing settings. Review the outcome
 of each update. One failure does not undo other successful updates.
 
-Open a release to inspect its source, preview or download Arrow tables, or
-**Fork notebook** to make an editable copy of what was shared. Viewing a
-release works with the worker offline. Owners can use **Previous version** and
-**Restore** to reissue an older snapshot to the current audience. Restoring
+Use **Files** in the notebook reader to inspect the published source or
+download it. Choose **More → Fork notebook** to make an editable copy.
+Viewing a release works with the worker offline. Owners can choose
+**More → Previous version**, then **More → Restore** to reissue an older
+snapshot to the current audience. Restoring
 leaves the working draft alone. **Withdraw** makes a publication private.
 Existing forks, downstream snapshots and downloaded copies remain available.
 

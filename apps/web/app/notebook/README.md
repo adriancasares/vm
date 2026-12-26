@@ -57,7 +57,7 @@ how to run it with the CLI.
 
 Local edits show **Saved locally**. [Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
 creates a read-only version. In the publishing browser, the owner can
-follow **Open local notebook** back to the editor. Opening a publication
+choose **More → Open local notebook** to return to the editor. Opening a publication
 never probes the CLI.
 
 ## Document
@@ -191,7 +191,7 @@ covers external edits and conflicts.
 
 ## Reading a notebook
 
-The default read-only CLI preview and published notebook share the editor’s code cells
+The read-only CLI preview and published notebook share the editor’s code cells
 and resizable viewer in read-only mode. The first available artifact opens
 beside the notebook, or below it on phones. Use **Show** or **Open results**
 to choose another artifact or table. **Data** shows the input to an artifact
@@ -204,5 +204,6 @@ Expand a language and block name to read past the first
 four lines. The block menu offers **Copy code** and **Hide code**. Expand an
 input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, use **View notebook**
-to read the source included in that release. To change a published notebook,
-fork it or open your own working copy.
+or **View source** to read the included source. Open **Files** for the
+notebook Markdown and supporting files. Use **More** to fork a notebook
+or return to your working copy.

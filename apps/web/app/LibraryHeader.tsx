@@ -49,15 +49,19 @@ export function AccountControls({ user, devSignIn, google }: ReturnType<typeof l
   </>;
 }
 
+export function Wordmark() {
+  return <Link prefetch="intent" className="wordmark" to="/" aria-label="Models">
+    <img src="/favicon.svg" width="30" height="30" alt="" />
+    Models
+  </Link>;
+}
+
 export function LibraryHeader({ children, ...account }: React.PropsWithChildren<ReturnType<typeof libraryAccount>>) {
   const { pathname } = useLocation();
   const inLibrary = /^\/(library|files|notebook)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
-      <Link prefetch="intent" className="wordmark" to="/">
-        <img src="/favicon.svg" width="30" height="30" alt="" />
-        Models
-      </Link>
+      <Wordmark />
       <nav aria-label="Main">
         <NavLink prefetch="intent" to="/" end>Explore</NavLink>
         <Link prefetch="intent" to="/library" aria-current={inLibrary ? "page" : undefined}>My Library</Link>
