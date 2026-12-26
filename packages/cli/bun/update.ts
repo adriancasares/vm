@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import { userFile } from "./settings.ts";
 
 const formula = "votermodels/tap/votermodels";
 const day = 86_400_000;
@@ -64,7 +64,7 @@ type Options = {
 /** Ask the site whether this version may run. Returns the exit code when an
  * updated CLI ran the command instead, and throws when this version is blocked. */
 export async function checkForUpdate({ version, url, argv, json,
-  executable = process.execPath, file = join(homedir(), ".models", "update.json"),
+  executable = process.execPath, file = userFile("update.json"),
   interactive = !json && !!process.stdin.isTTY && !!process.stderr.isTTY, now = Date.now(),
   confirm = ask, install = upgrade }: Options): Promise<number | undefined> {
   let saved: Saved = {};

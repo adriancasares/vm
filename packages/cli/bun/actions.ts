@@ -1,7 +1,8 @@
 import { destinations, remember } from "./destinations.ts";
 import { EditConflict, editRequestLimit, saveEdits } from "./edit.ts";
 import { execute, verify } from "./execution.ts";
-import { type Project } from "./project.ts";
+import { origin, type Project } from "./project.ts";
+import { message } from "./runner/plan.ts";
 import { prepare, part, type Options } from "./publish.ts";
 
 const jsonError = (error:unknown,headers:Record<string,string>,status=400) =>
@@ -12,12 +13,14 @@ const jsonError = (error:unknown,headers:Record<string,string>,status=400) =>
 export async function action(request:Request, route:string, project:Project, headers:Record<string,string>, active: () => boolean) {
   try {
     if (route === "/edit") {
-      if (!project.canEdit) return jsonError("Start dev with --allow-edit.", headers, 403);
+      if (!project.canEdit) return jsonError("Run votermodels open without --read-only to edit.", headers, 403);
       if (request.method !== "POST" || request.headers.get("content-type") !== "application/json" ||
           Number(request.headers.get("content-length")) > editRequestLimit) throw Error("Expected notebook edits.");
       const { path, revision, changes } = await request.json() as Record<string, unknown>;
       if (path !== project.path || !active()) return jsonError("Editing permission expired.", headers, 403);
-      return Response.json(saveEdits(project, revision, changes), { headers });
+      const saved = saveEdits(project, revision, changes);
+      project.notify?.({ event: "saved", files: Object.keys(changes as object) });
+      return Response.json(saved, { headers });
     }
     if (request.method !== "POST" || request.headers.get("content-type") !== "application/json" ||
         Number(request.headers.get("content-length")) > 4096) throw Error("Expected a small JSON request.");
@@ -26,18 +29,28 @@ export async function action(request:Request, route:string, project:Project, hea
     if (typeof path !== "string") throw Error("Missing path.");
     const allowed = route === "/run" ? project.canRun : project.canPublish;
     if (!active() || !allowed || (path !== project.path && !path.startsWith(project.path + "/")))
-      return jsonError("Start dev with " + (route === "/run" ? "--allow-run" : "--allow-publish"),headers,403);
+      return jsonError("Run votermodels open without --read-only to " + (route === "/run" ? "run code." : "publish."),headers,403);
     const target = path === project.path ? undefined : path.slice(project.path.length + 1);
     if (target !== undefined && !/^[\w-]+(\.[\w-]+)?$/.test(target)) throw Error("Invalid notebook target.");
     if (route === "/run") {
       if (replay && target) throw Error("Verification requires a full run.");
-      const result = await execute(project,{target});
-      if (replay === true) await verify(project, () => {});
-      return Response.json({message:result.status},{headers});
+      project.notify?.({ event: "run", status: "started", target });
+      try {
+        const result = await execute(project,{target});
+        if (replay === true) await verify(project, () => {});
+        project.notify?.({ event: "run", status: "completed", target });
+        return Response.json({message:result.status},{headers});
+      } catch (error) {
+        project.notify?.({ event: "run", status: "failed", target, error: message(error) });
+        throw error;
+      }
     }
     if (route === "/destinations") return Response.json(destinations(project), { headers });
     if (route === "/remember") {
-      remember(project, id, target);
+      if (typeof id !== "string" || !/^[a-zA-Z0-9]{12}$/.test(id)) throw Error("Invalid publication.");
+      // The page is already live, even if models.toml can't be updated.
+      try { remember(project, id, target); }
+      finally { project.notify?.({ event: "published", id, url: origin + "/m/" + id, target }); }
       return new Response(null, { status: 204, headers });
     }
     const options:Options = {target,mode,visibility};

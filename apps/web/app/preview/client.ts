@@ -47,7 +47,7 @@ export interface Preview {
 }
 
 const daemon = "http://127.0.0.1:47834";
-const disconnected = "Start votermodels dev in the project directory and allow local network access.";
+const disconnected = "Run votermodels open in the project directory and allow local network access.";
 type Options = Pick<CliReview, "mode" | "visibility">;
 
 async function checked(response: Response) {
@@ -67,7 +67,7 @@ export class PairingRequired extends Error {
  * from a click because the browser may ask for local network access. */
 export async function findPreviews(): Promise<string[]> {
   const response = await fetch(daemon + "/projects", { ...options, signal: AbortSignal.timeout(20_000) })
-    .catch(() => { throw Error("No previews found. Start or restart votermodels dev and allow local network access."); });
+    .catch(() => { throw Error("No previews found. Run votermodels open and allow local network access."); });
   const paths: unknown = await (await checked(response)).json();
   if (!Array.isArray(paths)) throw Error("Unexpected response from the preview service.");
   // Another process may own this port, so only accept preview routes.
@@ -77,9 +77,9 @@ export async function findPreviews(): Promise<string[]> {
 export async function requestPairingCode(project: string) {
   const response = await fetch(daemon + "/pair-code?" + new URLSearchParams({ path: project }), {
     ...options, method: "POST", signal: AbortSignal.timeout(20_000),
-  }).catch(() => { throw Error("Check that votermodels dev is running for this site and allow local network access. Older CLIs need a restart after updating."); });
+  }).catch(() => { throw Error("Check that votermodels open is running for this site and allow local network access. Older CLIs need a restart after updating."); });
   if (response.status === 429) throw Error("A code was just printed. Use that code or wait 30 seconds before requesting another.");
-  if (response.status !== 204) throw Error("Start votermodels dev for this notebook on this computer, then request a code.");
+  if (response.status !== 204) throw Error("Run votermodels open for this notebook on this computer, then request a code.");
 }
 
 export async function enterPairingCode(project: string, code: string) {

@@ -37,7 +37,7 @@ export function PairingPrompt({ project, connected }: { project: string; connect
     <title>Pair this browser · Models</title>
     <div className="row"><Icon shape={SquareTerminal} />Local notebook</div>
     <h1>Pair this browser</h1>
-    <p>Request a code from the terminal running <code>votermodels dev</code> for this notebook on this computer.</p>
+    <p>Request a code from the terminal running <code>votermodels open</code> for this notebook on this computer.</p>
     <code className="pair-project">{project.slice("/preview/".length)}</code>
     <button type="button" className={requested ? "" : "primary"} disabled={busy} onClick={request}>
       {requested ? "Request another code" : "Request pairing code"}

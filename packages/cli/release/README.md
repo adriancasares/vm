@@ -20,7 +20,7 @@ because Mac minutes cost about ten times more.
 ## Asking people to update
 
 Installed CLIs read [cli.json](../../../apps/web/public/cli.json) from the site
-before each command. Edit it after a release is published, then push to main.
+before `open`, `run`, `publish` and `screenshot`. Edit it after a release is published, then push to main.
 
 - `suggested`: older versions offer to update to this one.
 - `eol`: this version and all older ones stop working until updated. `null`

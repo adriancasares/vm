@@ -162,7 +162,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     }
     load().catch(e => {
       if (!signal.aborted) setError(e instanceof TypeError
-        ? "Couldn’t check your pages. Check your connection and restart votermodels dev or votermodels publish with the latest CLI."
+        ? "Couldn’t check your pages. Check your connection and run votermodels open or votermodels publish again with the latest CLI."
         : e.message);
     });
     return () => controller.abort();
@@ -184,7 +184,7 @@ export function PublishDialog({ initialPath, project, resources, title, account,
     }
     prepare().catch(e => {
       if (!controller.signal.aborted) setError(e.message === "Choose full or reproducible for an entire notebook."
-        ? "Restart votermodels dev with the updated CLI to include a full notebook behind a result." : e.message);
+        ? "Run votermodels open with the updated CLI to include a full notebook behind a result." : e.message);
     });
     return () => controller.abort();
   }, [settings, target?.kind]);

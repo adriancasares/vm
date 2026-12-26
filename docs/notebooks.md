@@ -67,16 +67,18 @@ to update notebooks that follow the latest release.
 
 ## Preview and publish from a local folder
 
-Start with the [Bun CLI setup](../packages/cli/README.md). Open the link
-printed by `votermodels dev`. A preview shows your local files and latest results
+Start with the [Bun CLI setup](../packages/cli/README.md). Run `votermodels open`
+to open your notebook in the browser. A preview shows your local files and latest results
 alongside the usual Models map, controls and tables. A preview link only
-works on the computer running the command. The default is read-only.
+works on the computer running the command.
 
-To edit the folder from the same browser workspace as a private notebook,
-add `--allow-edit`. For example, from the repository root run
+You can edit the folder from the same browser workspace as a private notebook.
+The first time, the CLI asks whether you trust the project. Use `--read-only`
+to look without letting the browser change or run anything. For example, from
+the repository root run
 
 ```sh
-./packages/cli/votermodels dev examples/notebooks/texas-swing/weights.notebook.md --env local --allow-edit
+./packages/cli/votermodels open examples/notebooks/texas-swing/weights.notebook.md --env local
 ```
 
 Use **Files** for the Markdown entry or edit prose and cells in place.
@@ -90,19 +92,19 @@ Changes made outside the browser load automatically when the draft is clean.
 If both editors changed the notebook, saving pauses. Choose **Files → Download
 source** to keep a ZIP of the browser draft, then **Reload from disk** to use
 the external edits. Restart the CLI if editing is disconnected. Stopping
-the CLI removes the editing permission. Only enable it for trusted browsers.
+the CLI removes the editing permission. Only pair browsers you trust.
 
-Enable **Run all** and individual block runs with `--allow-run`. Only run
+**Run all** and individual block runs use this computer. Only run
 code you trust. It runs with your access to files and the network. **Verify**
 repeats the notebook in a clean folder and compares output hashes.
 
 To check an artifact's appearance from a script or coding agent, try the
-experimental [`votermodels preview`](../packages/cli/README.md#save-a-picture-of-an-artifact)
+experimental [`votermodels screenshot`](../packages/cli/README.md#save-a-picture-of-an-artifact)
 command. It saves a PNG of an artifact with your latest local results.
 
 ## Publish from your computer
 
-Start `votermodels dev` with `--allow-publish`, sign in and choose **Publish**.
+Run `votermodels open`, sign in and choose **Publish**.
 Pending browser edits save to disk first.
 
 Start with **Select a page**. The next steps depend on your choice.
@@ -155,7 +157,7 @@ most 50 files and 256 KiB per file. A view can bind one table.
 
 The page is a read-only snapshot that works after you stop the CLI.
 Use **View page** or copy its link. Keep editing the original files
-locally. To edit in the browser, run `votermodels dev` with `--allow-edit` and
+locally. To edit in the browser, run `votermodels open` and
 click the prose. For unsupported formatting, use **Edit Markdown** in place.
 
 After publishing, the CLI records the destination in `models.toml` beside the

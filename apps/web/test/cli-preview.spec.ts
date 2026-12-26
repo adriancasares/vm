@@ -12,10 +12,11 @@ const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.
 
 // Exercise a real terminal lease and paired HTTP server without touching a
 // developer's running daemon, browser grants or cached notebook IDs.
-async function start(page: Page, dir: string, flags: string[]) {
+// Older services can grant only some permissions, so the page still handles that.
+async function start(page: Page, dir: string, access?: { canEdit?: boolean; canRun?: boolean; canPublish?: boolean }) {
   // First launch of a newly compiled binary can take longer than the
   // daemon's two-second wait for a registration on macOS.
-  expect(execFileSync(binary, ["--help"], { encoding: "utf8" })).toContain("--allow-edit");
+  expect(execFileSync(binary, ["open", "--help"], { encoding: "utf8" })).toContain("--read-only");
   const home = mkdtempSync(join(tmpdir(), "nb-"));
   const folder = join(home, ".models", "preview");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -37,9 +38,16 @@ async function start(page: Page, dir: string, flags: string[]) {
     window.fetch = (input, init) => fetch(typeof input === "string"
       ? input.replace("http://127.0.0.1:47834/", "http://127.0.0.1:" + port + "/") : input, init);
   }, port);
-  const cli = spawn(binary, ["dev", dir, ...flags], {
-    env: { ...env, HOME: home }, stdio: ["ignore", "pipe", "pipe"],
-  });
+  const cli = access ? spawn("bun", ["-e", `
+    import { register } from "./bun/daemon.ts";
+    import { listingLines, plain } from "./bun/output.ts";
+    await register(JSON.parse(process.env.TEST_REQUEST), message => {
+      if (message.event === "ready") console.log(listingLines(message.listing, plain).join("\\n"));
+      if (message.event === "pairing") process.stderr.write("Pairing code  " + message.code + "\\n");
+    });
+  `], { cwd: new URL("../../../packages/cli/", import.meta.url),
+    env: { ...env, HOME: home, TEST_REQUEST: JSON.stringify({ entry: dir, ...access }) }, stdio: ["ignore", "pipe", "pipe"] })
+    : spawn(binary, ["open", dir, "--trust"], { env: { ...env, HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
   const exited = once(cli, "exit");
   const stop = async () => {
     if (!cli.killed) cli.kill();
@@ -62,7 +70,7 @@ test("local editing saves Markdown and linked code, reloads clean drafts and pro
   writeFileSync(entry, ['+++', 'title = "Local study"', '+++', '', 'Notes [coverage](/docs/data-availability) today', '',
     '```sql id="rows" src="./rows.sql"', '```', '', '```tsx id="view"', 'export default () => <p>Ready</p>', '```'].join("\n"));
   writeFileSync(sql, "select 1 as n");
-  const { preview, stop } = await start(page, dir, ["--allow-edit"]);
+  const { preview, stop } = await start(page, dir, { canEdit: true });
   const hostWrites: string[] = [];
   page.on("request", req => {
     if (new URL(req.url()).port === "2700" && req.method() !== "GET") hostWrites.push(req.url());
@@ -135,7 +143,7 @@ test("moving local prose keeps the interactive artifact until its table changes"
     '  return <button onClick={() => setSelected(true)}>{table.rows[5].n} votes{selected && " selected"}</button>;',
     '}', '```',
   ].join("\n"));
-  const { preview, stop } = await start(page, dir, ["--allow-edit"]);
+  const { preview, stop } = await start(page, dir);
   try {
     await page.goto(preview);
     const button = page.frameLocator("iframe").getByRole("button");
@@ -166,7 +174,7 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
   const dir = mkdtempSync(join(tmpdir(), "models-run-"));
   const entry = join(dir, "study.notebook.md");
   writeFileSync(entry, '```sql id="rows"\nselect 1 as n\n```');
-  const { preview, stop } = await start(page, dir, ["--allow-edit", "--allow-run", "--allow-publish"]);
+  const { preview, stop } = await start(page, dir);
   try {
     await page.goto(preview);
     await page.getByLabel("rows code").fill("select 42 as n");
@@ -243,7 +251,7 @@ test("verify, publish, update and create a separate release before reading witho
   page.setDefaultTimeout(15000);
   const dir = mkdtempSync(join(tmpdir(), "models-preview-"));
   for (const file of ["weights.notebook.md", "swing.tsx"]) copyFileSync(new URL(file, example), join(dir, file));
-  const { preview, stop, cli } = await start(page, dir, ["--allow-run", "--allow-publish"]);
+  const { preview, stop, cli } = await start(page, dir, { canRun: true, canPublish: true });
   try {
     const link = new URL(preview);
     expect(link.hash).toMatch(/^#pair=/);
@@ -284,7 +292,7 @@ test("verify, publish, update and create a separate release before reading witho
 
     await checkReader(page);
     await page.getByText(/How to edit locally/).click();
-    await expect(page.locator(".reader-info details")).toContainText("--allow-edit");
+    await expect(page.locator(".reader-info details")).toContainText("--read-only");
     await page.getByText(/How to edit locally/).click();
     // Hold the full table until the user has searched the initial five rows.
     const search = page.locator(".nb-preview").getByRole("searchbox", { name: "Search rows" });
@@ -657,7 +665,7 @@ test("find running previews from recent work only after a click", async ({ page 
   await page.screenshot({ path: test.info().outputPath("found.png") });
   running = false;
   await find.click();
-  await expect(find).toContainText("Start or restart votermodels dev");
+  await expect(find).toContainText("Run votermodels open");
   await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("missing.png") });
 });

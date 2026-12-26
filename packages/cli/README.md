@@ -13,19 +13,33 @@ In a second terminal run
 pnpm --filter @models/cli compile
 cli=./packages/cli/votermodels
 file=examples/notebooks/texas-swing/weights.notebook.md
-"$cli" run "$file" --env local --verify
-"$cli" publish "$file" --env local --mode reproducible --dry-run
-"$cli" dev "$file" --env local --allow-edit --allow-run --allow-publish
+"$cli" config set env local
+"$cli" run "$file" --verify
+"$cli" publish "$file" --mode reproducible --dry-run
+"$cli" open "$file"
 ```
 
-Open a printed `/notebook/local/…` notebook or block link to pair this browser. Keep these
+| Command | What it does |
+| --- | --- |
+| `open` | Work on a notebook or folder in the browser. `--read-only` stops the browser from changing or running anything. |
+| `run` | Run a notebook on this computer. |
+| `publish` | Choose what to share in the browser, then print the page link. |
+| `screenshot` | [Save a picture](#save-a-picture-of-an-artifact) of an artifact. |
+| `stop` | End every preview, including ones in lost terminals. |
+| `config` | Show or change the default site. |
+| `trust`, `untrust` | [Choose which projects can run](#trusted-projects). |
+
+Run `votermodels <command> --help` for every option.
+
+`open` opens the notebook and pairs this browser. You can also use a printed
+`/notebook/local/…` notebook or block link. Keep these
 links private. Each notebook has one invitation per command, shared by
 its block links. It is single-use and expires after ten minutes. The browser
 removes the invitation from the address bar and remembers this notebook.
 
 If you open a bookmark on an unpaired browser profile, or the invitation has
 expired, select **Request pairing code**. Look in the terminal running
-`votermodels dev` for this notebook. Check the site and project, enter the eight
+`votermodels open` for this notebook. Check the site and project, enter the eight
 digits in that browser, and select **Connect**. The code works once, expires
 after two minutes and allows five guesses. You can request a new code after
 30 seconds. The latest code replaces the previous one. The terminal prints
@@ -34,26 +48,52 @@ the code on stderr. Ignore requests you didn't initiate.
 With recent work on the Explore page, select **Find local notebooks** to
 list every notebook this CLI is serving, including ones you haven't paired.
 The daemon shares only their preview routes with the site. Opening an unpaired
-one still asks for a code. Restart older `votermodels dev` sessions to use this.
+one still asks for a code. Restart older `votermodels open` sessions to use this.
 
 Keep the CLI running on the same computer as the browser. A preview URL
 doesn't share your notebook with other people. Share the published release URL.
 
-**Only use trusted notebooks.**
-Run and Verify execute code on your device with your access to the filesystem
-and network. Omit all three permissions for a read-only preview. Keep the command open
-while using the preview. Stop it with Ctrl+C to revoke that terminal's grants.
+Keep the command open while using the preview. Stop it with Ctrl+C to revoke
+that terminal's grants. If you lost the terminal, `votermodels stop` ends every
+preview and any run started from a browser. It asks the service to exit, then
+forces it. Browsers stay paired.
+
+### Trusted projects
+
+Notebook code runs with your access to the filesystem and network. The first
+time you use `run` or `open` in a project, the CLI asks whether you trust it.
+If you say no, `open` opens read-only and `run` stops.
+
+One answer covers the Git repository and its worktrees, or the folder and its
+subfolders outside Git. A repository inside a trusted folder asks separately.
+Answers are saved in `~/.models/trusted.json`, never in the project. Trust
+covers code you pull later. **It doesn't limit what the code can do.**
+
+Without a terminal the command stops and names the folder. Use `votermodels trust`
+to save an answer, or `--trust` for one command in CI. `votermodels trust --list`
+shows every trusted project.
+
+### Scripts and agents
+
+In a terminal, output has color and live progress. Piped output is plain text
+with the same facts. Set `NO_COLOR` to turn off color. Results go to stdout,
+and progress goes to stderr.
+
+Use `--json` for output that scripts read. Each line on stdout is one JSON value,
+including errors, which look like `{"error":"…"}` with exit code 1. An untrusted
+project adds `"code":"untrusted"`. `open` and `publish` stay open and print one
+event per line, starting with `ready` or `awaiting_review`. `publish` ends with
+`published` and exits. Add `--no-open` to keep it from opening a browser.
 
 ### Edit from the browser
 
-Start `votermodels dev path/to/study.notebook.md --allow-edit` to let paired
-browsers save Markdown and linked SQL, Python and TSX files back to disk.
-A directory grants access to each notebook it serves. Only enable editing
-for a trusted browser profile. A second terminal can add permissions until
-it disconnects. Restart older preview daemons before using this flag.
+With `votermodels open path/to/study.notebook.md`, paired browsers can run and publish
+the notebook, and save Markdown and linked SQL, Python and TSX files back to disk.
+A directory grants access to each notebook it serves. Only pair a browser
+profile you trust, or use `--read-only`. A second terminal can add permissions
+until it disconnects.
 
-Editing, running (`--allow-run`) and publishing (`--allow-publish`) are
-independent. Edits use the paired loopback connection. Each save checks
+Edits use the paired loopback connection. Each save checks
 the contents of the entry and linked sources against the loaded revision.
 If another editor changed them, reload or reconcile the drafts first.
 Each changed file is replaced atomically. A batch of files is not a
@@ -61,7 +101,7 @@ filesystem transaction.
 
 Editing text or moving paragraphs leaves the current table and artifact
 open. The CLI checks saved result files for changes before reading the
-full rows again. Restart running `votermodels dev` sessions after upgrading
+full rows again. Restart running `votermodels open` sessions after upgrading
 to use this optimization.
 
 Use a filesystem editor to create or link new files and local inputs.
@@ -72,8 +112,8 @@ and cannot be symlinks or hard links.
 
 ### Choose a destination
 
-Use the same flag for `run`, `dev` and `publish`. Press Ctrl+C in all open
-preview and publication terminals before switching environments.
+Save a default with `votermodels config set env local`, or use `--env` for one
+command. Run `votermodels stop` before switching between sites.
 
 | Flag | Browser, dataset downloads and publication |
 | --- | --- |
@@ -81,8 +121,8 @@ preview and publication terminals before switching environments.
 | `--env production` | `https://votermodels.com` with Google sign-in and live storage |
 
 There is no separate staging deployment. The CLI rejects `--env staging`.
-Omitting the flag uses `MODELS_ORIGIN` if set to either URL, otherwise
-production. Computation always runs on your machine. The folder keeps
+Without the flag, the CLI uses `MODELS_ORIGIN` if set to either URL, then
+`~/.models/config.toml`, then production. Computation always runs on your machine. The folder keeps
 the last run across environments, so rerun with the destination flag to
 resolve its dataset pins before publishing. Browser pairing, sign-in and
 release history are separate for each site.
@@ -90,11 +130,11 @@ release history are separate for each site.
 The current daemon uses a per-user Unix socket
 and one loopback port, 47834. Allow local network access in the browser.
 Pairing is tied to the browser profile and the local file, independent of
-the signed-in Models account. To revoke all remembered pairings, stop
-all CLI sessions and delete the `.grant` files in `~/.models/preview/`.
+the signed-in Models account. To revoke all remembered pairings, run
+`votermodels stop` and delete the `.grant` files in `~/.models/preview/`.
 Use separate profiles on shared machines.
 
-- `dev` also accepts a directory of notebooks. Stable preview IDs live in
+- `open` also accepts a directory of notebooks. Stable preview IDs live in
   `.models/preview.json`. Ignore the whole `.models/` directory in Git. It
   includes local input paths, cached data, runs and verification records.
 - `run` resolves pinned public datasets like `datasets/USCounty2024@1`
@@ -103,15 +143,15 @@ Use separate profiles on shared machines.
   to bypass result reuse, or `--verify` for a fresh whole-notebook replay
   with declared files. A replay checks local results, without server attestation.
 - `publish --dry-run` lists included files, bytes and omitted tables locally.
-  Remove `--dry-run` to open the browser review. The default is a private
-  presentation. Use `--target swing` to open on a visualization or
+  Remove `--dry-run` to open the browser, where you choose the page, contents
+  and audience. Flags only set the starting choices, except `--target`, which
+  limits the page to one result. The default is a private presentation. Use `--target swing` to open on a visualization or
   `--target counties` to open on a dataset. Add `--mode full` to include
   the whole notebook behind that result. Without it only the selected result
   and its dependencies are shared. Use `--mode reproducible` to require
   a matching local replay or `--visibility unlisted` for link sharing. The browser
   uses the signed-in account. No account token is stored by the CLI.
-  Use `--json` for machine-readable output from run or publish.
-- With publishing enabled, the browser can record successful publications
+- The browser can record successful publications
   in `models.toml` beside the notebook. Each `[[publications]]` entry contains
   the notebook filename, site origin, release ID and optional block or output
   target. Multiple entries may share a target. Keep the file with the project
@@ -124,17 +164,17 @@ uses real tables, a TSX map and controls from the existing SDK.
 
 ### Updates
 
-Before each command, a compiled CLI reads `https://votermodels.com/cli.json`.
+Before `open`, `run`, `publish` and `screenshot`, a compiled CLI reads `https://votermodels.com/cli.json`.
 If a newer version is suggested, it asks whether to update with Homebrew, then
 runs your command with the new version. Saying no hides the question for a day.
 Scripts and installs from outside Homebrew get a one-line notice instead, and
 `--json` gets none. Versions that are no longer supported stop with an error
-until updated. Offline, the last answer applies. `--help` and `--version`
-always work. The request carries no information about you or your notebooks.
+until updated, with `"code":"unsupported"` in JSON. Offline, the last answer
+applies. `stop`, settings, `--help` and `--version` always work. The request carries no information about you or your notebooks.
 
 ### Save a picture of an artifact
 
-**`votermodels preview` is experimental.** Its options and output may change, and
+**`votermodels screenshot` is experimental.** Its options and output may change, and
 it relies on a browser API that Bun also marks as experimental.
 
 Use it to check how an artifact looks without opening a browser, for example
@@ -142,7 +182,7 @@ from a coding agent.
 
 ```sh
 "$cli" run "$file" --env local
-"$cli" preview "$file" --env local --target swing --param "weights=2016 votes" --json
+"$cli" screenshot "$file" --env local --target swing --param "weights=2016 votes" --json
 ```
 
 It compiles the artifact on this computer, opens the chosen host in a hidden

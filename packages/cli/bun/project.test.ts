@@ -2,7 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { discover, origin, outputs, resource, resolveOrigin } from "./project";
+import { listingLines, plain } from "./output.ts";
+import { discover, listing, origin, resource, resolveOrigin } from "./project";
 import { execute, verify } from "./execution.ts";
 
 const dirs: string[] = [];
@@ -53,7 +54,7 @@ test("every reported block has a route, including declarations and named depende
     '```tsx id="chart" inputs=["calc.totals"] src="./chart.tsx"', '```',
   ].join("\n"));
   const projects = discover(dir);
-  const report = outputs(projects);
+  const report = listingLines(listing(projects), plain).join("\n");
   expect(report).toContain("← calc.totals");
   for (const id of ["raw", "calc", "chart"]) {
     const path = projects[0].path + "/" + id;

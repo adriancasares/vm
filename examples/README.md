@@ -17,7 +17,7 @@ cli=./packages/cli/votermodels
 model=examples/notebooks/blue-wall
 "$cli" run "$model" --env local --verify
 "$cli" publish "$model" --env local --target replay --dry-run
-"$cli" dev "$model" --env local --allow-run --allow-publish
+"$cli" open "$model" --env local
 ```
 
 Open the **replay** link for the interactive model, or the notebook link to
@@ -50,7 +50,7 @@ Start the [local web app](../apps/web/README.md), then run from the repo root
 
 ```sh
 pnpm --filter @models/cli compile
-MODELS_ORIGIN=http://localhost:2700 ./packages/cli/votermodels dev examples/notebooks/texas-swing --allow-run --allow-publish
+./packages/cli/votermodels open examples/notebooks/texas-swing --env local
 ```
 
 Open the notebook link and choose **Verify**. The CLI fetches the three
