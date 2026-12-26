@@ -83,3 +83,9 @@ is preserved in commit `6e6b7bc`. The artifact platform starts at `42ed15d`.
 Use `git show 6e6b7bc:packages/core/src/dataset.ts` or
 `git ls-tree -r --name-only 6e6b7bc pipeline` to inspect prior work in place.
 The old app's global state, v1 manifest and directory layout are historical.
+
+## License
+
+You can read this code, but it is not open source. The [license](LICENSE)
+allows no other use, apart from running official releases of the CLI.
+[Data and logos from others](LICENSE-DATA.md) keep their own terms.
