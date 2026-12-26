@@ -179,6 +179,10 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
   try {
     await page.goto(preview);
     const bar = page.locator(".viewer-bar");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(bar).toHaveCSS("color-scheme", "dark");
+    await expect(bar).toHaveCSS("background-color", "rgb(32, 35, 38)");
+    await expect(page.locator(".nb-page")).toHaveCSS("color-scheme", "light dark");
     await expect(bar.getByText("Local", { exact: true })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Run all" })).toHaveClass(/viewer-secondary/);
     await expect(bar.getByRole("button", { name: "Publish" })).toHaveClass(/primary/);
@@ -189,6 +193,7 @@ test("local Run saves the current edit and displays the CLI result", async ({ pa
     await expect(page.locator(".nb-preview").getByRole("cell", { name: "42" })).toBeVisible();
     const panel = page.locator(".nb-preview");
     await expect(panel.locator(".local-stats")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("local-toolbar.png"), animations: "disabled" });
     await panel.getByRole("button", { name: "Run details" }).click();
     await expect(panel.locator("time")).toBeVisible();
     expect(readFileSync(entry, "utf8")).toContain("select 42 as n");

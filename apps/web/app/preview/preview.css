@@ -1,4 +1,6 @@
 .local-reader { --warning: light-dark(#903823, #fcad95); }
+.local-reader .viewer-bar { color-scheme: dark; color: var(--fg); }
+.local-reader .viewer-popover { color-scheme: light dark; }
 .local-reader .local-actions { margin-left: auto; }
 .local-reader .local-actions button { display: inline-flex; align-items: center; gap: .4rem; }
 .local-reader .local-deps:not(:empty), .local-reader .local-stats { margin-block: .5rem; }
