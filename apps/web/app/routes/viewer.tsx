@@ -6,7 +6,7 @@ import { parseNotebook } from "@models/notebook";
 import { notebookItems, targets } from "../notebook/targets";
 import { ViewerBar } from "../ViewerBar";
 import { LocalOrigin } from "../notebook/NotebookLocation";
-import PublishedNotebook from "../notebook/PublishedNotebook";
+import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
 import { artifactRelease, localSource, type Publication, type Snapshot } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
@@ -144,6 +144,25 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
       ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,
   }, { headers: responseHeaders });
+}
+
+// Keep the previous view in place while switching to a table in the same release.
+// Initial visits and large downloads still render the viewer shell immediately.
+export async function clientLoader({ serverLoader, request }: Route.ClientLoaderArgs) {
+  const page = await serverLoader();
+  if (page.page !== "release" || !location.pathname.endsWith("-" + page.id)) return page;
+  const view = new URL(request.url).searchParams.get("view");
+  const name = page.item ? (page.item.kind === "dataset" ? page.item.name : undefined)
+    : page.kind === "dataset" && view !== "notebook" ? page.primary : undefined;
+  if (!name || (page.tableBytes?.[name] ?? 0) > 1024 * 1024) return page;
+  const url = tableUrl(releaseDownload(page.id, page.version), name);
+  try {
+    const rows = await fetchRows(url, true, request.signal);
+    return { ...page, initialTable: { name, rows } };
+  } catch {
+    // The table component handles retry and error display.
+    return page;
+  }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

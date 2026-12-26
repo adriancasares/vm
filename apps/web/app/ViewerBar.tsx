@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Ellipsis, LayoutGridPlus } from "lucide";
 import { Link, useNavigate } from "react-router";
 import { StarButton } from "./Activity";
@@ -47,11 +47,11 @@ function Pages({ page, current }: { page: Page; current: string }) {
         const source = !historical && (path === base || kind === "notebook") ? page : { id: path + suffix };
         return <Link key={path} to={path + suffix} data-kind={kind} aria-label={name}
           aria-current={selected ? "page" : undefined}
-          onClick={e => {
+          onClick={selected ? e => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            if (selected) e.preventDefault();
+            e.preventDefault();
             e.currentTarget.closest("nav")?.hidePopover();
-          }}>
+          } : undefined}>
           <div className="page-cover" aria-hidden="true">
             {open && <div className="cover"><ContentPreview source={source}
               item={{ kind, id: page.id, icon: path === base ? page.icon : undefined }} /></div>}
@@ -96,7 +96,7 @@ export function ViewerBar({ page, tools, onTitle, children }: {
 }) {
   const { account, version, visibility, id } = page;
   const [compact, setCompact] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const screen = matchMedia("(max-width: 26rem)");
     const update = () => setCompact(screen.matches);
     update();

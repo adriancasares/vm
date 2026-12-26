@@ -19,8 +19,8 @@ interface PreviewProps {
 }
 
 // Live artifacts only mount inside the viewer.
-export function LivePreview({ frame, code, published, id, name, onPreview, release, localTable }: PreviewProps & {
-  frame: string; code: string; published: string; id?: string; name?: string;
+export function LivePreview({ frame, code, published, debounce = 250, id, name, onPreview, release, localTable }: PreviewProps & {
+  frame: string; code: string; published: string; debounce?: number; id?: string; name?: string;
   localTable?: LocalPreviewTable;
   release?: { publication: string; version: number; table?: string };
 }) {
@@ -49,9 +49,9 @@ export function LivePreview({ frame, code, published, id, name, onPreview, relea
       if (!active) return;
       setError(e.message);
       report("Failed");
-    }), 250);
+    }), debounce);
     return () => { active = false; clearTimeout(timer); };
-  }, [code, published]);
+  }, [code, published, debounce]);
   const preview = compiled && <div className="nb-frame">
     <LocalPreview src={frame} result={compiled.result} signedIn={false} runInput={release ?? binding}
       onStatus={state => {

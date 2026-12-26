@@ -17,20 +17,30 @@ import type { Route } from "../routes/+types/viewer";
 import "../routes/datasets.css";
 import "../routes/publication.css";
 
-function Table({ name, path, primary, auto }: { name: string; path: string; primary: boolean; auto: boolean }) {
-  const [sample, setSample] = useState<ArrowTable>();
+export const releaseDownload = (id: string, version: number) =>
+  "/api/v1/publications/" + id + "/download?version=" + version;
+export const tableUrl = (path: string, name: string) => path + "&table=" + encodeURIComponent(name);
+
+export async function fetchRows(url: string, primary: boolean, signal?: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw Error();
+  const { readArrowTable } = await import("@models/data");
+  return readArrowTable(new Uint8Array(await response.arrayBuffer()), primary ? 50000 : 10);
+}
+
+function Table({ name, path, primary, auto, initial }: {
+  name: string; path: string; primary: boolean; auto: boolean; initial?: ArrowTable;
+}) {
+  const [sample, setSample] = useState(initial);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const url = path + "&table=" + encodeURIComponent(name);
+  const [loading, setLoading] = useState(!initial && (primary || auto));
+  const url = tableUrl(path, name);
   async function load(signal?: AbortSignal) {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(url, { signal });
-      if (!response.ok) throw Error();
-      const { readArrowTable } = await import("@models/data");
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (!signal?.aborted) setSample(readArrowTable(bytes, primary ? 50000 : 10));
+      const rows = await fetchRows(url, primary, signal);
+      if (!signal?.aborted) setSample(rows);
     } catch {
       if (!signal?.aborted) setError("Couldn’t load the table. Refresh to check for an updated release.");
     } finally {
@@ -39,9 +49,9 @@ function Table({ name, path, primary, auto }: { name: string; path: string; prim
   }
   useEffect(() => {
     const abort = new AbortController();
-    if (primary || auto) void load(abort.signal);
+    if (!initial && (primary || auto)) void load(abort.signal);
     return () => abort.abort();
-  }, [primary, auto, url]);
+  }, [primary, auto, url, initial]);
   return <ReadTable name={name} primary={primary} sample={sample} actions={<>
     <a href={url} download>Download Arrow</a>
     {!sample && !loading && <button onClick={() => load()}>Preview rows</button>}
@@ -81,9 +91,10 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
     remaining -= bytes;
     return [name];
   }));
-  const download = "/api/v1/publications/" + id + "/download?version=" + version;
+  const download = releaseDownload(id, version);
+  const initial = "initialTable" in loaderData ? loaderData.initialTable : undefined;
   const table = (name: string, primary = false) => <Table key={name} name={name} primary={primary}
-    auto={small.has(name)} path={download} />;
+    initial={initial?.name === name ? initial.rows : undefined} auto={small.has(name)} path={download} />;
   const robots = (historical || visibility !== "public") && <meta name="robots" content="noindex" />;
   const { item } = loaderData;
   const options = <>
@@ -122,7 +133,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       id: b.id, language: b.language, inputs, file: blockFile(source, b),
       outputs: isArtifact(b) ? [] : resultNames(b),
       preview: isArtifact(b) ? report => frame
-        ? <LivePreview frame={frame} onPreview={report} code={published ? "" : blockCode(source, b)} published={published}
+        ? <LivePreview frame={frame} debounce={0} onPreview={report} code={published ? "" : blockCode(source, b)} published={published}
             release={release} />
         : <p role="alert">Configure the sandbox to preview this artifact.</p> : undefined,
     };

@@ -37,6 +37,23 @@ test("the source notebook leaves the dataset description on the table page", asy
   await expect(page.locator("main")).not.toContainText("Coverage is partial");
 });
 
+test("switching between tables keeps the first result visible until the next is ready", async ({ page }) => {
+  await page.goto("/p/USPres2024Co");
+  const table = page.getByRole("table", { name: "returns.y2024 results" });
+  await expect(table).toBeVisible();
+  await page.getByRole("button", { name: "5 other pages" }).click();
+  const request = page.waitForRequest(/download.*table=units/);
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  await page.route(/download.*table=units/, async route => { await gate; await route.continue(); });
+  await page.getByRole("link", { name: "units", exact: true }).click();
+  await request;
+  try { await expect(table).toBeVisible(); }
+  finally { resume(); }
+  await expect(page.getByRole("table", { name: "units results" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pages" })).toBeHidden();
+});
+
 test("the compact viewer keeps sharing and notebook navigation usable on a phone", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
