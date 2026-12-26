@@ -139,39 +139,79 @@ async function run(project:Project, v:Flags, screen:Screen) {
   } finally { screen.live.stop(); }
 }
 
+/** Give the person a moment to read before the browser takes over. */
+async function countdown(screen:Screen, seconds:number, signal:AbortSignal) {
+  if (!screen.err.pretty || !process.stdin.isTTY) return;
+  const reader = createInterface({ input:process.stdin });
+  const skip = new Promise<"skip">(done => reader.once("line", () => done("skip")));
+  const ended = new Promise<"ended">(done => signal.addEventListener("abort", () => done("ended"), { once:true }));
+  try {
+    for (let left = seconds; left && !signal.aborted; left--) {
+      screen.live.start("Opening your browser in " + left, "Enter to open now, Ctrl+C to cancel");
+      const reason = await Promise.race([Bun.sleep(1000), skip, ended]);
+      // Enter moved the cursor down a line. Go back so the countdown is cleared.
+      if (reason === "skip") process.stderr.write("\x1b[1A");
+      if (reason) return;
+    }
+  } finally { screen.live.stop(); reader.close(); }
+}
+
 async function publish(project:Project, v:Flags, screen:Screen) {
-  const {review} = await prepare(project,{target:v.target,mode:v.mode,visibility:v.visibility} as Options);
-  screen.print(reviewLines(review,origin,screen.out));
+  const { target, mode = "presentation", visibility = "private" } = v;
   const c = paint(screen.out);
-  if (v["dry-run"]) {
-    screen.data(review);
-    return screen.print(screen.out.pretty ? ["", "  Dry run. Nothing was shared.", ""] : "Dry run. Nothing was shared.");
+  // The person chooses the page, contents and audience in the browser. Only a
+  // dry run, or a choice made with flags, is worth checking here.
+  if (v["dry-run"] || target || v.mode || v.visibility) {
+    const {review} = await prepare(project,{target,mode,visibility} as Options);
+    if (v["dry-run"]) {
+      screen.data(review);
+      screen.print(reviewLines(review,origin,screen.out));
+      return screen.print(screen.out.pretty ? ["", "  Dry run. Nothing was shared.", ""] : "Dry run. Nothing was shared.");
+    }
   }
+  const { summary } = describe(project);
+  const chosen = [target, v.mode, v.visibility].filter(Boolean).join(" · ");
+  const waiting = () => screen.live.start("Waiting for you to publish in the browser", "Ctrl+C to cancel");
+  const ended = new AbortController();
   let published:Extract<SessionEvent,{event:"published"}>|undefined;
+  async function invite(url:string) {
+    screen.data({ event:"awaiting_review", url, title:summary.title, target, mode, visibility });
+    const intro = [(v["no-open"] ? "Open the link below" : "A page will open in your browser") + " to choose what to share and who can see it.",
+      "Nothing is uploaded until you confirm there."];
+    screen.print(screen.out.pretty ? ["", "  " + c.bold("Publish " + clean(summary.title).replace(/\s+/g," ")),
+      "  " + c.dim(basename(project.file) + " · " + origin.replace(/^https?:\/\//,"")), "", ...intro.map(text => "  " + text),
+      ...(chosen ? ["  " + c.dim("Starting with " + chosen)] : []), ""]
+      : ["Publish  " + clean(summary.title).replace(/\s+/g," "), "Publication host  " + origin, ...intro, ...(chosen ? ["Starting with " + chosen] : [])]);
+    if (!v["no-open"]) {
+      await countdown(screen,3,ended.signal);
+      if (ended.signal.aborted) return;
+      openInBrowser(url);
+    }
+    screen.print(screen.out.pretty ? [...(v["no-open"] ? [] : ["  " + c.dim("If it didn't open, use this link")]),
+      "  " + c.green("➜") + "  " + c.cyan(c.link(url,url)), ""] : url);
+    waiting();
+  }
   const result = await register({ entry:project.file, canPublish:true }, (message,finish) => {
     if (message.event === "ready") {
-      const url = new URL(notebookUrl(message.path) + (v.target ? "/" + v.target : ""));
+      const url = new URL(notebookUrl(message.path) + (target ? "/" + target : ""));
       url.hash = message.fragment;
-      url.searchParams.set("review", review.mode);
-      url.searchParams.set("visibility", review.visibility);
-      screen.data({ event:"awaiting_review", url:url.href, review });
-      screen.print(screen.out.pretty ? ["", "  Review and confirm in your browser", "  " + c.green("➜") + "  " + c.cyan(c.link(url.href,url.href)), ""]
-        : ["Review in your browser. Press Ctrl+C to cancel.", url.href]);
-      if (!v["no-open"]) openInBrowser(url.href);
-      screen.live.start("Waiting for your review", "Ctrl+C to cancel");
+      url.searchParams.set("review", mode);
+      url.searchParams.set("visibility", visibility);
+      void invite(url.href);
     } else if (message.event === "pairing") {
       screen.data({ ...message, expiresInSeconds:120 });
       if (!screen.json) {
         showCode(message.code,message.url,screen);
-        screen.live.start("Waiting for your review", "Ctrl+C to cancel");
+        waiting();
       }
     } else if (message.event === "published") {
       published = message;
+      ended.abort();
       screen.live.stop();
       // Let the browser hear back before this terminal's access ends.
       setTimeout(finish,500);
     }
-  }).finally(() => screen.live.stop());
+  }).finally(() => { ended.abort(); screen.live.stop(); });
   if (result === "stopped" || !published) throw new CommandError("Stopped by models stop. Nothing was published.", "stopped");
   screen.data(published);
   screen.print(screen.out.pretty ? ["  " + c.green("✓") + " Published", "  " + c.green("➜") + "  " + c.cyan(c.link(published.url,published.url)), ""] : "Published  " + published.url);

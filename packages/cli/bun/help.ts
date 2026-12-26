@@ -33,17 +33,17 @@ export const commands: Record<string, Command> = {
     ],
   },
   publish: {
-    summary: "Review and publish a notebook or one of its results",
+    summary: "Choose what to share in your browser, then publish it",
     usage: "models publish [file.notebook.md]",
     options: [
-      ["--target block", "Publish one table, chart or map"],
-      ["--mode presentation|full|reproducible", "Share the results, everything, or a verified copy"],
-      ["--visibility private|unlisted|public", "Who can open it. Private unless you choose"],
-      ["--dry-run", "Show what would be shared, then stop"],
+      ["--target block", "Publish just this table, chart or map"],
+      ["--mode presentation|full|reproducible", "Start with the results, everything, or a verified copy"],
+      ["--visibility private|unlisted|public", "Start with this audience. Private by default"],
+      ["--dry-run", "List what these options would share, without opening a browser"],
       ["--no-open", "Print the review link without opening it"],
       ...shared,
     ],
-    notes: "Nothing is uploaded until you confirm in the browser. The command waits for that, then prints the page link.\nWith --json, prints one event per line.",
+    notes: "You make the final choices in the browser, and nothing is uploaded until you confirm there.\nThe command waits for that, then prints the page link.\nWith --json, prints one event per line.",
   },
   preview: {
     summary: "Save a picture of a chart or map (experimental)",

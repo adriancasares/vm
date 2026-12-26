@@ -23,7 +23,7 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 | --- | --- |
 | `dev` | Open a notebook or folder live in the browser. `--read-only` stops the browser from changing or running anything. |
 | `run` | Run a notebook on this computer. |
-| `publish` | Review in the browser, then print the page link. |
+| `publish` | Choose what to share in the browser, then print the page link. |
 | `preview` | [Save a picture](#save-a-picture-of-an-artifact) of an artifact. |
 | `stop` | End every preview, including ones in lost terminals. |
 | `config` | Show or change the default site. |
@@ -142,8 +142,9 @@ Use separate profiles on shared machines.
   to bypass result reuse, or `--verify` for a fresh whole-notebook replay
   with declared files. A replay checks local results, without server attestation.
 - `publish --dry-run` lists included files, bytes and omitted tables locally.
-  Remove `--dry-run` to open the browser review. The default is a private
-  presentation. Use `--target swing` to open on a visualization or
+  Remove `--dry-run` to open the browser, where you choose the page, contents
+  and audience. Flags only set the starting choices, except `--target`, which
+  limits the page to one result. The default is a private presentation. Use `--target swing` to open on a visualization or
   `--target counties` to open on a dataset. Add `--mode full` to include
   the whole notebook behind that result. Without it only the selected result
   and its dependencies are shared. Use `--mode reproducible` to require

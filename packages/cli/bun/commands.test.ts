@@ -2,6 +2,10 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { once } from "node:events";
+import { serve } from "./cli.ts";
+import { listen } from "./daemon.ts";
+import type { Project } from "./project.ts";
 import { version } from "../package.json";
 
 // Reuse downloaded Python and packages from the real home.
@@ -82,3 +86,30 @@ test("config changes the default site and keeps the rest of the file", () => {
   expect(models("config").err).toContain("Set env to");
   expect(json("config", "set", "env", "local").env.value).toBe("local");
 }, 20000);
+
+test("publish leaves the choices to the browser, then exits with the page link", async () => {
+  const folder = join(home, ".models", "preview");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const projects: Project[] = [];
+  const http = serve(projects, 0);
+  const control = listen(projects, () => http.stop(true), join(folder, "models-47834.sock"));
+  await once(control, "listening");
+  const { MODELS_ORIGIN, ...env } = process.env;
+  const start = (...flags: string[]) => Bun.spawn([process.execPath, cli, "publish", "two.notebook.md", "--env", "production", "--no-open", ...flags],
+    { cwd: dir, env: { ...env, HOME: home }, stdout: "pipe", stderr: "pipe" });
+  const children = [start("--json"), start("--visibility", "unlisted")];
+  const url = "https://votermodels.com/m/AbCdEf123456";
+  for (let i = 0; i < 200 && !(projects[0]?.access && projects[0].access.invitations.length === 2); i++) await Bun.sleep(25);
+  await Bun.sleep(100);
+  projects[0].notify!({ event: "published", id: "AbCdEf123456", url });
+  const [json, plain] = await Promise.all(children.map(child => new Response(child.stdout).text()));
+  expect(await Promise.all(children.map(child => child.exited))).toEqual([0, 0]);
+  const [asked, done] = json.trim().split("\n").map(line => JSON.parse(line));
+  expect(asked).toEqual({ event: "awaiting_review", title: "Study", mode: "presentation", visibility: "private", url: expect.stringContaining("#pair=") });
+  expect(done).toEqual({ event: "published", id: "AbCdEf123456", url });
+  expect(plain).toContain("choose what to share");
+  expect(plain).toContain("Starting with unlisted");
+  // A finished list would suggest the choice was already made.
+  expect(plain).not.toContain("bytes");
+  expect(plain).toEndWith("Published  " + url + "\n");
+}, 15000);
