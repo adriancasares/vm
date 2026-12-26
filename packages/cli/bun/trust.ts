@@ -71,7 +71,7 @@ export function untrust(folder: string) {
   const rest = projects.filter(p => p.path !== path);
   if (rest.length === projects.length) {
     const parent = existsSync(folder) && trustFor(folder);
-    if (parent) throw Error(path + " is trusted through " + parent.path + ". Run models untrust " + parent.path + " to remove both.");
+    if (parent) throw Error(path + " is trusted through " + parent.path + ". Run votermodels untrust " + parent.path + " to remove both.");
     return { path, removed: false };
   }
   save(rest);

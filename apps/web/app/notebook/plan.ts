@@ -19,7 +19,7 @@ export function blockCode({ entry, files }: NotebookFiles, { source }: Executabl
   return files[path];
 }
 
-export const localRunMessage = 'This notebook runs locally. Use "models run" on your computer. See the notebook guide.';
+export const localRunMessage = 'This notebook runs locally. Use "votermodels run" on your computer. See the notebook guide.';
 
 /** A lookup result never contains storage keys or credentials. */
 export type InputStatus = Record<string, string | null>;

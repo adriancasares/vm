@@ -11,7 +11,7 @@ In a second terminal run
 
 ```sh
 pnpm --filter @models/cli compile
-cli=./packages/cli/models
+cli=./packages/cli/votermodels
 file=examples/notebooks/texas-swing/weights.notebook.md
 "$cli" config set env local
 "$cli" run "$file" --verify
@@ -29,7 +29,7 @@ file=examples/notebooks/texas-swing/weights.notebook.md
 | `config` | Show or change the default site. |
 | `trust`, `untrust` | [Choose which projects can run](#trusted-projects). |
 
-Run `models <command> --help` for every option.
+Run `votermodels <command> --help` for every option.
 
 `open` opens the notebook and pairs this browser. You can also use a printed
 `/notebook/local/…` notebook or block link. Keep these
@@ -39,7 +39,7 @@ removes the invitation from the address bar and remembers this notebook.
 
 If you open a bookmark on an unpaired browser profile, or the invitation has
 expired, select **Request pairing code**. Look in the terminal running
-`models open` for this notebook. Check the site and project, enter the eight
+`votermodels open` for this notebook. Check the site and project, enter the eight
 digits in that browser, and select **Connect**. The code works once, expires
 after two minutes and allows five guesses. You can request a new code after
 30 seconds. The latest code replaces the previous one. The terminal prints
@@ -48,13 +48,13 @@ the code on stderr. Ignore requests you didn't initiate.
 With recent work on the Explore page, select **Find local notebooks** to
 list every notebook this CLI is serving, including ones you haven't paired.
 The daemon shares only their preview routes with the site. Opening an unpaired
-one still asks for a code. Restart older `models open` sessions to use this.
+one still asks for a code. Restart older `votermodels open` sessions to use this.
 
 Keep the CLI running on the same computer as the browser. A preview URL
 doesn't share your notebook with other people. Share the published release URL.
 
 Keep the command open while using the preview. Stop it with Ctrl+C to revoke
-that terminal's grants. If you lost the terminal, `models stop` ends every
+that terminal's grants. If you lost the terminal, `votermodels stop` ends every
 preview and any run started from a browser. It asks the service to exit, then
 forces it. Browsers stay paired.
 
@@ -69,8 +69,8 @@ subfolders outside Git. A repository inside a trusted folder asks separately.
 Answers are saved in `~/.models/trusted.json`, never in the project. Trust
 covers code you pull later. **It doesn't limit what the code can do.**
 
-Without a terminal the command stops and names the folder. Use `models trust`
-to save an answer, or `--trust` for one command in CI. `models trust --list`
+Without a terminal the command stops and names the folder. Use `votermodels trust`
+to save an answer, or `--trust` for one command in CI. `votermodels trust --list`
 shows every trusted project.
 
 ### Scripts and agents
@@ -87,7 +87,7 @@ event per line, starting with `ready` or `awaiting_review`. `publish` ends with
 
 ### Edit from the browser
 
-With `models open path/to/study.notebook.md`, paired browsers can run and publish
+With `votermodels open path/to/study.notebook.md`, paired browsers can run and publish
 the notebook, and save Markdown and linked SQL, Python and TSX files back to disk.
 A directory grants access to each notebook it serves. Only pair a browser
 profile you trust, or use `--read-only`. A second terminal can add permissions
@@ -101,7 +101,7 @@ filesystem transaction.
 
 Editing text or moving paragraphs leaves the current table and artifact
 open. The CLI checks saved result files for changes before reading the
-full rows again. Restart running `models open` sessions after upgrading
+full rows again. Restart running `votermodels open` sessions after upgrading
 to use this optimization.
 
 Use a filesystem editor to create or link new files and local inputs.
@@ -112,8 +112,8 @@ and cannot be symlinks or hard links.
 
 ### Choose a destination
 
-Save a default with `models config set env local`, or use `--env` for one
-command. Run `models stop` before switching between sites.
+Save a default with `votermodels config set env local`, or use `--env` for one
+command. Run `votermodels stop` before switching between sites.
 
 | Flag | Browser, dataset downloads and publication |
 | --- | --- |
@@ -131,7 +131,7 @@ The current daemon uses a per-user Unix socket
 and one loopback port, 47834. Allow local network access in the browser.
 Pairing is tied to the browser profile and the local file, independent of
 the signed-in Models account. To revoke all remembered pairings, run
-`models stop` and delete the `.grant` files in `~/.models/preview/`.
+`votermodels stop` and delete the `.grant` files in `~/.models/preview/`.
 Use separate profiles on shared machines.
 
 - `open` also accepts a directory of notebooks. Stable preview IDs live in
@@ -162,9 +162,19 @@ See the [notebook guide](../../docs/notebooks.md) for sharing modes, size
 limits and versioning. The [Texas example](../../examples/README.md)
 uses real tables, a TSX map and controls from the existing SDK.
 
+### Updates
+
+Before `open`, `run`, `publish` and `screenshot`, a compiled CLI reads `https://votermodels.com/cli.json`.
+If a newer version is suggested, it asks whether to update with Homebrew, then
+runs your command with the new version. Saying no hides the question for a day.
+Scripts and installs from outside Homebrew get a one-line notice instead, and
+`--json` gets none. Versions that are no longer supported stop with an error
+until updated, with `"code":"unsupported"` in JSON. Offline, the last answer
+applies. `stop`, settings, `--help` and `--version` always work. The request carries no information about you or your notebooks.
+
 ### Save a picture of an artifact
 
-**`models screenshot` is experimental.** Its options and output may change, and
+**`votermodels screenshot` is experimental.** Its options and output may change, and
 it relies on a browser API that Bun also marks as experimental.
 
 Use it to check how an artifact looks without opening a browser, for example
@@ -193,7 +203,7 @@ pairing or sign-in is needed. The command needs a connection to the host.
 A failed artifact prints its error, exits with status 1 and saves no picture.
 The command waits for the picture to stop changing, so check for a loading
 message before trusting it. Private datasets need a local copy from
-`models run --input`. Live market prices show as unavailable. Requests to
+`votermodels run --input`. Live market prices show as unavailable. Requests to
 other sites are blocked, as they are after publishing.
 
 See [Releasing the CLI](release/README.md) for signed builds and Homebrew.

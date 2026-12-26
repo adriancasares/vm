@@ -9,7 +9,7 @@ import { stamp } from "./runner/plan.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
 import type { LocalPreviewTable } from "@models/protocol";
 
-const hosted = "https://votermodels.com";
+export const hosted = "https://votermodels.com";
 const local = "http://localhost:2700";
 
 export function resolveOrigin(env?: string, fallback = process.env.MODELS_ORIGIN) {

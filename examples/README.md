@@ -13,7 +13,7 @@ From the repository root, follow the [CLI setup](../packages/cli/README.md)
 and start the local web app. Then run
 
 ```sh
-cli=./packages/cli/models
+cli=./packages/cli/votermodels
 model=examples/notebooks/blue-wall
 "$cli" run "$model" --env local --verify
 "$cli" publish "$model" --env local --target replay --dry-run
@@ -50,7 +50,7 @@ Start the [local web app](../apps/web/README.md), then run from the repo root
 
 ```sh
 pnpm --filter @models/cli compile
-./packages/cli/models open examples/notebooks/texas-swing --env local
+./packages/cli/votermodels open examples/notebooks/texas-swing --env local
 ```
 
 Open the notebook link and choose **Verify**. The CLI fetches the three

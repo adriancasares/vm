@@ -140,7 +140,7 @@ the map, publication on the local test host and recovery from a failed run.
 | `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
-| `/notebook/local/:project/:block?` | Paired local notebook, editable unless `models open` uses `--read-only` |
+| `/notebook/local/:project/:block?` | Paired local notebook, editable unless `votermodels open` uses `--read-only` |
 | `/notebook?import` | Import a notebook |
 | `/notebooks/:id?` | Redirect older links to the singular route with the same query |
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |

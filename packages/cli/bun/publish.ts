@@ -144,7 +144,7 @@ export async function prepare(project:Project, options:Options = {}) {
         JSON.parse(readFileSync(proof,"utf8")).fingerprint === await fingerprint(project);
     } catch { /* A stale or unreadable replay record does not prevent ordinary sharing. */ }
     if (mode === "reproducible" && !verified)
-      throw Error("Verify a fresh replay with models run " + source.entry + " --verify.");
+      throw Error("Verify a fresh replay with votermodels run " + source.entry + " --verify.");
     if (verified) warnings.push("Local replay matched. Inputs are shared as Arrow tables.");
   }
   const title = selected ? summary.title + " · " + target : summary.title;

@@ -85,7 +85,7 @@ export function listingLines({ host: origin, notebooks }: Listing, look: Look) {
     }
     return [...lines, "", access, "Private pairing links. Do not share. No files uploaded. Press Ctrl+C to stop."];
   }
-  const c = paint(look), lines = ["", "  " + c.bold("models open") + "  " + c.dim(host(origin))];
+  const c = paint(look), lines = ["", "  " + c.bold("votermodels open") + "  " + c.dim(host(origin))];
   for (const book of notebooks) {
     lines.push("", "  " + c.bold(line(book.title)) + "  " + c.dim(line(book.file)), "  " + c.green("➜") + "  " + c.cyan(c.link(book.url, book.url)));
     // A folder of notebooks gets one link each. Its blocks are on the page.

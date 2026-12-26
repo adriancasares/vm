@@ -104,7 +104,7 @@ test("a preview service left running by another version is named, not used", asy
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "open", "a.notebook.md", "--trust"],
       { cwd: home, env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" });
     expect(await child.exited).toBe(1);
-    expect(await new Response(child.stderr).text()).toContain("different version of models (older) is still running. Run models stop");
+    expect(await new Response(child.stderr).text()).toContain("different version of votermodels (older) is still running. Run votermodels stop");
     expect(await new Response(child.stdout).text()).toBe("");
   } finally {
     old.close();

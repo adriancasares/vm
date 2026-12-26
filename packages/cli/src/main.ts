@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { runNotebook } from "./run.ts";
 
-const usage = `Usage: models run <notebook.md> [options]
+const usage = `Usage: votermodels run <notebook.md> [options]
 
   --input alias=file   Supply a dataset or private file as .arrow, .csv or .json. Repeatable.
   --out dir            Write Arrow results here. Default: .models/out/<notebook> beside the notebook.

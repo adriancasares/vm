@@ -102,7 +102,7 @@ export function listen(projects: Project[], stop: (runs: boolean) => void, path 
           shutdown(true);
           return;
         }
-        if (host !== origin) throw Error("A preview for " + origin + " is still running. Run models stop before switching to " + host + ".");
+        if (host !== origin) throw Error("A preview for " + origin + " is still running. Run votermodels stop before switching to " + host + ".");
         const selected: Project[] = discover(entry, projects).map(p => ({ ...p, canEdit, canRun, canPublish, access: access(p, dirname(path)) }));
         // Read every notebook before sharing any of them.
         listing(selected);
@@ -159,7 +159,7 @@ async function open(path: string) {
 
 const missing = (error: unknown) => ["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "");
 
-/** Serve notebooks until finish() is called or models stop runs. */
+/** Serve notebooks until finish() is called or votermodels stop runs. */
 export async function register(request: Registration, handle: (message: SessionMessage, finish: () => void) => void) {
   const socket = await open(socketPath());
   return new Promise<"finished" | "stopped">((resolve, reject) => {
@@ -178,7 +178,7 @@ export async function register(request: Registration, handle: (message: SessionM
         if (event) return handle(event, () => end("finished"));
         if (code) return handle({ event: "pairing", code, url: notebookUrl(path) }, () => end("finished"));
         // An upgrade replaces the binary but not a preview service already running.
-        if (running !== build) return fail(Error("A different version of models (" + (running ?? "older") + ") is still running. Run models stop, then try again."));
+        if (running !== build) return fail(Error("A different version of votermodels (" + (running ?? "older") + ") is still running. Run votermodels stop, then try again."));
         handle({ event: "ready", listing, path, fragment }, () => end("finished"));
       } catch (error) { fail(error as Error); }
     });

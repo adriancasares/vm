@@ -13,7 +13,7 @@ const jsonError = (error:unknown,headers:Record<string,string>,status=400) =>
 export async function action(request:Request, route:string, project:Project, headers:Record<string,string>, active: () => boolean) {
   try {
     if (route === "/edit") {
-      if (!project.canEdit) return jsonError("Run models open without --read-only to edit.", headers, 403);
+      if (!project.canEdit) return jsonError("Run votermodels open without --read-only to edit.", headers, 403);
       if (request.method !== "POST" || request.headers.get("content-type") !== "application/json" ||
           Number(request.headers.get("content-length")) > editRequestLimit) throw Error("Expected notebook edits.");
       const { path, revision, changes } = await request.json() as Record<string, unknown>;
@@ -29,7 +29,7 @@ export async function action(request:Request, route:string, project:Project, hea
     if (typeof path !== "string") throw Error("Missing path.");
     const allowed = route === "/run" ? project.canRun : project.canPublish;
     if (!active() || !allowed || (path !== project.path && !path.startsWith(project.path + "/")))
-      return jsonError("Run models open without --read-only to " + (route === "/run" ? "run code." : "publish."),headers,403);
+      return jsonError("Run votermodels open without --read-only to " + (route === "/run" ? "run code." : "publish."),headers,403);
     const target = path === project.path ? undefined : path.slice(project.path.length + 1);
     if (target !== undefined && !/^[\w-]+(\.[\w-]+)?$/.test(target)) throw Error("Invalid notebook target.");
     if (route === "/run") {

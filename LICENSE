@@ -1,0 +1,23 @@
+Copyright (c) 2026 Adrian Casares. All rights reserved.
+
+This repository is public so that people can read it. It is not open source.
+
+You may view this repository, and fork it on GitHub as GitHub's Terms of
+Service allow. No other permission is granted. Without written permission from
+the copyright holder, you may not use, run, copy, modify, publish, distribute,
+sublicense or sell any part of it, or make anything derived from it.
+
+There are two exceptions.
+
+1. Released command line. You may install and run unmodified official releases
+   of the "votermodels" command line program, called "models" in version 0.0.1,
+   to work with Voter Models. You may not redistribute or modify it. This
+   license claims no rights in the notebooks and results you make with it.
+
+2. Third-party material. Data, map shapes, logos and software that belong to
+   others stay under their own terms. See LICENSE-DATA.md. Nothing here limits
+   the rights those terms give you.
+
+THIS REPOSITORY AND THE RELEASED PROGRAM ARE PROVIDED "AS IS", WITHOUT WARRANTY
+OF ANY KIND, EXPRESS OR IMPLIED. THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THEM OR THEIR USE.

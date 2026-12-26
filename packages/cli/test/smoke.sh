@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Run a compiled models binary from an empty folder, the way an installed copy runs.
-# Usage: test/smoke.sh path/to/models. Needs uv and network access.
+# Run a compiled votermodels binary from an empty folder, the way an installed copy runs.
+# Usage: test/smoke.sh path/to/votermodels. Needs uv and network access.
 set -euo pipefail
-models=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+cli=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 expected=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$(dirname "$0")/../package.json")
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cd "$dir"
 
-[ "$("$models" --version)" = "$expected" ]
+[ "$("$cli" --version)" = "$expected" ]
 cat > smoke.notebook.md <<'EOF'
 # Smoke
 
@@ -23,12 +23,12 @@ EOF
 # Use separate settings, but keep uv's downloads.
 UV_CACHE_DIR=$(uv cache dir) UV_PYTHON_INSTALL_DIR=$(uv python dir)
 export UV_CACHE_DIR UV_PYTHON_INSTALL_DIR HOME="$dir"
-if "$models" run smoke.notebook.md --json > untrusted.json; then exit 1; fi
+if "$cli" run smoke.notebook.md --json > untrusted.json; then exit 1; fi
 grep -q '"code":"untrusted"' untrusted.json
-"$models" run smoke.notebook.md --verify --trust
-"$models" trust
-result=$("$models" run smoke.notebook.md --json)
+"$cli" run smoke.notebook.md --verify --trust
+"$cli" trust
+result=$("$cli" run smoke.notebook.md --json)
 grep -q '"sample":\[{"rows":2}\]' <<< "$result"
-review=$("$models" publish smoke.notebook.md --dry-run)
+review=$("$cli" publish smoke.notebook.md --dry-run)
 grep -q 'total.arrow' <<< "$review"
-echo "models $expected works outside the repository"
+echo "votermodels $expected works outside the repository"

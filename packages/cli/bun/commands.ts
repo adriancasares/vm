@@ -1,7 +1,7 @@
 import { basename, dirname, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { describe, discover, notebookUrl, origin, selectEnvironment, type Project } from "./project.ts";
+import { describe, discover, hosted, notebookUrl, origin, selectEnvironment, type Project } from "./project.ts";
 import { register, stopService, type SessionEvent } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
 import { commands, flagsFor, helpLines } from "./help.ts";
@@ -10,6 +10,7 @@ import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
 import { isEnvironment, saveEnvironment, userFile } from "./settings.ts";
 import { projectRoot, trust, trustedProjects, trustFor, untrust } from "./trust.ts";
+import { checkForUpdate } from "./update.ts";
 import { version } from "../package.json";
 
 /** An error a script can recognize without reading the sentence. */
@@ -27,7 +28,7 @@ function openInBrowser(url:string) {
 
 function parse(argv:string[]) {
   const removed = argv.find(arg => /^--allow-(edit|run|publish)$/.test(arg));
-  if (removed) throw Error(removed + " is no longer needed. models open allows it by default, and --read-only turns it off.");
+  if (removed) throw Error(removed + " is no longer needed. votermodels open allows it by default, and --read-only turns it off.");
   return parseArgs({args:argv,allowPositionals:true,options:{
     "read-only":{type:"boolean"}, "dry-run":{type:"boolean"}, "no-open":{type:"boolean"},
     force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},trust:{type:"boolean"},list:{type:"boolean"},
@@ -55,9 +56,9 @@ async function allowed(project:Project, screen:Screen, once?:boolean) {
   if (once || trustFor(folder)) return true;
   const { path, git } = projectRoot(folder), unit = git ? "repository" : "folder";
   if (screen.json || !process.stdin.isTTY || !screen.err.pretty) throw new CommandError("This " + unit + " isn't trusted yet: " + clean(path) + ". " +
-    "Its notebooks can run code with access to your files and network. If you trust it, run models trust " + JSON.stringify(clean(path)) + ".", "untrusted");
+    "Its notebooks can run code with access to your files and network. If you trust it, run votermodels trust " + JSON.stringify(clean(path)) + ".", "untrusted");
   const c = paint(screen.err);
-  screen.note(["", "  First time using models in " + c.bold(tilde(path)), "",
+  screen.note(["", "  First time using votermodels in " + c.bold(tilde(path)), "",
     "  Notebooks here can run code on your computer, with access to your files", "  and network. Only continue if you trust where this " + unit + " came from.", ""]);
   if (!/^y(es)?$/i.test((await ask("  Trust this " + unit + "? " + c.dim("(y/N)") + " ")).trim())) return false;
   trust(folder);
@@ -87,7 +88,7 @@ async function openNotebooks(entry:string|undefined, v:Flags, screen:Screen) {
       // Agents and scripts get the link. A person expects the page.
       if (screen.together && !v["no-open"] && listing.notebooks.length === 1) openInBrowser(listing.notebooks[0].url);
       if (readOnly && listing.notebooks.some(n => n.edit || n.run || n.publish))
-        screen.note((screen.err.pretty ? "  " : "") + "Another terminal still allows browser changes to this notebook. Run models stop to end every preview.");
+        screen.note((screen.err.pretty ? "  " : "") + "Another terminal still allows browser changes to this notebook. Run votermodels stop to end every preview.");
     } else if (message.event === "pairing") {
       screen.data({ ...message, expiresInSeconds:120 });
       if (!screen.json) showCode(message.code,message.url,screen);
@@ -98,7 +99,7 @@ async function openNotebooks(entry:string|undefined, v:Flags, screen:Screen) {
   });
   if (result === "stopped") {
     screen.data({ event:"stopped" });
-    if (!screen.json) screen.note((screen.err.pretty ? "\n  " : "") + "Stopped by models stop.");
+    if (!screen.json) screen.note((screen.err.pretty ? "\n  " : "") + "Stopped by votermodels stop.");
   }
 }
 
@@ -216,13 +217,13 @@ async function publish(project:Project, v:Flags, screen:Screen) {
       setTimeout(finish,500);
     }
   }).finally(() => { ended.abort(); screen.live.stop(); });
-  if (result === "stopped" || !published) throw new CommandError("Stopped by models stop. Nothing was published.", "stopped");
+  if (result === "stopped" || !published) throw new CommandError("Stopped by votermodels stop. Nothing was published.", "stopped");
   screen.data(published);
   screen.print(screen.out.pretty ? ["  " + c.green("✓") + " Published", "  " + c.green("➜") + "  " + c.cyan(c.link(published.url,published.url)), ""] : "Published  " + published.url);
 }
 
 async function picture(project:Project, v:Flags, screen:Screen) {
-  if (!screen.json) screen.note((screen.err.pretty ? "  " : "") + "models screenshot is experimental. Its options and output may change.");
+  if (!screen.json) screen.note((screen.err.pretty ? "  " : "") + "votermodels screenshot is experimental. Its options and output may change.");
   if (screen.err.pretty) screen.live.start("Drawing");
   const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param})
     .finally(() => screen.live.stop());
@@ -238,7 +239,7 @@ async function picture(project:Project, v:Flags, screen:Screen) {
 }
 
 function config([action,key,value,...extra]:string[], screen:Screen) {
-  const usage = "Use models config, models config set env local, or models config unset env.";
+  const usage = "Use votermodels config, votermodels config set env local, or votermodels config unset env.";
   if (action !== undefined) {
     if (!["set","unset"].includes(action) || key !== "env" || extra.length || (action === "unset") !== (value === undefined)) throw Error(usage);
     if (value !== undefined && !isEnvironment(value)) throw Error("env can be local or production.");
@@ -274,33 +275,40 @@ function manageTrust(op:string, folder:string, v:Flags, screen:Screen) {
   }
   const { path, removed } = untrust(folder);
   screen.data({ path, trusted:false, removed });
-  screen.print(removed ? mark + "No longer trusted: " + clean(path) + "\n" + (screen.out.pretty ? "  " : "") + "Previews already open keep their access until you run models stop."
+  screen.print(removed ? mark + "No longer trusted: " + clean(path) + "\n" + (screen.out.pretty ? "  " : "") + "Previews already open keep their access until you run votermodels stop."
     : (screen.out.pretty ? "  " : "") + clean(path) + " wasn't trusted.");
 }
 
 export async function command(argv:string[], screen:Screen) {
   let parsed;
   try { parsed = parse(argv); }
-  catch (error) { throw Error((error as Error).message.split(". To specify")[0].replace(/\.$/, "") + ". Run models --help for usage."); }
+  catch (error) { throw Error((error as Error).message.split(". To specify")[0].replace(/\.$/, "") + ". Run votermodels --help for usage."); }
   const {positionals:[op,...args],values:v} = parsed;
   const arg = args[0];
   if (v.version || op === "version") return console.log(version);
   const topic = op === "help" ? arg : op;
-  // Names used before the first release, and still shown by older copies of the site.
+  // Names used up to version 0.0.3, and still shown by older copies of the site.
   const renamed = { dev:"open", preview:"screenshot" }[topic ?? ""];
-  if (renamed) throw Error("models " + topic + " is now models " + renamed + ".");
-  if (topic !== undefined && !Object.hasOwn(commands,topic)) throw Error("Unknown command " + clean(topic) + ". Run models --help for usage.");
+  if (renamed) throw Error("votermodels " + topic + " is now votermodels " + renamed + ".");
+  if (topic !== undefined && !Object.hasOwn(commands,topic)) throw Error("Unknown command " + clean(topic) + ". Run votermodels --help for usage.");
   if (v.help || op === "help" || !op) return console.log(helpLines(version,screen.out,topic).join("\n"));
-  if (args.length > 1 && op !== "config") throw Error("models " + op + " takes one path. Run models " + op + " --help for usage.");
+  if (args.length > 1 && op !== "config") throw Error("votermodels " + op + " takes one path. Run votermodels " + op + " --help for usage.");
   const accepted = flagsFor(op), unused = Object.keys(v).find(key => !accepted.includes(key));
-  if (unused) throw Error("models " + op + " doesn't accept --" + unused + ". Run models " + op + " --help for usage.");
+  if (unused) throw Error("votermodels " + op + " doesn't accept --" + unused + ". Run votermodels " + op + " --help for usage.");
   if (op === "config") return config(args,screen);
   if (op === "stop") {
-    if (arg) throw Error("models stop ends every preview and takes no path.");
+    if (arg) throw Error("votermodels stop ends every preview and takes no path.");
     return stop(screen);
   }
   if (op === "trust" || op === "untrust") return manageTrust(op,arg ?? ".",v,screen);
   selectEnvironment(v.env);
+  // Only released builds check. Running from source always uses the checkout.
+  // Settings and stop never wait for the site or refuse an old version.
+  if (Bun.main.startsWith("/$bunfs/")) {
+    const exitCode = await checkForUpdate({ version, url:hosted + "/cli.json", argv, json:screen.json })
+      .catch(error => { throw new CommandError(error.message,"unsupported"); });
+    if (exitCode !== undefined) process.exit(exitCode);
+  }
   if (op === "open") return openNotebooks(arg,v,screen);
   const projects = discover(arg);
   if (projects.length !== 1) throw Error("Choose one notebook to " + op + ": " + projects.map(p => basename(p.file)).join(", "));

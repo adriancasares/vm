@@ -17,13 +17,13 @@ const trustOnce: [string, string] = ["--trust", "Trust this project for one comm
 export const commands: Record<string, Command> = {
   open: {
     summary: "Work on a notebook, or a folder of them, in your browser",
-    usage: "models open [folder|file.notebook.md]",
+    usage: "votermodels open [folder|file.notebook.md]",
     options: [["--read-only", "Don't let the browser edit, run or publish"], ["--no-open", "Print the link without opening it"], trustOnce, ...shared],
     notes: "Paired browsers can edit, run and publish. The first time in a project, it asks whether you trust it.\nA folder with several notebooks prints a link for each. So does piped output.\nStays open until you press Ctrl+C. With --json, prints one event per line.",
   },
   run: {
     summary: "Run a notebook on this computer",
-    usage: "models run [file.notebook.md]",
+    usage: "votermodels run [file.notebook.md]",
     options: [
       ["--target block", "Run only this block and what it needs"],
       ["--input alias=file", "Supply a table yourself. Repeat for each one"],
@@ -34,7 +34,7 @@ export const commands: Record<string, Command> = {
   },
   publish: {
     summary: "Choose what to share in your browser, then publish it",
-    usage: "models publish [file.notebook.md]",
+    usage: "votermodels publish [file.notebook.md]",
     options: [
       ["--target block", "Publish just this table, chart or map"],
       ["--mode presentation|full|reproducible", "Start with the results, everything, or a verified copy"],
@@ -47,7 +47,7 @@ export const commands: Record<string, Command> = {
   },
   screenshot: {
     summary: "Save a picture of a chart or map (experimental)",
-    usage: "models screenshot [file.notebook.md]",
+    usage: "votermodels screenshot [file.notebook.md]",
     options: [
       ["--target artifact", "Which chart or map, if there are several"],
       ["--out file.png", "Where to save it"],
@@ -60,24 +60,24 @@ export const commands: Record<string, Command> = {
   },
   stop: {
     summary: "Close every open notebook, including ones in lost terminals",
-    usage: "models stop",
+    usage: "votermodels stop",
     options: [["--json", "Print JSON for scripts and agents"]],
     notes: "Also ends runs started from the browser. Browsers stay paired.",
   },
   config: {
     summary: "Show or change your default settings",
-    usage: "models config [set env local|production] [unset env]",
+    usage: "votermodels config [set env local|production] [unset env]",
     options: [["--json", "Print JSON for scripts and agents"]],
   },
   trust: {
     summary: "Let a project's notebooks run on this computer",
-    usage: "models trust [folder]",
+    usage: "votermodels trust [folder]",
     options: [["--list", "Show every trusted project"], ["--json", "Print JSON for scripts and agents"]],
     notes: "Covers the whole Git repository and its worktrees, or the folder outside Git.\nLater changes to a trusted project are trusted too. It doesn't limit what code can do.",
   },
   untrust: {
     summary: "Ask again before running a project",
-    usage: "models untrust [folder]",
+    usage: "votermodels untrust [folder]",
     options: [["--json", "Print JSON for scripts and agents"]],
   },
 };
@@ -95,9 +95,9 @@ export function helpLines(version: string, look: Look, command?: string) {
     return [summary + ".", "", c.bold("Usage") + "  " + usage + (options.length ? " [options]" : ""),
       ...(options.length ? ["", c.bold("Options"), ...rows(options)] : []), ...(notes ? ["", notes] : [])];
   }
-  return [c.bold("models") + " " + c.dim(version), "Run notebooks on your computer, preview them in your browser and publish them.", "",
-    c.bold("Usage") + "  models <command> [options]", "", c.bold("Commands"),
+  return [c.bold("votermodels") + " " + c.dim(version), "Run notebooks on your computer, preview them in your browser and publish them.", "",
+    c.bold("Usage") + "  votermodels <command> [options]", "", c.bold("Commands"),
     ...rows(Object.entries(commands).map(([name, { summary }]) => [name, summary])), "",
-    "Run models <command> --help for its options.",
+    "Run votermodels <command> --help for its options.",
     "Notebook code can use your files and network. Only run projects you trust."];
 }

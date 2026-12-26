@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
-const binary = fileURLToPath(new URL("../../../packages/cli/models", import.meta.url));
+const binary = fileURLToPath(new URL("../../../packages/cli/votermodels", import.meta.url));
 const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.url);
 
 // Exercise a real terminal lease and paired HTTP server without touching a
@@ -665,7 +665,7 @@ test("find running previews from recent work only after a click", async ({ page 
   await page.screenshot({ path: test.info().outputPath("found.png") });
   running = false;
   await find.click();
-  await expect(find).toContainText("Run models open");
+  await expect(find).toContainText("Run votermodels open");
   await expect(strip.getByRole("link", { name: /texas swing/ })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("missing.png") });
 });

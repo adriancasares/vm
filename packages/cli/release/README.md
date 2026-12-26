@@ -17,12 +17,26 @@ everything except publish. Without the Apple secrets it also skips signing.
 Pull requests that change the release files only build and run the Linux ones,
 because Mac minutes cost about ten times more.
 
+## Asking people to update
+
+Installed CLIs read [cli.json](../../../apps/web/public/cli.json) from the site
+before `open`, `run`, `publish` and `screenshot`. Edit it after a release is published, then push to main.
+
+- `suggested`: older versions offer to update to this one.
+- `eol`: this version and all older ones stop working until updated. `null`
+  blocks nothing. Undo a mistake by lowering it and deploying again.
+
+Versions 0.0.1 and 0.0.2 predate the check, so neither setting reaches them.
+
 ## One-time setup
 
-The public repository holds the downloads and `Formula/models.rb`. Name it
-`homebrew-<something>` so that `brew install <owner>/<something>/models` works.
-It needs one commit, such as a README, before the first release. The binaries
-contain our bundled source.
+Downloads go on this repository's Releases page, so it must be public first.
+[votermodels/homebrew-tap](https://github.com/votermodels/homebrew-tap) holds
+only `Formula/votermodels.rb`, which each release rewrites. People install with:
+
+```sh
+brew install votermodels/tap/votermodels
+```
 
 | Where | Name | Value |
 | --- | --- | --- |
@@ -30,11 +44,17 @@ contain our bundled source.
 | Repository secret | `APPLE_CERTIFICATE_PASSWORD` | The password chosen for that export |
 | Repository secret | `APPLE_API_KEY` | Contents of the App Store Connect `.p8` key |
 | Repository secret | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | Shown beside the key in App Store Connect |
-| `cli-release` environment secret | `RELEASE_TOKEN` | A fine-grained token with Contents write on the public repository only |
-| `cli-release` environment variable | `CLI_RELEASE_REPO` | `<owner>/homebrew-<something>` |
+| `cli-release` environment secret | `HOMEBREW_TAP_TOKEN` | A fine-grained token with Contents read and write on `votermodels/homebrew-tap` only |
 
 Limit the `cli-release` environment to `cli-v*` tags. The certificate expires
 on January 24, 2028. Builds signed before then keep working.
+
+## Moving from the old name
+
+Version 0.0.1 was called `models`. Once a release has written
+`Formula/votermodels.rb`, delete `Formula/models.rb` from the Homebrew
+repository and add `formula_renames.json` containing
+`{ "models": "votermodels" }`. Homebrew then moves existing installs on upgrade.
 
 ## By hand
 
@@ -42,7 +62,7 @@ Each step is a script that also runs on a Mac.
 
 ```sh
 packages/cli/release/build.sh /tmp/build
-packages/cli/release/sign.sh /tmp/build/darwin-*/models   # certificate in the keychain
-packages/cli/test/smoke.sh /tmp/build/darwin-arm64/models
+packages/cli/release/sign.sh /tmp/build/darwin-*/votermodels   # certificate in the keychain
+packages/cli/test/smoke.sh /tmp/build/darwin-arm64/votermodels
 packages/cli/release/package.sh /tmp/build /tmp/dist https://example.com/v0.1.0
 ```

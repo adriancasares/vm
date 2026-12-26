@@ -204,7 +204,7 @@ async function evaluate(step: Step, inputs: Record<string, string>, raw: string[
   const cmd = ["uv", "run", "--no-project", "--python", "3.12", ...libraries.flatMap(lib => ["--with", lib]),
     ...(requirements ? ["--with-requirements", requirements] : []), "python", "-I", "-B", "-c", evaluator];
   if (!Bun.which("uv")) throw Error("Running SQL and Python needs uv. Install it with \"brew install uv\" or see https://docs.astral.sh/uv/, then try again.");
-  if (stopped) throw Error("Stopped by models stop.");
+  if (stopped) throw Error("Stopped by votermodels stop.");
   const child = Bun.spawn(cmd, {
     cwd, env: { ...process.env, OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1" },
     stdin: new Blob([JSON.stringify({ ...step, inputs, out, raw, result })]), stdout: "ignore", stderr: "pipe",
@@ -222,7 +222,7 @@ async function evaluate(step: Step, inputs: Record<string, string>, raw: string[
   }
   const code = await child.exited;
   running.delete(child);
-  if (stopped) throw Error("Stopped by models stop.");
+  if (stopped) throw Error("Stopped by votermodels stop.");
   if (code !== 0) {
     if (existsSync(result)) throw Error(JSON.parse(readFileSync(result, "utf8")).error);
     throw Error(trace.trim() || "Local execution failed");
