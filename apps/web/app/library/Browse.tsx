@@ -150,7 +150,7 @@ export function Browse({ items, personal, signedIn }: { items: Item[]; personal:
   }).sort((a, b) => order === "title" ? a.title.localeCompare(b.title)
     : order === "view" ? b.viewed - a.viewed : starred ? b.starred - a.starred : b.date - a.date);
   return <>
-    <Toolbar personal={personal} signedIn={signedIn} />
+    <Toolbar personal={personal} />
     {personal && !signedIn ? <p className="empty-list">Sign in to see your notebooks, stars and files.</p> : <>
       {!personal && recent.length > 0 && <Recent key={kind} items={recent} />}
       <section className="content-list">

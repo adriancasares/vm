@@ -9,12 +9,12 @@
 .quote-grid article { min-width: 0; padding: clamp(1rem,3vw,2rem); border: 1px solid var(--line); border-radius: 1rem; }
 .quote-grid h2 { font-size: 1.25rem; }
 .quote-grid .market-id { overflow-wrap: anywhere; color: var(--muted); }
-.quote-grid .market-mid { font: 700 3rem var(--models-font-sans); margin: 1.5rem 0 .5rem; }
+.quote-grid .market-mid { font: 400 3rem var(--models-font-sans); margin: 1.5rem 0 .5rem; }
 .quote-grid .market-mid span, .quote-grid dt { font: 500 .9rem var(--models-font-sans); color: var(--muted); }
 .price-scale { background: var(--line); height: .5rem; border-radius: 1rem; }
-.price-scale div { height: 100%; border-radius: inherit; background: var(--accent); }
+.price-scale div { height: 100%; border-radius: inherit; background: var(--highlight); }
 .quote-grid dl { display: flex; justify-content: space-between; margin: 1.25rem 0 0; }
-.quote-grid dd { margin: .25rem 0 0; font: 650 1.125rem var(--models-font-sans); }
+.quote-grid dd { margin: .25rem 0 0; font: 500 1.125rem var(--models-font-sans); }
 .quote-grid small { display: block; margin-top: 1rem; color: var(--muted); }
 .markets [role=alert] { color: var(--muted); margin-block: 1rem; }
 .market-starter { padding: clamp(1rem, 3vw, 2rem); background: var(--chrome); border-radius: 1rem; margin: 1.5rem 0 2.5rem; }

@@ -180,6 +180,11 @@ Keep anything private out of loader data unless the visitor can read it.
 Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
+Use Rubik Medium for headings and the wordmark, Figtree for controls and
+tables, and Lato for reading. The default favicon doubles as the masthead
+mark. Published notebooks and models can still supply their own favicon.
+Use yellow with dark text for primary actions and the darker accent for links
+on light backgrounds.
 
 Hovering or focusing a main navigation link or a public release card lets
 React Router prefetch the destination. Private and unpublished cards wait for

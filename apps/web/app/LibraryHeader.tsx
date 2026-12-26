@@ -49,16 +49,13 @@ export function AccountControls({ user, devSignIn, google }: ReturnType<typeof l
   </>;
 }
 
-export function LibraryHeader(account: ReturnType<typeof libraryAccount>) {
+export function LibraryHeader({ children, ...account }: React.PropsWithChildren<ReturnType<typeof libraryAccount>>) {
   const { pathname } = useLocation();
   const inLibrary = /^\/(library|files|notebook)(\/|$)/.test(pathname);
   return (
     <header className="masthead">
       <Link prefetch="intent" className="wordmark" to="/">
-        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="currentColor" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
-          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
-        </svg>
+        <img src="/favicon.svg" width="30" height="30" alt="" />
         Models
       </Link>
       <nav aria-label="Main">
@@ -66,7 +63,10 @@ export function LibraryHeader(account: ReturnType<typeof libraryAccount>) {
         <Link prefetch="intent" to="/library" aria-current={inLibrary ? "page" : undefined}>My Library</Link>
         <NavLink prefetch="intent" to="/docs">Docs</NavLink>
       </nav>
-      <AccountControls {...account} />
+      <div className="masthead-actions">
+        <AccountControls {...account} />
+        {children}
+      </div>
     </header>
   );
 }

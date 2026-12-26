@@ -28,15 +28,12 @@ export function ArtifactCard({ id, title, author, publication, description, icon
   // Only public releases use the lightweight viewer loader. Opening a draft can compile it.
   const publicRelease = !publication || (publication.visibility === "public" && published);
   const changed = published && publication.draftHash !== published;
-  const tint = icon ? colors[icon.color as keyof typeof colors] : "#99c8aa";
+  const tint = icon ? colors[icon.color as keyof typeof colors] : "#ffdc56";
   return <article className="artifact-card">
     <div className="card-image" style={{ backgroundColor: `color-mix(in srgb, ${tint} 30%, white)` }}>
       {image ? <img loading={id ? "lazy" : "eager"} src={image} alt="" width="800" height="450" />
         : icon ? <StateAvatar icon={icon} size={140} />
-        : <svg width="48" height="48" viewBox="0 0 28 28" aria-hidden="true">
-          <path fill="#245946" d="M1 8 9 3v17l-8 5zM19 8l8-5v17l-8 5z" />
-          <path fill="#84af92" d="m10 3 8 5v17l-8-5z" />
-        </svg>}
+        : <img className="card-logo" src="/favicon.svg" width="48" height="48" alt="" />}
     </div>
     {publication && <span className={`publication-status ${published ? "published" : "draft"}`}>
       <svg viewBox="0 0 16 16" aria-hidden="true">

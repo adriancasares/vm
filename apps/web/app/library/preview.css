@@ -5,7 +5,7 @@
 
 .preview-sheet {
   display: flex; flex-direction: column; gap: .55rem; min-height: 0; overflow: hidden;
-  margin: 1.1rem 13% 0; padding: .8rem .9rem 0; background: white; color: #1c2f28;
+  margin: 1.1rem 13% 0; padding: .8rem .9rem 0; background: white; color: #222528;
   border-radius: .4rem .4rem 0 0; box-shadow: 0 0 0 1px #5a401d1f, 0 3px 14px #5a401d1f;
 }
 .preview-sheet .preview-image { flex: 1; height: 0; object-position: top; }
@@ -17,14 +17,14 @@
 
 .preview-rows { background: white; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line); }
 :is(.preview-rows, .preview-sheet) table {
-  border-collapse: collapse; width: 100%; color: #33463e; white-space: nowrap;
+  border-collapse: collapse; width: 100%; color: #343a40; white-space: nowrap;
   font: 500 .7rem/1.2 var(--models-font-sans); font-variant-numeric: tabular-nums;
 }
 :is(.preview-rows, .preview-sheet) :is(th, td) {
   padding: .48rem .7rem; text-align: left; border-bottom: 1px solid #e7ece9;
   max-width: 8rem; overflow: hidden; text-overflow: ellipsis;
 }
-.preview-rows th { background: #e9f0f7; color: #35566f; font-weight: 700; }
+.preview-rows th { background: #e9f0f7; color: #35566f; font-weight: 500; }
 .preview-sheet :is(th, td) { padding: .35rem .5rem .35rem 0; }
 :is(.preview-rows, .preview-sheet) [data-number] { text-align: right; }
 

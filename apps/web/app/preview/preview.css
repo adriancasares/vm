@@ -1,10 +1,10 @@
 .local-reader { --warning: light-dark(#903823, #fcad95); }
-.local-reader .local-toolbar { margin-bottom: 1.5rem; font: 550 .875rem var(--models-font-sans); }
+.local-reader .local-toolbar { margin-bottom: 1.5rem; font: 500 .875rem var(--models-font-sans); }
 .local-reader .local-toolbar .badge {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--bg));
   padding: .3rem .65rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 .local-reader .local-toolbar a { flex: 1; }
 .local-reader .release-body > h1 { font-size: clamp(1.9rem, 4vw, 2.65rem); letter-spacing: -.035em; line-height: 1.12; }
@@ -23,7 +23,7 @@
   font-variant-numeric: tabular-nums;
 }
 .local-reader .local-deps a { font: inherit; }
-.local-reader .nd-result-status { display: inline-flex; align-items: center; gap: .4rem; font-weight: 650; }
+.local-reader .nd-result-status { display: inline-flex; align-items: center; gap: .4rem; font-weight: 500; }
 .local-reader .nd-result-status[data-state="Current"] { color: var(--accent); }
 .local-reader .nd-result-status:is([data-state="Blocked"],[data-state="Failed"],[data-state="Stale"]),
 .local-reader [role="alert"], .local-warning { color: var(--warning); }
@@ -45,15 +45,15 @@
   box-sizing: border-box; max-width: 28rem; margin: clamp(2rem, 13vh, 9rem) auto; padding: 1.4rem;
   font: .925rem/1.5 var(--models-font-sans);
 }
-.local-pair > .row { font-size: .8rem; font-weight: 600; color: var(--accent); }
-.local-pair h1 { margin: .45rem 0; font: 750 2rem/1.2 var(--models-font-body); letter-spacing: -.035em; }
+.local-pair > .row { font-size: .8rem; font-weight: 500; color: var(--accent); }
+.local-pair h1 { margin: .45rem 0; font: 500 2rem/1.2 var(--models-font-display); letter-spacing: -.035em; }
 .local-reader .local-pair p { margin: .8rem 0; }
 .local-pair .pair-project { display: block; font-size: .8rem; overflow-wrap: anywhere; margin-bottom: 1.1rem; }
 .local-pair form { border-top: 1px solid var(--line); margin-top: 1.35rem; padding-top: 1.1rem; }
-.local-pair label { display: block; font-weight: 600; margin-bottom: .45rem; }
+.local-pair label { display: block; font-weight: 500; margin-bottom: .45rem; }
 .local-pair input { flex: 1; min-width: 7rem; width: 0; letter-spacing: .15em; font: 1.1rem var(--models-font-mono); }
 .local-pair :is(input, button) { border: 1px solid var(--line); padding: .65rem .85rem; border-radius: .5rem; }
-.local-pair .primary { background: #245946; color: white; font-weight: 600; }
+.local-pair .primary { background: var(--gold); color: var(--ink); font-weight: 500; }
 .local-pair .muted { font-size: .8rem; }
 
 .local-reader .nb-saved { white-space: nowrap; }

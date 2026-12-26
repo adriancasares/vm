@@ -2,7 +2,7 @@
 .read-table .table-scroll {
   border: 1px solid var(--line);
   border-radius: .6rem;
-  font: .9375rem var(--models-font-body);
+  font: .9375rem var(--models-font-sans);
   font-variant-numeric: tabular-nums;
 }
 .read-table .table-scroll :is(th, td) { padding: .5rem .75rem; }

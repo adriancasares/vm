@@ -81,6 +81,7 @@ await build({
   }],
 });
 if (!host) {
+  await cp("public/favicon.svg", outdir + "/favicon.svg");
   await build({ ...common, entryPoints: { editor: "app/editor/main.tsx" }, plugins: [{
     name: "example-source",
     setup(b) {
@@ -92,7 +93,7 @@ if (!host) {
   await buildStandalone(common);
   await writeFile(outdir + "/index.html", `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Models · Playground</title><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/editor.css">
+<title>Models · Playground</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/editor.css">
 <div id="root"></div><script type="module" src="/editor.js"></script></html>`);
 }
 const map = JSON.stringify({ imports });

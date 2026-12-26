@@ -1,4 +1,5 @@
 import { data, redirect } from "react-router";
+import { Create } from "../library/Toolbar";
 import { LibraryHeader } from "../LibraryHeader";
 import { library } from "../server/library";
 import { Browse } from "../library/Browse";
@@ -101,7 +102,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return <main className="library">
     <title>{personal ? "My Library · Models" : "Explore · Models"}</title>
     {!personal && <link rel="alternate" type="text/markdown" href="/.md" />}
-    <LibraryHeader {...account} />
+    <LibraryHeader {...account}><Create signedIn={!!account.user} /></LibraryHeader>
     <Browse key={String(personal)} items={items} personal={personal} signedIn={!!account.user} />
   </main>;
 }

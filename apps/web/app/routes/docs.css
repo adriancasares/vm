@@ -23,14 +23,14 @@
   margin: 0 0 .35rem;
   color: var(--muted);
   font-size: .75rem;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
 .docs-nav a, .docs-toc a, .docs-folder { display: block; padding: .25rem 0; color: var(--fg); text-decoration: none; }
-.docs-folder { color: var(--muted); font-weight: 600; }
+.docs-folder { color: var(--muted); font-weight: 500; }
 .docs-nav a:hover, .docs-toc a:hover { color: var(--accent); }
-.docs-nav a.active { color: var(--accent); font-weight: 650; }
+.docs-nav a.active { color: var(--fg); font-weight: 500; text-decoration: underline var(--highlight) 3px; text-underline-offset: .25em; }
 .docs-toc li.sub a { padding-left: .85rem; color: var(--muted); }
 
 .docs-page { padding-top: 2rem; line-height: 1.65; }
