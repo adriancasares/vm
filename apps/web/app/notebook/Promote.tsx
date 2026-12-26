@@ -107,7 +107,7 @@ function UpdateGroup({ source, list, doc, runs, refresh }: Review & { refresh: (
       {options.map(({ p, tables, run }) => <label key={p.id} className="row">
         <input type="checkbox" disabled={busy || (!!tables.length && !run)} checked={selected.includes(p.id)}
           onChange={e => setSelected(e.target.checked ? [...selected, p.id] : selected.filter(id => id !== p.id))} />
-        <span><strong>{p.title}</strong> · {p.visibility} · {p.sharing === "full" ? "All code, notes and frozen inputs" : "Final result"}
+        <span><strong className="content-title">{p.title}</strong> · {p.visibility} · {p.sharing === "full" ? "All code, notes and frozen inputs" : "Final result"}
           {!!tables.length && <small>All rows and columns in {tables.join(", ")} · {run ? new Date(run.createdAt).toLocaleString() : "Run first"}</small>}
         </span>
       </label>)}
@@ -228,7 +228,7 @@ function PublishMenu(review: Review & { refresh: () => void }) {
             const label = previous?.title ?? (kind === "notebook" ? source.title : target.name);
             return <button type="button" key={target.name} aria-label={"Publish " + kind + " " + label}
               onClick={() => select({ target, previous })}>
-              <span>{label}</span><Icon shape={ChevronRight} />
+              <span className="content-title">{label}</span><Icon shape={ChevronRight} />
             </button>;
           })}
         </div>;

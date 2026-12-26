@@ -41,6 +41,7 @@ body:has(.publisher[open]) { overflow: hidden; }
     color: inherit; background: Canvas; padding: .55rem .7rem;
     font: 500 .95rem/1.4 var(--models-font-sans);
   }
+  input:not([type]) { font: 400 .95rem/1.4 var(--models-font-title); }
   textarea { font: 1rem/1.4 var(--models-font-body); resize: vertical; }
   input, select, textarea, button { accent-color: var(--accent); outline-offset: 3px; }
   .avatar-picker { container-type: inline-size; padding-top: .9rem; border-top: 1px solid var(--line); }

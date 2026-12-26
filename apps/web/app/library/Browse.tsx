@@ -104,7 +104,7 @@ function NotebookRow({ item, releases }: { item: Item; releases: Item[] }) {
     <div className="outputs">
       {releases.length === 0 && <span>Draft</span>}
       {releases.map(p => <Link key={p.id} to={target(p)} title={p.visibility + " " + p.kind + " · " + p.title}>
-        <Icon shape={types[p.kind]} />{p.title === item.title ? "View " + p.kind : p.title}{p.visibility !== "public" && " · " + p.visibility}
+        <Icon shape={types[p.kind]} />{p.title === item.title ? "View " + p.kind : <span className="content-title">{p.title}</span>}{p.visibility !== "public" && " · " + p.visibility}
       </Link>)}
     </div>
     <time>{new Date(item.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time>

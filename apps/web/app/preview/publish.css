@@ -48,7 +48,7 @@
 .pub-description { flex: 1; padding: .8rem .85rem; overflow-wrap: anywhere; }
 .pub-description strong {
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: .93rem; letter-spacing: -.02em;
+  font: 700 .93rem/1.4 var(--models-font-title); letter-spacing: -.02em;
 }
 .pub-meta, .pub-meta > span, .pub-field-label small, .pub-target {
   display: flex; align-items: center; gap: .28rem;
@@ -65,7 +65,7 @@
 .pub-fields legend { margin-bottom: .4rem; }
 .pub-fields #pub-title {
   display: block; margin-top: .4rem; width: 100%; background: Canvas; color: CanvasText;
-  font: 450 .875rem/1.4 var(--models-font-sans); padding: 8px 11px; border: 1px solid #8b909988; border-radius: 8px;
+  font: 400 .875rem/1.4 var(--models-font-title); padding: 8px 11px; border: 1px solid #8b909988; border-radius: 8px;
 }
 .pub-segments { display: flex; background: var(--chrome); border: 1px solid var(--line); border-radius: .65rem; padding: .2rem; }
 .pub-segments label {

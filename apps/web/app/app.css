@@ -117,10 +117,16 @@ h2, h3, h4, h5, h6 {
 
 /* Repeated card titles and sidebar labels also use h2. Opt in only major sections. */
 h1, .section-heading h2, .docs-page article h2, .agent-guide h2,
-.nd-prose h2, .nd .tiptap h2, .new-artifact h2, .nb-publications header h2 {
+.new-artifact h2, .nb-publications header h2 {
   font-family: var(--models-font-display);
   font-weight: 500;
   letter-spacing: -.03em;
+}
+
+.content-title, .chrome h1, .release-body h1,
+.nd-prose :is(h1,h2,h3,h4,h5,h6), .nd .tiptap > :is(h1,h2,h3,h4,h5,h6) {
+  font-family: var(--models-font-title);
+  font-weight: 700;
 }
 
 table {
@@ -338,6 +344,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   display: none;
 }
 
+.create input[name=title] { font-family: var(--models-font-title); }
 .create textarea { resize: vertical; }
 
 .custom-source textarea {

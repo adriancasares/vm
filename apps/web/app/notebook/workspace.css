@@ -32,7 +32,7 @@ main.nb-editor { max-width: none; padding: 0; }
 }
 .nb .nb-head .nb-caption {
   min-width: 0; margin-right: auto; padding: .28rem; color: inherit;
-  font: 500 .85rem/1.4 var(--models-font-sans); letter-spacing: -.015em;
+  font: 700 .85rem/1.4 var(--models-font-title); letter-spacing: -.015em;
 }
 .nb-caption span { overflow: hidden; text-overflow: ellipsis; }
 .nb-heading { padding-top: clamp(1.5rem, 5cqw, 4rem); margin-bottom: 1.65rem; }
@@ -45,7 +45,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-avatar-picker fieldset { margin: 0; min-width: 0; border: none; padding: .25rem var(--pad) var(--pad); }
 .publisher.nb-avatar-picker .avatar-picker { border: 0; padding: 0; }
 .nb-heading h1 {
-  display: grid; margin: 0; font: 500 clamp(1.8rem, 5.5cqw, 2.5rem)/1.15 var(--models-font-display);
+  display: grid; margin: 0; font: 700 clamp(1.8rem, 5.5cqw, 2.5rem)/1.15 var(--models-font-title);
   letter-spacing: -.035em;
 }
 /* The invisible copy sizes the field as the title wraps or the pane resizes. */
@@ -286,7 +286,7 @@ main.nb-editor { max-width: none; padding: 0; }
 .nb-publications small { display: block; color: var(--muted); font-size: .78rem; }
 .nb-release-row > div { flex: 1; min-width: 0; }
 .nb-release-row > svg { color: var(--accent); width: 1.2rem; height: 1.2rem; flex: none; }
-.nb-release-row a { color: inherit; font-weight: 500; text-decoration: none; }
+.nb-release-row a { font-family: var(--models-font-title); font-weight: 700; color: inherit; text-decoration: none; }
 .nb-release-row a:hover { text-decoration: underline; }
 .nb-publish-kind button {
   margin-top: .5rem; padding: .55rem .75rem; width: 100%; border: none; text-align: left; font-weight: 500;
@@ -308,6 +308,7 @@ main.nb-editor { max-width: none; padding: 0; }
   box-sizing: border-box; width: 100%; min-width: 0; font: inherit; padding: .55rem; border: 1px solid var(--line);
   border-radius: .45rem; color: inherit; background: var(--bg);
 }
+.nb-publications input:not([type]) { font-family: var(--models-font-title); }
 @media (max-width: 650px) {
   .nb-head .nb-saved, .nb-back img { display: none; }
   .nb-head { overflow-x: auto; }

@@ -13,6 +13,7 @@ body { margin: 0; }
   .brand{flex:none;opacity:.9}
   a.brand:hover{opacity:1}
   .page{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:500}
+  .page.content-title{font-weight:700}
   .view{color:var(--muted);padding:3px;margin-left:-4px;border-radius:4px}
   .view:hover{color:var(--text);background:var(--raised)}
   .saved{color:var(--muted);font-size:12px;white-space:nowrap}

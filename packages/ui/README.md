@@ -18,7 +18,8 @@ Each family is distributed under the SIL Open Font License in its Fontsource pac
 | body | `--models-font-body` | Lato, regular and bold with italics |
 | code | `--models-font-mono` | IBM Plex Mono, regular, medium, bold and regular italic |
 
-Use Rubik for headings, Lato for prose, Figtree for controls, fixed labels and
+Use Rubik for app headings and Lato for content titles (`--models-font-title`)
+and prose. Model frames default to Lato headings. Use Figtree for controls, fixed labels and
 tabular numbers, and IBM Plex Mono for code. For a Crimson Text headline, set
 `--models-font-display: var(--models-font-serif)` on a wrapper.
 

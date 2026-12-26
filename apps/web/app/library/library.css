@@ -29,7 +29,7 @@
 .library .create-menu :is(a,button):hover { background: var(--chrome); }
 .browse-heading { margin-bottom: .95rem; min-height: 2.1rem; }
 .browse-heading :is(h1,h2) {
-  font: 500 1.5rem/1.25 var(--models-font-display); letter-spacing: -.03em;
+  font: 700 1.5rem/1.25 var(--models-font-title); letter-spacing: -.03em;
 }
 .stepper { gap: .3rem; }
 .stepper button { padding: .4rem; border-radius: 50%; display: grid; background: transparent; }
@@ -63,7 +63,7 @@
 .card-copy { padding: 1rem 1.1rem 1.15rem; min-width: 0; }
 .byline { font-size: .76rem; font-weight: 500; color: var(--muted); gap: .35rem; min-height: 1.25rem; }
 .byline span { text-transform: capitalize; }
-.content-item h3, .book-title h3 { margin: .4rem 0 0; font: 500 1.06rem/1.36 var(--models-font-sans); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.content-item h3, .book-title h3 { margin: .4rem 0 0; font: 700 1.06rem/1.36 var(--models-font-title); letter-spacing: -.015em; overflow-wrap: anywhere; }
 .content-item p { color: var(--muted); margin-top: .4rem; line-height: 1.45; font-size: .925rem; }
 .content-item p, .compact h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .content-item .save-item { position: absolute; top: calc(56.25cqw + .65rem); right: .7rem; }

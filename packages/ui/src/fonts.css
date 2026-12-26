@@ -25,6 +25,7 @@
   --models-font-crimson: 'Crimson Text', Georgia, 'Times New Roman', serif;
   --models-font-plex: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
+  --models-font-title: var(--models-font-lato);
   --models-font-display: var(--models-font-rubik);
   --models-font-sans: var(--models-font-figtree);
   --models-font-body: var(--models-font-lato);

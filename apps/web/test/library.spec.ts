@@ -15,10 +15,10 @@ test("the brand and main navigation stay aligned across pages", async ({ page })
   await expect(create).toBeVisible();
   await expect(create).toHaveCSS("font-family", /Rubik/);
   await expect(create).toHaveCSS("font-weight", "500");
-  await expect(page.locator(".browse-heading h1")).toHaveCSS("font-family", /Rubik/);
+  await expect(page.locator(".browse-heading h1")).toHaveCSS("font-family", /Lato/);
   const cardTitle = page.locator(".content-item h3").first();
-  await expect(cardTitle).toHaveCSS("font-family", /Figtree/);
-  await expect(cardTitle).toHaveCSS("font-weight", "500");
+  await expect(cardTitle).toHaveCSS("font-family", /Lato/);
+  await expect(cardTitle).toHaveCSS("font-weight", "700");
   const left = await wordmark.evaluate(node => node.getBoundingClientRect().left);
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Docs" }).click();
@@ -32,10 +32,12 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await expect(page.getByText("Your recent work")).toHaveCount(0);
   await page.goto("/p/USStates2024");
   await expect(page).toHaveURL(/\/m\/us-states-and-electoral-votes-USStates2024$/);
+  await expect(page.locator(".release-body h1")).toHaveCSS("font-family", /Lato/);
   await page.getByLabel("Search rows").fill("Michigan");
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByText("View notebook", { exact: true }).click();
   await expect(page.getByText("Notebook source", { exact: true })).toBeVisible();
+  await expect(page.locator(".nb-heading h1")).toHaveCSS("font-family", /Lato/);
   await page.request.post("/api/dev/sign-in", { data: { userId: "library_" + Date.now() } });
   await page.goto("/?type=dataset");
   const star = page.getByRole("button", { name: "Star US states and electoral votes" });
@@ -50,6 +52,7 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await page.getByRole("button", { name: "Create" }).click();
   await page.getByRole("button", { name: "Artifact", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create" });
+  await expect(dialog.getByLabel("Title")).toHaveCSS("font-family", /Lato/);
   await dialog.getByLabel("Title").fill("Example chart");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/notebook\/\w+\?focus=/);

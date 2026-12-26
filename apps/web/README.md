@@ -180,10 +180,10 @@ Keep anything private out of loader data unless the visitor can read it.
 Use ordinary React components for the page, effects for browser APIs, and
 the sandbox for user code. [UI](../../packages/ui/README.md) supplies type
 styles and local fonts. Each document loads its own stylesheet.
-Reserve Rubik Medium for the wordmark, page and section headers, and primary
-actions. Use Figtree for card titles, smaller headings, navigation, other
-controls and tables. Use Lato for reading. The default favicon doubles as the masthead
-mark. Published notebooks and models can still supply their own favicon.
+Reserve Rubik Medium for the wordmark, app headers and primary actions.
+Use Lato Bold for content titles and library headings, including All public
+content. Use Lato Regular for prose and Figtree for navigation, other controls
+and tables. The default favicon doubles as the masthead mark. Published notebooks and models can still supply their own favicon.
 Use yellow with dark text for primary actions and the darker accent for links
 on light backgrounds.
 

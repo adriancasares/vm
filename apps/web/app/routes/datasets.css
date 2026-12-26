@@ -2,6 +2,10 @@
 .datasets .dataset-heading p { margin-top: .5rem; }
 .datasets .error { margin-bottom: 1rem; }
 .datasets h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.datasets .dataset-heading h1, .datasets article h2 {
+  font-family: var(--models-font-title);
+  font-weight: 700;
+}
 .datasets article { padding: 1.25rem 0; border-top: 1px solid var(--line); }
 .datasets article .muted { margin: .25rem 0 .75rem; font-size: .95rem; }
 .datasets article .row { gap: .75rem; }
