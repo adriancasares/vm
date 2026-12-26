@@ -1,27 +1,23 @@
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { discover, notebookUrl, origin, selectEnvironment } from "./project.ts";
-import { register } from "./daemon.ts";
+import { describe, discover, notebookUrl, origin, selectEnvironment, type Project } from "./project.ts";
+import { register, stopService, type SessionEvent } from "./daemon.ts";
 import { execute, verify } from "./execution.ts";
+import { commands, flagsFor, helpLines } from "./help.ts";
+import { clean, duration, eventText, listingLines, outputLines, paint, plural, reviewLines, runProgress, type Screen } from "./output.ts";
 import { prepare, type Options } from "./publish.ts";
 import { screenshot } from "./screenshot.ts";
+import { isEnvironment, saveEnvironment, userFile } from "./settings.ts";
+import { projectRoot, trust, trustedProjects, trustFor, untrust } from "./trust.ts";
 import { version } from "../package.json";
 
-const usage = `models dev [directory|file.notebook.md] [--allow-edit] [--allow-run] [--allow-publish]
-models run [file.notebook.md] [--input alias=file] [--target block] [--force] [--verify] [--json]
-models publish [file.notebook.md] [--target block] [--mode presentation|full|reproducible]
-  [--visibility unlisted|private|public] [--dry-run] [--json]
-models preview [file.notebook.md] [--target artifact] [--out file.png] [--size 900x700]
-  [--param name=value] [--wait seconds] [--browser webkit|chrome] [--json]
-  Experimental. Save a picture of an artifact with your latest local results.
-models --version
+/** An error a script can recognize without reading the sentence. */
+export class CommandError extends Error {
+  constructor(message: string, readonly code: string) { super(message); }
+}
 
-All commands accept --env local or --env production (default).
-An explicit --env overrides MODELS_ORIGIN. There is no staging host.
-Only run trusted code. Dev is read-only unless you explicitly enable local actions.
-Publish opens a browser review and waits for you to confirm there. Ctrl+C disconnects.`;
-
-function openReview(url:string) {
+function openInBrowser(url:string) {
   const opener = Bun.which(process.platform === "darwin" ? "open" : "xdg-open");
   if (!opener) return;
   try {
@@ -30,89 +26,235 @@ function openReview(url:string) {
 }
 
 function parse(argv:string[]) {
+  const removed = argv.find(arg => /^--allow-(edit|run|publish)$/.test(arg));
+  if (removed) throw Error(removed + " is no longer needed. models dev allows it by default, and --read-only turns it off.");
   return parseArgs({args:argv,allowPositionals:true,options:{
-    "allow-edit":{type:"boolean"}, "allow-run":{type:"boolean"}, "allow-publish":{type:"boolean"}, "dry-run":{type:"boolean"},
-    force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},
+    "read-only":{type:"boolean"}, "dry-run":{type:"boolean"}, "no-open":{type:"boolean"},
+    force:{type:"boolean"},json:{type:"boolean"},verify:{type:"boolean"},trust:{type:"boolean"},list:{type:"boolean"},
     env:{type:"string"},target:{type:"string"},mode:{type:"string"},visibility:{type:"string"},
     out:{type:"string"},size:{type:"string"},wait:{type:"string"},browser:{type:"string"},param:{type:"string",multiple:true},
     input:{type:"string",multiple:true},help:{type:"boolean",short:"h"},version:{type:"boolean",short:"v"},
   }});
 }
+type Flags = ReturnType<typeof parse>["values"];
 
-export async function command(argv:string[]) {
+async function ask(question:string) {
+  const reader = createInterface({ input:process.stdin, output:process.stderr });
+  try {
+    return await new Promise<string>(done => {
+      reader.once("close", () => done(""));
+      reader.once("SIGINT", () => { process.stderr.write("\n"); process.exit(130); });
+      reader.question(question, done);
+    });
+  } finally { reader.close(); }
+}
+
+// Nothing in a project runs until the person has vouched for it once.
+async function allowed(project:Project, screen:Screen, once?:boolean) {
+  const folder = dirname(project.file);
+  if (once || trustFor(folder)) return true;
+  const { path, git } = projectRoot(folder), unit = git ? "repository" : "folder";
+  if (screen.json || !process.stdin.isTTY || !screen.err.pretty) throw new CommandError("This " + unit + " isn't trusted yet: " + clean(path) + ". " +
+    "Its notebooks can run code with access to your files and network. If you trust it, run models trust " + JSON.stringify(clean(path)) + ".", "untrusted");
+  const c = paint(screen.err);
+  screen.note(["", "  First time using models in " + c.bold(clean(path)), "",
+    "  Notebooks here can run code on your computer, with access to your files", "  and network. Only continue if you trust where this " + unit + " came from.", ""]);
+  if (!/^y(es)?$/i.test((await ask("  Trust this " + unit + "? " + c.dim("(y/N)") + " ")).trim())) return false;
+  trust(folder);
+  return true;
+}
+
+async function dev(entry:string|undefined, v:Flags, screen:Screen) {
+  const projects = discover(entry);
+  let readOnly = !!v["read-only"];
+  if (!readOnly && !await allowed(projects[0],screen,v.trust)) {
+    readOnly = true;
+    screen.note("  Opening read-only.");
+  }
+  const c = paint(screen.err);
+  let last = "", shown = 0;
+  const log = (text:string) => {
+    // Autosave fires every few seconds while someone types. Show it once a minute.
+    if (text === last && Date.now() - shown < 60_000) return;
+    last = text; shown = Date.now();
+    screen.note(screen.err.pretty ? "  " + c.dim(new Date().toTimeString().slice(0,5)) + "  " + text : text);
+  };
+  const result = await register({ entry:resolve(entry ?? "."), canEdit:!readOnly, canRun:!readOnly, canPublish:!readOnly }, message => {
+    if (message.event === "ready") {
+      const { listing } = message;
+      screen.data({ event:"ready", ...listing });
+      screen.print(listingLines(listing,screen.out));
+      if (readOnly && listing.notebooks.some(n => n.edit || n.run || n.publish))
+        screen.note("Another terminal still allows browser changes to this notebook. Run models stop to end every preview.");
+    } else if (message.event === "pairing") {
+      screen.data({ ...message, expiresInSeconds:120 });
+      if (!screen.json) showCode(message.code,message.url,screen);
+    } else {
+      screen.data(message);
+      if (!screen.json) log(eventText(message,screen.err));
+    }
+  });
+  if (result === "stopped") {
+    screen.data({ event:"stopped" });
+    if (!screen.json) screen.note((screen.err.pretty ? "\n  " : "") + "Stopped by models stop.");
+  }
+}
+
+function showCode(code:string, url:string, screen:Screen) {
+  const c = paint(screen.err);
+  screen.note(screen.err.pretty ? ["", "  A browser wants to connect to " + c.cyan(url), "",
+    "    Pairing code  " + c.bold(code), "", "  " + c.dim("Expires in 2 minutes. Only enter it on " + origin + " if you asked for it."), ""]
+    : ["", "Pairing requested for " + url, "Pairing code  " + code,
+      "Expires in 2 minutes. Only enter it on " + origin + " if you requested it.", ""]);
+}
+
+async function run(project:Project, v:Flags, screen:Screen) {
+  if (v.verify && v.target) throw Error("Verification requires the whole notebook.");
+  const inputs = Object.fromEntries((v.input ?? []).map(pair => {
+    const i = pair.indexOf("=");
+    if (i < 1 || i === pair.length-1) throw Error("Expected --input alias=file");
+    return [pair.slice(0,i),resolve(pair.slice(i+1))];
+  }));
+  if (!await allowed(project,screen,v.trust)) throw new CommandError("Nothing ran. This project isn't trusted.", "untrusted");
+  const { summary, doc } = describe(project);
+  const c = paint(screen.err), started = performance.now();
+  if (screen.err.pretty) screen.note(["", "  " + c.bold(clean(summary.title)), "  " + c.dim(basename(project.file) + " · data from " + origin.replace(/^https?:\/\//,"")), ""]);
+  else screen.note("Dataset host  " + origin);
+  const ids = doc.blocks.flatMap(b => "id" in b ? [b.id] : []);
+  const progress = runProgress(screen,ids);
+  let checked:number|undefined;
+  try {
+    const result = await execute(project,{target:v.target,force:v.force,inputs,onProgress:progress.show});
+    const { completed, cached } = progress.counts;
+    if (v.verify) checked = await verify(project,runProgress(screen,ids).show);
+    screen.data(result);
+    // The progress lines already listed finished blocks in this terminal.
+    const rest = Object.fromEntries(Object.entries(result.outputs).filter(([,o]) => !screen.together || o.status !== "current"));
+    if (Object.keys(rest).length) screen.print(outputLines(rest,screen.out));
+    if (screen.err.pretty) screen.note(["", "  " + c.green("✓") + " " + [completed && "Ran " + plural(completed,"block"),
+      cached && (completed ? "reused " : "Reused ") + plural(cached,"result")].filter(Boolean).join(", ") + c.dim(" in " + duration(performance.now() - started)),
+      ...(checked === undefined ? [] : ["  " + c.green("✓") + " Verified. " + plural(checked,"result") + " matched a clean run"]), ""]);
+    else if (checked !== undefined) screen.note("Verified " + checked + " outputs against a fresh replay");
+  } finally { screen.live.stop(); }
+}
+
+async function publish(project:Project, v:Flags, screen:Screen) {
+  const {review} = await prepare(project,{target:v.target,mode:v.mode,visibility:v.visibility} as Options);
+  screen.print(reviewLines(review,origin,screen.out));
+  const c = paint(screen.out);
+  if (v["dry-run"]) {
+    screen.data(review);
+    return screen.print(screen.out.pretty ? ["", "  Dry run. Nothing was shared.", ""] : "Dry run. Nothing was shared.");
+  }
+  let published:Extract<SessionEvent,{event:"published"}>|undefined;
+  const result = await register({ entry:project.file, canPublish:true }, (message,finish) => {
+    if (message.event === "ready") {
+      const url = new URL(notebookUrl(message.path) + (v.target ? "/" + v.target : ""));
+      url.hash = message.fragment;
+      url.searchParams.set("review", review.mode);
+      url.searchParams.set("visibility", review.visibility);
+      screen.data({ event:"awaiting_review", url:url.href, review });
+      screen.print(screen.out.pretty ? ["", "  Review and confirm in your browser", "  " + c.green("➜") + "  " + c.cyan(c.link(url.href,url.href)), ""]
+        : ["Review in your browser. Press Ctrl+C to cancel.", url.href]);
+      if (!v["no-open"]) openInBrowser(url.href);
+      screen.live.start("Waiting for your review", "Ctrl+C to cancel");
+    } else if (message.event === "pairing") {
+      screen.data({ ...message, expiresInSeconds:120 });
+      if (!screen.json) {
+        showCode(message.code,message.url,screen);
+        screen.live.start("Waiting for your review", "Ctrl+C to cancel");
+      }
+    } else if (message.event === "published") {
+      published = message;
+      screen.live.stop();
+      // Let the browser hear back before this terminal's access ends.
+      setTimeout(finish,500);
+    }
+  }).finally(() => screen.live.stop());
+  if (result === "stopped" || !published) throw new CommandError("Stopped by models stop. Nothing was published.", "stopped");
+  screen.data(published);
+  screen.print(screen.out.pretty ? ["  " + c.green("✓") + " Published", "  " + c.green("➜") + "  " + c.cyan(c.link(published.url,published.url)), ""] : "Published  " + published.url);
+}
+
+async function preview(project:Project, v:Flags, screen:Screen) {
+  if (!screen.json) screen.note((screen.err.pretty ? "  " : "") + "models preview is experimental. Its options and output may change.");
+  if (screen.err.pretty) screen.live.start("Drawing");
+  const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param})
+    .finally(() => screen.live.stop());
+  if (screen.json) screen.data(result);
+  else {
+    const c = paint(screen.err);
+    for (const line of result.console) screen.note("  " + c.dim(clean(line)));
+    for (const line of result.warnings) screen.note("  " + c.yellow("!") + " " + clean(line));
+    if (result.error) screen.note((screen.err.pretty ? c.red("✗") + " " : "") + clean(result.target + " failed. No picture was saved.\n" + result.error));
+    else screen.print(screen.out.pretty ? "  " + paint(screen.out).green("✓") + " Saved " + result.image : result.image!);
+  }
+  if (result.error) process.exitCode = 1;
+}
+
+function config([action,key,value,...extra]:string[], screen:Screen) {
+  const usage = "Use models config, models config set env local, or models config unset env.";
+  if (action !== undefined) {
+    if (!["set","unset"].includes(action) || key !== "env" || extra.length || (action === "unset") !== (value === undefined)) throw Error(usage);
+    if (value !== undefined && !isEnvironment(value)) throw Error("env can be local or production.");
+    saveEnvironment(value as "local"|"production"|undefined);
+  }
+  const source = selectEnvironment();
+  const env = origin.startsWith("http://localhost") ? "local" : "production";
+  const from = { config:"from " + userFile("config.toml"), MODELS_ORIGIN:"from MODELS_ORIGIN, which overrides your config", default:"default", "--env":"" }[source];
+  screen.data({ env:{ value:env, origin, source }, file:userFile("config.toml") });
+  const c = paint(screen.out);
+  screen.print(screen.out.pretty ? "  " + c.bold("env") + "  " + env + "  " + c.dim(origin + " · " + from) : "env  " + env + "  " + origin + "  (" + from + ")");
+}
+
+async function stop(screen:Screen) {
+  const status = await stopService();
+  screen.data({ status });
+  const c = paint(screen.out), text = status === "idle" ? "No previews are running." : status === "stopped" ? "Stopped all previews."
+    : "Stopped all previews. The service wasn't answering, so it was forced to close.";
+  screen.print(screen.out.pretty ? "  " + (status === "idle" ? c.dim("○") : c.green("✓")) + " " + text : text);
+}
+
+function manageTrust(op:string, folder:string, v:Flags, screen:Screen) {
+  const c = paint(screen.out), mark = screen.out.pretty ? "  " + c.green("✓") + " " : "";
+  if (v.list) {
+    const projects = trustedProjects();
+    screen.data({ projects });
+    return screen.print(projects.length ? projects.map(p => (screen.out.pretty ? "  " : "") + clean(p.path)) : (screen.out.pretty ? "  " : "") + "No trusted projects yet.");
+  }
+  if (op === "trust") {
+    const path = trust(folder);
+    screen.data({ path, trusted:true });
+    return screen.print(mark + "Trusted " + clean(path));
+  }
+  const { path, removed } = untrust(folder);
+  screen.data({ path, trusted:false, removed });
+  screen.print(removed ? mark + "No longer trusted: " + clean(path) + "\n" + (screen.out.pretty ? "  " : "") + "Previews already open keep their access until you run models stop."
+    : (screen.out.pretty ? "  " : "") + clean(path) + " wasn't trusted.");
+}
+
+export async function command(argv:string[], screen:Screen) {
   let parsed;
   try { parsed = parse(argv); }
-  catch (error) { throw Error((error as Error).message.split(". ")[0] + ". Run models --help for usage."); }
-  const {positionals:[op,arg,...extra],values:v} = parsed;
+  catch (error) { throw Error((error as Error).message.split(". To specify")[0].replace(/\.$/, "") + ". Run models --help for usage."); }
+  const {positionals:[op,...args],values:v} = parsed;
+  const arg = args[0];
   if (v.version || op === "version") return console.log(version);
-  if (v.help || op === "help" || !op) return console.log(usage);
-  const flags: Record<string,string[]> = {
-    dev:["allow-edit","allow-run","allow-publish"],
-    run:["input","target","force","verify","json"],
-    publish:["target","mode","visibility","dry-run","json"],
-    preview:["target","out","size","param","wait","browser","json"],
-  };
-  if (!Object.hasOwn(flags,op)) throw Error("Unknown command " + op + ". Run models --help for usage.");
-  if (extra.length) throw Error("models " + op + " takes one path. Run models --help for usage.");
-  const unused = Object.keys(v).find(key => key !== "env" && !flags[op].includes(key));
-  if (unused) throw Error("models " + op + " doesn't accept --" + unused + ". Run models --help for usage.");
-  selectEnvironment(v.env);
-  if (op === "dev") {
-    return register({ entry:resolve(arg ?? "."), canEdit:v["allow-edit"], canRun:v["allow-run"], canPublish:v["allow-publish"] },
-      report => console.log(report));
+  const topic = op === "help" ? arg : op;
+  if (topic !== undefined && !Object.hasOwn(commands,topic)) throw Error("Unknown command " + clean(topic) + ". Run models --help for usage.");
+  if (v.help || op === "help" || !op) return console.log(helpLines(version,screen.out,topic).join("\n"));
+  if (args.length > 1 && op !== "config") throw Error("models " + op + " takes one path. Run models " + op + " --help for usage.");
+  const accepted = flagsFor(op), unused = Object.keys(v).find(key => !accepted.includes(key));
+  if (unused) throw Error("models " + op + " doesn't accept --" + unused + ". Run models " + op + " --help for usage.");
+  if (op === "config") return config(args,screen);
+  if (op === "stop") {
+    if (arg) throw Error("models stop ends every preview and takes no path.");
+    return stop(screen);
   }
+  if (op === "trust" || op === "untrust") return manageTrust(op,arg ?? ".",v,screen);
+  selectEnvironment(v.env);
+  if (op === "dev") return dev(arg,v,screen);
   const projects = discover(arg);
   if (projects.length !== 1) throw Error("Choose one notebook to " + op + ": " + projects.map(p => basename(p.file)).join(", "));
-  const project = projects[0];
-  const log = (line:string) => { if (!v.json) console.log(line); };
-  if (op === "preview") {
-    if (!v.json) console.error("models preview is experimental. Its options and output may change.");
-    const result = await screenshot(project,{target:v.target,out:v.out,size:v.size,wait:v.wait,browser:v.browser,params:v.param});
-    if (v.json) console.log(JSON.stringify(result));
-    else {
-      for (const line of result.console) console.error("  " + line);
-      for (const line of result.warnings) console.error("  ! " + line);
-      if (result.error) console.error(result.target + " failed. No picture was saved.\n" + result.error);
-      else console.log(result.image);
-    }
-    if (result.error) process.exitCode = 1;
-    return;
-  }
-  log((op === "run" ? "Dataset host  " : "Publication host  ") + origin);
-  if (op === "run") {
-    if (v.verify && v.target) throw Error("Verification requires the whole notebook.");
-    const inputs = Object.fromEntries((v.input ?? []).map(pair => {
-      const i = pair.indexOf("=");
-      if (i < 1 || i === pair.length-1) throw Error("Expected --input alias=file");
-      return [pair.slice(0,i),resolve(pair.slice(i+1))];
-    }));
-    const result = await execute(project,{target:v.target,force:v.force,inputs,onProgress:log});
-    if (v.verify) await verify(project,log);
-    if (v.json) console.log(JSON.stringify(result));
-    else for (const [name,output] of Object.entries(result.outputs)) {
-      const count = output.rows == null ? "" : " · " + output.rows + " rows";
-      log(name + "  " + output.status + count + (output.cached ? " · cached" : ""));
-    }
-    return;
-  }
-  const options = {target:v.target,mode:v.mode,visibility:v.visibility} as Options;
-  const {review} = await prepare(project,options);
-  log(review.kind + " · " + review.title + " · " + review.mode + " · " + review.visibility);
-  for (const [path,code] of Object.entries(review.source.files)) log("  + " + path + "  " + Buffer.byteLength(code) + " bytes");
-  for (const table of review.tables) log("  + " + table.name + ".arrow  " + table.bytes + " bytes");
-  for (const item of review.excluded) log("  - " + item);
-  for (const warning of review.warnings) log("  ! " + warning);
-  log("Arrow upload " + review.totalBytes + " bytes.");
-  if (v["dry-run"]) {
-    if (v.json) console.log(JSON.stringify(review));
-    return;
-  }
-  return register({ entry:project.file, canPublish:true }, (_,path,fragment) => {
-    const url = new URL(notebookUrl(path) + (v.target ? "/" + v.target : ""));
-    url.hash = fragment;
-    url.searchParams.set("review", review.mode);
-    url.searchParams.set("visibility", review.visibility);
-    console.log(v.json ? JSON.stringify({review,url:url.href}) : "Review in your browser. Press Ctrl+C to stop.\n" + url.href);
-    openReview(url.href);
-  });
+  return (op === "run" ? run : op === "publish" ? publish : preview)(projects[0],v,screen);
 }

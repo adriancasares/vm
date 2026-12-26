@@ -2,6 +2,8 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { basename, dirname, join } from "node:path";
 import { editableSource } from "./edit.ts";
 import type { TerminalPairing } from "./pairing.ts";
+import { savedEnvironment } from "./settings.ts";
+import type { Listing, SessionEvent } from "./daemon.ts";
 import { snapshot, tablePreview, type Output } from "./runner/index.ts";
 import { stamp } from "./runner/plan.ts";
 import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
@@ -20,8 +22,11 @@ export function resolveOrigin(env?: string, fallback = process.env.MODELS_ORIGIN
 
 // One command per process. The daemon receives the resolved origin at spawn.
 export let origin = resolveOrigin();
+/** Flag, then MODELS_ORIGIN, then the person's config, then production. */
 export function selectEnvironment(env?: string) {
-  origin = resolveOrigin(env);
+  const source = env !== undefined ? "--env" : process.env.MODELS_ORIGIN ? "MODELS_ORIGIN" : savedEnvironment() ? "config" : "default";
+  origin = resolveOrigin(source === "config" ? savedEnvironment() : env);
+  return source;
 }
 
 /** The model sandbox each host trusts. See USERCONTENT_ORIGIN in apps/web/wrangler.jsonc. */
@@ -49,7 +54,7 @@ function notebook(file: string) {
 }
 
 export type Project = {
-  file: string; path: string; canEdit?: boolean; canRun?: boolean; canPublish?: boolean;
+  file: string; path: string; notify?: (event: SessionEvent) => void; canEdit?: boolean; canRun?: boolean; canPublish?: boolean;
   access?: {
     token: string;
     invitations: { code: string; expires: number }[];
@@ -227,19 +232,12 @@ export function invitation(project: Project) {
   return code ? "#pair=" + code : "";
 }
 
-export function outputs(projects: Project[]) {
-  const lines = ["Models dev", "", "Preview and publication host  " + origin];
-  for (const project of projects) {
-    const { summary } = describe(project);
-    lines.push("", "Notebook  " + summary.title.replace(/\s+/g, " ") + "  (" + basename(project.file) + ")", "  " + notebookUrl(project.path) + invitation(project), "",
-      ...(project.canEdit ? ["Editing enabled · paired browsers can save changes to this notebook and linked code."] : []),
-      "Resources (" + summary.resources.length + ")");
-    for (const r of summary.resources) {
-      const deps = r.inputs.length ? "  ← " + r.inputs.join(", ") : "";
-      const status = r.mode === "declaration" ? "declaration only" : "local " + r.mode;
-      lines.push("  " + r.kind + "." + r.id + "  [" + status + "]  " + r.label.replace(/\s+/g, " ") + deps, "    " + notebookUrl(r.path) + invitation(project));
-    }
-  }
-  lines.push("", "Private pairing links. Do not share. No files uploaded. Press Ctrl+C to stop.");
-  return lines.join("\n").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
+export function listing(projects: Project[]): Listing {
+  return { host: origin, notebooks: projects.map(project => {
+    const { summary } = describe(project), pair = invitation(project);
+    return { title: summary.title, file: basename(project.file), url: notebookUrl(project.path) + pair,
+      edit: !!project.canEdit, run: !!project.canRun, publish: !!project.canPublish,
+      blocks: summary.resources.map(r => ({ id: r.id, kind: r.kind, label: r.label, inputs: r.inputs,
+        status: r.mode === "declaration" ? "declaration only" : "local " + r.mode, url: notebookUrl(r.path) + pair })) };
+  }) };
 }

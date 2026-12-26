@@ -1,0 +1,103 @@
+import { paint, type Look } from "./output.ts";
+
+interface Command {
+  summary: string;
+  usage: string;
+  options?: [flag: string, description: string][];
+  notes?: string;
+}
+
+const shared: Command["options"] = [
+  ["--env local|production", "Use this site for one command"],
+  ["--json", "Print JSON for scripts and agents"],
+];
+const trustOnce: [string, string] = ["--trust", "Trust this project for one command, without asking"];
+
+/** The one list of commands and flags. Parsing and help both read it. */
+export const commands: Record<string, Command> = {
+  dev: {
+    summary: "Open a notebook, or a folder of them, live in your browser",
+    usage: "models dev [folder|file.notebook.md]",
+    options: [["--read-only", "Don't let the browser edit, run or publish"], trustOnce, ...shared],
+    notes: "Paired browsers can edit, run and publish. The first time in a project, it asks whether you trust it.\nStays open until you press Ctrl+C. With --json, prints one event per line.",
+  },
+  run: {
+    summary: "Run a notebook on this computer",
+    usage: "models run [file.notebook.md]",
+    options: [
+      ["--target block", "Run only this block and what it needs"],
+      ["--input alias=file", "Supply a table yourself. Repeat for each one"],
+      ["--force", "Run again even if nothing changed"],
+      ["--verify", "Run again in a clean folder and compare the results"],
+      trustOnce, ...shared,
+    ],
+  },
+  publish: {
+    summary: "Review and publish a notebook or one of its results",
+    usage: "models publish [file.notebook.md]",
+    options: [
+      ["--target block", "Publish one table, chart or map"],
+      ["--mode presentation|full|reproducible", "Share the results, everything, or a verified copy"],
+      ["--visibility private|unlisted|public", "Who can open it. Private unless you choose"],
+      ["--dry-run", "Show what would be shared, then stop"],
+      ["--no-open", "Print the review link without opening it"],
+      ...shared,
+    ],
+    notes: "Nothing is uploaded until you confirm in the browser. The command waits for that, then prints the page link.\nWith --json, prints one event per line.",
+  },
+  preview: {
+    summary: "Save a picture of a chart or map (experimental)",
+    usage: "models preview [file.notebook.md]",
+    options: [
+      ["--target artifact", "Which chart or map, if there are several"],
+      ["--out file.png", "Where to save it"],
+      ["--size 900x700", "Picture size"],
+      ["--param name=value", "Set one of its controls. Repeat for each one"],
+      ["--wait seconds", "Wait longer before the capture"],
+      ["--browser webkit|chrome", "Which browser draws it"],
+      ...shared,
+    ],
+  },
+  stop: {
+    summary: "Stop every preview, including ones in lost terminals",
+    usage: "models stop",
+    options: [["--json", "Print JSON for scripts and agents"]],
+    notes: "Also ends runs started from the browser. Browsers stay paired.",
+  },
+  config: {
+    summary: "Show or change your default settings",
+    usage: "models config [set env local|production] [unset env]",
+    options: [["--json", "Print JSON for scripts and agents"]],
+  },
+  trust: {
+    summary: "Let a project's notebooks run on this computer",
+    usage: "models trust [folder]",
+    options: [["--list", "Show every trusted project"], ["--json", "Print JSON for scripts and agents"]],
+    notes: "Covers the whole Git repository and its worktrees, or the folder outside Git.\nLater changes to a trusted project are trusted too. It doesn't limit what code can do.",
+  },
+  untrust: {
+    summary: "Ask again before running a project",
+    usage: "models untrust [folder]",
+    options: [["--json", "Print JSON for scripts and agents"]],
+  },
+};
+
+export const flagsFor = (command: string) => (commands[command].options ?? []).map(([flag]) => flag.slice(2).split(" ")[0]);
+
+export function helpLines(version: string, look: Look, command?: string) {
+  const c = paint(look);
+  const rows = (items: [string, string][]) => {
+    const width = Math.max(...items.map(([name]) => name.length));
+    return items.map(([name, text]) => "  " + c.cyan(name.padEnd(width)) + "  " + text);
+  };
+  if (command) {
+    const { summary, usage, options = [], notes } = commands[command];
+    return [summary + ".", "", c.bold("Usage") + "  " + usage + (options.length ? " [options]" : ""),
+      ...(options.length ? ["", c.bold("Options"), ...rows(options)] : []), ...(notes ? ["", notes] : [])];
+  }
+  return [c.bold("models") + " " + c.dim(version), "Run notebooks on your computer, preview them in your browser and publish them.", "",
+    c.bold("Usage") + "  models <command> [options]", "", c.bold("Commands"),
+    ...rows(Object.entries(commands).map(([name, { summary }]) => [name, summary])), "",
+    "Run models <command> --help for its options.",
+    "Notebook code can use your files and network. Only run projects you trust."];
+}

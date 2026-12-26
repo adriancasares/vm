@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runNotebook, snapshot, table } from "./index.ts";
+import { runNotebook, snapshot, table, type Progress } from "./index.ts";
 
 const dirs: string[] = [];
 const folder = () => {
@@ -35,9 +35,9 @@ test("targeted run, cache reuse, deterministic replay, stale propagation and fai
   writeFileSync(join(dir, "votes.csv"), csv);
   writeFileSync(join(dir, "votes.sql"), "select id, n::integer as count from votes order by id");
   expect(snapshot(file).status).toBe("idle");
-  const events: string[] = [];
+  const events: Progress[] = [];
   const first = await runNotebook(file, { target: "chart", onProgress: m => events.push(m) });
-  expect(events).toContain("project  completed");
+  expect(events).toContainEqual({ block: "project", status: "completed", outputs: { "project.all": 2, "project.top": 1 }, durationMs: expect.any(Number) });
   expect(first.status).toBe("completed");
   expect(first.outputs.votes.fileHash).toBe(hash(csv));
   expect(first.outputs.votes.sample?.[0]).toEqual({ id: "01001", n: "20" });

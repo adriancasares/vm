@@ -20,7 +20,13 @@ select 1 as a union all select 2
 output([{"rows": inputs["nums"].num_rows}])
 ```
 EOF
-"$models" run smoke.notebook.md --verify
+# Use separate settings, but keep uv's downloads.
+UV_CACHE_DIR=$(uv cache dir) UV_PYTHON_INSTALL_DIR=$(uv python dir)
+export UV_CACHE_DIR UV_PYTHON_INSTALL_DIR HOME="$dir"
+if "$models" run smoke.notebook.md --json > untrusted.json; then exit 1; fi
+grep -q '"code":"untrusted"' untrusted.json
+"$models" run smoke.notebook.md --verify --trust
+"$models" trust
 result=$("$models" run smoke.notebook.md --json)
 grep -q '"sample":\[{"rows":2}\]' <<< "$result"
 review=$("$models" publish smoke.notebook.md --dry-run)
