@@ -19,7 +19,8 @@ lane() {
 builds() {
   MODELS_HOST_ORIGIN=https://votermodels.com pnpm --filter web usercontent:build &&
     pnpm --filter web playground:build &&
-    CLOUDFLARE_ENV=production pnpm --filter web build
+    CLOUDFLARE_ENV=production pnpm --filter web build &&
+    pnpm --filter web exec playwright test test/built-viewer.spec.ts
 }
 
 # Counts renders, text measurements and changed nodes per map gesture. Timings vary too much here.

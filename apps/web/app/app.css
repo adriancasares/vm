@@ -5,6 +5,15 @@
   font-family: var(--models-font-body);
   line-height: 1.5;
   --ink: #222528;
+  --gold: #ffdc56;
+  --gold-border: #ebc93e;
+  --gold-hover: #ffcf31;
+  --highlight: #f2c433;
+}
+
+/* The production CSS transform resolves light-dark() where a variable is
+   declared. Recompute the palette wherever the preview changes color scheme. */
+:root, .local-reader .viewer-bar, .local-reader .viewer-popover {
   --fg: light-dark(var(--ink), #f1f2f3);
   --muted: light-dark(#626970, #a9afb6);
   --bg: light-dark(#fafaf8, #17191b);
@@ -12,10 +21,6 @@
   --line: light-dark(#e1e4e4, #383c40);
   --chrome: light-dark(#f0f1ef, #292c2f);
   --accent: light-dark(#735500, #ffdc56);
-  --gold: #ffdc56;
-  --gold-border: #ebc93e;
-  --gold-hover: #ffcf31;
-  --highlight: #f2c433;
   --selected: color-mix(in srgb, var(--gold) 23%, var(--surface));
 }
 
