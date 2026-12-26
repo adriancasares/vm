@@ -6,7 +6,7 @@ import { changeFile } from "./document-edit";
 import { PlayButton } from "./PlayButton";
 import { Icon } from "./Icon";
 import { sourceArchive } from "./repository";
-import type { Viewer } from "./Tabs";
+import type { Viewer } from "./useViewer";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
@@ -62,7 +62,7 @@ export function Files({ source, onChange, viewer, parentPopover }: {
           const files = { ...source.files };
           delete files[path];
           onChange({ ...source, files });
-          viewer.close(current);
+          viewer.back();
           menu.current?.hidePopover();
           setError("");
         }}>Delete file</button>}

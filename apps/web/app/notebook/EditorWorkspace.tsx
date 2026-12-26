@@ -45,7 +45,6 @@ export function EditorWorkspace({ draft, title, setTitle, avatar, identity, publ
         <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
       </Link>
       <button type="button" className="nb-caption" title="Edit title" onClick={() => {
-        viewer.open("notebook", "Notebook");
         requestAnimationFrame(() => titleField.current?.focus());
       }}><span>{title.trim() || saved.title}</span></button>
       {identity}

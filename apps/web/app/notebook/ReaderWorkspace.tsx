@@ -9,7 +9,7 @@ import { NotebookAvatar, notebookIcon } from "./NotebookAvatar";
 import { ExecutionGraph, NotebookPanels, type GraphStep } from "./NotebookPanels";
 import { ArtifactView, type PreviewResult } from "./Output";
 import { Prose } from "./Prose";
-import { useViewer, type Viewer } from "./Tabs";
+import { useViewer, type Viewer } from "./useViewer";
 import "./workspace.css";
 import "./document.css";
 
@@ -32,7 +32,6 @@ export function ReaderWorkspace({ id, title, source, steps, table, tools, render
   const find = (name: string) => steps.find(step => step.id === name.split(".")[0]);
   const workspace = useRef<HTMLDivElement>(null);
   function showNotebook() {
-    viewer.open("notebook", "Notebook");
     workspace.current?.querySelector(".nb-page")?.scrollTo(0, 0);
   }
   const menu = renderHeader ? "viewer-options" : undefined;
@@ -53,7 +52,7 @@ export function ReaderWorkspace({ id, title, source, steps, table, tools, render
   </header>;
   return <div className="nb-work nb-reader" ref={workspace}>
     {renderHeader?.(<div className="nb-head nb-tools">{controls}</div>, showNotebook)}
-    <NotebookPanels header={header} viewer={viewer} artifact={name => !!find(name)?.preview}
+    <NotebookPanels header={header} viewer={viewer}
       content={({ kind, value }, toolbar) => {
         if (kind === "file") return <ReadFile file={value} source={source} />;
         if (kind === "graph") return <ExecutionGraph title={local ? "Notebook dependencies" : undefined}

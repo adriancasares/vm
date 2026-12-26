@@ -137,7 +137,7 @@ test("personal worker runs county SQL and Python and promotes a standalone map",
   await expect(results.frameLocator("iframe").getByText("3104 reporting units")).toBeVisible();
   await expect(page.locator(".nd-result-status[data-state=Current]")).toHaveCount(3);
   await expect(play).toBeEnabled();
-  await results.getByRole("button", { name: "Data", exact: true }).click();
+  await results.getByRole("button", { name: "View data", exact: true }).click();
   await expect(results.getByRole("table")).toHaveAccessibleName("clusters results");
   await expect(page.getByRole("button", { name: "Show map" })).toBeVisible();
   const sample = page.getByRole("table", { name: "features results" });
@@ -382,7 +382,7 @@ test("a run reports its status without moving the page", async ({ page }) => {
   await expect(page.locator('.nd-result-status[data-state="Not run"]')).toHaveCount(1);
 });
 
-test("only an artifact with input data offers Results and Data", async ({ page }) => {
+test("only an artifact with input data offers View data", async ({ page }) => {
   await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_views" } });
   const entry = "views.notebook.md";
   const { id, revision } = await (await page.request.post("/api/v1/notebooks", { data: { entry, files: {
@@ -422,10 +422,10 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await expect(footer.locator(".nd-open svg")).toHaveCount(0);
   const chart = viewer.frameLocator("iframe").getByText("My chart");
   await expect(chart).toBeVisible();
-  await viewer.getByRole("button", { name: "Data", exact: true }).click();
+  await viewer.getByRole("button", { name: "View data", exact: true }).click();
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
   await expect(viewer.locator("iframe")).toBeHidden();
-  await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  await viewer.getByRole("button", { name: "Back to results", exact: true }).click();
   await expect(chart).toBeVisible();
   await page.getByLabel("rows code", { exact: true }).click();
   await expect(chart).toBeVisible();
@@ -433,7 +433,7 @@ test("only an artifact with input data offers Results and Data", async ({ page }
   await table.click();
   await expect(page.locator(".nd-cell[aria-current=true]")).toHaveAccessibleName("rows");
   await expect(viewer.getByRole("cell", { name: "42" })).toBeVisible();
-  await expect(viewer.getByRole("group", { name: "Artifact view" })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "View data" })).toHaveCount(0);
   expect((await viewer.boundingBox())!.width).toBeCloseTo(page.viewportSize()!.width * .33, 1);
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
@@ -933,7 +933,7 @@ test("the viewer replaces files and links and returns to the current preview", a
   await expect(file).toContainText("Second version");
   await right.getByRole("button", { name: "Back to results" }).click();
   await expect(chart).toBeVisible();
-  await expect(right.getByRole("button", { name: "Data" })).toHaveCount(0);
+  await expect(right.getByRole("button", { name: "View data" })).toHaveCount(0);
   await page.getByRole("button", { name: "Execution graph" }).click();
   await expect(right.getByText("Execution order")).toBeVisible();
   await right.getByRole("button", { name: "Back to results" }).click();
@@ -1048,64 +1048,27 @@ test("the viewer keeps the selected file while focus moves between code cells", 
   await expect(page.getByRole("textbox", { name: "shared.sql", exact: true })).toHaveText("SELECT 20");
 });
 
-test("dragging a viewer tab beside the notebook and back keeps both drafts", async ({ page }) => {
-  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_move_tab" } });
+test("the notebook stays visible while one sidebar replaces files and graphs", async ({ page }) => {
+  await page.request.post("/api/dev/sign-in", { data: { userId: "notebook_sidebar_" + Date.now() } });
   await page.goto("/notebook?import");
   await page.getByRole("button", { name: "Try county clustering" }).click();
-  const left = page.getByRole("tablist", { name: "Notebook tabs" });
-  const right = page.getByRole("region", { name: "Content viewer" });
+  const sidebar = page.getByRole("region", { name: "Content viewer" });
   const notebook = page.getByRole("textbox", { name: "Notebook content" });
   const file = page.getByRole("textbox", { name: "cluster.py", exact: true });
-  const grip = left.getByRole("tab", { name: "cluster.py" }).or(right.getByTitle("cluster.py", { exact: true }));
-  const drop = page.locator(".nb-drop");
-  await expect(notebook).toBeVisible();
   await openFile(page, "cluster.py");
   await file.fill("print(42)");
-  await expect(left).toHaveCount(0);
-  await expect(drop).toHaveCount(0);
-  async function drag(cancel = false) {
-    await grip.hover();
-    const bounds = (await grip.boundingBox())!;
-    await page.mouse.down();
-    await page.mouse.move(bounds.x + 10, bounds.y + 60, { steps: 5 });
-    await expect(drop).toBeVisible();
-    if (cancel) await page.keyboard.press("Escape");
-    else {
-      const target = (await drop.boundingBox())!;
-      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
-    }
-    await page.mouse.up();
-    await expect(drop).toHaveCount(0);
-  }
-  await drag(true);
-  await expect(left).toHaveCount(0);
-  await drag();
-  await expect(right).toHaveCount(0);
-  await expect(left.getByRole("tab")).toHaveText(["Notebook", "cluster.py"]);
-  await expect(notebook).toBeHidden();
-  await expect(file).toHaveText("print(42)");
-  await drag();
-  await expect(left).toHaveCount(0);
-  await expect(right.locator(".nb-context-name")).toHaveText("cluster.py");
-  await drag();
-  await grip.press("Home");
   await expect(notebook).toBeVisible();
+  await expect(sidebar.locator("[draggable=true]")).toHaveCount(0);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await page.getByRole("button", { name: "Execution graph" }).click();
+  await expect(sidebar.getByText("Execution order")).toBeVisible();
+  await expect(file).toHaveCount(0);
+  await openFile(page, "cluster.py");
+  await expect(file).toHaveText("print(42)");
   await expect(page.getByLabel("clusters code")).toHaveText("print(42)");
-  await page.getByRole("button", { name: "Execution graph" }).click();
-  await grip.click();
-  await expect(page.getByText("Execution order")).toBeVisible();
-  await drag();
-  await expect(left).toHaveCount(0);
-  await expect(right.locator(".nb-context-name")).toHaveText("cluster.py");
-  await expect(right.getByRole("tablist")).toHaveCount(0);
-  await expect(file).toHaveText("print(42)");
+  await sidebar.getByRole("button", { name: "Close cluster.py" }).click();
+  await expect(sidebar).toHaveCount(0);
   await expect(notebook).toBeVisible();
-  await drag();
-  await page.getByRole("button", { name: "Execution graph" }).click();
-  await left.getByRole("button", { name: "Close cluster.py" }).click();
-  await expect(left).toHaveCount(0);
-  await expect(notebook).toBeVisible();
-  await expect(page.getByText("Execution order")).toBeVisible();
 });
 
 test("consecutive drags grab the input beside the grip after cells remount", async ({ page }) => {

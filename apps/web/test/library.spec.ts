@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // Run against the separate prototype worktree. Only write private test data.
-test.use({ baseURL: "http://localhost:2730" });
+test.use({ baseURL: process.env.VIEWER_TEST_URL ?? "http://localhost:2730" });
 
 test("the brand and main navigation stay aligned across pages", async ({ page }) => {
   await page.goto("/");

@@ -35,18 +35,13 @@ full-height viewer on the right. It starts at 33% of the window width.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
 The width stays the same as you switch items or reopen the viewer in this
 notebook. Double-click the edge to reset it. On phones, the viewer appears
-below the notebook. Switch between **Results** and **Data** when a preview has
-a table input. Escape closes the viewer at any width.
+below the notebook. Choose **View data** to inspect a preview’s input table.
+**Back to results** restores the interactive preview. Escape closes the viewer at any width.
 
 The viewer keeps its current item while you focus or edit other cells.
 Use **Run**, **Show** or the result footer to select a different result.
 A file or result highlights the corresponding block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
-
-Drag the grip beside the close button or the file name onto the notebook
-to put the view beside a pinned **Notebook** tab. Drag it back to the viewer or, if the viewer is closed, to the highlighted
-edge. Press Escape during a drag to cancel. The notebook tab bar disappears
-when the last extra tab moves away or closes.
 
 **Notebook options** (… in the header) contains editing commands,
 revision information, run history, worker setup, agent access and imports.
@@ -139,9 +134,9 @@ a required input.
 
 ## Code
 
-Cells and source tabs use CodeMirror with [VS Code's colors](code-theme.ts),
+Cells and source files use CodeMirror with [VS Code's colors](code-theme.ts),
 shortcuts and basic suggestions. The theme follows the system's light or dark
-setting. Source tabs add line numbers, folding and find. In a cell,
+setting. Source files add line numbers, folding and find. In a cell,
 Cmd/Ctrl + F searches the page. SQL highlighting uses a short
 [DuckDB word list](code-language.ts), so common column names stay plain.
 
@@ -181,7 +176,7 @@ The local editor checks the entire source revision through the paired
 CLI and saves only changed files. It can display a TSX draft over existing
 local results. Moving or editing prose keeps the open artifact and its
 controls in place, including when the text changes on disk. The preview
-updates when its TSX or input table changes. The **Data** tab uses the
+updates when its TSX or input table changes. **View data** uses the
 same rows as the artifact.
 
 `--read-only` turns off editing, **Run all**, cell runs, **Verify** and
@@ -194,9 +189,9 @@ covers external edits and conflicts.
 The read-only CLI preview and published notebook share the editor’s code cells
 and resizable viewer in read-only mode. The first available artifact opens
 beside the notebook, or below it on phones. Use **Show** or **Open results**
-to choose another artifact or table. **Data** shows the input to an artifact
+to choose another artifact or table. **View data** shows the input to an artifact
 without discarding its interactive state. Files and the graph use the same
-viewer, including **Back to results**, draggable tabs and Escape. A local
+viewer, including **Back to results** and Escape. A local
 preview lists the supporting code files sent by the CLI. A published
 notebook lists the files included in its release.
 

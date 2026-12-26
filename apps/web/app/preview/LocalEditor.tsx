@@ -11,7 +11,7 @@ import { ArtifactView, LivePreview, type OutputProps } from "../notebook/Output"
 import { blockCode, isArtifact, resultNames } from "../notebook/plan";
 import { PlayButton } from "../notebook/PlayButton";
 import { ResultFooter, ResultStatus } from "../notebook/ResultFooter";
-import { useViewer } from "../notebook/Tabs";
+import { useViewer } from "../notebook/useViewer";
 import { saveLocal, type Output, type Summary } from "./client";
 import { Result, states, TablePanel, tableSource } from "./LocalResults";
 import { ReadTable } from "./ReadTable";

@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "re
 import type { ExecutableBlock, LocalPreviewTable, NotebookFiles, Run } from "@models/protocol";
 import { createPortal } from "react-dom";
 import type { ViewerToolbar } from "./NotebookPanels";
+import { ArrowLeft, Table2 } from "lucide";
+import { Icon } from "./Icon";
 import { PlayButton } from "./PlayButton";
 import { ResultFooter, ResultStatus, type ResultStatusProps } from "./ResultFooter";
 import { ResultTable } from "./ResultTable";
@@ -104,10 +106,9 @@ export function ArtifactView({ toolbar, data, details, save, children }: {
     <div className="nb-artifact-view" hidden={!!data && showData}>{children}</div>
     {toolbar && (save || details || data) && createPortal(
       <div className="nb-footer" hidden={toolbar.hidden}>
-        {data && <div className="nb-switch" role="group" aria-label="Artifact view">
-          <button type="button" aria-pressed={!showData} onClick={() => setShowData(false)}>Results</button>
-          <button type="button" aria-pressed={showData} onClick={() => setShowData(true)}>Data</button>
-        </div>}
+        {data && <button type="button" onClick={() => setShowData(!showData)}>
+          <Icon shape={showData ? ArrowLeft : Table2} />{showData ? "Back to results" : "View data"}
+        </button>}
         {details}{save}
       </div>, toolbar.target)}
   </>;

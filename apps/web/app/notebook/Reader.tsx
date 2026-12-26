@@ -23,10 +23,10 @@ export function ReadCode({ name, language, code, file, published, toolbar, optio
   const workspace = useContext(ReaderContext);
   const viewer = workspace?.viewer;
   const step = workspace?.steps.find(step => step.id === name);
-  const current = viewer?.right.active;
+  const current = viewer?.active;
   const selected = current?.kind === "result" ? current.value.split(".")[0] === name
     : current?.kind === "file" && (current.sourceBlock ? current.sourceBlock === name : current.value === file);
-  const shown = viewer && [...viewer.left.tabs, ...viewer.right.tabs].some(tab => tab.kind === "result" && tab.value === name);
+  const shown = viewer?.result?.value === name;
   // CodeMirror needs the browser. Keep results (especially live frames) mounted
   // independently of the editor chunk and the source's fold state.
   const [mounted, setMounted] = useState(false);

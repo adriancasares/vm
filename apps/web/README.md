@@ -981,7 +981,9 @@ in here leaves the usual development host alone.
 
 With the prototype running, use
 `pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
-for desktop and mobile smoke tests. They use synthetic local accounts, private drafts and private releases.
+for desktop and mobile smoke tests. To run against the regular dev server,
+set `VIEWER_TEST_URL=http://localhost:2700` for that command. Tests use
+synthetic local accounts, private drafts and private releases.
 
 Published datasets use the same table header in the notebook side panel and
 the full page. Copy the versioned dataset reference beside the source to

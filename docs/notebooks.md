@@ -191,10 +191,10 @@ your access to files and the network. Only run notebooks you trust.
 
 ## Write a notebook
 
-Start in the **Notebook** tab. Select text to format it, type `/` to insert
+Start in the notebook. Select text to format it, type `/` to insert
 a block or drag its grip to reorder it. Inline code is editable in place.
 For a file preview, open **…** and choose the filename to edit the full
-source in another tab. **Files** also opens the underlying `*.notebook.md`. Closing a source tab
+source in the side panel. **Files** also opens the underlying `*.notebook.md`. Closing the panel
 keeps your draft. Edits save automatically. Cmd/Ctrl + S keeps the current revision.
 
 Hover over or focus a block to reveal **Run** and **…**. Use Cmd/Ctrl +
@@ -203,7 +203,7 @@ drag grip to see the language, change inputs, copy or hide code, and manage
 the block. Choose **Open results** or **Open preview** in the same popover
 to inspect a table or artifact beside the notebook. **Full screen** expands
 the result and Escape restores the panels.
-Web links and the execution graph also open in preview tabs.
+Web links and the execution graph open in the same side panel. Choose **Back to results** to return to the preview.
 
 Markdown determines reading
 order. Block IDs and input names determine execution order. Moving a block

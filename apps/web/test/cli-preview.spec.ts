@@ -154,9 +154,9 @@ test("moving local prose keeps the interactive artifact until its table changes"
     await expect.poll(() => readFileSync(entry, "utf8")).toMatch(/Second paragraph.*First paragraph/s);
     // Wait for the first input poll after autosave, including on older CLIs.
     await page.waitForResponse(res => new URL(res.url()).searchParams.get("path")?.endsWith("/votes") === true);
-    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await page.getByRole("button", { name: "View data", exact: true }).click();
     await expect(page.locator(".nb-preview").getByRole("cell", { name: "6" })).toBeVisible();
-    await page.getByRole("button", { name: "Results", exact: true }).click();
+    await page.getByRole("button", { name: "Back to results", exact: true }).click();
     await expect(button).toHaveText("6 votes selected");
     writeFileSync(entry, "External note\n\n" + readFileSync(entry, "utf8"));
     await expect(page.locator(".tiptap")).toContainText("External note");
@@ -232,9 +232,9 @@ async function checkReader(page: Page, published = false) {
   await tsx.getByRole("button", { name: "Details for swing" }).click();
   await tsx.getByRole("button", { name: "Show code for swing" }).click();
   await expect(tsx.locator(".cm-content")).toBeVisible();
-  await viewer.getByRole("button", { name: "Data", exact: true }).click();
+  await viewer.getByRole("button", { name: "View data", exact: true }).click();
   await expect(viewer.getByRole("table", { name: "counties results" })).toBeVisible();
-  await viewer.getByRole("button", { name: "Results", exact: true }).click();
+  await viewer.getByRole("button", { name: "Back to results", exact: true }).click();
   const more = page.getByRole("button", { name: "More", exact: true });
   if (published) await more.click();
   await page.getByRole("button", { name: "Execution graph" }).click();

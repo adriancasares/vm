@@ -12,7 +12,7 @@ import { inputRefs, isArtifact, localRunMessage, type InputDetails } from "./pla
 import { InputLookup } from "./Inputs";
 import { RotateCcw } from "lucide";
 import { Icon } from "./Icon";
-import { useViewer } from "./Tabs";
+import { useViewer } from "./useViewer";
 import { EditorWorkspace } from "./EditorWorkspace";
 import { Output } from "./Output";
 import { EditNotebookAvatar } from "./NotebookAvatar";
