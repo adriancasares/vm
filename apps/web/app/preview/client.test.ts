@@ -80,7 +80,7 @@ test("finding previews accepts only preview routes and explains a missing CLI", 
   });
   expect(await findPreviews()).toEqual([path]);
   vi.stubGlobal("fetch", async () => { throw TypeError("Failed to fetch"); });
-  await expect(findPreviews()).rejects.toThrow("Start or restart votermodels dev");
+  await expect(findPreviews()).rejects.toThrow("Run votermodels open");
 });
 
 test("copy links stay scoped to the publishing account and project and ignore invalid destinations", () => {

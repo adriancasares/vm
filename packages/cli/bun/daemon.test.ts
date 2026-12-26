@@ -6,7 +6,7 @@ import { createConnection, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { TerminalPairing } from "./pairing";
-import { listen } from "./daemon";
+import { listen, stopService } from "./daemon";
 import { serve } from "./cli";
 import { origin, type Project } from "./project";
 
@@ -24,8 +24,7 @@ test("one server keeps independent previews until their last client exits", asyn
     clients.push(socket);
     socket.write(JSON.stringify({ entry: join(dir, name), host:origin, codes:true, canEdit }) + "\n");
     const [data] = await once(socket, "data");
-    const { report } = JSON.parse(data.toString());
-    const url = new URL(report.split("\n").find((line:string) => line.includes("/notebook/local/")).trim());
+    const url = new URL(JSON.parse(data.toString()).listing.notebooks[0].url);
     return { socket, path:url.pathname.replace("/notebook/local/", "/preview/"), code:url.hash.slice(6) };
   }
 
@@ -102,16 +101,50 @@ test("a preview service left running by another version is named, not used", asy
   old.listen(join(folder, "models-47834.sock"));
   await once(old, "listening");
   try {
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "dev", "a.notebook.md"],
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), "open", "a.notebook.md", "--trust"],
       { cwd: home, env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" });
     expect(await child.exited).toBe(1);
-    expect(await new Response(child.stderr).text()).toContain("different version of votermodels (older) is still running");
+    expect(await new Response(child.stderr).text()).toContain("different version of votermodels (older) is still running. Run votermodels stop");
     expect(await new Response(child.stdout).text()).toBe("");
   } finally {
     old.close();
     rmSync(home, { recursive: true, force: true });
   }
 }, 10000);
+
+test("stop ends every session at once, and forces a service that ignores it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mp-"));
+  const socketPath = join(dir, "test.sock");
+  try {
+    expect(await stopService(socketPath)).toBe("idle");
+    writeFileSync(join(dir, "a.notebook.md"), "# A");
+    const projects: Project[] = [];
+    const http = serve(projects, 0);
+    const control = listen(projects, () => http.stop(true), socketPath);
+    await once(control, "listening");
+    const client = createConnection(socketPath);
+    client.write(JSON.stringify({ entry: dir, host: origin }) + "\n");
+    await once(client, "data");
+    const told = once(client, "data"), closed = once(control, "close");
+    expect(await stopService(socketPath)).toBe("stopped");
+    expect(JSON.parse((await told)[0].toString())).toEqual({ stopped: true });
+    await closed;
+    expect(projects).toEqual([]);
+
+    // Holds the socket, never answers and shrugs off SIGTERM, like a hung service.
+    const hung = Bun.spawn([process.execPath, "-e", `process.on("SIGTERM", () => {});
+      require("node:net").createServer(() => {}).listen(process.argv.at(-2), () => console.log("ready"))`, socketPath, "--daemon"],
+      { stdout: "pipe", detached: true });
+    try {
+      await hung.stdout.getReader().read();
+      // A process that isn't the service must survive, even if its number was saved.
+      writeFileSync(socketPath.replace(".sock", ".pid"), String(process.ppid));
+      expect(await stopService(socketPath)).toBe("forced");
+      expect(await hung.exited).not.toBe(0);
+      process.kill(process.ppid, 0);
+    } finally { hung.kill("SIGKILL"); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 15000);
 
 test("terminal codes expire, throttle requests and cap failed attempts", () => {
   const pairing = new TerminalPairing();

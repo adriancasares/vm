@@ -1,8 +1,11 @@
 import { createHmac } from "node:crypto";
-import { command } from "./commands.ts";
+import { command, CommandError } from "./commands.ts";
+import { errorText, Screen } from "./output.ts";
+import { message } from "./runner/plan.ts";
 import { editRequestLimit } from "./edit.ts";
 import { action } from "./actions.ts";
 import { listen } from "./daemon.ts";
+import { stopRuns } from "./runner/index.ts";
 import { origin, resource, type Project } from "./project.ts";
 export { origin };
 
@@ -51,11 +54,13 @@ export function serve(projects: Project[], port = 47834) {
         const access = projects.find(p => p.path === path)?.access;
         if (access?.terminal && /^Bearer [0-9]{8}$/.test(auth)) {
           if (!access.terminal.pairing.redeem(auth.slice(7))) return new Response(null, { status:403, headers });
+          projects.find(p => p.path === path)?.notify?.({ event: "paired" });
           return Response.json({ nonce, grant:access.token }, { headers });
         }
         const invite = access?.invitations.find(i => i.code && auth === "Bearer " + i.code);
         if (!access || !invite || invite.expires < Date.now()) return new Response(null, { status: 403, headers });
         invite.code = "";
+        projects.find(p => p.path === path)?.notify?.({ event: "paired" });
         return Response.json({ nonce, grant: access.token }, { headers });
       }
       const project = projects.find(p => p.access && auth === bearer(p.access.token));
@@ -80,15 +85,22 @@ export function serve(projects: Project[], port = 47834) {
 }
 
 if (import.meta.main) {
+  const screen = new Screen(Bun.argv.includes("--json"));
   try {
     if (Bun.argv[2] === "--daemon") {
       const projects: Project[] = [];
       const server = serve(projects);
-      listen(projects, () => server.stop(true));
-    } else await command(Bun.argv.slice(2));
+      listen(projects, runs => {
+        if (runs) stopRuns();
+        server.stop(true);
+      });
+    } else await command(Bun.argv.slice(2), screen);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(Bun.argv.includes("--json") ? JSON.stringify({error:message}) : message);
+    screen.live.stop();
+    const text = message(error);
+    if (screen.json) screen.data({ error: text, ...(error instanceof CommandError && { code: error.code }) });
+    // console.error adds its own color, even to piped output with FORCE_COLOR.
+    else screen.note(errorText(text, screen.err));
     process.exit(1);
   }
 }

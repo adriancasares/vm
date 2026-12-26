@@ -31,10 +31,18 @@ export interface RunSnapshot {
   error?: string;
   outputs: Record<string, Output>;
 }
+/** What a run is doing. Callers decide how to show it. */
+export type Progress = { note: string } | {
+  block: string;
+  status: "running" | "cached" | "completed" | "failed";
+  durationMs?: number;
+  /** Row count for each finished output. Views have none. */
+  outputs?: Record<string, number | undefined>;
+};
 export interface RunOptions {
   target?: string;
   force?: boolean;
-  onProgress?: (s: string) => void;
+  onProgress?: (progress: Progress) => void;
   inputs?: Record<string, string>;
 }
 
@@ -182,16 +190,26 @@ async function raw(file: string, pin: NonNullable<Step["pin"]>) {
   }
 }
 
+const running = new Set<Bun.Subprocess>();
+let stopped = false;
+/** End current runs for good. Used when the preview service is told to stop. */
+export function stopRuns() {
+  stopped = true;
+  for (const child of running) child.kill();
+}
+
 async function evaluate(step: Step, inputs: Record<string, string>, raw: string[], out: string, cwd: string,
   requirements?: string, note?: RunOptions["onProgress"]) {
   const result = join(out, step.id + ".result");
   const cmd = ["uv", "run", "--no-project", "--python", "3.12", ...libraries.flatMap(lib => ["--with", lib]),
     ...(requirements ? ["--with-requirements", requirements] : []), "python", "-I", "-B", "-c", evaluator];
   if (!Bun.which("uv")) throw Error("Running SQL and Python needs uv. Install it with \"brew install uv\" or see https://docs.astral.sh/uv/, then try again.");
+  if (stopped) throw Error("Stopped by votermodels stop.");
   const child = Bun.spawn(cmd, {
     cwd, env: { ...process.env, OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1" },
     stdin: new Blob([JSON.stringify({ ...step, inputs, out, raw, result })]), stdout: "ignore", stderr: "pipe",
   });
+  running.add(child);
   let trace = "";
   let installing = false;
   const decoder = new TextDecoder();
@@ -199,10 +217,13 @@ async function evaluate(step: Step, inputs: Record<string, string>, raw: string[
     trace = (trace + decoder.decode(chunk, { stream: true })).slice(-4096);
     if (!installing && /^\s*Downloading /m.test(trace)) {
       installing = true;
-      note?.("Downloading Python libraries. This can take a few minutes the first time.");
+      note?.({ note: "Downloading Python libraries. This can take a few minutes the first time." });
     }
   }
-  if (await child.exited !== 0) {
+  const code = await child.exited;
+  running.delete(child);
+  if (stopped) throw Error("Stopped by votermodels stop.");
+  if (code !== 0) {
     if (existsSync(result)) throw Error(JSON.parse(readFileSync(result, "utf8")).error);
     throw Error(trace.trim() || "Local execution failed");
   }
@@ -247,6 +268,7 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
   const scoped = steps.filter(s => needed.has(s.id));
   const rawInputs = new Set(scoped.filter(s => s.pin).map(s => s.id));
   let active: Step | undefined;
+  const rowCounts = (names: string[]) => Object.fromEntries(names.map(name => [name, state.outputs[name].rows]));
   try {
     for (const step of scoped) {
       active = step;
@@ -262,10 +284,10 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
           data.cached = true;
           if (data.run) paths[name] = pathFor(dir, data, name) + ".arrow";
         }
-        options.onProgress?.(block + "  cached");
+        options.onProgress?.({ block, status: "cached", outputs: rowCounts(names) });
         continue;
       }
-      options.onProgress?.(block + "  running");
+      options.onProgress?.({ block, status: "running" });
       const start = performance.now();
       for (const name of names) state.outputs[name] = { ...state.outputs[name], status: "running", error: undefined, cached: false };
       write(latest, state);
@@ -302,7 +324,7 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
         state.outputs[name] = data;
       }
       write(latest, state);
-      options.onProgress?.(block + "  completed");
+      options.onProgress?.({ block, status: "completed", outputs: rowCounts(names), durationMs: Math.round(performance.now() - start) });
     }
     active = undefined;
     for (const name of clear) {
@@ -324,6 +346,7 @@ export async function runNotebook(file: string, options: RunOptions = {}): Promi
     for (const name of active?.names ?? []) {
       state.outputs[name] = { ...state.outputs[name], status: "failed", cached: false, error: state.error };
     }
+    if (active) options.onProgress?.({ block: active.id, status: "failed" });
     throw Error(state.error);
   } finally {
     state.finishedAt = new Date().toISOString();

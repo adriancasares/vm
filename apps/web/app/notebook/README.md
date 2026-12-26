@@ -174,7 +174,7 @@ for named outputs and TOML settings.
 
 ## Editing a local notebook
 
-With `votermodels dev --allow-edit`, [LocalEditor](../preview/LocalEditor.tsx)
+With `votermodels open`, [LocalEditor](../preview/LocalEditor.tsx)
 and [Workspace](Workspace.tsx) share [EditorWorkspace](EditorWorkspace.tsx),
 the document, code cells, save queue, viewer and keyboard shortcuts.
 The local editor checks the entire source revision through the paired
@@ -184,8 +184,8 @@ controls in place, including when the text changes on disk. The preview
 updates when its TSX or input table changes. The **Data** tab uses the
 same rows as the artifact.
 
-**Run all**, cell runs and **Verify** need `--allow-run`.
-**Publish** needs `--allow-publish`. Both actions save pending edits first.
+`--read-only` turns off editing, **Run all**, cell runs, **Verify** and
+**Publish**. Running and publishing save pending edits first.
 [Local editing](../../../../docs/notebooks.md#preview-and-publish-from-a-local-folder)
 covers external edits and conflicts.
 

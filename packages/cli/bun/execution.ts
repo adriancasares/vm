@@ -26,11 +26,11 @@ async function dataset(project:Project, ref:string, note?:RunOptions["onProgress
     stamp(hash);
     if (await fileHash(file) === readFileSync(hash,"utf8")) return file;
   }
-  note?.("Resolving " + ref);
+  note?.({ note: "Downloading " + ref });
   const url = origin + "/api/v1/publications/" + pin.id + "/download?version=" + pin.version;
   const result = await fetch(url, { redirect:"error" });
   if (!result.ok || !result.headers.get("content-type")?.startsWith("application/vnd.apache.arrow.file"))
-    throw Error("Cannot download " + ref + " anonymously. Check its version and visibility, or use --input.");
+    throw Error("Cannot download " + ref + " anonymously. Check its version and visibility. For a private dataset, download it and use --input alias=file.");
   const temp = file + "." + crypto.randomUUID();
   try {
     await Bun.write(temp, result);
@@ -108,7 +108,7 @@ export async function fingerprint(project:Project) {
   return sha([source, hashes(snapshot(project.file))]);
 }
 
-export async function verify(project:Project, note: (line:string)=>void) {
+export async function verify(project:Project, note: NonNullable<RunOptions["onProgress"]>) {
   const original = await fingerprint(project);
   const expected = hashes(snapshot(project.file));
   const dir = realpathSync(mkdtempSync(join(tmpdir(),"models-verify-")));
@@ -117,7 +117,7 @@ export async function verify(project:Project, note: (line:string)=>void) {
       mkdirSync(dirname(join(dir,path)), { recursive:true });
       copyFileSync(file,join(dir,path));
     }
-    note("Replaying declared files in a clean directory");
+    note({ note: "Replaying declared files in a clean directory" });
     const replay = await execute({ ...project, file:join(dir,basename(project.file)) },{force:true,onProgress:note});
     const actual = hashes(replay);
     for (const key of Object.keys(expected)) if (actual[key] !== expected[key]) throw Error("Different replay result for " + key);
@@ -128,6 +128,6 @@ export async function verify(project:Project, note: (line:string)=>void) {
     const temp = path + "." + crypto.randomUUID();
     writeFileSync(temp, JSON.stringify({ fingerprint:original, at:new Date().toISOString(), outputs:expected }), { flag:"wx" });
     renameSync(temp,path);
-    note("Verified " + Object.keys(expected).length + " outputs against a fresh replay");
+    return Object.keys(expected).length;
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
