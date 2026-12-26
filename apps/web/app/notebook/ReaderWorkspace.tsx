@@ -1,10 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
-import { ArrowLeft, Network } from "lucide";
 import { resolveFile } from "@models/notebook";
 import type { NotebookFiles } from "@models/protocol";
-import { Files, ReadFile } from "./Files";
-import { Icon } from "./Icon";
+import { NotebookTools, ReadFile } from "./Files";
 import { NotebookAvatar, notebookIcon } from "./NotebookAvatar";
 import { ExecutionGraph, NotebookPanels, type GraphStep } from "./NotebookPanels";
 import { ArtifactView, type PreviewResult } from "./Output";
@@ -22,10 +19,10 @@ export const ReaderContext = createContext<{
   viewer: Viewer; steps: ReadStep[]; source: NotebookFiles; states: Record<string, PreviewResult["state"]>;
 } | null>(null);
 
-export function ReaderWorkspace({ id, title, source, steps, table, tools, renderHeader, heading, children, local }: {
+export function ReaderWorkspace({ id, title, source, steps, table, renderHeader, heading, children, local }: {
   id: string; title: string; source: NotebookFiles; steps: ReadStep[]; table: (key: string) => ReactNode;
-  renderHeader?: (controls: ReactNode, onTitle: () => void) => ReactNode;
-  tools?: ReactNode; heading?: ReactNode; children: ReactNode; local?: boolean;
+  renderHeader: (controls: ReactNode, onTitle: () => void) => ReactNode;
+  heading?: ReactNode; children: ReactNode; local?: boolean;
 }) {
   const viewer = useViewer(steps.find(step => step.preview)?.id);
   const [states, setStates] = useState<Record<string, PreviewResult["state"]>>({});
@@ -34,25 +31,11 @@ export function ReaderWorkspace({ id, title, source, steps, table, tools, render
   function showNotebook() {
     workspace.current?.querySelector(".nb-page")?.scrollTo(0, 0);
   }
-  const menu = renderHeader ? "viewer-options" : undefined;
-  const controls = <>
-    {Object.keys(source.files).length > 0 && <Files source={source} viewer={viewer} parentPopover={menu} />}
-    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph"
-      popoverTarget={menu} popoverTargetAction={menu && "hide"}>
-      <Icon shape={Network} />{menu && "Execution graph"}
-    </button>
-  </>;
-  const header = !renderHeader && <header className="nb-head nb-tools">
-    <Link className="nb-back" to="/library" aria-label="My Library" title="Back to My Library">
-      <Icon shape={ArrowLeft} /><img src="/favicon.svg" alt="" width="24" height="24" />
-    </Link>
-    <button type="button" className="nb-caption" onClick={showNotebook}><span>{title}</span></button>
-    {controls}
-    {tools}
-  </header>;
   return <div className="nb-work nb-reader" ref={workspace}>
-    {renderHeader?.(<div className="nb-head nb-tools">{controls}</div>, showNotebook)}
-    <NotebookPanels header={header} viewer={viewer}
+    {renderHeader(<div className="nb-head nb-tools">
+      <NotebookTools source={source} viewer={viewer} parentPopover="viewer-options" />
+    </div>, showNotebook)}
+    <NotebookPanels header={null} viewer={viewer}
       content={({ kind, value }, toolbar) => {
         if (kind === "file") return <ReadFile file={value} source={source} />;
         if (kind === "graph") return <ExecutionGraph title={local ? "Notebook dependencies" : undefined}

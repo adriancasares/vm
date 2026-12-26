@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { FileCode, FolderOpen } from "lucide";
+import { FileCode, FolderOpen, Network } from "lucide";
 import { resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
 import { changeFile } from "./document-edit";
@@ -10,12 +10,25 @@ import type { Viewer } from "./useViewer";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
-export function Files({ source, onChange, viewer, parentPopover }: {
-  parentPopover?: string;
+interface FileTools {
   source: NotebookFiles;
   onChange?: (next: NotebookFiles) => void;
   viewer: Viewer;
-}) {
+  parentPopover?: string;
+}
+
+export function NotebookTools(props: FileTools) {
+  const { parentPopover, viewer } = props;
+  return <>
+    {Object.keys(props.source.files).length > 0 && <Files {...props} />}
+    <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph"
+      popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}>
+      <Icon shape={Network} />{parentPopover && "Execution graph"}
+    </button>
+  </>;
+}
+
+function Files({ source, onChange, viewer, parentPopover }: FileTools) {
   const menu = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const current = viewer.active?.kind === "file" ? viewer.active : undefined;

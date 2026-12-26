@@ -1,4 +1,4 @@
-import { AccountControls, LibraryHeader } from "../LibraryHeader";
+import { AccountControls } from "../LibraryHeader";
 import { redirect } from "react-router";
 import { localNotebookPath } from "../lib/urls";
 import { getServices } from "../server/context";
@@ -32,6 +32,6 @@ export default function PreviewPage({ loaderData }: Route.ComponentProps) {
   const { account, ...props } = loaderData;
   return <main className="nb nb-editor local-reader">
     <meta name="robots" content="noindex" />
-    <LocalReader libraryHeader={<LibraryHeader {...account} />} account={<AccountControls {...account} />} accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
+    <LocalReader account={<AccountControls {...account} />} accountName={account.user?.name} key={props.project + "/" + props.block} {...props} />
   </main>;
 }

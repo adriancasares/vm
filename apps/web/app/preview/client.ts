@@ -175,9 +175,10 @@ async function host(route: string, json: unknown, bytes?: ArrayBuffer) {
 
 export interface Destination extends CliDestination { path: string; mode: CliReview["mode"] }
 
-export async function destinations(project: string, account: string, signal: AbortSignal) {
+export async function destinations(project: string, account: string, signal: AbortSignal, canPublish = true) {
   const byId = new Map<string, { path: string; mode?: CliReview["mode"] }>();
-  const entries = await (await local(project, "/destinations", { path: project }, signal)).json() as CliBinding[];
+  const entries = canPublish
+    ? await (await local(project, "/destinations", { path: project }, signal)).json() as CliBinding[] : [];
   for (const { id, target } of entries) {
     if (/^[a-zA-Z0-9]{12}$/.test(id)) byId.set(id, { path: target ? project + "/" + target : project });
   }
@@ -198,7 +199,17 @@ export async function destinations(project: string, account: string, signal: Abo
     }));
     for (const item of await res.json() as CliDestination[]) {
       const link = byId.get(item.id);
-      if (link) result.push({ ...item, path: link.path, mode: item.manifest?.mode ?? link.mode ?? "presentation" });
+      if (!link) continue;
+      const mode = item.manifest?.mode ?? link.mode ?? "presentation";
+      result.push({ ...item, path: link.path, mode });
+      if (!canPublish || signal.aborted) continue;
+      // Remember the reverse link even if a different browser or the terminal
+      // published this page. Only keep the receipt, never the private manifest.
+      const { id, notebookId, version, revision, url } = item;
+      try {
+        localStorage.setItem(binding(account, link.path, mode, id),
+          JSON.stringify({ id, notebookId, version, revision, url } satisfies CliReceipt));
+      } catch { /* Browser storage is optional. */ }
     }
   }
   return result;

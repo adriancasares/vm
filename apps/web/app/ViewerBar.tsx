@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls } from "./LibraryHeader";
 import { editorPath, localNotebookPath, notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
-import { ViewerHeader, type PageLink } from "./ViewerHeader";
+import { localPage, releasePages, usePublishedPages, versioned } from "./pageLinks";
+import { ViewerHeader } from "./ViewerHeader";
 import { copies } from "./preview/receipts";
 import { api } from "./notebook/client";
 import { Icon } from "./notebook/Icon";
@@ -17,35 +18,6 @@ type Page = Route.ComponentProps["loaderData"];
 function subscribe(update: () => void) {
   window.addEventListener("storage", update);
   return () => window.removeEventListener("storage", update);
-}
-
-function releasePages(page: Page, project?: string): PageLink[] {
-  if (!page.version) return [];
-  const base = viewerPath(page);
-  const historical = page.page === "release" && page.version !== page.latest;
-  const notebook = {
-    kind: "notebook" as const,
-    name: page.kind === "notebook" ? page.title : page.resultsOnly ? "Source" : "Full Notebook",
-    path: base + (page.kind === "notebook" ? "" : "?view=notebook"),
-  };
-  const results = page.items.map(item => ({ ...item, path: notebookItemPath(page, item) }));
-  if (page.kind !== "notebook" && !(historical && page.kind === "artifact")) {
-    results.unshift({ kind: page.kind, name: page.title, path: base });
-  }
-  const pages: PageLink[] = [notebook, ...results].map(({ kind, name, path }) => ({
-    kind, name, path: versioned(path, historical && page.version), id: page.id, icon: path === base ? page.icon : undefined,
-    label: kind !== "notebook" ? kind
-      : page.kind === "notebook" ? (page.resultsOnly ? "Notebook" : "Full Notebook") : undefined,
-    source: !historical && (path === base || kind === "notebook") ? page : { id: versioned(path, historical && page.version) },
-  }));
-  if (project) pages.unshift({
-    kind: "notebook", id: project.slice(-12), name: "Local notebook", path: localNotebookPath(project),
-  });
-  return pages;
-}
-
-function versioned(path: string, version?: number | false) {
-  return version ? path + (path.includes("?") ? "&" : "?") + "version=" + version : path;
 }
 
 function Edit({ page, project }: { page: Page; project?: string }) {
@@ -116,8 +88,12 @@ export function ViewerBar({ page, tools, onTitle, children }: {
     <StarButton id={id} title={title} saved={page.starred} />;
   const project = useSyncExternalStore(subscribe, () => page.ownerId
     ? copies(page.ownerId, { releaseId: id })[0]?.project : undefined, () => undefined);
-  return <ViewerHeader title={title} onTitle={onTitle} status={status} pages={releasePages(page, project)}
-    current={versioned(current, historical && version)}
+  const linked = usePublishedPages(project, page.ownerId);
+  const revision = historical ? version : undefined;
+  const pages = !historical && linked.some(link => link.path === current) ? [...linked] : releasePages(page, revision);
+  if (project) pages.unshift(localPage(project, page.title));
+  return <ViewerHeader title={title} onTitle={onTitle} status={status} pages={pages}
+    current={versioned(current, revision)}
     avatar={page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
     besideTitle={!compact && star}
     actions={<>

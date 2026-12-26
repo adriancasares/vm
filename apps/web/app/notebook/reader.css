@@ -14,12 +14,6 @@
 .notebook-reader .nb-table tr:hover td { background: var(--chrome); }
 .notebook-reader .nd-result .nb-table { max-height: min(11.75rem, 30vh); }
 
-.nb-work .nb-head [popovertarget="local-login"],
-.nb-work .nb-head [popovertarget="account"] { anchor-name: --account-toggle; }
-.nb-reader .nb-head .local-toolbar { margin: 0; }
-.nb-reader .nb-head .local-actions { width: auto; flex-wrap: nowrap; gap: .2rem; }
-.nb-reader .nb-head a { text-decoration: none; }
-.nb-work .nb-head .account-toggle { max-width: 10rem; }
 .nb-work .account-toggle span { overflow: hidden; text-overflow: ellipsis; }
 .nb-reader .nd-link { padding: 0; font: inherit; background: transparent; color: var(--accent); text-decoration: underline; border: none; }
 .nb-reader .reader-info {
@@ -37,10 +31,5 @@
 .nb-work .nb-output .read-table .pagination { gap: .25rem; }
 .nb-work .nb-output .read-table .pagination button { font-size: .75rem; }
 .nb-work .nb-output .read-table .counts { margin-bottom: 0; }
-.nb-work .nb-output .local-stats { padding-inline: .75rem; }
+.nb-work .nb-output > .local-stats { padding-inline: .75rem; }
 .local-reader .connecting { padding: 2rem; }
-@container notebook (max-width: 620px) {
-  .nb-reader .nb-head .local-actions svg { display: none; }
-  .nb-work .nb-head .account-toggle { max-width: 5rem; }
-  .nb-reader .nb-head .primary { padding-inline: .5rem; }
-}

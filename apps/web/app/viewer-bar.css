@@ -51,14 +51,14 @@
 .viewer-actions > .viewer-secondary:disabled { opacity: .6; }
 #viewer-edit, #viewer-sign-in { padding: 1rem; }
 #viewer-edit p, #viewer-sign-in p { margin: .4rem 0 1rem; color: var(--muted); }
-.viewer-actions > .release-copy {
+.viewer-actions > :is(.release-copy, .viewer-publish) {
   background: var(--gold);
   color: var(--ink);
   font-family: var(--models-font-display);
   padding: 0 .85rem;
   box-shadow: inset 0 0 0 1px var(--gold-border);
 }
-.viewer-actions > .release-copy:hover { background: var(--gold-hover); }
+.viewer-actions > :is(.release-copy, .viewer-publish):enabled:hover { background: var(--gold-hover); }
 .viewer-actions > .viewer-more svg { width: 1.2rem; height: 1.2rem; }
 .viewer-popover, .viewer-actions > input {
   position: fixed;
@@ -112,7 +112,8 @@
   outline-offset: -2px;
 }
 #viewer-pages a + a { margin-top: .2rem; }
-#viewer-pages small { display: block; margin-top: .15rem; text-transform: capitalize; color: var(--muted); font-weight: 500; }
+#viewer-pages small { display: block; margin-top: .15rem; color: var(--muted); font-weight: 500; }
+#viewer-pages small::first-letter { text-transform: uppercase; }
 #viewer-pages a:hover { background: var(--chrome); }
 #viewer-pages a[aria-current] { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--gold-border); }
 #viewer-pages a > svg {
@@ -126,6 +127,7 @@
   stroke-width: 3;
 }
 .page-cover {
+  position: relative;
   --paper: color-mix(in srgb, var(--bg) 80%, var(--gold));
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -142,7 +144,7 @@
   margin: 0;
 }
 .viewer-meta strong { color: var(--fg); font: 600 1rem/1.35 var(--models-font-sans); margin-bottom: .25rem; }
-.viewer-meta span:first-of-type { text-transform: capitalize; }
+.viewer-meta span:first-of-type:not(.local-entry) { text-transform: capitalize; }
 .viewer-meta { border-bottom: 1px solid var(--line); padding-bottom: .75rem; margin-bottom: .35rem; }
 #viewer-options > nav:not(.viewer-meta + nav) { border-top: 1px solid var(--line); padding-top: .35rem; margin-top: .35rem; }
 #viewer-options > .nb-head { display: contents; }
@@ -169,7 +171,19 @@
 #viewer-options :is(a, button):hover { background: var(--chrome); }
 .viewer-actions .account-panel { inset: 3.5rem 1rem auto auto; }
 
+.local-indicator, .page-local {
+  display: inline-flex; align-items: center; gap: .3rem; flex: none;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  font: 500 .75rem/1.35 var(--models-font-sans); padding: .2rem .45rem; border-radius: .4rem;
+}
+.local-indicator svg { width: .95rem; height: .95rem; }
+.page-local { display: grid; place-items: center; height: 100%; box-sizing: border-box; border-radius: 0; }
+.page-local svg { width: 1.95rem; height: 1.95rem; stroke-width: 1.55; }
+.viewer-actions .nb-saved { font: 400 .8rem var(--models-font-sans); margin-right: .45rem; }
 @media (max-width: 48rem) {
+  .viewer-actions .nb-saved { display: none; }
+  .local-indicator { padding: .1rem .25rem; font-size: .7rem; }
+  .local-indicator svg { display: none; }
   .viewer-actions > :is(a, button) span {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
   }

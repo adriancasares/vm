@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Ellipsis } from "lucide";
+import { Check, ChevronDown, Ellipsis, Laptop } from "lucide";
 import { Link } from "react-router";
 import { ViewerLogo } from "./LibraryHeader";
 import { ContentPreview } from "./library/ContentPreview";
@@ -13,6 +13,7 @@ export interface PageLink {
   name: string;
   path: string;
   label?: string;
+  local?: boolean;
   icon?: CliDestination["icon"];
   source?: { id: string; thumbnail?: string };
 }
@@ -26,13 +27,13 @@ function Pages({ pages, current }: { pages: PageLink[]; current: string }) {
       {count} other {count === 1 ? "page" : "pages"} <Icon shape={ChevronDown} />
     </button>
     <nav id="viewer-pages" popover="auto" className="viewer-popover" aria-label="Pages"
+      onBeforeToggle={e => setOpen(e.newState === "open")}
       onToggle={e => {
-        setOpen(e.newState === "open");
         if (e.newState === "open") e.currentTarget.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
       }}>
-      {pages.map(({ id, kind, name, path, label, source, icon }) => {
+      {pages.map(({ id, kind, name, path, label, source, icon, local }) => {
         const selected = path === current;
-        return <Link key={path} to={path} data-kind={kind} aria-label={name}
+        return <Link key={path} to={path} data-kind={kind} aria-label={name} aria-description={label}
           aria-current={selected ? "page" : undefined}
           onClick={selected ? e => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -40,7 +41,8 @@ function Pages({ pages, current }: { pages: PageLink[]; current: string }) {
             e.currentTarget.closest("nav")?.hidePopover();
           } : undefined}>
           <div className="page-cover" aria-hidden="true">
-            {open && <div className="cover"><ContentPreview source={source} item={{ kind, id, icon }} /></div>}
+            {local ? <span className="page-local"><Icon shape={Laptop} /></span> : open &&
+              <div className="cover"><ContentPreview source={source} item={{ kind, id, icon }} /></div>}
           </div>
           <span>{name}{label && <small>{label}</small>}</span>
           {selected && <Icon shape={Check} />}

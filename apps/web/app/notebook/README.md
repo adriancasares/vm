@@ -179,6 +179,12 @@ controls in place, including when the text changes on disk. The preview
 updates when its TSX or input table changes. **View data** uses the
 same rows as the artifact.
 
+The **Local** badge identifies a notebook on this computer. Use **Run all**
+or **Publish** from the top bar and **More** for files, the graph and verification.
+When signed in, **Other pages** links to the matching publications for this
+account. The preview checks the project’s saved publication IDs and browser
+receipts. Read-only sessions can use existing browser receipts.
+
 `--read-only` turns off editing, **Run all**, cell runs, **Verify** and
 **Publish**. Running and publishing save pending edits first.
 [Local editing](../../../../docs/notebooks.md#preview-and-publish-from-a-local-folder)

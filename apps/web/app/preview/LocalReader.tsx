@@ -7,6 +7,8 @@ import { Icon } from "../notebook/Icon";
 import { ReadCode, ReadInput, Reader } from "../notebook/Reader";
 import { ReaderWorkspace, ReaderProse, type ReadStep } from "../notebook/ReaderWorkspace";
 import { LivePreview, type PreviewResult } from "../notebook/Output";
+import { usePublishedPages } from "../pageLinks";
+import { LocalBar } from "./LocalBar";
 import { LocalEditor } from "./LocalEditor";
 import { Result, TablePanel, tableSource } from "./LocalResults";
 import { usePreview } from "./usePreview";
@@ -28,9 +30,9 @@ function Artifact({ path, frame, report }: {
   </>;
 }
 
-interface Props { libraryHeader: ReactNode; account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
+interface Props { account: ReactNode; project: string; block?: string; frame: string | null; accountId?: string; accountName?: string }
 
-export function LocalReader({ libraryHeader, project, block, frame, account, accountId, accountName }: Props) {
+export function LocalReader({ project, block, frame, account, accountId, accountName }: Props) {
   const { value, error, needsPairing, resume, saved } = usePreview(project);
   // Losing the edit lease must never unmount a draft in progress.
   const [previous, setPrevious] = useState<NotebookRevision>();
@@ -49,6 +51,8 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   const [failure, setFailure] = useState("");
   const busy = !!pending || summary?.run.status === "running";
 
+  const pages = usePublishedPages(project, summary && !needsPairing ? accountId : undefined, !!summary?.canPublish, !!reviewPath);
+
   async function execute(target: string, verify = false, save?: () => Promise<NotebookRevision>) {
     if (!confirm("Run " + (verify ? "all blocks and repeat in a clean directory to verify results" : target === project ? "all blocks" : target.split("/").at(-1) + " and its inputs") +
       " on your computer? Only run code you trust. It can access your local files.")) return false;
@@ -66,14 +70,12 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     {error ? <p role="alert">{error} Retrying…</p> : <p role="status">Connecting to Models on this computer…</p>}
   </section>;
   const title = block || summary.title;
-  function actions(target: string, allowRun: boolean, allowPublish: boolean, main = false) {
+  function actions(target: string, allowRun: boolean, allowPublish: boolean) {
     return <div className="row local-actions">
       {allowRun && summary?.canRun && <button disabled={busy || !!error} onClick={() => execute(target)}>
-        <Icon shape={Play} />{pending === target ? "Running…" : target === project ? "Run all" : "Run"}
+        <Icon shape={Play} />{pending === target ? "Running…" : "Run"}
       </button>}
-      {target === project && summary?.canRun && <button disabled={busy || !!error}
-        title="Run all and repeat in a clean directory to verify results" onClick={() => execute(target, true)}>Verify</button>}
-      {allowPublish && summary?.canPublish && <button className={main ? "primary" : ""}
+      {allowPublish && summary?.canPublish && <button
         disabled={busy || !!error} onClick={() => setReviewPath(target)}><Icon shape={Upload} />Publish</button>}
     </div>;
   }
@@ -125,8 +127,13 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   }
 
   const entries = new Map(summary.resources.map(item => [item.id, item]));
-  const controls = actions(path, !block || !!current, !block || !!current && current.mode !== "declaration" &&
-    (current.outputs.length <= 1 || block.includes(".")), true);
+  const publishable = !block || current && current.mode !== "declaration" && (current.outputs.length <= 1 || block.includes("."));
+  const header = (tools?: ReactNode, onTitle?: () => void) => <LocalBar project={project} pages={pages}
+    title={summary.title} block={block} kind={current?.mode === "preview" ? "artifact" : "dataset"}
+    tools={tools} account={account} onTitle={onTitle} disabled={busy || !!error}
+    run={summary.canRun && (!block || current) ? () => execute(path) : undefined}
+    verify={summary.canRun && !block ? () => execute(project, true) : undefined}
+    publish={summary.canPublish && publishable ? () => setReviewPath(path) : undefined} />;
   const notices = <>
     {needsPairing && <PairingPrompt project={project} connected={resume} />}
     {verified && <p role="status">The verification run matched the original results.</p>}
@@ -142,23 +149,21 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
     account={accountId} accountName={accountName} query={query} close={() => setReviewPath("")} />;
   if (disk) return <>
     <LocalEditor project={project} block={block} disk={disk} summary={summary} frame={frame}
-      account={account} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
+      pages={pages} account={account} notices={notices} disabled={busy || !!error} writable={!!value?.editable && !needsPairing}
       saved={saved} execute={execute} review={setReviewPath} />
     {dialog}
   </>;
   const pageTitle = <title>{title + " · Local notebook · Models"}</title>;
-  if (block) return <div className="library datasets release-page">{libraryHeader}<section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
-    {pageTitle}
-    <div className="row local-toolbar">
-      <span className="badge">Local notebook</span>
-      <Link className="content-title" to={localNotebookPath(project)}>{summary.title}</Link>
-      {controls}
+  if (block) return <>
+    {pageTitle}{header()}
+    <div className="library datasets release-page">
+      <section className={"release-body" + (current?.mode === "preview" ? " local-artifact" : " dataset-body")}>
+        {notices}
+        {current && cell(current)}
+        {dialog}
+      </section>
     </div>
-    <h1>{title}</h1>
-    {notices}
-    {current && cell(current)}
-    {dialog}
-  </section></div>;
+  </>;
 
   const steps: ReadStep[] = summary.resources.filter(item => item.kind !== "input").map(item => ({
     id: item.id, language: item.kind, inputs: item.inputs, outputs: item.outputs.map(output => output.name),
@@ -169,7 +174,7 @@ export function LocalReader({ libraryHeader, project, block, frame, account, acc
   return <>
     {pageTitle}
     <ReaderWorkspace local title={title} id={project.slice(-12)} source={{ entry: "", files }} steps={steps}
-      tools={<>{account}<div className="local-toolbar">{controls}</div></>}
+      renderHeader={header}
       heading={<div className="reader-info">
         <span className="muted">{summary.resources.length} blocks</span>
         {notices}</div>}

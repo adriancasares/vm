@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Info } from "lucide";
+import { Icon } from "../notebook/Icon";
 import type { LocalPreviewTable } from "@models/protocol";
 import { datasetReference, hostedInput } from "../notebook/plan";
 import { duration } from "../notebook/RunStatus";
@@ -34,20 +36,30 @@ export function Result({ output, table, primary, inspect, provenance }: {
   const sample = table ?? (output.sample && {
     rows: output.sample, columns: output.columns, total: output.rows ?? output.sample.length,
   });
-  return <>
-    <div className="row local-stats">
-      <ResultStatus state={states[output.status]} />
-      {output.status === "current" && "Current"}
+  const [expanded, setExpanded] = useState(false);
+  const status = { state: states[output.status] };
+  const timing = output.cached || output.durationMs != null || output.bytes != null || output.finishedAt;
+  const notice = <>
+    {(!sample || primary && output.status !== "current") && <div className="row local-stats">
+      <ResultStatus {...status} />
+      {sample && <strong>Last successful result</strong>}
+    </div>}
+    {output.error && <pre role="alert">{output.error}</pre>}
+  </>;
+  if (!sample) return notice;
+  return <ReadTable name={output.name} sample={sample} primary={primary} provenance={provenance}
+    inspect={inspect} status={status} actions={primary && timing && <button type="button" className="run-details"
+      aria-label="Run details" title="Run details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <Icon shape={Info} />
+    </button>}>
+    {notice}
+    {primary && timing && expanded && <div className="row local-stats">
       {output.cached && <span>Cached</span>}
       {output.durationMs != null && <span>{duration(output.durationMs)}</span>}
       {output.bytes != null && <span>{bytes(output.bytes)}</span>}
       {output.finishedAt && <time dateTime={output.finishedAt}>{new Date(output.finishedAt).toLocaleString()}</time>}
-      {sample && output.status !== "current" && <strong>Last successful result</strong>}
-    </div>
-    {output.error && <pre role="alert">{output.error}</pre>}
-    {sample && <ReadTable name={output.name} sample={sample} primary={primary} provenance={provenance}
-      inspect={inspect} status={{ state: states[output.status] }} />}
-  </>;
+    </div>}
+  </ReadTable>;
 }
 
 export function TablePanel({ path, output }: { path: string; output?: Output }) {
