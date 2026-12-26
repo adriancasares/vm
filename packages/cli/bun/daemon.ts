@@ -59,7 +59,10 @@ export function listen(projects: Project[], stop: (runs: boolean) => void, path 
   if (lstatSync(path, { throwIfNoEntry: false })?.isSocket()) rmSync(path);
   const sessions = new Map<Socket, Project[]>();
   const challenges = new Map<string, TerminalPairing>();
+  let closed = false;
   function refresh() {
+    // Other terminals may still be disconnecting. Don't bring their notebooks back.
+    if (closed) return;
     // A second terminal can opt into editing, running or publishing the same notebook.
     // Drop those permissions immediately when that terminal disconnects.
     const active = new Map<string,Project>();
@@ -75,7 +78,6 @@ export function listen(projects: Project[], stop: (runs: boolean) => void, path 
     projects.splice(0, projects.length, ...active.values());
     for (const key of challenges.keys()) if (!active.has(key)) challenges.delete(key);
   }
-  let closed = false;
   function shutdown(runs = false) {
     if (closed) return;
     closed = true;

@@ -122,12 +122,16 @@ test("stop ends every session at once, and forces a service that ignores it", as
     const http = serve(projects, 0);
     const control = listen(projects, () => http.stop(true), socketPath);
     await once(control, "listening");
-    const client = createConnection(socketPath);
+    // This terminal is slow to hang up, so the one asking to stop disconnects first.
+    const client = createConnection({ path: socketPath, allowHalfOpen: true });
     client.write(JSON.stringify({ entry: dir, host: origin }) + "\n");
     await once(client, "data");
     const told = once(client, "data"), closed = once(control, "close");
     expect(await stopService(socketPath)).toBe("stopped");
     expect(JSON.parse((await told)[0].toString())).toEqual({ stopped: true });
+    await Bun.sleep(100);
+    expect(projects).toEqual([]);
+    client.end();
     await closed;
     expect(projects).toEqual([]);
 
