@@ -1,22 +1,26 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Ellipsis, LayoutGridPlus } from "lucide";
+import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LayoutGridPlus, Pencil } from "lucide";
 import { Link, useNavigate } from "react-router";
 import { StarButton } from "./Activity";
-import { AccountControls, ViewerLogo } from "./LibraryHeader";
-import { notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
-import { ContentPreview } from "./library/ContentPreview";
+import { AccountControls } from "./LibraryHeader";
+import { editorPath, localNotebookPath, notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
+import { ViewerHeader, type PageLink } from "./ViewerHeader";
+import { copies } from "./preview/receipts";
 import { api } from "./notebook/client";
 import { Icon } from "./notebook/Icon";
 import { NotebookAvatar } from "./notebook/NotebookAvatar";
 import { CopyLink } from "./notebook/ReleaseLinks";
 import type { Route } from "./routes/+types/viewer";
-import "./viewer-bar.css";
 
 type Page = Route.ComponentProps["loaderData"];
 
-function Pages({ page, current }: { page: Page; current: string }) {
-  const [open, setOpen] = useState(false);
-  if (!page.version) return null;
+function subscribe(update: () => void) {
+  window.addEventListener("storage", update);
+  return () => window.removeEventListener("storage", update);
+}
+
+function releasePages(page: Page, project?: string): PageLink[] {
+  if (!page.version) return [];
   const base = viewerPath(page);
   const historical = page.page === "release" && page.version !== page.latest;
   const notebook = {
@@ -28,39 +32,34 @@ function Pages({ page, current }: { page: Page; current: string }) {
   if (page.kind !== "notebook" && !(historical && page.kind === "artifact")) {
     results.unshift({ kind: page.kind, name: page.title, path: base });
   }
-  if (!results.length) return null;
+  const pages: PageLink[] = [notebook, ...results].map(({ kind, name, path }) => ({
+    kind, name, path: versioned(path, historical && page.version), id: page.id, icon: path === base ? page.icon : undefined,
+    label: kind !== "notebook" ? kind
+      : page.kind === "notebook" ? (page.resultsOnly ? "Notebook" : "Full Notebook") : undefined,
+    source: !historical && (path === base || kind === "notebook") ? page : { id: versioned(path, historical && page.version) },
+  }));
+  if (project) pages.unshift({
+    kind: "notebook", id: project.slice(-12), name: "Local notebook", path: localNotebookPath(project),
+  });
+  return pages;
+}
+
+function versioned(path: string, version?: number | false) {
+  return version ? path + (path.includes("?") ? "&" : "?") + "version=" + version : path;
+}
+
+function Edit({ page, project }: { page: Page; project?: string }) {
+  const path = project ? localNotebookPath(project)
+    : page.page === "release" ? page.notebookId && notebookPath(page.notebookId)
+    : page.canEdit ? editorPath(page.id, page.lite) : undefined;
+  const label = <><Icon shape={Pencil} /><span>Edit</span></>;
+  if (path) return <Link className="viewer-secondary" to={path} title={project ? "Edit local notebook" : "Edit notebook"}>{label}</Link>;
   return <>
-    <button type="button" className="viewer-pages-toggle" popoverTarget="viewer-pages">
-      {results.length} other {results.length === 1 ? "page" : "pages"} <Icon shape={ChevronDown} />
-    </button>
-    <nav id="viewer-pages" popover="auto" className="viewer-popover" aria-label="Pages"
-      onToggle={e => {
-        setOpen(e.newState === "open");
-        if (e.newState === "open") e.currentTarget.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
-      }}>
-      {[notebook, ...results].map(({ kind, name, path }) => {
-        const suffix = historical ? (path.includes("?") ? "&" : "?") + "version=" + page.version : "";
-        const selected = path === current;
-        const label = kind !== "notebook" ? kind
-          : page.kind === "notebook" ? (page.resultsOnly ? "Notebook" : "Full Notebook") : undefined;
-        // The source notebook borrows its release cover. Each result has its own capture.
-        const source = !historical && (path === base || kind === "notebook") ? page : { id: path + suffix };
-        return <Link key={path} to={path + suffix} data-kind={kind} aria-label={name}
-          aria-current={selected ? "page" : undefined}
-          onClick={selected ? e => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            e.currentTarget.closest("nav")?.hidePopover();
-          } : undefined}>
-          <div className="page-cover" aria-hidden="true">
-            {open && <div className="cover"><ContentPreview source={source}
-              item={{ kind, id: page.id, icon: path === base ? page.icon : undefined }} /></div>}
-          </div>
-          <span>{name}{label && <small>{label}</small>}</span>
-          {selected && <Icon shape={Check} />}
-        </Link>;
-      })}
-    </nav>
+    <button className="viewer-secondary" popoverTarget="viewer-edit" title="Edit local notebook">{label}</button>
+    <div id="viewer-edit" className="viewer-popover" popover="auto">
+      <strong>Edit the local notebook</strong>
+      <p>Run <code>votermodels open</code> in the original project and open the link in this browser.</p>
+    </div>
   </>;
 }
 
@@ -80,7 +79,7 @@ function Remix({ page }: { page: Page }) {
     }
   }
   return <>
-    <button type="button" className="remix" disabled={busy} title="Remix in a private notebook"
+    <button type="button" className="viewer-secondary" disabled={busy} title="Remix in a private notebook"
       popoverTarget={page.account.user ? undefined : "viewer-sign-in"} onClick={page.account.user ? remix : undefined}>
       <Icon shape={LayoutGridPlus} /><span>{busy ? "Remixing…" : "Remix"}</span>
     </button>
@@ -115,40 +114,32 @@ export function ViewerBar({ page, tools, onTitle, children }: {
   const status = draft ? "Private draft" : historical ? "Viewing v" + version : "";
   const star = !item && account.user && (page.ownerId || visibility === "public") &&
     <StarButton id={id} title={title} saved={page.starred} />;
-  return <header className="chrome viewer-bar">
-    <ViewerLogo />
-    {page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
-    <div className="viewer-title">
-      <div>
-        {onTitle ? <button onClick={onTitle} title={title}>{title}</button> : <h1 title={title}>{title}</h1>}
-        {status && <small>{status}</small>}
-      </div>
-      <Pages page={page} current={current} />
-    </div>
-    {!compact && star}
-    <div className="viewer-actions">
-      {!!version && canShare && <Remix page={page} />}
+  const project = useSyncExternalStore(subscribe, () => page.ownerId
+    ? copies(page.ownerId, { releaseId: id })[0]?.project : undefined, () => undefined);
+  return <ViewerHeader title={title} onTitle={onTitle} status={status} pages={releasePages(page, project)}
+    current={versioned(current, historical && version)}
+    avatar={page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
+    besideTitle={!compact && star}
+    actions={<>
+      {page.ownerId && !draft && (version || page.page === "artifact" && page.canEdit)
+        ? <Edit page={page} project={project} /> : !!version && canShare && <Remix page={page} />}
       {canShare && <CopyLink path={current} label={item ? kind + " " + title : source ? "source" : kind} />}
-      <button className="viewer-more" popoverTarget="viewer-options" title="More" aria-label="More">
-        <Icon shape={Ellipsis} />
-      </button>
-      <div id="viewer-options" popover="auto" className="viewer-popover">
-        <div className="viewer-meta">
-          <strong>{title}</strong>
-          <span>{kind}{!!version && " · v" + version} · {visibility}</span>
-          {!!version && !item && <span>{page.resultsOnly || release?.sharing === "final" ? "Results only" : "Full notebook"}</span>}
-        </div>
-        {tools}
-        {compact && star && <div className="row">{star}</div>}
-        {children}
-        <nav aria-label="Models"><Link to="/library">My Library</Link><Link to="/docs">Docs</Link></nav>
-        {account.user ? <AccountControls {...account} /> : <button popoverTarget="viewer-sign-in">Sign in</button>}
-      </div>
       {!account.user && <div id="viewer-sign-in" className="viewer-popover" popover="auto">
         <strong>Sign in to remix</strong>
         <p>Remix creates a private notebook with a copy of the shared files and data.</p>
         <AccountControls {...account} viewer={current} />
       </div>}
-    </div>
-  </header>;
+    </>}
+    options={<>
+      <div className="viewer-meta">
+        <strong>{title}</strong>
+        <span>{kind}{!!version && " · v" + version} · {visibility}</span>
+        {!!version && !item && <span>{page.resultsOnly || release?.sharing === "final" ? "Results only" : "Full notebook"}</span>}
+      </div>
+      {tools}
+      {compact && star && <div className="row">{star}</div>}
+      {children}
+    </>}>
+    {account.user ? <AccountControls {...account} /> : <button popoverTarget="viewer-sign-in">Sign in</button>}
+  </ViewerHeader>;
 }

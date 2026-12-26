@@ -6,13 +6,12 @@ import { ApiError } from "../server/http";
 import { parseNotebook } from "@models/notebook";
 import { notebookItems, targets } from "../notebook/targets";
 import { ViewerBar } from "../ViewerBar";
-import { LocalOrigin } from "../notebook/NotebookLocation";
 import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
 import { artifactRelease, localSource, type Publication, type Snapshot } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, Link, redirect } from "react-router";
 import { avatarPath } from "../publish/options";
-import { editorPath, notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
+import { notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
 import { editingLinks } from "../lib/agent";
 import { discoveryHeaders, markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
 import { canRead } from "../server/api/artifacts";
@@ -203,8 +202,6 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
     <div className="viewer">
       <ViewerBar key={loaderData.id} page={loaderData}>
         {loaderData.description && <p>{loaderData.description}</p>}
-        {loaderData.canEdit && <Link to={editorPath(loaderData.id, loaderData.lite)}>Edit notebook</Link>}
-        {loaderData.local && loaderData.ownerId && <LocalOrigin account={loaderData.ownerId} releaseId={loaderData.id} />}
         {editing && <>
           <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
           <span hidden id="agent-instructions">

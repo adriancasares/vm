@@ -595,9 +595,10 @@ test("verify, publish, update and create a separate release before reading witho
     const data = await resultPage("dataset", true);
     const justData = await resultPage("dataset", false);
     await page.goto(release);
-    await page.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("link", { name: /Edit notebook/ })).toHaveCount(0);
-    await page.getByRole("link", { name: "Open local notebook" }).click();
+    await expect(page.getByRole("button", { name: "Remix" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", link.pathname);
+    await page.getByRole("button", { name: /other pages/ }).click();
+    await page.getByRole("link", { name: "Local notebook", exact: true }).click();
     await expect(page).toHaveURL(bare);
     await expect(page.getByText(/How to edit locally/)).toBeVisible();
     await page.close();
@@ -627,8 +628,8 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(guest.getByText("Sign in to remix")).toBeVisible();
       }
       await guest.goto(release);
-      await guest.getByRole("button", { name: "More", exact: true }).click();
-      await expect(guest.getByRole("link", { name: "Open local notebook" })).toHaveCount(0);
+      await guest.getByRole("button", { name: /other pages/ }).click();
+      await expect(guest.getByRole("link", { name: "Local notebook" })).toHaveCount(0);
       await guest.keyboard.press("Escape");
       await expect(guest.getByRole("heading", { name: title, exact: true })).toHaveCount(1);
       const frame = guest.frameLocator("iframe").first();

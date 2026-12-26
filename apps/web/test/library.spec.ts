@@ -204,9 +204,8 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
     const viewer = await page.context().newPage();
     await viewer.goto(href!);
     await expect(viewer.getByRole("heading", { name: "Example chart" })).toBeVisible();
-    await expect(viewer.getByRole("link", { name: "Edit notebook" })).toBeHidden();
-    await viewer.getByRole("button", { name: "More", exact: true }).click();
-    await viewer.getByRole("link", { name: "Edit notebook" }).click();
+    await expect(viewer.getByRole("button", { name: "Remix" })).toHaveCount(0);
+    await viewer.getByRole("link", { name: "Edit", exact: true }).click();
     await expect(viewer).toHaveURL(kind === "artifact" ? notebook : notebook.split("?")[0]);
     await viewer.close();
   }

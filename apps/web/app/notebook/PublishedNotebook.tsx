@@ -7,8 +7,7 @@ import { Icon } from "./Icon";
 import { TableSource } from "./TableSource";
 import { ReadTable } from "../preview/ReadTable";
 import { ViewerBar } from "../ViewerBar";
-import { notebookPath, viewerPath } from "../lib/urls";
-import { LocalOrigin } from "./NotebookLocation";
+import { viewerPath } from "../lib/urls";
 import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
@@ -111,11 +110,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
       </>}
     </>}
     {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
-    {notebookId && <Link to={notebookPath(notebookId)}>Edit notebook</Link>}
-    {loaderData.ownerId && !notebookId && <>
-      <LocalOrigin account={loaderData.ownerId} releaseId={id} />
-      <p>To edit, run <code>votermodels open</code> in the original project.</p>
-    </>}
     {error && <p role="alert">{error}</p>}
   </>;
   const description = loaderData.description && <p className="release-description">{loaderData.description}</p>;

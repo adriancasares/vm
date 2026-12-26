@@ -201,5 +201,7 @@ input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, choose **Full Notebook**
 or **Source** under **Other pages** to read the included source. Use **More → Files** for the
 notebook Markdown and supporting files or **More → Execution graph** to
-inspect dependencies. Choose **Remix** for a
-private copy or **More** to return to your original working copy.
+inspect dependencies. Readers can choose **Remix** for a private copy. Owners
+use **Edit** to return to the working notebook. A linked local notebook
+also appears under **Other pages**. Opening a publication never contacts
+the CLI. Local links are private to the owner in this browser.
