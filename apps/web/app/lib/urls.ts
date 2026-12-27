@@ -33,7 +33,7 @@ export const previewFrameUrl = (src: string, lite: boolean) => lite ? src + "#li
 
 // Base62 artifact IDs never contain a hyphen. The prefix is optional and can go stale.
 export function viewerId(segment: string) {
-  return segment.slice(segment.lastIndexOf("-") + 1).replace(/\.md$/, "");
+  return segment.slice(segment.lastIndexOf("-") + 1).replace(/\.(?:md|tar\.gz)$/, "");
 }
 
 export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string, lite = false) {
@@ -42,6 +42,8 @@ export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string
   const segment = slug ? `${slug}-${id}` : id;
   return `/m/${encodeURIComponent(segment)}${lite ? "?lite" : ""}`;
 }
+
+export const archivePath = (release: Pick<ArtifactMeta, "id" | "title">) => viewerPath(release) + ".tar.gz";
 
 export const notebookPath = (id: string) => `/notebook/${encodeURIComponent(id)}`;
 

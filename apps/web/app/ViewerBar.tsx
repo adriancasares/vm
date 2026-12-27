@@ -1,9 +1,9 @@
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LayoutGridPlus, Pencil } from "lucide";
+import { Check, Download, LayoutGridPlus, Pencil, Terminal } from "lucide";
 import { Link, useNavigate } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls } from "./LibraryHeader";
-import { editorPath, localNotebookPath, notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
+import { archivePath, editorPath, localNotebookPath, notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
 import { localPage, releasePages, usePublishedPages, versioned } from "./pageLinks";
 import { ViewerHeader } from "./ViewerHeader";
 import { copies } from "./preview/receipts";
@@ -61,6 +61,29 @@ function Remix({ page }: { page: Page }) {
   </>;
 }
 
+function DownloadFolder({ page, revision }: { page: Page; revision?: number }) {
+  const path = versioned(archivePath(page), revision);
+  const [copied, setCopied] = useState(false);
+  const [command, setCommand] = useState("");
+  async function copy() {
+    const text = "curl -fL '" + new URL(path, location.origin).href + "' | tar xz";
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setCommand("");
+    } catch { setCommand(text); }
+  }
+  return <>
+    <a href={path} download><Icon shape={Download} />
+      {page.resultsOnly || page.page === "release" && page.sharing === "final" ? "Download result and data" : "Download notebook and data"}</a>
+    {/* A terminal has no session, so it can only fetch what the link alone opens. */}
+    {page.visibility !== "private" && !revision && <button type="button" onClick={copy} onBlur={() => setCopied(false)}>
+      <Icon shape={copied ? Check : Terminal} /><span aria-live="polite">{copied ? "Copied" : "Copy download command"}</span>
+    </button>}
+    {command && <input readOnly aria-label="Download command" value={command} onFocus={e => e.target.select()} />}
+  </>;
+}
+
 // Keep identity and sharing in the trusted host, above the sandbox.
 export function ViewerBar({ page, tools, onTitle, children }: {
   page: Page; tools?: ReactNode; onTitle?: () => void; children?: ReactNode;
@@ -113,6 +136,7 @@ export function ViewerBar({ page, tools, onTitle, children }: {
         {!!version && !item && <span>{page.resultsOnly || release?.sharing === "final" ? "Results only" : "Full notebook"}</span>}
       </div>
       {tools}
+      {!!version && !draft && <DownloadFolder page={page} revision={revision} />}
       {compact && star && <div className="row">{star}</div>}
       {children}
     </>}>
