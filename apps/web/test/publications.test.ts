@@ -7,7 +7,6 @@ import { readInput } from "../app/server/api/datasets";
 import { publicationApi, type publicView } from "../app/server/api/publications";
 import { library, recordActivity } from "../app/server/library";
 import { publishedModule } from "../app/server/compiled";
-import { resolveDataset } from "../app/server/publications";
 import { migrateToLatest } from "../app/server/store/migrations";
 import { dialects } from "./dialects";
 import { login, origin, publish, testServices } from "./publish";
@@ -44,7 +43,7 @@ const artifact = { entry, files: { [entry]: input + '\n\n```tsx id="chart" src="
 
 describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
   const db = createDb();
-  const { s, files } = testServices(db);
+  const { s } = testServices(db);
   let owner: Awaited<ReturnType<typeof login>>;
   let reader: typeof owner;
   beforeAll(async () => {
@@ -123,7 +122,7 @@ describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
     expect((await download(release.id, 1)).status).toBe(404);
   });
 
-  it("keeps private history private and stops resolving a withdrawn dataset", async () => {
+  it("keeps private history private and stops serving a withdrawn dataset", async () => {
     const first = await publishDataset(12, "private");
     const { id } = first;
     expect((await read(id)).status).toBe(404);
@@ -132,18 +131,13 @@ describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
     expect((await publicationApi(request("", {}, "?version=1"), s, id, "input")).status).toBe(404);
     const second = await publishDataset(12, "public", first);
     await publishDataset(42, "public", second);
-    expect(await resolveDataset(s, reader.id, id, "1")).toBeUndefined();
-    expect(await resolveDataset(s, owner.id, id, "1")).toBeDefined();
     expect(await bytes(await download(id, 3))).toEqual(totals(42));
-    const pinned = (await resolveDataset(s, reader.id, id, "2"))!;
-    expect(new Uint8Array(files.get(pinned.key)!)).toEqual(totals());
-    expect((await resolveDataset(s, reader.id, id, "latest"))?.version).toBe(3);
+    for (const old of [1, 2]) expect((await download(id, old)).status).toBe(404);
     expect((await withdraw(id, 2)).status).toBe(409);
     expect((await withdraw(id, 3, reader.cookie)).status).toBe(404);
     expect((await withdraw(id, 3)).status).toBe(204);
     expect((await read(id)).status).toBe(404);
-    expect(await resolveDataset(s, reader.id, id, "2")).toBeUndefined();
-    expect(await resolveDataset(s, reader.id, id, "latest")).toBeUndefined();
+    expect((await download(id, 3)).status).toBe(404);
   });
 
   it("keeps unlisted datasets out of search and resolves their exact links", async () => {
@@ -185,6 +179,8 @@ describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
     expect(await json(await read(bound.id, owner.cookie))).toMatchObject({ local: false, tables: ["result"] });
     expect(await bytes(await download(bound.id, 1))).toEqual(totals());
 
+    expect((await library(s, owner.id)).find(i => i.id === bound.id)).toMatchObject({ owned: true, visibility: "public" });
+
     // An artifact from the first editor has no publication row at all.
     const single = await s.store.createArtifact({ ownerId: owner.id, title: "Old", entry: "model.tsx", visibility: "public", runtime: "react" });
     const { hash } = await s.store.saveRevision(single.id, owner.id, { "model.tsx": "export default () => <b>Old</b>" }, "Saved", null);
@@ -212,6 +208,15 @@ describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
     await withdraw(release.id, 1);
     await expect(recordActivity(s, reader.id, release.id, "star")).rejects.toMatchObject({ status: 404 });
     expect((await library(s, reader.id)).some(i => i.id === release.id)).toBe(false);
+  });
+
+  it("lists everything the owner has published and nothing unfinished", async () => {
+    const hidden = await publishDataset(12, "private", undefined, "Hidden");
+    const draft = await s.store.createArtifact({ ownerId: owner.id, title: "Draft", entry: "model.tsx", runtime: "react" });
+    const mine = await library(s, owner.id);
+    expect(mine.find(i => i.id === hidden.id)).toMatchObject({ kind: "dataset", visibility: "private", owned: true });
+    expect(mine.some(i => i.id === draft.id)).toBe(false);
+    expect((await library(s, reader.id)).some(i => i.id === hidden.id)).toBe(false);
   });
 
   it("no longer forks or publishes through the browser API", async () => {

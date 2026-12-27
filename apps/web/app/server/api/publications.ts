@@ -1,21 +1,16 @@
 import { bundled, readTableObject } from "../catalog";
 import { parseNotebook } from "@models/notebook";
-import type { NotebookRevision } from "@models/protocol";
-import { computation, datasetReference, inputRefs, sameComputation } from "../../notebook/plan";
-import { exposedTables, notebookItems, targets, type Listing, type OwnedPublication } from "../../notebook/targets";
+import type { NotebookRevision, Visibility } from "@models/protocol";
+import { exposedTables, type Listing, type Sharing, type Target } from "../../notebook/targets";
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
 import { badRequest, handle, methodNotAllowed, notFound, readJson } from "../http";
 import { advance, fromCli, frozenAlias, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { checkCsrf, getCaller, requireUser } from "../session";
-import { executionStore } from "../store/execution";
 import { newId } from "../store/id";
-import { notebooks } from "../store/notebooks";
 import { DraftConflict } from "../store/store";
-import { cardDescription } from "./presentation";
-import { checkInputs } from "./request-run";
-import { optionalString, optionalVisibility, validateFiles } from "./validate";
+import { validateFiles } from "./validate";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const json = (value: unknown, status = 200) => Response.json(value, { headers, status });
@@ -45,22 +40,6 @@ export async function catalog(s: Services, owner?: string, query = "", mine = fa
   return page.map(p => ({ ...summary(p), ...(bundled.has(p.id) && { official: true }) }));
 }
 
-async function owned(s: Services, owner: string, notebook: string): Promise<OwnedPublication[]> {
-  const rows = await s.db.selectFrom("publication as p")
-    .leftJoin("publication_release as r", j => j.onRef("p.id", "=", "r.publication_id").onRef("p.version", "=", "r.version"))
-    .selectAll("p").select(["r.revision", "r.snapshot"])
-    .where("p.notebook_id", "=", notebook).where("p.owner_id", "=", owner).orderBy("p.updated_at", "desc").execute();
-  return rows.map(p => {
-    const snapshot: Snapshot | undefined = p.snapshot ? JSON.parse(p.snapshot) : undefined;
-    const source = snapshot?.source;
-    // The draft may have renamed or removed blocks since the last release.
-    const items = p.kind === "notebook" && snapshot && source
-      ? notebookItems(parseNotebook(source.files[source.entry]), Object.keys(snapshot.tables)) : undefined;
-    return { ...summary(p), uid: p.uid, output: p.output, items,
-      revision: p.revision ?? undefined, runId: snapshot?.runId };
-  });
-}
-
 export async function visibleRelease(s: Services, id: string, viewer?: string, version?: number) {
   const p = await publicationById(s, id);
   if (!p || !p.version || (p.visibility === "private" && viewer !== p.owner_id)) throw notFound();
@@ -81,97 +60,43 @@ export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) 
     primary: snapshot.primary, tableBytes: snapshot.tableBytes, local: p.owner_id === viewer && fromCli(p, snapshot) };
 }
 
-// Validate the exact reviewed run, including the saved transitive computation
-// and resolved input versions. Never accept a client-supplied object key.
-async function freeze(s: Services, owner: string, source: NotebookRevision, runId: unknown,
-  names: string[], target?: string, aliasName = "result") {
-  const tables: Record<string, string> = {};
-  const tableBytes: Record<string, number> = {};
-  if (!names.length) return { tables };
-  const queue = executionStore(s.db);
-  const run = typeof runId === "string" && await queue.get(owner, runId);
-  if (!run || run.notebookId !== source.id || run.status !== "completed" || !names.every(n => run.outputs.includes(n))) {
-    throw badRequest("Run the selected blocks first. Use Run all for the entire notebook.");
-  }
-  const base = await notebooks(s.db, owner).read(source.id, run.revision);
-  const plan = computation(source, target);
-  let previous;
-  try { previous = computation(base, target); }
-  catch { throw badRequest("Run again to compute this new output."); }
-  const status = await checkInputs(s, owner, inputRefs(plan.inputs));
-  if (!sameComputation(plan, previous) ||
-      Object.entries(plan.inputs).some(([alias, ref]) => !status[ref] || status[ref] !== datasetReference(run.inputs?.[alias] ?? ""))) {
-    throw badRequest("The results are stale. Run again and review the new tables.");
-  }
-  // Each completed upload has its own immutable prefix. Keep one independent
-  // release copy across edits, aliases and publications using the same output.
-  for (const name of names) {
-    const key = await queue.outputKey(owner, run.id, name);
-    if (!key) throw badRequest("Missing result " + name + ". Run again.");
-    const alias = target ? aliasName : name;
-    if (run.sizes?.[name] != null) tableBytes[alias] = run.sizes[name];
-    // Verified local imports already have owner-scoped immutable release keys.
-    if (key.startsWith("releases/cli/")) {
-      tables[alias] = key;
-      continue;
-    }
-    const copy = "releases/" + key;
-    if (!await s.artifacts.head(copy)) {
-      const file = await s.artifacts.get(key);
-      if (!file) throw badRequest("Missing result " + name + ". Run again.");
-      await s.artifacts.put(copy, await file.arrayBuffer());
-    }
-    tables[alias] = copy;
-  }
-  return { tables, tableBytes, runId: run.id };
+export interface Release {
+  source: NotebookRevision;
+  title: string;
+  description: string;
+  visibility: Visibility;
+  sharing: Sharing;
+  target: Target;
+  /** Reviewed table name -> its verified, immutable object. */
+  tables: Map<string, { key: string; bytes: number }>;
+  includeRequirements: boolean;
+  manifest: Snapshot["manifest"];
 }
 
-export async function publishNotebook(s: Services, owner: string, body: Record<string, unknown>, existing?: Publication,
-                                      options?: { includeRequirements: boolean; manifest?: Snapshot["manifest"];
-                                        local?: { source: NotebookRevision; keys: Map<string, string>; sizes: Map<string, number> } }) {
-  if (typeof body.notebookId !== "string") throw badRequest("Choose a notebook.");
-  const source = options?.local?.source ?? await notebooks(s.db, owner).read(body.notebookId);
-  if (source.revision !== body.revision || (existing && (existing.notebook_id !== source.id || existing.version !== body.version))) {
-    throw new DraftConflict("The notebook or publication changed. Review the latest version.");
-  }
-  const title = optionalString(body.title, "title", 200)?.trim();
-  if (!title) throw badRequest("Enter a title.");
-  const description = cardDescription(body.description) ?? "";
-  const visibility = optionalVisibility(body.visibility) ?? "private";
-  const sharing = body.sharing;
-  if (sharing !== "full" && sharing !== "final") throw badRequest("Choose what to share.");
-  let doc;
-  try { doc = parseNotebook(source.files[source.entry]); }
-  catch { throw badRequest("Fix notebook errors before publishing."); }
-  const target = targets(doc).find(t => t.kind === body.kind && t.name === body.name);
-  if (!target || (target.kind === "notebook" ? sharing !== "full" : !target.uid)) throw badRequest("Choose a valid target.");
+/** Publish a reviewed upload as a new page, or as the next version of `existing`. */
+export async function publishRelease(s: Services, owner: string, release: Release, existing?: Publication) {
+  const { source, title, description, visibility, sharing, target, manifest } = release;
+  const doc = parseNotebook(source.files[source.entry]);
   const { kind, uid, output, block, table } = target;
+  if ((kind === "notebook" ? sharing !== "full" : !uid)) throw badRequest("Choose a valid target.");
   if (existing && (existing.kind !== kind || existing.uid !== (uid ?? null) || existing.output !== (output ?? null))) {
     throw badRequest("The original block or output is missing.");
   }
-  const names = exposedTables(doc, target, sharing);
-  if (visibility !== "private" && (body.confirmed !== true || JSON.stringify(body.tables) !== JSON.stringify(names))) {
-    throw badRequest("Review the source and every shared table before publishing.");
-  }
   const full = sharing === "full";
   const visual = kind === "artifact" ? block : undefined;
-  let projection;
-  try {
-    computation(source, full ? undefined : target.name.split(".")[0]);
-    projection = project(source, full, visual, table);
-    if (options?.includeRequirements && full && doc.run === "local" && Object.hasOwn(source.files, "requirements.txt"))
-      projection.files["requirements.txt"] = source.files["requirements.txt"];
-    validateFiles(projection.files, projection.entry);
-  } catch (e) { throw badRequest((e as Error).message); }
-  // The CLI upload has already verified each complete object against the
-  // reviewed manifest. Use those immutable keys without creating a working run.
-  const local = options?.local;
-  const alias = (name: string) => full ? name : frozenAlias(visual);
-  const frozen = local ? {
-    tables: Object.fromEntries(names.map(name => [alias(name), local.keys.get(name)!])),
-    tableBytes: Object.fromEntries(names.map(name => [alias(name), local.sizes.get(name)!])),
-  } : await freeze(s, owner, source, body.runId, names,
-    full ? undefined : table?.split(".")[0], frozenAlias(visual));
+  const projection = project(source, full, visual, table);
+  if (release.includeRequirements && full && Object.hasOwn(source.files, "requirements.txt")) {
+    projection.files["requirements.txt"] = source.files["requirements.txt"];
+  }
+  validateFiles(projection.files, projection.entry);
+  const tables: Record<string, string> = {};
+  const tableBytes: Record<string, number> = {};
+  for (const name of exposedTables(doc, target, sharing)) {
+    const { key, bytes } = release.tables.get(name)!;
+    const alias = full ? name : frozenAlias(visual);
+    tables[alias] = key;
+    tableBytes[alias] = bytes;
+  }
   const artifact = visual && await materializeArtifact(s, source, visual, existing?.id, title, owner);
   const hash = artifact?.draftHash ?? undefined;
   if (artifact && hash) {
@@ -183,16 +108,15 @@ export async function publishNotebook(s: Services, owner: string, body: Record<s
     uid: uid ?? null, output: output ?? null, title, description, version: 0,
     sharing, visibility: "private", updated_at: Date.now(),
   }).returningAll().executeTakeFirstOrThrow();
-  const updated = await advance(s, { ...p, title, description }, source.revision, {
-    source: projection, manifest: options?.manifest, ...frozen, primary: full ? table : Object.keys(frozen.tables)[0], hash, sharing, visibility,
+  const updated = await advance(s, { ...p, title, description, notebook_id: source.id }, source.revision, {
+    source: projection, manifest, tables, tableBytes, primary: full ? table : Object.keys(tables)[0], hash, sharing, visibility,
   });
   if (artifact && hash) await s.store.publish(p.id, hash, { title, visibility,
     presentation: { ...artifact.presentation, description: description || undefined } });
   return summary(updated);
 }
 
-// Restore bytes from the reviewed release, even if its original worker or files
-// are gone. Keep today's title, audience and draft, and append a new version.
+// Restore bytes from the reviewed release, even if its original files are gone. Keep today's title, audience and draft, and append a new version.
 async function restore(s: Services, p: Publication, body: Record<string, unknown>) {
   if (body.version !== p.version || body.visibility !== p.visibility) throw new DraftConflict("Review the current audience.");
   if (typeof body.from !== "number" || body.from >= p.version || body.confirmed !== true) {
@@ -214,10 +138,6 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       checkCsrf(request, s.env);
       const viewer = (await getCaller(request, s))?.user.id;
       if (!id) {
-        if (query.has("notebook")) {
-          const { user } = await requireUser(request, s);
-          return json(await owned(s, user.id, query.get("notebook")!));
-        }
         return json(await catalog(s, viewer, query.get("q") ?? ""));
       }
       const requested = query.has("version") ? Number(query.get("version")) : undefined;
@@ -259,7 +179,6 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       }
       return new Response(null, { status: 204, headers });
     }
-    if (operation) throw notFound();
-    return json(await publishNotebook(s, user.id, body, existing), existing ? 200 : 201);
+    throw notFound();
   });
 }

@@ -43,7 +43,6 @@ export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string
   return `/m/${encodeURIComponent(segment)}${lite ? "?lite" : ""}`;
 }
 
-export const notebookPath = (id: string) => `/notebook/${encodeURIComponent(id)}`;
 
 // Pairing grants and CLI receipts are keyed by the original loopback path.
 export const localNotebookPath = (path: string) => path.replace("/preview/", "/notebook/local/");

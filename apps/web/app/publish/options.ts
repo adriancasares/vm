@@ -17,8 +17,6 @@ export function currentFace(face: string) {
   }
 }
 
-export const descriptionLimit = 240;
-
 export function avatarLabel({ state, face, color, hat }: StateIcon) {
   return [state, face, color, hat].filter(part => part && part !== "None").join(" · ");
 }

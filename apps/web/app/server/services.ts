@@ -1,6 +1,5 @@
 import type { Kysely } from "kysely";
 import { type Auth, type AuthEnv, createAuth } from "./auth";
-import type { RunEvents } from "./events";
 import type { Database } from "./store/schema";
 import { createStore, type Store } from "./store/store";
 
@@ -38,19 +37,16 @@ export interface Services {
   readonly auth: Auth;
   sessionCookies?: string[];
   artifacts: BlobBucket;
-  /** Absent outside Workers (tests, Node): clients poll instead. */
-  events?: RunEvents;
 }
 
 export function createServices(
   env: ServiceEnv,
   db: Kysely<Database>,
   artifacts: BlobBucket,
-  events?: RunEvents,
 ): Services {
   let auth: Auth | undefined;
   return {
-    env, db, store: createStore(db), artifacts, events,
+    env, db, store: createStore(db), artifacts,
     get auth() { return auth ??= createAuth(env, db); },
   };
 }

@@ -6,12 +6,11 @@ import type { View, Viewer } from "./useViewer";
 
 export type ViewerToolbar = { target: HTMLElement; hidden: boolean };
 
-export function NotebookPanels({ viewer, header, children, notice, footer, content }: {
+export function NotebookPanels({ viewer, header, children, notice, content }: {
   viewer: Viewer;
   header: ReactNode;
   children: ReactNode;
   notice?: ReactNode;
-  footer?: ReactNode;
   content: (view: View, toolbar?: ViewerToolbar) => ReactNode;
 }) {
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
@@ -36,7 +35,6 @@ export function NotebookPanels({ viewer, header, children, notice, footer, conte
       {header}
       {notice}
       <div className="nb-page" data-notebook-scroll="">{children}</div>
-      {footer}
     </section>
   } preview={active && <section className="nb-preview" aria-label="Content viewer">
     {detail && <div className="nb-strip nb-context">

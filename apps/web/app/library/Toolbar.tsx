@@ -6,10 +6,10 @@ import "./library.css";
 export function Toolbar({ personal }: { personal: boolean }) {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
-  const selected = personal ? pathname.endsWith("/files") ? "files" : params.get("tab") ?? "notebook"
+  const selected = personal ? pathname.endsWith("/files") ? "files" : params.get("tab") ?? "published"
     : params.get("type") ?? "all";
   const links = personal ? [
-    ["notebook", "Notebooks", "/library", NotebookText],
+    ["published", "Published", "/library", LayoutGrid],
     ["starred", "Starred", "/library?tab=starred", Star],
     ["files", "Files", "/library/files", Files],
   ] as const : [

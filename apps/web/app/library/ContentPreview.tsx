@@ -3,11 +3,11 @@ import { Icon } from "../notebook/Icon";
 import { NotebookAvatar, notebookIcon } from "../notebook/NotebookAvatar";
 import { thumbnailPath } from "../lib/urls";
 import type { Item } from "../server/library";
-import { ChartNoAxesCombined, Files, NotebookText, Table2 } from "lucide";
+import { ChartNoAxesCombined, NotebookText, Table2 } from "lucide";
 import "./preview.css";
 
-export const types = { artifact: ChartNoAxesCombined, dataset: Table2, notebook: NotebookText, file: Files };
-type PreviewItem = Pick<Item, "id" | "kind" | "icon" | "notebookId" | "thumbnail">;
+export const types = { artifact: ChartNoAxesCombined, dataset: Table2, notebook: NotebookText };
+type PreviewItem = Pick<Item, "id" | "kind" | "icon" | "thumbnail">;
 
 /** What a release looks like. The chart or map alone, without its heading or controls. */
 export interface Capture {
@@ -32,11 +32,9 @@ function Rows({ table: { columns, rows } }: { table: NonNullable<Capture["table"
   </table>;
 }
 
-/** The avatar shown on the item's own page. Datasets and files have none. */
+/** The avatar shown on the item's own page. Datasets have none. */
 function Avatar({ item, size }: { item: PreviewItem; size: number }) {
-  // An owner's notebook page takes its avatar from the working copy.
-  const id = item.kind === "notebook" ? item.notebookId ?? item.id : item.id;
-  return <NotebookAvatar icon={item.icon ?? notebookIcon(id)} size={size} />;
+  return <NotebookAvatar icon={item.icon ?? notebookIcon(item.id)} size={size} />;
 }
 
 const hasAvatar = (item: PreviewItem) => item.kind === "notebook" || item.kind === "artifact";
@@ -52,7 +50,7 @@ export function CardIcon({ item }: { item: Item }) {
 
 /**
  * The cover for a card, or a square mark for rows and compact cards.
- * `source` borrows the preview of a release, e.g. for the notebook it came from.
+ * `source` borrows the preview of the release a page belongs to.
  */
 export function ContentPreview({ item, source = item, small = false }: { item: PreviewItem; source?: Pick<Item, "id" | "thumbnail">; small?: boolean }) {
   const { image, sizes, small: mark, text, table } = captures[source.id] ?? {};

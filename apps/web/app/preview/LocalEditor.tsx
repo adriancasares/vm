@@ -85,7 +85,7 @@ export function LocalEditor({ project, block, disk, summary, frame, account, pag
   const outputs = useMemo(() => new Map(summary.resources.flatMap(item =>
     item.outputs.map(output => [output.name, output] as const))), [summary]);
   const inputs = {
-    status: {}, labels: Object.fromEntries(Object.values(doc?.inputs ?? {}).map(ref => [ref, ref])),
+    labels: Object.fromEntries(Object.values(doc?.inputs ?? {}).map(ref => [ref, ref])),
     local(id: string) {
       const output = outputs.get(id);
       return output && <Result output={output} primary={false} inspect={viewer.inspect} />;
@@ -93,9 +93,9 @@ export function LocalEditor({ project, block, disk, summary, frame, account, pag
   };
   return <InputLookup value={inputs}>
     <EditorWorkspace documentVersion={version} draft={draft} source={source} onChange={setSource} parsed={parsed}
-      title={title} setTitle={rename} viewer={viewer} resultsVersion={0}
+      title={title} setTitle={rename} viewer={viewer}
       avatar={<div className="nb-avatar"><NotebookAvatar icon={notebookIcon(disk.id)} size={64} /></div>}
-      localHeader={(tools, onTitle) => <LocalBar project={project} title={title.trim() || disk.title}
+      renderHeader={(tools, onTitle) => <LocalBar project={project} title={title.trim() || disk.title}
         pages={pages} entry={disk.entry} account={account} tools={tools} onTitle={onTitle} draft={draft} disabled={running}
         run={onRun} verify={onRun && (() => run(undefined, true))} publish={summary.canPublish ? () => publish() : undefined} />}
       onRun={onRun} running={running}

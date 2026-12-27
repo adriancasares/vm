@@ -1,5 +1,5 @@
 import type { ColumnType } from "kysely";
-import type { RunStatus, Visibility } from "@models/protocol";
+import type { Visibility } from "@models/protocol";
 
 /**
  * Epoch-ms timestamp column. Stored as `bigint` (INTEGER affinity on SQLite).
@@ -164,7 +164,7 @@ export interface Database {
     notebook_id: string;
     revision: string;
     created_at: Millis;
-    status: RunStatus;
+    status: "queued" | "running" | "completed" | "failed" | "cancelled";
     plan: string | null;
     input_versions: string | null;
     lease: string | null;

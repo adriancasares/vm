@@ -61,12 +61,6 @@ export function isDevSignInEnabled(env: AuthEnv): boolean {
   return !hasGoogle(env) && isLocalBaseURL(env.BETTER_AUTH_URL);
 }
 
-/** Pulls `<key>` out of `Authorization: Bearer <key>`. */
-export function bearerToken(headers: Headers): string | null {
-  const m = headers.get("authorization")?.match(/^Bearer\s+(\S+)\s*$/i);
-  return m ? m[1]! : null;
-}
-
 export function createAuth(env: AuthEnv, db: Kysely<Database>) {
   const local = isLocalBaseURL(env.BETTER_AUTH_URL);
   const secret = env.BETTER_AUTH_SECRET || (local ? DEV_SECRET : undefined);

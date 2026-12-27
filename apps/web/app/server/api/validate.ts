@@ -1,4 +1,3 @@
-import type { Visibility } from "@models/protocol";
 import { badRequest } from "../http";
 
 export const LIMITS = {
@@ -7,17 +6,13 @@ export const LIMITS = {
   maxTotalBytes: 1024 * 1024,
   maxPathLength: 200,
   maxTitleLength: 200,
-  maxMessageLength: 1000,
 } as const;
 
 export const DEFAULTS = {
-  title: "Untitled",
-  visibility: "private" as Visibility,
   runtime: "v0",
   entry: "model.tsx",
 };
 
-const VISIBILITIES: readonly Visibility[] = ["public", "unlisted", "private"];
 const SEGMENT = /^[A-Za-z0-9._@+-]+$/;
 
 /** Why `path` isn't an acceptable artifact file path, or null if it is. */
@@ -68,19 +63,4 @@ export function validateFiles(files: unknown, entry: string): Record<string, str
   if (total > LIMITS.maxTotalBytes) throw badRequest(`files total more than ${LIMITS.maxTotalBytes} bytes`, "too_large");
   if (!(entry in out)) throw badRequest(`entry file ${JSON.stringify(entry)} is missing from files`, "missing_entry");
   return out;
-}
-
-export function optionalString(value: unknown, what: string, max: number): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string") throw badRequest(`${what} must be a string`);
-  if (value.length > max) throw badRequest(`${what} is longer than ${max} characters`);
-  return value;
-}
-
-export function optionalVisibility(value: unknown): Visibility | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (!VISIBILITIES.includes(value as Visibility)) {
-    throw badRequest(`visibility must be one of ${VISIBILITIES.join(", ")}`, "invalid_visibility");
-  }
-  return value as Visibility;
 }

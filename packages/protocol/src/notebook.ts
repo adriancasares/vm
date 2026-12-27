@@ -26,7 +26,7 @@ export type Block = { language: "markdown"; content: string } | InputBlock | Exe
   | { language: "clear"; id: string; uid?: string };
 export interface Notebook {
   title?: string;
-  /** Run with the votermodels CLI. The host never queues this notebook for a worker. */
+  /** Reads raw local files or packages, so it only runs from its own project. */
   run?: "local";
   inputs: Record<string, string>; // alias -> owner/dataset@version or @latest, or raw/name in a local notebook
   blocks: Block[];
@@ -40,18 +40,10 @@ export interface NotebookRevision extends NotebookFiles {
   revision: string;
   title: string;
 }
-export interface WorkerInfo { id: string; name: string; lastSeen: number | null }
-export type RunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
-/** Issued to a single personal worker. Only SQL and Python leave the web sandbox. */
+/** The computable steps of a notebook and the pinned inputs they read. */
 export interface RunPlan {
-  notebookId: string;
-  revision: string;
   inputs: Record<string, string>; // aliases -> immutable references
-  /** Compute these intermediates but omit their snapshots from the reply. */
-  omit?: string[];
-  /** A complete run replaces the working set, including results from deleted cells. */
-  replaceAll?: boolean;
   steps: {
     id: string;
     language: "python" | "sql";
@@ -59,35 +51,4 @@ export interface RunPlan {
     inputs: InputBinding;
     outputs: string[];
   }[];
-}
-export interface Job {
-  id: string;
-  lease: string;
-  plan: RunPlan;
-}
-export interface Run {
-  id: string;
-  notebookId: string;
-  revision: string;
-  workerId: string;
-  status: RunStatus;
-  createdAt: number;
-  error?: string;
-  inputs?: RunPlan["inputs"]; // resolved at enqueue, absent on legacy runs
-  outputs: string[]; // block or block.output, Arrow IPC files
-  sizes?: Record<string, number>; // retained Arrow bytes by output
-  cleared?: string[]; // unavailable for download, still in run history
-  startedAt?: number; // claimed by the worker; absent while queued and on legacy runs
-  finishedAt?: number; // completed, failed or cancelled
-  progress?: RunProgress;
-}
-
-/** What the worker last reported. Steps are plan step IDs. */
-export type RunPhase = "inputs" | "container" | "step" | "uploading";
-export interface RunProgress {
-  phase?: RunPhase;
-  step?: string; // the step running now, with phase "step"
-  at?: number; // when the phase began
-  schemas?: Record<string, { rows: number; columns: string[] }>; // bounded table descriptions, no rows
-  steps?: Record<string, number>; // milliseconds per finished step, sent on completion
 }

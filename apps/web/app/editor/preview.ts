@@ -74,7 +74,7 @@ function frame(container: HTMLElement, src: string, onMessage: (message: FrameTo
   };
 }
 
-export type PreviewInput = { localTable: LocalPreviewTable } | { id: string; output: string } | { publication: string; version: number; table?: string };
+export type PreviewInput = { localTable: LocalPreviewTable } | { publication: string; version: number; table?: string };
 
 export function playground(container: HTMLElement, status: (value: Status, error?: string) => void,
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
@@ -143,12 +143,10 @@ export function playground(container: HTMLElement, status: (value: Status, error
     const wantsTable = result.usedExports.includes("@models/data/selectedTable");
     const localTable = wantsTable && runInput && "localTable" in runInput
       ? runInput.localTable : undefined;
-    if (wantsTable && runInput && !localTable) {
+    if (wantsTable && runInput && "publication" in runInput) {
       try {
-        const urlPath = "publication" in runInput
-          ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
-            + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "")
-          : "/api/v1/runs?" + new URLSearchParams("id" in runInput ? runInput : undefined);
+        const urlPath = "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
+          + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "");
         const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();
         const url = new URL(frameSrc);

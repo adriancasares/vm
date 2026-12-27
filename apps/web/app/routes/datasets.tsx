@@ -1,4 +1,3 @@
-import { NewNotebook } from "../notebook/NewNotebook";
 import { StarButton } from "../Activity";
 import { Toolbar } from "../library/Toolbar";
 import { LibraryHeader } from "../LibraryHeader";
@@ -136,7 +135,6 @@ function Files({ items, account, used, page, more, stars }: Library) {
           <FilePreview file={file} />
           <div className="row">
             <a href={"/api/v1/datasets/" + file.id} download>Download</a>
-            <NewNotebook title={file.name} reference={"files/" + file.id + "@1"} />
             {file.status === "public" && <button disabled={busy} onClick={() => {
               if (confirm("Make " + file.name + " private? Existing copies will still work.")) {
                 void write("/" + file.id, { method: "PATCH", headers: { "Content-Type": "application/json" },

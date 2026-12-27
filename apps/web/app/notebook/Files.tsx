@@ -1,20 +1,17 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { FileCode, FolderOpen, Network } from "lucide";
-import { resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles } from "@models/protocol";
-import { changeFile } from "./document-edit";
 import { PlayButton } from "./PlayButton";
 import { Icon } from "./Icon";
-import { sourceArchive } from "./repository";
+import { sourceArchive } from "./archive";
 import type { Viewer } from "./useViewer";
 
 const CodeSurface = lazy(() => import("./CodeSurface"));
 
 interface FileTools {
   source: NotebookFiles;
-  onChange?: (next: NotebookFiles) => void;
   viewer: Viewer;
-  parentPopover?: string;
+  parentPopover: string;
 }
 
 export function NotebookTools(props: FileTools) {
@@ -22,31 +19,19 @@ export function NotebookTools(props: FileTools) {
   return <>
     {Object.keys(props.source.files).length > 0 && <Files {...props} />}
     <button type="button" onClick={() => viewer.open("graph", "Graph")} title="Execution graph" aria-label="Execution graph"
-      popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}>
-      <Icon shape={Network} />{parentPopover && "Execution graph"}
+      popoverTarget={parentPopover} popoverTargetAction="hide">
+      <Icon shape={Network} />Execution graph
     </button>
   </>;
 }
 
-function Files({ source, onChange, viewer, parentPopover }: FileTools) {
+function Files({ source, viewer, parentPopover }: FileTools) {
   const menu = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const current = viewer.active?.kind === "file" ? viewer.active : undefined;
   function select(file: string) {
     viewer.openFile(file);
     menu.current?.hidePopover();
-  }
-
-  function add(path: string) {
-    if (!onChange) return;
-    try {
-      const file = resolveFile(source.entry, path);
-      if (file === "__proto__" || !/^[\w./@+-]{1,200}$/.test(file)) throw Error("Check the filename and remove spaces.");
-      if (Object.hasOwn(source.files, file)) throw Error("This file already exists.");
-      onChange(changeFile(source, file, ""));
-      select(file);
-      setError("");
-    } catch (e) { setError((e as Error).message); }
   }
 
   return <>
@@ -56,7 +41,7 @@ function Files({ source, onChange, viewer, parentPopover }: FileTools) {
     <div id="nb-files" popover="auto" className="nb-files" ref={menu}>
       <strong>Notebook files</strong>
       {Object.keys(source.files).map(file => <button type="button" key={file} onClick={() => select(file)}
-        popoverTarget={parentPopover} popoverTargetAction={parentPopover ? "hide" : undefined}
+        popoverTarget={parentPopover} popoverTargetAction="hide"
         aria-current={current?.value === file || undefined}><Icon shape={FileCode} />{file}</button>)}
       {source.entry && <div className="nd-bar">
         <button type="button" onClick={async () => {
@@ -69,25 +54,6 @@ function Files({ source, onChange, viewer, parentPopover }: FileTools) {
             setError("");
           } catch (e) { setError((e as Error).message); }
         }}>Download source</button>
-        {onChange && current && current.value !== source.entry && <button type="button" onClick={() => {
-          const path = current.value;
-          if (!confirm("Delete " + path + " from this notebook?")) return;
-          const files = { ...source.files };
-          delete files[path];
-          onChange({ ...source, files });
-          viewer.back();
-          menu.current?.hidePopover();
-          setError("");
-        }}>Delete file</button>}
-        {onChange && <form onSubmit={e => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          add(String(new FormData(form).get("file")).trim());
-          form.reset();
-        }}>
-          <input name="file" placeholder="./analysis.py" aria-label="New file path relative to notebook" required />
-          <button>Add file</button>
-        </form>}
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>

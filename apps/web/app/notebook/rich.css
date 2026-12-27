@@ -122,25 +122,10 @@
 .nd-result p { padding: .6rem .9rem; font-size: .82rem; }
 .nd-result-label, .nd-result-status { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; }
 .nd-result-status { flex: none; white-space: nowrap; }
-.nd-active-footer { display: flex; align-items: center; }
-.nd-active-footer .nd-table-footer { min-width: 0; }
-.nd-result .nd-progress { flex: 0 1 auto; font-variant-numeric: tabular-nums; }
-.nd-progress[data-state=queued] .nb-spin { animation-duration: 1.8s; border-style: dotted solid solid; }
-.nd-phase { overflow: hidden; text-overflow: ellipsis; }
-.nd-completed { white-space: nowrap; }
-.nd-result .nd-cancel {
-  flex: none; margin-right: .35rem; padding: .2rem .4rem; font: .76rem/1.4 var(--models-font-sans);
-  color: var(--muted); border: 0; border-radius: .35rem; background: transparent; cursor: pointer;
-}
-.nd-result .nd-cancel:enabled:is(:hover, :focus-visible) { color: var(--fg); background: var(--tint); }
 .nd-result-status[data-state=Current] svg { color: light-dark(#258052, #71ca99); stroke-width: 2.2; }
 .nd-result-status[data-state=Stale] { color: light-dark(#96660a, #eabb63); }
 .nd-result-status:is([data-state=Blocked], [data-state=Failed]) { color: light-dark(#a43f36, #ff9d8e); }
-.nb-error { padding: .6rem .9rem; font: .8rem/1.5 var(--models-font-mono); }
-.nb-error details { margin-top: .2rem; }
-.nb-error pre { margin: .3rem 0 0; font: inherit; white-space: pre-wrap; }
 /* About the size of the five-row table that replaces it. */
-.nd-result .nb-loading { box-sizing: border-box; height: calc(min(13rem, 30vh) + .5rem); }
 .nd-result .nb-footer.nd-table-footer {
   padding: .45rem .75rem; font-size: .76rem; flex-wrap: wrap; gap: .25rem .55rem;
 }
@@ -162,13 +147,6 @@
   .nd-stats { grid-column: 1 / -1; }
 }
 @container (max-width: 650px) {
-  .nd-active-footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-  .nd-active-footer .nd-table-footer { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .nd-active-footer .nd-table-footer > :is(.nd-result-label, .nd-progress) { grid-column: 1 / -1; padding-right: 3.5rem; }
-  .nd-active-footer .nd-table-name { display: none; }
-  .nd-active-footer .nd-open { grid-area: 2 / 2; }
-  .nd-active-footer .nd-stats { grid-column: 1; }
-  .nd-active-footer .nd-cancel { grid-area: 1 / 2; z-index: 1; margin-top: .25rem; }
   .nd-source { padding-inline: .65rem; }
   .nd-code .cm-editor { font-size: .77rem; }
   .nd .notebook-editor #gutter { left: -34px; }
@@ -203,29 +181,3 @@
 .nd-reference .nd-apply { width: 100%; }
 .nd .nd-apply button:hover { background: var(--tint); color: var(--accent); }
 .nd .nd-apply button[type=submit] { font-family: var(--models-font-display); font-weight: 500; background: var(--gold); color: var(--ink); padding: .45rem .8rem; }
-
-.nd-clear { display: flex; }
-.nd-clear > button {
-  display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .6rem;
-  font: 500 .8rem/1.4 var(--models-font-sans); color: var(--muted);
-  border: 1px solid var(--line); border-radius: .45rem; background: var(--bg);
-}
-.nd-clear > button:enabled:hover, .nd-clear:has(:popover-open) > button {
-  color: var(--accent); background: var(--tint);
-}
-.nd-clear-info {
-  position-area: bottom span-right; width: min(21rem, 100vw - 1rem);
-  padding: 1rem; font-weight: 400; color: var(--muted);
-}
-.nd-clear-info strong { color: var(--fg); font-weight: 500; }
-.nd-clear-info p { margin: .25rem 0 0; }
-.nd-clear-info ul { margin: .65rem 0 .85rem; padding: 0; max-height: 7rem; overflow: auto; }
-.nd-clear-info li { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem 0; }
-.nd-clear-info li span { flex: none; font-size: .75rem; }
-.nd-clear-info b { font: 500 .79rem/1.4 var(--models-font-mono); color: var(--fg); }
-.nd .nd-clear-info .nd-bar { margin-top: .85rem; justify-content: flex-end; font-size: .775rem; }
-.nd-clear-info [role=status] { margin-right: auto; font-weight: 400; }
-.nd-clear-info .nd-bar button:hover { background: var(--tint); }
-.nd .nd-clear-info .nd-bar .nd-delete { color: var(--bg); background: var(--accent); }
-.nd-schema { padding: .45rem .8rem; font: .8rem/1.55 var(--models-font-sans); }
-.nd-schema code { font: .76rem/1.55 var(--models-font-mono); }

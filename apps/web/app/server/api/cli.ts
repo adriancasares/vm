@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { ensureBlockIds, parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
-import type { CliDestination, CliManifest, CliReceipt, CliReview, NotebookRevision } from "@models/protocol";
+import type { CliDestination, CliManifest, CliReceipt, CliReview } from "@models/protocol";
 import { z } from "zod";
 import { viewerPath } from "../../lib/urls";
 import { blockCode, computation, isArtifact } from "../../notebook/plan";
@@ -10,11 +10,9 @@ import { localSource, otherResults, publicationById, project, readSnapshot, type
 import type { Services } from "../services";
 import { requireUser } from "../session";
 import { newId } from "../store/id";
-import { notebooks } from "../store/notebooks";
-import { storageUpdate, sweep, workingSet } from "../store/retained";
 import { card, DraftConflict } from "../store/store";
 import { planParts, putPart, validateTables, verifyTable } from "./cli-storage";
-import { publishNotebook } from "./publications";
+import { publishRelease } from "./publications";
 import { LIMITS, validateFiles, validatePath } from "./validate";
 
 const reviewSchema = z.object({
@@ -43,7 +41,7 @@ interface Plan {
 }
 type Stored = Plan | { expires: number; receipt: CliReceipt };
 const json = (body: unknown) => Response.json(body, { headers: { "Cache-Control": "private, no-store" } });
-const conflict = () => new DraftConflict("The notebook or release changed. Review the latest version before updating.");
+const conflict = () => new DraftConflict("The release changed. Review the latest version before updating.");
 
 async function body(request: Request, limit: number) {
   const bytes = await readBytes(request, limit, () => new ApiError(413, "too_large", "Review is too large."));
@@ -57,14 +55,10 @@ async function previous(s: Services, owner: string, plan: Plan) {
   const p = await publicationById(s, id);
   if (!p || p.owner_id !== owner || (p.notebook_id !== notebookId && p.notebook_id !== "local:" + notebookId)) throw notFound();
   if (p.version !== version || p.kind !== plan.review.kind) throw conflict();
-  if (localSource(p.notebook_id)) {
-    if (revision !== String(version)) throw conflict();
-    return { current: (await readSnapshot(s, p))?.source, p };
-  }
-  // Legacy CLI receipts also guard the former hosted draft against web edits.
-  const current = await notebooks(s.db, owner).read(notebookId);
-  if (current.revision !== revision) throw conflict();
-  return { current, p };
+  // Early receipts hold the revision of a retired hosted draft. The next
+  // release moves the page to a local source, and only the version matters.
+  if (localSource(p.notebook_id) && revision !== String(version)) throw conflict();
+  return { current: (await readSnapshot(s, p))?.source, p };
 }
 
 // A results-only notebook is already projected by the CLI. For a result
@@ -77,7 +71,7 @@ function bindingFor(p: Publication | undefined, target: Target, review: Review) 
   if (!p) return;
   // A dataset changes representation across scopes. Its standalone source
   // is a frozen input, while the full source may be a named SQL/Python output.
-  if (localSource(p.notebook_id) && p.kind === "dataset" && p.sharing !== sharingFor(review))
+  if (p.kind === "dataset" && p.sharing !== sharingFor(review))
     return { ...p, uid: target.uid ?? null, output: target.output ?? null };
   if (p.uid !== (target.uid ?? null) || p.output !== (target.output ?? null)) throw conflict();
   return p;
@@ -108,7 +102,7 @@ async function prepare(s: Services, owner: string, plan: Plan) {
     }
     if (Object.keys(files).some(path => !declared.has(path))) throw Error("Unexpected file outside the notebook.");
     // Standalone dataset snapshots rename their sole input to "result".
-    if (p?.kind === "dataset" && p.sharing === "final" && p.uid && localSource(p.notebook_id)) {
+    if (p?.kind === "dataset" && p.sharing === "final" && p.uid) {
       const input = doc.blocks.find(b => b.language === "input" && b.id === review.target);
       if (input?.language === "input") input.uid ??= p.uid;
     }
@@ -134,62 +128,23 @@ async function prepare(s: Services, owner: string, plan: Plan) {
   }
 }
 
-// The retained inventory uses the same owner-scoped immutable bytes as the
-// release. Working-set cleanup only deletes private runs/ keys.
-async function importRun(s: Services, owner: string, source: NotebookRevision,
-                         review: Review, keys: Map<string, string>) {
-  const { id: notebook, revision } = source;
-  const id = newId();
-  const inputs = parseNotebook(source.files[source.entry]).inputs;
-  const previous = await workingSet(s.db, s.artifacts, owner, notebook, true);
-  const tables = review.tables.map(({ name, bytes }) => ({ run: id, name, bytes, key: keys.get(name)! }));
-  const now = Date.now();
-  const row = await s.db.insertInto("notebook_run").values({
-    id, notebook_id: notebook, revision, owner_id: owner, worker_id: "local-cli",
-    status: "completed", created_at: now, finished_at: now,
-    input_versions: JSON.stringify(inputs), outputs: JSON.stringify([...keys.keys()]),
-    ...storageUpdate(previous, tables),
-  }).onConflict(c => c.doNothing()).returning("id").executeTakeFirst();
-  if (!row) throw conflict();
-  await sweep(s.db, s.artifacts, owner, notebook).catch(() => console.warn("Deferred cleanup of previous notebook results."));
-  s.events?.publish(owner, { notebook });
-  return id;
-}
-
 async function finalize(s: Services, owner: string, plan: Plan): Promise<CliReceipt> {
-  const { review, base, notebookId } = plan;
+  const { review, notebookId } = plan;
   const { entry, files } = review.source;
   const doc = parseNotebook(files[entry]);
-  const keys = new Map<string, string>();
-  for (const table of review.tables) keys.set(table.name, await verifyTable(s.artifacts, owner, table));
-  const { p } = await previous(s, owner, plan);
-  const local = !p || localSource(p.notebook_id);
-  let source: NotebookRevision;
-  let runId: string | undefined;
-  if (local) {
-    source = { id: "local:" + notebookId, revision: String((p?.version ?? 0) + 1), title: review.title, entry, files };
-  } else {
-    const inputs = Object.entries(doc.inputs).map(([name, ref]) =>
-      ({ id: ref.split("/")[1].split("@")[0], owner_id: owner, object_key: keys.get(name)! }));
-    for (let i = 0; i < inputs.length; i += 25) {
-      await s.db.insertInto("frozen_input").values(inputs.slice(i, i + 25))
-        .onConflict(c => c.column("id").doNothing()).execute();
-    }
-    source = await notebooks(s.db, owner).save({ title: review.title, entry, files },
-      base && { id: notebookId, revision: base.revision }, notebookId);
-    runId = await importRun(s, owner, source, review, keys);
+  const tables = new Map<string, { key: string; bytes: number }>();
+  for (const table of review.tables) {
+    tables.set(table.name, { key: await verifyTable(s.artifacts, owner, table), bytes: table.bytes });
   }
+  const { p } = await previous(s, owner, plan);
+  const source = { id: "local:" + notebookId, revision: String((p?.version ?? 0) + 1), title: review.title, entry, files };
   const target = targets(doc).find(t => t.kind === review.kind && (t.kind === "notebook" || t.name === review.target))!;
-  const sharing = sharingFor(review);
-  const publication = await publishNotebook(s, owner, {
-    notebookId: source.id, revision: source.revision, version: base?.version, runId,
-    title: review.title, description: p?.description, visibility: review.visibility,
-    name: target.name, kind: target.kind, sharing, confirmed: true, tables: exposedTables(doc, target, sharing),
-  }, bindingFor(p, target, review), {
+  const publication = await publishRelease(s, owner, {
+    source, title: review.title, description: p?.description ?? "", visibility: review.visibility,
+    sharing: sharingFor(review), target, tables,
     includeRequirements: doc.run === "local" && review.mode !== "presentation",
     manifest: plan.manifest,
-    local: local ? { source, keys, sizes: new Map(review.tables.map(t => [t.name, t.bytes])) } : undefined,
-  });
+  }, bindingFor(p, target, review));
   return { notebookId, revision: source.revision, id: publication.id, version: publication.version, url: viewerPath(publication) };
 }
 

@@ -1,8 +1,10 @@
 import type { ExecutableBlock, Notebook } from "@models/protocol";
 import { createContext, type ReactNode } from "react";
-import type { InputDetails } from "./plan";
 
-export const InputLookup = createContext<InputDetails & { local?: (id: string) => ReactNode }>({ status: {}, labels: {} });
+export const InputLookup = createContext<{
+  labels: Record<string, string>;
+  local: (id: string) => ReactNode;
+}>({ labels: {}, local: () => null });
 
 export function Connections({ doc, block, onChange }: {
   doc: Notebook; block: ExecutableBlock; onChange: (block: ExecutableBlock) => void;

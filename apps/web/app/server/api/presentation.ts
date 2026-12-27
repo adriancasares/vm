@@ -1,8 +1,7 @@
 import { STATES } from "@models/map/ids";
 import type { StateIcon } from "@models/protocol";
-import { colors, currentFace, descriptionLimit, faces, hats } from "../../publish/options";
+import { colors, currentFace, faces, hats } from "../../publish/options";
 import { badRequest } from "../http";
-import { optionalString } from "./validate";
 
 export function stateIcon(value: unknown): StateIcon {
   if (!value || typeof value !== "object") throw badRequest("Invalid icon");
@@ -19,7 +18,3 @@ export function stateIcon(value: unknown): StateIcon {
 }
 
 export const thumbnailKey = (id: string, image: string) => `thumbnails/${id}/${image}.png`;
-
-export function cardDescription(value: unknown) {
-  return optionalString(value, "description", descriptionLimit)?.trim() || undefined;
-}

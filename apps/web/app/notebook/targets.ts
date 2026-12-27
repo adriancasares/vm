@@ -1,4 +1,4 @@
-import type { ExecutableBlock, Notebook, Run, Visibility } from "@models/protocol";
+import type { ExecutableBlock, Notebook, Visibility } from "@models/protocol";
 import type { NotebookItem } from "../lib/urls";
 import { isArtifact, resultNames } from "./plan";
 
@@ -20,14 +20,6 @@ export interface Listing {
   visibility: Visibility;
   sharing: Sharing;
 }
-export interface OwnedPublication extends Listing {
-  uid: string | null;
-  output: string | null;
-  revision?: string;
-  runId?: string;
-  items?: NotebookItem[];
-}
-
 export function targets(doc: Notebook) {
   const options: Target[] = [{ kind: "notebook", name: "Entire notebook" }];
   for (const block of doc.blocks) {
@@ -48,18 +40,10 @@ export function targets(doc: Notebook) {
   return options;
 }
 
-export function matches(p: OwnedPublication, t: Target) {
-  return p.kind === t.kind && p.uid === (t.uid ?? null) && p.output === (t.output ?? null);
-}
-
 export function exposedTables(doc: Notebook, target: Target, sharing: Sharing) {
   if (sharing === "final") return target.table ? [target.table] : [];
   return [...Object.keys(doc.inputs), ...doc.blocks.flatMap(b =>
     "source" in b && !isArtifact(b) ? resultNames(b) : [])];
-}
-
-export function selectedRun(runs: Run[], tables: string[]) {
-  if (tables.length) return runs.find(run => run.status === "completed" && tables.every(t => run.outputs.includes(t)));
 }
 
 // Include referenced visualizations too. They can be viewed inside the release

@@ -9,5 +9,3 @@
 .release-links small:first-child { text-transform: capitalize; }
 button.release-copy { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .82rem; }
 .release-links input { width: 100%; min-width: 0; }
-.release-menu { flex-basis: 100%; }
-.release-menu summary { color: var(--accent); cursor: pointer; }

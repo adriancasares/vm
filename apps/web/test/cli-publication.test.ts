@@ -6,11 +6,8 @@ import { cliApi } from "../app/server/api/cli";
 import { devSignIn } from "../app/server/api/dev";
 import { library } from "../app/server/library";
 import { publicationApi } from "../app/server/api/publications";
-import { resolveDataset } from "../app/server/publications";
 import { createServices } from "../app/server/services";
-import { executionStore } from "../app/server/store/execution";
 import { migrateToLatest } from "../app/server/store/migrations";
-import { notebooks } from "../app/server/store/notebooks";
 import { dialects } from "./dialects";
 
 const origin = "http://localhost:2700";
@@ -83,7 +80,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect((await put(pending.plan, "unknown")).status).toBe(400);
     expect((await post("finalize", { plan: pending.plan }, bob.cookie)).status).toBe(404);
     expect((await post("finalize", { plan: pending.plan })).status).toBe(400);
-    expect(await notebooks(db, alice.id).list()).toEqual([]);
+    expect(await db.selectFrom("publication").select("id").execute()).toEqual([]);
   });
 
   it("publishes a snapshot and rejects stale updates", async () => {
@@ -94,9 +91,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     const first = await finish(token);
     expect(await finish(token)).toEqual(first);
     expect(first.url).toBe("/m/local-election-" + first.id);
-    expect(await notebooks(db, alice.id).list()).toEqual([]);
-    expect(await executionStore(db).list(alice.id, first.notebookId)).toEqual([]);
-    expect(await library(s, alice.id)).toContainEqual(expect.objectContaining({ id: first.id, localRelease: true }));
+    expect(await library(s, alice.id)).toContainEqual(expect.objectContaining({ id: first.id, owned: true }));
     const destinations = (cookie: string) => cliApi(new Request(origin + "/?id=" + first.id, { headers: { cookie } }), s, "destinations");
     expect(await (await destinations(bob.cookie)).json()).toEqual([]);
     expect(await (await destinations(alice.cookie)).json()).toMatchObject([{
@@ -112,7 +107,6 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(updated).toMatchObject({ notebookId: first.notebookId, id: first.id, version: 2, revision: "2" });
     expect((await start(r, first)).status).toBe(409);
     expect((await post("plan", { account: bob.id, review: r, base: updated }, bob.cookie)).status).toBe(404);
-    expect(await notebooks(db, alice.id).list()).toEqual([]);
     const ownerView = await publicationApi(new Request(origin, { headers: { cookie: alice.cookie } }), s, first.id);
     const snapshot = await ownerView.json();
     expect(snapshot).toMatchObject({ local: true });
@@ -161,10 +155,31 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
       const request = new Request(origin + "/?id=" + first.id, { headers: { cookie: alice.cookie } });
       expect(await (await cliApi(request, s, "destinations")).json()).toMatchObject([{ id: first.id, icon }]);
       r.source.files[entry] = r.source.files[entry].replace("t?.total", "t?.total + 1");
-    } else expect(await resolveDataset(s, bob.id, first.id, "1")).toBeUndefined();
+    }
     r.visibility = "unlisted";
     const second = await finish((await plan(r, first)).plan);
     expect(second).toMatchObject({ id: first.id, version: 2 });
-    if (kind === "dataset") expect(await resolveDataset(s, bob.id, first.id, "2")).toBeDefined();
+    expect((await publicationApi(new Request(origin), s, first.id)).status).toBe(200);
+  });
+
+  it.each(["notebook", "artifact", "dataset"] as const)("updates an early CLI %s that was bound to a hosted draft", async kind => {
+    const r = review(kind);
+    const upload = await plan(r);
+    for (const part of upload.parts) await put(upload.plan, part.name);
+    const first = await finish(upload.plan);
+    await db.updateTable("publication").set({ notebook_id: first.notebookId }).where("id", "=", first.id).execute();
+    await db.updateTable("publication_release").set({ revision: "7" }).where("publication_id", "=", first.id).execute();
+    const destination = async () => (await (await cliApi(new Request(origin + "/?id=" + first.id,
+      { headers: { cookie: alice.cookie } }), s, "destinations")).json() as CliReceipt[])[0];
+    const legacy = await destination();
+    expect(legacy).toMatchObject({ notebookId: first.notebookId, revision: "7", version: 1 });
+    const { notebookId, id, revision, version, url } = legacy;
+    expect((await start(r, { notebookId, id, revision, url, version: 2 })).status).toBe(409);
+    const second = await finish((await plan(r, { notebookId, id, revision, url, version })).plan);
+    expect(second).toMatchObject({ id, notebookId, version: 2, revision: "2" });
+    expect(await destination()).toMatchObject({ revision: "2" });
+    const row = await db.selectFrom("publication").select("notebook_id").where("id", "=", id).executeTakeFirstOrThrow();
+    expect(row.notebook_id).toBe("local:" + notebookId);
+    expect((await finish((await plan(r, second)).plan)).version).toBe(3);
   });
 });

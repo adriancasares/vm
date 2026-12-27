@@ -23,7 +23,7 @@
       "bucket_name": "models-artifacts"
     }
   ],
-  // Hibernatable WebSockets that push run changes to workers and notebook tabs.
+  // Unused since hosted notebooks were removed. See workers/run-events.ts before deleting.
   "durable_objects": {
     "bindings": [{ "name": "RUN_EVENTS", "class_name": "RunEvents" }]
   },

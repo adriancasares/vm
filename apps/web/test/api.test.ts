@@ -1,5 +1,4 @@
 import { advance, publicationById, readSnapshot } from "../app/server/publications";
-import { notebooks } from "../app/server/store/notebooks";
 import { markdownViewer } from "../app/server/markdown-viewer";
 import { createHash } from "node:crypto";
 import { canUseModelMarket, enabledMarkets, marketQuotes, modelQuote } from "../app/server/api/quotes";

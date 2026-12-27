@@ -25,7 +25,6 @@ export interface Snapshot {
   hash?: string;
   visibility: Visibility;
   sharing: Publication["sharing"];
-  runId?: string;
 }
 
 // Full releases can open on a result. List its siblings from the same frozen
@@ -54,23 +53,6 @@ export async function readSnapshot(s: Services, p: Publication, version = p.vers
   if (row) return JSON.parse(row.snapshot) as Snapshot;
 }
 
-export async function resolveDataset(s: Services, owner: string | undefined, id: string, version: string, kind = "datasets") {
-  if (kind === "frozen") {
-    if (!owner || version !== "1") return;
-    const row = await s.db.selectFrom("frozen_input").select("object_key")
-      .where("id", "=", id).where("owner_id", "=", owner).executeTakeFirst();
-    if (row) return { version: 1, key: row.object_key };
-    return;
-  }
-  const p = await publicationById(s, id);
-  if (!p || p.kind !== "dataset" || (p.visibility === "private" && p.owner_id !== owner)) return;
-  const number = version === "latest" ? p.version : Number(version);
-  const snapshot = await readSnapshot(s, p, number);
-  // A later public release must never open an older private version.
-  if (!snapshot?.primary || (snapshot.visibility === "private" && p.owner_id !== owner)) return;
-  return { version: number, key: snapshot.tables[snapshot.primary], title: p.title };
-}
-
 export async function artifactRelease(s: Services, id: string) {
   const p = await publicationById(s, id);
   if (p?.kind !== "artifact" || !p.uid) return;
@@ -94,7 +76,7 @@ export function project(source: NotebookFiles, full: boolean, block?: Executable
     for (const cell of doc.blocks) {
       if (!("source" in cell) || cell.source.type !== "file") continue;
       const path = resolveFile(entry, cell.source.path);
-      if (path === entry || path.endsWith(".models-origin.json")) throw badRequest("Choose a separate source file.");
+      if (path === entry) throw badRequest("Choose a separate source file.");
       files[path] = blockCode(source, cell);
     }
   } else {
@@ -130,7 +112,7 @@ export async function advance(s: Services, p: Publication, revision: string, sna
   const updated = await s.db.updateTable("publication").set({
     title: p.title, description: p.description, sharing: snapshot.sharing,
     uid: p.uid, output: p.output,
-    visibility: snapshot.visibility, version, updated_at: now,
+    visibility: snapshot.visibility, notebook_id: p.notebook_id, version, updated_at: now,
   }).where("id", "=", p.id).where("version", "=", p.version).returningAll().executeTakeFirst();
   if (!updated) throw conflict();
   return updated;

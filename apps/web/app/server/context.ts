@@ -1,19 +1,18 @@
 import { createContext, type MiddlewareFunction, type RouterContextProvider } from "react-router";
-import type { RunEvents } from "./events";
 import { createServices, type Services } from "./services";
 import { createD1Db } from "./store";
 
 // A cancelled Worker request can leave Kysely's connection lock pending.
 // Keep its promises local to the request, sharing only the D1 binding.
-export function servicesFromEnv(env: Env, events?: RunEvents): Services {
-  return createServices(env, createD1Db(env.DB), env.ARTIFACTS, events);
+export function servicesFromEnv(env: Env): Services {
+  return createServices(env, createD1Db(env.DB), env.ARTIFACTS);
 }
 
 /**
  * Raw Cloudflare bindings, set by `workers/app.ts` on the RouterContextProvider
  * it passes to React Router (RR8 replaces `AppLoadContext` with typed contexts).
  */
-export const cloudflareContext = createContext<{ env: Env; ctx: ExecutionContext; events?: RunEvents }>();
+export const cloudflareContext = createContext<{ env: Env; ctx: ExecutionContext }>();
 
 /** Request-scoped `{ env, db, store, auth, artifacts }`, set by `servicesMiddleware`. */
 export const servicesContext = createContext<Services & { ctx: ExecutionContext }>();
@@ -23,9 +22,9 @@ export const servicesContext = createContext<Services & { ctx: ExecutionContext 
  * request. Runs for every matched route, resource routes included.
  */
 export const servicesMiddleware: MiddlewareFunction<Response> = async ({ context }, next) => {
-  const { env, ctx, events } = context.get(cloudflareContext);
+  const { env, ctx } = context.get(cloudflareContext);
   // Preserve the lazy auth getter for requests without credentials.
-  const services = Object.assign(servicesFromEnv(env, events), { ctx });
+  const services = Object.assign(servicesFromEnv(env), { ctx });
   context.set(servicesContext, services);
   const response = await next();
   if (services.sessionCookies?.length && !response.headers.has("Set-Cookie")) {
