@@ -428,6 +428,26 @@ Without Google, production has no sign-in. Dev sign-in only runs on localhost.
 Set the optional `POLYMARKET_OWNER_EMAIL` secret to the one verified Google
 email allowed to look up events and use live prices.
 
+### Delete retired hosted content
+
+Hosted drafts, uploads and pages made on the site are no longer editable.
+[cleanup-hosted.ts](scripts/cleanup-hosted.ts) removes them for good. It keeps
+every page published with the CLI, and anything those pages still load. From `apps/web`
+
+1. Deploy the removal of hosted notebooks. The script refuses to delete before that.
+2. Preview with `node scripts/cleanup-hosted.ts --production --profile personal`.
+   This only reads. The list includes account names and emails, so don't share it.
+3. Back up the database outside the repository with `pnpm exec wrangler d1 export models
+   --remote --env production --config wrangler.jsonc --profile personal --output <file>`.
+   The export has private data and doesn't include stored files.
+4. Run the preview command again with the `--delete <code>` it printed. The code
+   changes if the content does. If it stops partway, preview and run it again.
+
+Use `--local` to try it on local data. Local notebooks that read a deleted site
+dataset need a new source. The script clears the retired tables without
+dropping them. Files from interrupted uploads and replaced thumbnails aren't
+recorded in the database, so they stay in the bucket.
+
 ## Planned host responsibilities
 
 - Copy query params into the iframe's `#fragment`; reflect `paramChange` back
