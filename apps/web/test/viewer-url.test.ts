@@ -11,6 +11,8 @@ it("keeps the case-sensitive ID independent of the title and renderer", () => {
   expect(viewerId(id)).toBe(id);
   expect(viewerId(id + ".md")).toBe(id);
   expect(viewerId("old-title-" + id + ".md")).toBe(id);
+  expect(viewerId("old-title-" + id + ".tar.gz")).toBe(id);
+  expect(viewerId("old-title-" + id + ".git")).toBe(id);
   expect(viewerId(`an-earlier-title-${id}`)).toBe(id);
 });
 

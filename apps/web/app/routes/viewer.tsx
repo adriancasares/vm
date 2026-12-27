@@ -14,6 +14,7 @@ import { markdownViewer, viewerHeaders, wantsMarkdown } from "../server/markdown
 import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices } from "../server/context";
+import { releaseArchive } from "../server/release-archive";
 import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/viewer";
@@ -24,6 +25,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   ({ request, params, context }) => {
     if (request.method !== "GET" && request.method !== "HEAD") return;
     const url = new URL(request.url);
+    if (url.pathname.endsWith(".tar.gz")) return releaseArchive(request, getServices(context), params.id);
     if (!url.pathname.endsWith(".data") &&
         (params.id.endsWith(".md") || url.searchParams.get("format") === "markdown" ||
          wantsMarkdown(request.headers.get("Accept")))) {

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Pencil } from "lucide";
+import { Check, Download, Pencil, Terminal } from "lucide";
 import { Link } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls } from "./LibraryHeader";
-import { localNotebookPath, notebookItemPath, viewerPath } from "./lib/urls";
+import { archivePath, localNotebookPath, notebookItemPath, viewerPath } from "./lib/urls";
 import { localPage, releasePages, usePublishedPages, versioned } from "./pageLinks";
 import { ViewerHeader } from "./ViewerHeader";
 import { copies } from "./preview/receipts";
@@ -28,6 +28,37 @@ function Edit({ project }: { project?: string }) {
       <strong>Edit the local notebook</strong>
       <p>Run <code>votermodels open</code> in the original project and open the link in this browser.</p>
     </div>
+  </>;
+}
+
+function CopyCommand({ label, text }: { label: string; text: () => string }) {
+  const [copied, setCopied] = useState(false);
+  const [command, setCommand] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text());
+      setCopied(true);
+      setCommand("");
+    } catch { setCommand(text()); }
+  }
+  return <>
+    <button type="button" onClick={copy} onBlur={() => setCopied(false)}>
+      <Icon shape={copied ? Check : Terminal} /><span aria-live="polite">{copied ? "Copied" : label}</span>
+    </button>
+    {command && <input readOnly aria-label={label} value={command} onFocus={e => e.target.select()} />}
+  </>;
+}
+
+function DownloadFolder({ page, revision }: { page: Page; revision?: number }) {
+  const path = versioned(archivePath(page), revision);
+  return <>
+    <a href={path} download><Icon shape={Download} />
+      {page.resultsOnly || page.page === "release" && page.sharing === "final" ? "Download result and data" : "Download notebook and data"}</a>
+    {/* A terminal has no session, so it can only fetch what the link alone opens. */}
+    {page.visibility !== "private" && !revision && <>
+      <CopyCommand label="Copy git clone command" text={() => "git clone '" + location.origin + viewerPath(page) + ".git'"} />
+      <CopyCommand label="Copy curl command" text={() => "curl -fL '" + location.origin + path + "' | tar xz"} />
+    </>}
   </>;
 }
 
@@ -81,6 +112,7 @@ export function ViewerBar({ page, tools, onTitle, children }: {
         {!!version && !item && <span>{page.resultsOnly || release?.sharing === "final" ? "Results only" : "Full notebook"}</span>}
       </div>
       {tools}
+      {!!version && !draft && <DownloadFolder page={page} revision={revision} />}
       {compact && star && <div className="row">{star}</div>}
       {children}
     </>}>

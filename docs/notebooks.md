@@ -307,3 +307,22 @@ its source. Owners can choose **More → Previous version**, then
 **More → Restore** to reissue an older snapshot to the current audience.
 Your local files stay as they are. To make a page private, publish an update
 with **Private** under **Sharing settings**. Downloaded copies remain available.
+
+To get the whole folder, choose **More → Download notebook and data**, or use
+the page's link in a terminal:
+
+```sh
+git clone https://votermodels.com/m/report-a8Kx3mPq9zRt.git
+# or, without Git
+curl -fL https://votermodels.com/m/report-a8Kx3mPq9zRt.tar.gz | tar xz
+```
+
+The folder has the notebook, its code, input tables in `data/` and computed
+tables in `results/`. Inputs point at the local copies, so `votermodels run`
+works in the folder. A release that shares only the final result contains
+just that result. Private releases download only in a signed-in browser.
+
+A clone is read-only and holds one commit, the current release. Each new
+release replaces that commit, so `git pull` can't merge it. Run `git fetch`,
+then compare with `git diff origin/main` or discard your changes and update
+with `git reset --hard origin/main`.

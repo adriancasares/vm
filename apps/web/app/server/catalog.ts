@@ -48,6 +48,10 @@ for (const { id, title, description, notebook, primary, sha256 } of releases) {
   });
 }
 
+export async function hasTableObject(s: Services, key: string) {
+  return objects.has(key) || !!await s.artifacts.head(key);
+}
+
 export async function readTableObject(s: Services, key: string) {
   const bytes = objects.get(key);
   if (!bytes) return s.artifacts.get(key);
