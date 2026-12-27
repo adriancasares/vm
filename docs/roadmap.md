@@ -8,6 +8,10 @@ market quote the first launch requirement. Keep that verification as a
 gate for market access. Start provider and election source reviews now
 so they can proceed independently.
 
+This was written before the site dropped its own editor, forks, uploads and
+MCP access in December 2026. Steps that depend on them need a new plan around
+the [CLI](../packages/cli/README.md).
+
 | Release | A person can… | What must be true before widening access |
 | --- | --- | --- |
 | [1. Author pilot](#1-author-pilot) | Ask an ordinary question and get a checked, attractive Models draft. | Agents find the data and test an alternative explanation. Readers understand the result. |

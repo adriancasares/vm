@@ -224,7 +224,7 @@ From another repository, use the full path to `packages/cli/src/main.ts`.
 
 **This runs notebook code as your user, with access to your files and the
 network.** Only run notebooks you trust. There is no time limit. Libraries
-are the ones in the [worker requirements](../../workers/local/requirements.txt).
+are the ones in the [shared requirements](../../workers/local/requirements.txt).
 A `requirements.txt` beside a `run = "local"` notebook adds more.
 
 | Option | Meaning |

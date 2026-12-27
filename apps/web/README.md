@@ -2,7 +2,7 @@
 
 The [standalone playground](playground/README.md) runs editable drafts on a
 dedicated static Worker. Its build, deploy and test commands are independent
-of the authenticated app below. The host saves source drafts and compiles each release.
+of the authenticated app below. The host compiles and serves each release.
 
 The trusted host on the main domain (`models.app`), **and** its API. One
 Cloudflare Worker: React Router v8 (framework mode) server-renders the host
@@ -18,7 +18,7 @@ separate domain — never folded in here).
 | Framework | React Router v8 framework mode, SSR, `@cloudflare/vite-plugin` (dev runs in workerd) |
 | Database | D1 via Kysely, behind `Store` (`app/server/store`) |
 | Files | R2 (`ARTIFACTS` binding) |
-| Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min), API-key plugin for agents |
+| Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min) |
 | Tests | vitest; `Store` contract suite runs on SQLite (better-sqlite3) **and** PGlite |
 
 ## Local CLI previews
@@ -66,99 +66,56 @@ After confirmation the signed-in browser calls `/api/v1/cli/plan`, uploads
 missing Arrow ranges to `/api/v1/cli/part` in chunks up to 4 MiB, then calls
 `/api/v1/cli/finalize`. The host checks ownership, revision, byte counts,
 SHA-256 and Arrow framing. New local releases use the verified Arrow objects
-directly. Their internal source key has a `local:` prefix and has no editable
-notebook or working run. Existing draft-backed publications keep their
-revision checks. The owner-only `GET /api/v1/cli/destinations` accepts up to
+directly. Their internal source key has a `local:` prefix. Early CLI pages
+that point at a stored draft move to a `local:` key on their next update. The owner-only `GET /api/v1/cli/destinations` accepts up to
 25 release IDs and returns current settings and content digests for comparison.
 The public response excludes these digests.
 On retry, the same owner can reuse uploaded parts and completed tables.
 Plans expire after an hour. Configure a one-day R2 lifecycle rule for
 `staging/cli/` to remove abandoned uploads and expired plans. Keep
-`releases/cli/` durable for retained results, forks and published versions.
+`releases/cli/` durable for published versions.
 
 Run `pnpm --filter web local:test cli-preview.spec.ts` with Bun, the compiled
 binary, uv and Playwright Chromium. It uses an isolated daemon on a temporary port. This uses the local sign-in form,
 creates unlisted test versions in local storage and checks the reader in a
 fresh browser context after closing the CLI.
 
-## Notebook development
+The compiled binary and `bun` must be available: add
+`packages/cli/node_modules/.bin` to `PATH` if Bun isn't installed globally.
 
-See the [notebook guide](../../docs/notebooks.md) and
-[personal worker](../../workers/local/README.md). Migrate the local database
-before starting the host. The browser saves complete private source snapshots
-to `/api/v1/notebooks/:id`. A stale revision returns 409. A run request on
-`/api/v1/notebooks/:id/run` targets a saved revision and one registered
-worker. The host builds the plan and checks input visibility. Run history
-retains the resolved versions after the worker completes.
-
-For targeted runs the host [checks upstream snapshots](app/server/incremental.ts)
-at claim time. It keeps the full plan for retries and records which producer
-runs supply the current lease. The worker receives the remaining steps and
-only their required inputs. Reused tables are private frozen Arrow aliases.
-The host rechecks input visibility and retention before serving each alias.
-**Run all** always executes the full plan.
-
-The editor adds `&labels` to `GET /api/v1/notebooks?input=…` to receive
-`{ status, labels }` together. Labels contain filenames and dataset titles
-only for references the signed-in user can read. Without that flag the
-endpoint returns just the version map.
-
-A session can manage devices at `/api/v1/workers` and runs at `/api/v1/runs`.
-Each worker claims runs with its own credential. A device must hold a current
-lease to complete a run. While running it reports a phase (`inputs`,
-`container`, `step` with the step ID, `uploading`) and on completion the
-milliseconds per step. Runs record when they were claimed and finished.
-
-`/api/v1/events` is a WebSocket held by one `RunEvents` Durable Object per
-owner, using the hibernation API. Workers connect with their bearer credential
-and get `wake` when a run is queued for them. Notebook tabs connect with the
-session cookie from the site's own origin, get `runs` when that notebook's runs
-change and `presence` listing the workers holding a socket. Messages are only
-hints to re-read over HTTP. Without the binding (tests, Node) nothing is sent,
-and workers and tabs fall back to polling. Private Arrow outputs live in R2. A preview redeems a
-short-lived single-use ticket for the selected table. Notebook MCP tokens
-are issued and revoked under `/api/v1/notebooks/:id/access`. They expire
-after an hour and are independent of the worker credential.
-
-Migration `0017_notebook_avatar` stores the owner's avatar choice separately
-from notebook revisions. A session can update it with `PATCH /api/v1/notebooks/:id`
-and an `icon` using the same state, color, face and hat as an artifact.
-
-Run `pnpm --filter web local:test notebooks.spec.ts` from the repository root.
-Set `NOTEBOOK_DOCKER=1` with the Docker image built to include SQL, Python,
-the map, publication on the local test host and recovery from a failed run.
+The [notebook guide](../../docs/notebooks.md) covers editing and running.
+The site never runs notebook code. Its tables for hosted notebooks, workers,
+runs, uploads and API tokens remain in the database but nothing writes them.
+[`RunEvents`](workers/run-events.ts) is an empty Durable Object class kept so
+deployments and rollbacks still find its binding.
 
 ## Routes
 
 | Route | What |
 |---|---|
 | `/` | Explore public content and resume your own recent work |
-| `/library` | My Library groups releases by working notebook |
-| `/library?tab=starred` | Saved items including private drafts and uploads |
-| `/library/files` | File uploads, storage and previews |
+| `/library` | My Library lists the pages you own, private ones included |
+| `/library?tab=starred` | Starred pages |
 | `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
-| `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
 | `/notebook/local/:project/:block?` | Paired local notebook, editable unless `votermodels open` uses `--read-only` |
-| `/notebook?import` | Import a notebook |
-| `/notebooks/:id?` | Redirect older links to the singular route with the same query |
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |
 | `/m/:name-:id` | Open an artifact or table by its exact name in a published notebook. |
-| `/datasets`, `/notebook`, `/files` | Redirects to Explore or the matching library section |
-| `/edit/:id` | Redirects to the owning notebook. Older unbound artifacts retain their original editor. |
-| `/markets` | Private comparison and creation of Polymarket models |
+| `/datasets` | Redirects to Explore with the dataset filter |
+| `/notebook/:id?`, `/notebooks/:id?`, `/files`, `/library/files` | Old links redirect to My Library |
+| `/edit/:id` | Old editor links redirect to `/m/:id` |
+| `/markets` | Private price comparison |
 | `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
-| `/api/v1/artifacts` | `POST` create with optional `description` |
-| `/api/v1/artifacts/:id` | `GET` metadata + revisions |
-| `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
-| `/api/v1/artifacts/:id/publish` | `POST` point `published_hash` at a revision |
+| `/api/v1/cli/*` | Plan, upload and finalize a CLI publication |
+| `/api/v1/publications` | Dataset search. Per release: `download`, `input`, `restore` and `withdraw` |
+| `/api/v1/inputs/:id` | Tables for the sandbox: single-use tickets, plus files made public before uploads were removed |
 | `/api/v1/artifacts/:id/thumbnail/:image` | Current cover PNG, subject to artifact visibility |
 | `/og/:id/:hash.png` | Link previews (later; Browser Rendering binding) |
 
 `/api/v1` is versioned so clients keep working as the site changes. Writes
-to the original artifact routes require a session cookie. Reads follow
+require a session cookie. Reads follow
 `visibility`.
 
 ## React on the Worker
@@ -180,8 +137,7 @@ Use yellow with dark text for primary actions and the darker accent for links
 on light backgrounds.
 
 Hovering or focusing a main navigation link or a public release card lets
-React Router prefetch the destination. Private and unpublished cards wait for
-a click so browsing the gallery never triggers draft compilation. The host
+React Router prefetch the destination. Private cards wait for a click. The host
 keeps account data private and shows a progress bar after 150 ms of navigation.
 
 **Prototype:** on the local host, library cards and the Pages menu can show a
@@ -202,8 +158,8 @@ Explore shows public releases independently. The type selector also filters
 **Your recent work**, a horizontal list of your own viewed or starred notebooks
 and releases. Stars come first, then the last time you opened each item. Opening
 someone else's work never adds it to this strip. **My Library → Starred**
-includes other authors' public releases and your own files too. The notebook
-filters count public and unlisted releases as published.
+includes other authors' public releases too. My Library filters by audience
+or content type.
 
 Migration `0020_library` copies existing artifact stars. A mounted viewer posts
 a view to `/api/v1/library`. A hover prefetch does not count. The prototype
@@ -257,43 +213,18 @@ with `plain()`. Only include publicly readable data.
 
 ## Publishing
 
-Open **Publications** in the notebook editor. Choose the entire notebook,
-one artifact or a table. Review what will be shared, set the title and
-visibility, and publish. Subsequent edits leave the released version in
-place until you update it. Each release has its own URL and audience.
-See [Share a result](../../docs/notebooks.md#share-a-result) for the review
-and versioning rules.
+Publish from the [CLI](#local-cli-previews). Each release has its own URL and
+audience and stays in place until you update it. See
+[Share a result](../../docs/notebooks.md#share-a-result) for the rules.
 
-### Legacy artifact settings
-
-The following controls are available in the older editor for unbound
-artifacts. The notebook editor preserves existing covers when you publish.
-
-Under **State avatar**, choose a state or DC and a color. Pick a hat and
-a facial expression independently. Either can be left off. Older icons keep
-their state, color and hat. Retired expressions use a similar expression,
-and older outfit fields are ignored.
-
-The viewer loads its header avatar and browser tab icon as separate SVG
-images. Their paths identify built-in artwork only. The tab icon has a larger
-expression and bolder strokes at tab size. Updating the avatar changes the
-icon on the next page load. Without an avatar the tab shows the Models logo.
-
-In the editor, adjust the live model first, then choose **Capture
-thumbnail** in the dialog. The sandbox sends an image of the preview over
-the existing port. Review the result, especially with animated content or
-WebGL. Capture is best effort. It doesn't change the initial model parameters.
-Both entry points also accept paste or upload. Zoom and position the image,
-then publish to save the card. Without a thumbnail, the avatar or Models
-mark fills the cover. The public and unlisted viewers use saved thumbnails
-for link previews.
-
-Publishing accepts optional `title`, `visibility`, `description` (240 characters),
-`icon` (e.g. `{ "state": "TX", "face": "Wink", "color": "mint" }`) and
-`thumbnail` (800 × 450 PNG data URL). Omit fields to retain them. Use null
-to clear an icon or thumbnail. Images are written to R2 first, then one D1
-update changes the card and published revision together. Only the current
-image is served. Superseded and orphaned objects can be garbage collected later.
+Pages made earlier in the browser keep their covers and state avatars. The
+viewer loads its header avatar and browser tab icon as separate SVG images.
+The tab icon has a larger expression and bolder strokes. Without an avatar
+the tab shows the Models logo. Public and unlisted viewers use saved
+thumbnails for link previews. Nothing on the site edits either one now.
+The owner of any page can still make it private with
+`POST /api/v1/publications/:id/withdraw` and `{"version": n}`, using the
+version currently shown. No button calls it.
 
 ## Portable SQL rules
 
@@ -336,12 +267,10 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 ## Editor and viewer
 
 Run `pnpm --filter web db:migrate:local` once, then `pnpm --filter web dev`.
-Open http://localhost:2700 and sign in. Choose **Create → Artifact** or
-**Create → From template**. Opening the new artifact takes you to a notebook
-with its code expanded and preview beside it. **Edit notebook** on a released
-artifact returns the owner to that block. Notebook changes save automatically.
-See the [notebook editing guide](app/notebook/README.md) for the viewer and
-keyboard shortcuts.
+Open http://localhost:2700 and sign in, then use
+[`votermodels open --env local`](../../packages/cli/README.md) to edit and
+publish a notebook. The [notebook editing guide](app/notebook/README.md)
+covers the editor and its keyboard shortcuts.
 
 For all offices, [build the CSV](../../pipeline/README.md#general-elections-csv)
 and run `pnpm --filter @models/pipeline build:districts` for
@@ -350,31 +279,18 @@ before starting `dev`. If present, these public shapes and plan keys are
 included in the app sandbox builds. Only the local preview build copies the generated CSV
 to `/data/elections.csv` on the loopback sandbox. All local previews can
 read that asset. The model uses the app's `parseTable(name, arrayBuffer)`
-to read the file with the same string IDs as an upload. After rebuilding
+to read the file with string IDs. After rebuilding
 the CSV, restart `dev` to refresh it. Public playground and deployed frame
-builds omit the provisional asset. On a hosted app, choose the CSV under
-**My input** for the current session.
-
-In the legacy editor, preview runs in the sandbox after a pause in typing or with Cmd/Ctrl+Enter.
-**Save draft** (Cmd/Ctrl+S) writes the current single file through the files
-API. It works even with a compile error. Only an explicit publish changes
-what other readers see. Multi-file drafts can be saved by API but cannot
-be published. A release needs a single compilable module with a default
-export. The browser sandbox checks it at runtime. Compilation alone cannot
-detect all runtime failures.
-
-The editor sends the saved draft hash as `baseHash` on PUT (null for an
-empty artifact). A 409 keeps local edits in the editor if another writer
-saved first. Copy your changes before reloading to merge them. Existing
-clients that omit the field retain unconditional saves.
+builds omit the provisional asset. To publish with it, bind the CSV to a
+notebook block.
 
 The dev command builds the sandbox and demo data before starting both servers. Restart it
 after SDK or sandbox changes. The standalone playground still runs separately.
 
 [ViewerBar](app/ViewerBar.tsx) keeps the title, related views and link
 sharing above each published artifact, dataset and notebook. Viewer titles
-use Figtree Semibold. **Remix** creates a private notebook from the current
-release. Signing in returns to the selected view without creating a copy.
+use Figtree Semibold. Signing in returns to the selected view. Owners of CLI
+pages see **Edit**, which leads back to the local notebook.
 **More** shows access, version history and available editing actions.
 In a published notebook, **More** also includes **Files** and **Execution graph**.
 
@@ -393,15 +309,13 @@ The notebook title takes priority in a tie. An item link then includes
 `?view=artifact` or `?view=dataset` to distinguish it. Unmatched prefixes
 and bare IDs redirect to the current title, preserving query parameters.
 Titles without letters or numbers use the bare ID. Canonical links omit
-unrelated query parameters. Editor and API
-links still use the ID alone.
+unrelated query parameters. API links use the ID alone.
 
-Maps in the viewer and editor start as interactive SVG. After the host
+Maps in the viewer start as interactive SVG. After the host
 shows the model and controls, the sandbox loads WebGL in the background.
 The first fitted WebGL draw replaces the SVG using the current camera and
 layer values. If WebGL is unavailable or fails, the SVG stays interactive.
-Append `?lite` to a viewer or editor URL for SVG-only SDK maps. The
-editor and viewer carry this flag across their links. The frame receives
+Append `?lite` to a viewer URL for SVG-only SDK maps. The frame receives
 the renderer flag and any single-use file ticket in its URL fragment.
 
 The host stores successful compilations in R2 at
@@ -427,9 +341,9 @@ The local shell uses `http://127.0.0.1:8788/frame` and accepts only
 `http://localhost:2700` as its parent.
 
 Run `pnpm --filter web local:test` with Playwright Chromium installed and
-Google credentials unset to exercise named local accounts, draft saves,
-private and published previews, the swingometer and compile errors. It creates test
-accounts and artifacts in the local database.
+Google credentials unset to exercise named local accounts, private, unlisted
+and public pages, My Library, the component gallery and the local editor. It creates test
+accounts and publications in the local database through the CLI endpoints.
 
 ## Run it yourself
 
@@ -549,107 +463,51 @@ Store tests need no Workers runtime.
 
 ## Notebook releases
 
-Migration `0018_publications` adds a stable publication per entry point,
-immutable numbered release records and owner-scoped grants to frozen inputs
-on forks. The working notebook stays private. Its block UID survives renames.
-A new single-file artifact starts with one linked TSX block. Existing artifacts
-and uploads keep their legacy APIs and URLs without a backfill.
-
-A browser session posts the saved revision and reviewed run to
-`/api/v1/publications`. Send the current publication version when updating
-`/api/v1/publications/:id`. Each release stores its permitted source projection
-and references independent Arrow objects in R2. It never puts table bytes
-in TSX. Reads check current visibility. Only owners can browse prior notebook
-versions. A dataset pin can resolve an earlier shared table while the dataset
-remains accessible. Private historical versions stay private.
+Migration `0018_publications` adds a stable publication per entry point and
+immutable numbered release records. Each release stores its permitted source
+projection and references independent Arrow objects in R2. It never puts table
+bytes in TSX. Reads check current visibility. Only owners can browse prior
+versions.
 
 The `input` subroute issues a short-lived ticket for a sandbox read. The
-`download`, `fork`, `restore` and `withdraw` operations all check the version.
-See [the notebook guide](../../docs/notebooks.md) and `test/promote.test.ts`
+`download`, `restore` and `withdraw` operations all check the version.
+See [the notebook guide](../../docs/notebooks.md) and `test/publications.test.ts`
 for the sharing rules and two-dialect integration tests.
 
 The [bundled dataset catalog](app/server/catalog.ts) serves repository
-notebooks through the same publication, download, fork and worker APIs.
+notebooks through the same publication and download APIs.
 Only the public build inputs enter the host bundle. The dataset listing
 and Markdown index use the same search and pagination as the input picker.
 
-## Dataset files
+## Tables in a published model
 
-Signed-in users can POST a raw UTF-8 CSV or JSON file to
-`/api/v1/datasets?name=example.csv`. The response includes its ID.
-Use a CSV header with unique column names or a JSON array of flat records
-with the same keys. CSV cells stay strings to preserve leading zeroes.
-The server validates the entire table and stores the original bytes in R2.
-No user-supplied pipeline or refresh code runs.
-
-Each file can use up to 10 MiB. Each owner has 100 MiB total, including
-public and in-flight uploads. D1 tracks each reservation before R2 writes.
-Run the local migrations before using this feature.
-
-Files start private. GET `/api/v1/datasets/:id` downloads the original.
-The owner can PATCH that URL with `{"status":"public"}` to allow anyone
-to download the file, or `{"status":"private"}` to stop future public reads.
-DELETE removes the file and frees its storage. Existing copies cannot be recalled.
-
-Open **My Library → Files** to see your uploads, storage use and a preview of the first
-five records. Choose **Use in new notebook** to attach the file privately.
-Publish a table from that notebook to list it under **Explore → Datasets**. Legacy
-file visibility changes are separate from notebook publication.
-
-### Using a table in the editor and viewer
-
-**Create → From template → State map from a table** creates an editable map from a table with at least two
-columns. Choose a state postal code or FIPS column and a numeric value.
-The slider changes the highlighted share without loading the file again.
-Missing, duplicate and unmatched IDs are reported separately. Zero is valid.
-
-To use a public file, import `publicTable` from `@models/data` and pass its ID. Anyone can use
-the same ID while the file stays public. Downloads and model reads check
-visibility each time. Keep a copy if you need the data after unpublishing.
-
-For a private file, the starter is a reusable template. It contains no
-filename, file ID or rows. Each signed-in viewer chooses a file under
-**My input** and confirms access. Only give data to code you trust. A model
-can read and display the entire selected file. The choice resets on reload.
-Disconnect the file to enable thumbnail capture again.
+A visualization bound to a notebook block reads its frozen table with
+`selectedTable()`. The host grants each preview one read for 30 seconds and
+the sandbox fetches it directly without cookies. No file bytes travel over the
+preview port.
 
 ```tsx
 import { selectedTable } from "@models/data";
 
 const table = await selectedTable();
 export default function Model() {
-  return <p>{table ? table.total + " rows" : "Choose a file under My input."}</p>;
+  return <p>{table ? table.total + " rows" : "No table is bound to this view."}</p>;
 }
 ```
 
-Both helpers return a table with `columns` (names), `rows` (records)
+It returns a table with `columns` (names), `rows` (records)
 and `total` (row count). Without a selection, `selectedTable()` returns
-null. The host grants each preview one read of the chosen file for
-30 seconds. The sandbox fetches it directly without cookies. Public reads
-ignore account credentials. No file bytes travel over the preview port.
-The static playground has neither file helper nor access to these routes.
+null, including on older pages that asked each viewer to choose a file.
+`publicTable(id)` reads a file that its owner made public before uploads were
+removed. Those files stay readable for the models that use them. The static
+playground has neither helper nor access to these routes.
 
 ## Polymarket model input
 
-Open **Markets** from the account menu. Start with a dataset with a
-state ID and two scenario columns. For example, try this synthetic CSV.
+A model can read one Polymarket outcome. The input name and token are part of
+its source. Prices are never saved by the host.
 
-```csv
-state,outcome,otherwise
-AL,75,30
-KS,20,60
-```
-
-Enter the decimal outcome token ID and name the input. On a host with
-model access enabled you can paste an event link and choose **Find outcomes**.
-Choose **Create private model**. For a private table, select it under
-**My input**. The starter weights the outcome column by the midpoint and
-the other column by the remaining share. The initial fallback is 50%.
-A slider override stays in effect until **Follow market** or a reload.
-The input name and token are saved with the model. Prices are never saved
-by the host. Use a custom thumbnail for a model with a market input.
-
-To bind an existing model, put the declaration on line one, replace the
+To bind a model, put the declaration on line one, replace the
 illustrative token with yours and use the same name in the hook.
 
 ```tsx
@@ -663,7 +521,7 @@ export default function Model() {
 ```
 
 The production configuration sets `MODEL_MARKET_PROVIDER=polymarket`.
-Hosted reads and event lookup also require a verified browser session
+Hosted reads also require a verified browser session
 matching the `POLYMARKET_OWNER_EMAIL` secret. Omitting the secret disables
 hosted access for everyone. On localhost only, setting the provider in
 `.dev.vars` without an owner allows synthetic dev accounts to test it.
@@ -696,31 +554,6 @@ The page shows missing sides and provider errors separately. The endpoint
 requires a browser session and only calls the hardcoded quote APIs. The
 UI polling interval is not a server-side rate limit.
 
-## Private notebooks
-
-The session-only endpoint `/api/v1/notebooks` lists the owner's latest drafts
-on GET. POST accepts `{title, entry, files}` with a repository-relative
-`.notebook.md` entry and source strings keyed by path. A GET by ID returns
-that snapshot and its revision. PUT by ID requires the revision being edited.
-A competing save returns 409. Add `?revision=1` to read an older version.
-Drafts may contain syntax errors. Saving alone never executes notebook code.
-
-### Notebook result storage
-
-Apply migration 0019 before starting the web host. Each notebook has 25 MiB
-for retained Arrow tables across runs. A successful full run replaces its
-working set. A targeted run replaces recomputed names and retains unrelated
-tables. The latest storage version in `notebook_run` records the live keys
-and sizes. A unique index guards competing completions. Old run records keep
-timings and names. Superseded downloads disappear. Before the first change
-on a legacy notebook, old downloads remain available.
-
-A manual clear requests a preview and submits its fingerprint to the same
-session-only run route. The host computes eligibility from the saved revision.
-Deletion of private `runs/` objects follows the database commit, with retries
-on the next write. Uploaded files and independent release objects, including
-those referenced by forks, are outside this quota.
-
 ## Library prototype
 
 In a separate worktree, install with `pnpm install --frozen-lockfile`, then
@@ -729,11 +562,11 @@ Open [localhost:2730](http://localhost:2730). The sandbox listens on
 127.0.0.1:8793. The prototype uses separate local session cookies so signing
 in here leaves the usual development host alone.
 
-With the prototype running, use
-`pnpm --filter web exec playwright test test/library.spec.ts --workers=1`
-for desktop and mobile smoke tests. To run against the regular dev server,
-set `VIEWER_TEST_URL=http://localhost:2700` for that command. Tests use
-synthetic local accounts, private drafts and private releases.
+`pnpm --filter web local:test library.spec.ts` covers desktop and phone
+layouts on the regular dev server. With the prototype running, set
+`VIEWER_TEST_URL=http://localhost:2730` and use
+`pnpm --filter web exec playwright test test/library.spec.ts --workers=1`.
+Tests use synthetic local accounts and private releases.
 
 Published datasets use the same table header in the notebook side panel and
 the full page. Copy the versioned dataset reference beside the source to

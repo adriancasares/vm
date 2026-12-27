@@ -13,17 +13,13 @@ The [standalone swingometer](apps/web/playground/README.md#standalone-sample)
 shows a map before JavaScript runs, hydrates the SVG controls and optionally
 loads deck.gl for animated zoom and continuous updates.
 
-Open [the notebook importer](http://localhost:2700/notebook?import) on the web host
-and choose **Try county clustering** to run DuckDB and Python on your
-computer, map the result and save a standalone artifact. See the
-[notebook guide](docs/notebooks.md) for setup and examples.
-
-Or open a local folder with the [Bun CLI](packages/cli/README.md).
+Open a local folder with the [Bun CLI](packages/cli/README.md).
 Run the [Texas notebook](examples/README.md#texas-county-swing) on your
 machine, preview it in the web app and sign in to publish a notebook, map or table.
+See the [notebook guide](docs/notebooks.md) for setup and examples.
 
-Browse [public datasets](http://localhost:2700/datasets) or fork their
-[notebooks](datasets/README.md). The same guide covers private imports
+Browse [public datasets](http://localhost:2700/datasets) and the
+[notebooks](datasets/README.md) behind them. The same guide covers local runs
 of the historical, Minnesota and national election collections.
 
 Try the separate [notebook editor playground](apps/notebook-playground/README.md)
@@ -39,8 +35,8 @@ and [model design guide](docs/model-design.md) give agents a worked example.
 
 | Track | Working today | Next milestone |
 | --- | --- | --- |
-| [Notebooks](docs/notebooks.md) | Private files, versioned inputs, personal workers, and independent notebook, dataset and artifact releases with history and forks. | Compare local edits with the upstream revision. |
-| [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, file uploads, compiled releases and an editable state map starter. | Verify a deployed model with its isolated [sandbox Worker](workers/usercontent/README.md) and live Polymarket input. |
+| [Notebooks](docs/notebooks.md) | Local files, versioned inputs, runs on your computer, and independent notebook, dataset and artifact releases with history. | Review a published page before widening its audience. |
+| [Artifact platform](apps/web/playground/README.md) | Single-file TSX editor, compiler, sandbox runtime, schema controls and error recovery. Separate [web host](apps/web/README.md) with auth, published pages and compiled releases. | Verify a deployed model with its isolated [sandbox Worker](workers/usercontent/README.md) and live Polymarket input. |
 | [US maps and UI](apps/components/README.md) | [Map layers](packages/map/README.md), focus, [controls, tooltips, legends and bars](packages/ui/README.md) with Ladle stories. | Expand model examples and geographic overlays. |
 | [Data and geography](pipeline/README.md) | Content-addressed Arrow releases, vintage checks, [data SDK](packages/data/README.md) and projections. Public MEDSL county returns for 2016–2024. The separate 2008–2024 archive stays local. | Verify redistribution rights and add upstream refresh adapters and crosswalks. |
 

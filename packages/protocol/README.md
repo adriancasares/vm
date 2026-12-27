@@ -15,11 +15,8 @@ or message handlers exist yet.
   `items` list contains the other published results, for example
   `[{ kind: "dataset", name: "counties" }]`. A results-only destination
   sets `resultsOnly` and omits siblings from the unpublished notebook.
-- [Notebook, RunPlan, Job and Run](src/notebook.ts) connect the
-  [parser](../notebook/README.md), web host and
-  [personal worker](../../workers/local/README.md). The worker receives
-  resolved inputs and executable steps. Only run metadata and output names
-  return in the history API.
+- [Notebook and RunPlan](src/notebook.ts) connect the
+  [parser](../notebook/README.md), the CLI and the web editor.
 - [ArtifactMeta, Revision and Visibility](src/artifact.ts) are the existing
   web API and store types. The revision hash covers saved sources. Optional
   `presentation` describes the published card, for example
@@ -69,10 +66,9 @@ heartbeats are future extensions.
 
 [Notebook](src/notebook.ts) separates document order from the explicit bindings
 that order computations. The [county example](../../examples/notebooks/county-clusters/clusters.notebook.md)
-uses versioned public tables. A job contains resolved SQL and Python steps only.
-A worker claims work for its own account and returns Arrow files keyed by block
-or named output. The TSX view reads a selected table inside the preview sandbox.
-Run plans and results stay private. Publishing is a separate operation.
+uses versioned public tables. A plan contains resolved SQL and Python steps only.
+The CLI runs it and keeps Arrow files keyed by block or named output. The TSX view
+reads a selected table inside the preview sandbox. Publishing is a separate operation.
 
 An [input fence](../notebook/README.md#input-blocks-and-stable-ids) occupies a
 position in `Notebook.blocks` and binds its table at `Notebook.inputs[block.id]`.

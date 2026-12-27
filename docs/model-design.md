@@ -8,7 +8,7 @@ answer moved. Start with one question and one comparison.
 
 - For a calculation with several inputs, use a [notebook](notebooks.md).
   Pin the inputs, join in SQL, use Python where needed and pass one compact
-  table to the TSX view. In the hosted frame, read it with
+  table to the TSX view. In the preview frame, read it with
   `selectedTable()` from `@models/data`. Handle an absent table and a failed read.
 - For a simple interactive view, start with one TSX module that exports a
   default React component. Use the
@@ -84,6 +84,6 @@ means the statewide election margin.
   navigation, long labels, empty data, every control extreme and reset.
   Check that controls update both the numbers and the explanation without
   refetching fixed inputs. Report which checks you could run.
-- Return the draft or review link, the finding, its strongest limitation
+- Return the notebook or page link, the finding, its strongest limitation
   and one useful next test. Leave publication to the owner. Review every
   included table before sharing. A full notebook can include private inputs.

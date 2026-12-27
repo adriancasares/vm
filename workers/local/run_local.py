@@ -1,5 +1,4 @@
-"""Execute a notebook for the votermodels CLI. The worker never starts this file, so
-a plan from the host cannot name a local path. See packages/cli."""
+"""Execute a notebook for the votermodels CLI. See packages/cli."""
 import base64
 import contextlib
 import hashlib

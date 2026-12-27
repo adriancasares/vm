@@ -14,7 +14,7 @@ contract you consume or produce in the task description.
 
 | Task | Own these paths | First independently verifiable result |
 | --- | --- | --- |
-| Playground | `apps/web/app/routes/edit*`, `apps/web/app/editor/`, editor tests | A fake frame receives the newest successful edit. Controls follow its schema, stale replies are ignored and diagnostics leave the previous preview visible. |
+| Playground | `apps/web/playground/`, `apps/web/app/editor/`, editor tests | A fake frame receives the newest successful edit. Controls follow its schema, stale replies are ignored and diagnostics leave the previous preview visible. |
 | Compiler | `packages/compile/` | A TSX fixture emits importable modules or a file diagnostic per [Compile](packages/compile/src/index.ts). Test in memory. |
 | Iframe | `packages/runtime/`, `workers/usercontent/` | Use a static fake parent and [sample messages](packages/compile/test/preview.ts) to mount, re-import and report errors without auth or a database. |
 | Host persistence | `apps/web/app/server/`, API routes, migrations and store tests | Preserve API visibility and revision semantics on both existing SQL dialects. Keep draft preview independent of saves. |

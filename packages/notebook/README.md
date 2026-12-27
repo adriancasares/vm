@@ -88,7 +88,7 @@ no network access and cannot be a computation dependency.
 ```input id="votes" ref="datasets/abCDEF123456@2" uid="v1"
 ```
 
-```input id="notes" ref="files/abc123xyzABC@1"
+```input id="notes" ref="local/notes.csv"
 ```
 
 ```input id="census" domain="api.census.gov"
@@ -113,5 +113,5 @@ after a SQL block reads a table and before a view shows the SQL result, insert
 ```
 ````
 
-The host may omit the earlier table snapshot when no later cell or view
-uses it. The worker still computes dependencies in graph order.
+The CLI may drop the earlier saved table when no later cell or view
+uses it. It still computes dependencies in graph order.

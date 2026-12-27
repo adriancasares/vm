@@ -54,6 +54,10 @@ desktop and mobile library tests passed locally with synthetic accounts.
 Production performance, agent success rates and user preferences remain
 unmeasured.
 
+Since then, hosted notebooks, forks, private uploads and agent editing over
+MCP have been removed. Authors work in local files with the
+[CLI](../packages/cli/README.md). Read the mentions below as history.
+
 | Step | What works | Where people still have to intervene |
 | --- | --- | --- |
 | Start | [Explore and My Library](../apps/web/app/routes/home.tsx) surface work, templates and stars. The host can open an artifact in a notebook. | Discovering a dataset, a compatible example and the right permissions takes separate steps. |

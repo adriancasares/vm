@@ -64,7 +64,7 @@ function Wordmark() {
 
 export function LibraryHeader({ children, ...account }: React.PropsWithChildren<ReturnType<typeof libraryAccount>>) {
   const { pathname } = useLocation();
-  const inLibrary = /^\/(library|files|notebook)(\/|$)/.test(pathname);
+  const inLibrary = /^\/library(\/|$)/.test(pathname);
   return (
     <header className="masthead">
       <Wordmark />

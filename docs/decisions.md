@@ -35,7 +35,7 @@ ready, errors, console, params schema, param changes, resize out. (For scale,
 county RGBA is ~13 KB and precinct ~680 KB, so even if we needed to, it'd be fine.)
 
 **Trusted chrome lives in the host, around the frame.** Params panel (drawn from
-the iframe's `paramsSchema`), sharing and remix controls.
+the iframe's `paramsSchema`), and sharing controls.
 User code can't draw or fake these.
 
 **One shared sandbox origin on a separate registrable domain.**
@@ -76,7 +76,7 @@ no storage.
 
 **The host and the API are one Worker (`apps/web`).** React Router v8 SSR pages,
 `/api/v1/*`, `/api/auth/*`, and later `/og/*` share one deploy, one database
-handle, one session, one origin (no CORS). `/api` is versioned so agents don't
+handle, one session, one origin (no CORS). `/api` is versioned so the CLI doesn't
 break when the site ships. The sandbox domain stays a separate tiny Worker with
 no auth secrets or write access: a security boundary, not a scaling choice.
 
@@ -98,11 +98,11 @@ URL to get the right link-preview image.
 **Runtimes are versioned bundles kept forever; artifacts store a semver range.**
 See [runtime-versioning.md](runtime-versioning.md).
 
-**Agents edit one draft at a time.** The [HTTP and MCP editing operations](../apps/web/README.md#editing-a-model-url)
-target the owner's saved draft when authorized. Otherwise a public release
-can be edited in an isolated one-hour copy. Every save checks the draft
-hash. Applying a copy checks both the reviewed revision and the original
-draft. Publishing stays with the owner.
+**Notebooks are edited and run locally; the site only publishes them.** The
+`votermodels` CLI owns files and compute. Hosted notebooks, worker registration,
+the browser artifact editor, remixing, private uploads and agent editing over
+HTTP and MCP were removed in December 2026. Their tables stay in the database
+unused.
 
 ## SDK
 
@@ -148,11 +148,11 @@ starts with simulation. A live service would require revisiting this decision.
 | DO serving viewer reads | rejected | Single-location, serialized; use R2 + edge |
 | DO-per-artifact storage | superseded | Portable SQL store; DO only for live fan-out later |
 | Separate API Worker | rejected | Same DB, session, and origin as the SSR host; one deploy |
-| Hand-rolled JWT auth | rejected | Better Auth gives stateless cookie sessions + API keys with portable tables |
+| Hand-rolled JWT auth | rejected | Better Auth gives stateless cookie sessions with portable tables |
 | Bundling user code | rejected | Import map + per-file modules is simpler and cacheable |
 | Arbitrary npm imports | deferred | Curated set first; maybe esm.sh later |
 | React Fast Refresh | rejected | Painful in a sandbox; remount is good enough |
-| CLI | deferred | Web editor + HTTP API first |
+| Hosted notebooks and artifact editor | removed | The CLI edits and runs local files; one authoring path |
 | Real-time co-editing | deferred | One editor + live viewers first |
 | Precinct data | deferred | Large and messy per state |
 | Separate light/full runtimes | rejected | Import map only loads what's imported |

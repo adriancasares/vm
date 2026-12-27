@@ -224,7 +224,7 @@ const action = { ...typography.control, fontWeight:600, borderRadius:7, border:"
   background:"Canvas", color:colors.accent, padding:"6px 12px" };
 
 export default function Model() {
-  if (!choices.length) return <p>Choose the general elections CSV under My input.</p>;
+  if (!choices.length) return <p>Bind the general elections CSV to this view.</p>;
   return <Comparison/>;
 }
 
@@ -331,7 +331,7 @@ function Comparison() {
           <header>
             <div className="line" style={caption}>
               <span style={{...typography.label,color:colors.accent}}>{levels[level]} {swing ? "swing" : "margin"}</span>
-              {returns && <strong>{validInput ? "My input" : "Local returns"} · Provisional</strong>}
+              {returns && <strong>{validInput ? "Bound table" : "Local returns"} · Provisional</strong>}
             </div>
             <h1 style={{...typography.heading,margin:"5px 0"}}>{heading}</h1>
             {comparison}
@@ -340,9 +340,9 @@ function Comparison() {
               ? "Only at-large votes can be mapped without House returns for the district plan."
               : estimate ? "Non-House results outside at-large states are estimates based on House turnout."
               : "Non-House totals are available for at-large seats. Turn on district estimates in Compare for other seats."}</div>}
-            {input && !validInput && <p role="alert">The selected file has different columns. Showing the default data.</p>}
-            {!returns && <p style={caption}>Presidential sample only. Select general-elections-2016-2026.csv
-              under <b>My input</b> for House, Senate and governor races.</p>}
+            {input && !validInput && <p role="alert">The bound table has different columns. Showing the default data.</p>}
+            {!returns && <p style={caption}>Presidential sample only. Bind general-elections-2016-2026.csv
+              to this view for House, Senate and governor races.</p>}
           </header>
           <div style={{position:"relative", flex:"1 0 180px", minHeight:0}}>
             {missingPlan ? <p>Boundaries unavailable for {mapYear}. Open Districts for returns.</p> :

@@ -78,17 +78,16 @@ node packages/cli/src/main.ts run examples/notebooks/texas-swing/weights.noteboo
 ## County swing clusters
 
 [Open the notebook source](notebooks/county-clusters/clusters.notebook.md)
-or choose **Try county clustering** in the notebook library. Follow the
+or run `votermodels open` on it. Follow the
 [guide](../docs/notebooks.md) to run the SQL and Python files on your
-device and preview the TSX map in the browser.
+computer and preview the TSX map in the browser.
 
 ## Election swing
 
-Open **New artifact → Election swing** in the [app](../apps/web/README.md#editor-and-viewer).
 The [model](elections/model.tsx) uses the app sandbox's table reader. Build
 the [general elections CSV](../pipeline/README.md#general-elections-csv)
 before starting the local app for automatic access to all four offices.
-A compatible file selected under **My input** overrides the local series.
+Bind the CSV as the input of a notebook block to use it instead.
 Without either input, the model labels the public presidential sample.
 
 In **Compare**, choose each office, year and optional race independently.

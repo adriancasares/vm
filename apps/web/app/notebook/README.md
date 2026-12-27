@@ -1,35 +1,22 @@
 # Notebook editing
 
 The [portable Markdown notebook](../../../../packages/notebook/README.md) is
-the main page. Choose **Files** in its header to open the entry or supporting
-source in the side viewer, even if the draft has syntax errors. Edits appear
-in the notebook as you type. Closing the viewer keeps edits in the draft.
+the main page. This editor works on files served by `votermodels open`. The
+site stores no notebooks of its own. Choose **More → Notebook files** to open
+the entry or supporting source in the side viewer, even if the source has
+syntax errors. Edits appear in the notebook as you type.
 
 Edit the title directly above the document. Click the title in the top bar
-to jump back to it, then press Enter to return to the body. Renaming a
-notebook leaves its heading in the Markdown intact. Each notebook has a state avatar in
-the library, on the page and in the browser tab. Click the avatar above the
-title to choose a state, color, hat and expression, then choose **Save avatar**.
-Choose **Reset** and save to restore the original avatar. Renaming a notebook
-keeps its avatar, and changing the avatar leaves source revisions untouched.
+to jump back to it, then press Enter to return to the body.
 
 [Edits save automatically](draft.ts) about a second after you stop typing.
-Autosaves within ten minutes share one revision. Cmd/Ctrl + S, a run or an
-import keeps the current one. If a save fails, the header offers **Save** and
-the editor retries. If another session saved first, autosave pauses until you
-load its revision.
-
-A notebook imported from GitHub shows how many files differ from the imported
-commit. Choose the count to list them. The comparison uses fingerprints
-recorded at import. Import a notebook again if its `.models-origin.json` has no
-`files` list.
-It doesn't check for newer commits or push.
+If a save fails, the badge offers **Retry save**. If the files changed on
+disk, saving pauses until you reload them.
 
 The [editor panels](../editor/Panels.tsx) always open with just the notebook.
 A run started in this tab opens its result when it finishes. **Run all** shows
 the last available result in execution order. If the final step is an artifact,
-its preview opens automatically, even on the first run. Runs from other tabs and earlier
-visits can update inline tables without opening the viewer.
+its preview opens automatically, even on the first run. Runs from other tabs can update inline tables without opening the viewer.
 Files, the **Execution graph**, results, artifacts and web links share the
 full-height viewer on the right. It starts at 33% of the window width.
 Drag the left edge or focus it and use the arrow keys to resize the panels.
@@ -42,13 +29,6 @@ The viewer keeps its current item while you focus or edit other cells.
 Use **Run**, **Show** or the result footer to select a different result.
 A file or result highlights the corresponding block. Open a file, graph or link over a result and use **Back to results**
 to return. Closing the viewer keeps your edits.
-
-**Notebook options** (… in the header) contains editing commands,
-revision information, run history, worker setup, agent access and imports.
-For a hosted notebook, **Connect compute** opens worker setup when no worker
-is selected. **Run all** uses the selected worker. A standalone artifact
-offers **Show artifact** and needs no worker. A local-only recipe explains
-how to run it with the CLI.
 
 [Publishing from the CLI](../../../../docs/notebooks.md#publish-from-your-computer)
 creates a read-only version. In the publishing browser, the owner can
@@ -83,10 +63,6 @@ language and inputs. Open a linked file, copy the complete source, hide
 or show code, or use the bottom row to duplicate, move or delete the block.
 Duplicating a file-backed block keeps the same file reference.
 
-The cell footer shows the run phase, elapsed time and **Cancel**. For
-**Run all**, progress starts at the first compute cell and follows the active
-step. A completed run briefly shows the total time in the footer.
-
 A hollow circle marks a cell that hasn't been
 run or shown yet. A check marks current results once the table loads or
 the sandbox reports a live artifact. A clock and **Stale**
@@ -95,15 +71,8 @@ is running, blocked or failed. Previous results stay available until their
 replacements load. An error appears in the cell that raised it until a later
 run settles. Errors from before the first step appear above the notebook.
 
-Use **Reset notebook results** beside **Run all** to clear displayed tables,
-previews and run errors. The browser remembers the reset for this notebook.
-Source files, prose, undo history and downloads in **Run history** stay intact.
-New runs show their results as usual.
-
-Type `/clear` to insert a **Free up space** button. Click it to review
-the saved tables eligible for removal. **Run all** automatically skips
-saving those tables. See [result storage](../../../../docs/notebooks.md#free-up-space)
-for the 25 MiB limit and how to keep a full publication snapshot.
+Type `/clear` to insert a **Free up space** block. Runs drop saved tables that
+nothing below it uses. See [result storage](../../../../docs/notebooks.md#free-up-space).
 
 Use **Show** to open any artifact individually. The notebook shows only
 its result footer. The live preview stays in the viewer.
@@ -111,15 +80,13 @@ its result footer. The live preview stays in the viewer.
 Click anywhere in a result footer to open the table or artifact in the
 side panel. Each table footer shows the row range, column count and run
 time when available. Inline tables show five rows, with 100 per page in the panel.
-The popover and preview panel offer Arrow downloads and publishing actions.
 Open **Publish** to choose a notebook, artifact or dataset. The dialog
-saves your working revision, lists included tables and requests confirmation
-before sharing. Releases pin source and Arrow results separately.
+lists included files and tables and requests confirmation before sharing.
 Use **Other pages** beside the published title to switch between the
 notebook and its results. **Copy link** shares the current view. Each link has the same audience.
 To give one result a different audience, publish it separately.
-See [Share a result](../../../../docs/notebooks.md#share-a-result) for updates,
-forks, withdrawal and rollback.
+See [Share a result](../../../../docs/notebooks.md#share-a-result) for updates
+and rollback.
 
 Raw HTML and image URLs stay inert. A Markdown file link opens the local
 source. A web link loads in a restricted frame only after a click. Use
@@ -150,13 +117,9 @@ keeps showing the current input until you choose **Apply input**. Folding
 the controls keeps your pending edits in the open editor. **Cancel** discards them.
 
 - **Published dataset** searches by title and accepts a `/p/…` link from this
-  site. Selecting a dataset pins the displayed version. Choose **Follow latest**
-  to resolve its current release on each new run. Use **Change** to switch back
-  to a pin or upgrade to the current release. Search for **presidential**
+  site. Selecting a dataset pins the displayed version. Use **Change**
+  to upgrade to the current release. Search for **presidential**
   to find the county releases.
-- **Private file** lets you select a file from your account or upload CSV or
-  JSON. Uploads go straight into your file library and can be used again in
-  other notebooks. Deleting a block leaves the file in your library.
 - **Allowed domain** records a source such as `api.census.gov`. It grants no
   network access and has no effect on freshness.
 
@@ -208,7 +171,7 @@ input to inspect its saved sample. Folding code leaves the results and any
 interactive artifact mounted. For a standalone release, choose **Full Notebook**
 or **Source** under **Other pages** to read the included source. Use **More → Files** for the
 notebook Markdown and supporting files or **More → Execution graph** to
-inspect dependencies. Readers can choose **Remix** for a private copy. Owners
+inspect dependencies. Owners
 use **Edit** to return to the working notebook. A linked local notebook
 also appears under **Other pages**. Opening a publication never contacts
 the CLI. Local links are private to the owner in this browser.

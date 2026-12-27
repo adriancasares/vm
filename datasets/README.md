@@ -1,15 +1,13 @@
 # Dataset notebooks
 
-Open **Import from GitHub or a folder** in the Models notebook library and
-select this directory. Choose a `.notebook.md` entry and review its source.
-These notebooks run on the [personal worker](../workers/local/README.md)
-with network access disabled.
+Open one with the [votermodels CLI](../packages/cli/README.md). For example,
+`votermodels open datasets/public/president.notebook.md` runs the notebook on
+your computer and shows it in the browser.
 
 ## Public datasets
 
 Visit [Datasets](http://localhost:2700/datasets) to preview, download or use
-a table. **Fork notebook** on the release makes a private copy with frozen
-inputs. Importing from Git instead reads the same inputs by dataset pin.
+a table. The notebooks below read the same inputs by dataset pin.
 
 | Notebook | Tables |
 | --- | --- |
@@ -44,14 +42,16 @@ describes downloads, checksums and coverage.
 | [Minnesota](local/minnesota.notebook.md) | `build:mn` | `minnesota/minnesota.csv` |
 | [Presidential and Senate archive](local/archive.notebook.md) | `build` with Git history containing `6e6b7bc` | `archive.csv` |
 
-On **extract**, choose **Change → Private file**, upload just the CSV, keep
-the alias and choose **Apply input**. This replaces the `LocalExtract`
-placeholder with your file ID. Uploading stores a private copy on the host.
-Use a local host for these collections. Choose **Run all**. The **returns**
-table can be saved as a private dataset from **Publications**. Keep these
-inputs, notebooks and results private pending redistribution and data review.
+Supply the CSV for the `extract` input when you run the notebook. For example,
 
-To check all three without uploading, build the inputs and run
+```sh
+votermodels run datasets/local/minnesota.notebook.md --input extract=pipeline/dist/minnesota/minnesota.csv
+```
+
+Nothing is uploaded. Keep these inputs, notebooks and results private pending
+redistribution and data review.
+
+To check all three, build the inputs and run
 `CHECK_LOCAL_DATA=1 pnpm --filter web exec vitest run test/dataset-notebooks.test.ts`
-with uv installed. This runs the worker's SQL engine on the local files,
+with uv installed. This runs the CLI's SQL engine on the local files,
 checks coverage and validates the result storage limit.
