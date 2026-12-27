@@ -14,8 +14,6 @@ export class DraftConflict extends Error {
 }
 
 export interface CreateArtifactInput {
-  /** A server-generated slot for a single-use creation grant. Never taken from the request. */
-  reservedId?: string;
   ownerId: string;
   title: string;
   description?: string;
@@ -49,7 +47,6 @@ export interface Store {
   setStarred(userId: string, id: string, starred: boolean): Promise<boolean>;
   /** Starred first, then most recently updated. */
   listArtifactsByOwner(ownerId: string, opts?: Page): Promise<(ArtifactMeta & { starred: boolean })[]>;
-  modelChoices(ownerId: string): Promise<Pick<ArtifactMeta, "id" | "title">[]>;
   saveRevision(
     artifactId: string,
     authorId: string,
@@ -187,8 +184,8 @@ export function createStore(db: Kysely<Database>): Store {
     datasets: datasetStore(db),
     async createArtifact(input) {
       const now = Date.now();
-      const id = input.reservedId ?? newId();
-      const inserted = await db
+      const id = newId();
+      await db
         .insertInto("artifact")
         .values({
           id,
@@ -204,10 +201,7 @@ export function createStore(db: Kysely<Database>): Store {
           created_at: now,
           updated_at: now,
         })
-        .onConflict(oc => oc.column("id").doNothing())
-        .returning("id")
-        .executeTakeFirst();
-      if (!inserted) throw new DraftConflict("This model already exists. Read it before editing.");
+        .execute();
       const created = await getArtifact(id);
       if (!created) throw new Error(`artifact ${id} vanished after insert`);
       return created;
@@ -234,11 +228,6 @@ export function createStore(db: Kysely<Database>): Store {
       await db.insertInto("artifact_star").values({ user_id: userId, artifact_id: id, created_at: Date.now() })
         .onConflict(oc => oc.columns(["user_id", "artifact_id"]).doNothing()).execute();
       return true;
-    },
-
-    async modelChoices(ownerId) {
-      return db.selectFrom("artifact").select(["id", "title"]).where("owner_id", "=", ownerId)
-        .orderBy("updated_at", "desc").orderBy("id").execute();
     },
 
     async listArtifactsByOwner(ownerId, opts) {

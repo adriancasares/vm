@@ -1,13 +1,12 @@
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LayoutGridPlus, Pencil } from "lucide";
-import { Link, useNavigate } from "react-router";
+import { Pencil } from "lucide";
+import { Link } from "react-router";
 import { StarButton } from "./Activity";
 import { AccountControls } from "./LibraryHeader";
-import { editorPath, localNotebookPath, notebookItemPath, notebookPath, viewerPath } from "./lib/urls";
+import { localNotebookPath, notebookItemPath, viewerPath } from "./lib/urls";
 import { localPage, releasePages, usePublishedPages, versioned } from "./pageLinks";
 import { ViewerHeader } from "./ViewerHeader";
 import { copies } from "./preview/receipts";
-import { api } from "./notebook/client";
 import { Icon } from "./notebook/Icon";
 import { NotebookAvatar } from "./notebook/NotebookAvatar";
 import { CopyLink } from "./notebook/ReleaseLinks";
@@ -20,44 +19,15 @@ function subscribe(update: () => void) {
   return () => window.removeEventListener("storage", update);
 }
 
-function Edit({ page, project }: { page: Page; project?: string }) {
-  const path = project ? localNotebookPath(project)
-    : page.page === "release" ? page.notebookId && notebookPath(page.notebookId)
-    : page.canEdit ? editorPath(page.id, page.lite) : undefined;
+function Edit({ project }: { project?: string }) {
   const label = <><Icon shape={Pencil} /><span>Edit</span></>;
-  if (path) return <Link className="viewer-secondary" to={path} title={project ? "Edit local notebook" : "Edit notebook"}>{label}</Link>;
+  if (project) return <Link className="viewer-secondary" to={localNotebookPath(project)} title="Edit local notebook">{label}</Link>;
   return <>
     <button className="viewer-secondary" popoverTarget="viewer-edit" title="Edit local notebook">{label}</button>
     <div id="viewer-edit" className="viewer-popover" popover="auto">
       <strong>Edit the local notebook</strong>
       <p>Run <code>votermodels open</code> in the original project and open the link in this browser.</p>
     </div>
-  </>;
-}
-
-function Remix({ page }: { page: Page }) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function remix() {
-    setBusy(true);
-    setError("");
-    try {
-      const copy = await api<{ id: string }>("publications/" + page.id + "/fork", "POST", { version: page.version });
-      await navigate(notebookPath(copy.id));
-    } catch (e) {
-      setBusy(false);
-      setError((e as Error).message);
-    }
-  }
-  return <>
-    <button type="button" className="viewer-secondary" disabled={busy} title="Remix in a private notebook"
-      popoverTarget={page.account.user ? undefined : "viewer-sign-in"} onClick={page.account.user ? remix : undefined}>
-      <Icon shape={LayoutGridPlus} /><span>{busy ? "Remixing…" : "Remix"}</span>
-    </button>
-    {error && <div className="viewer-popover remix-error" role="alert">
-      {error} <button onClick={() => setError("")}>Dismiss</button>
-    </div>}
   </>;
 }
 
@@ -97,12 +67,10 @@ export function ViewerBar({ page, tools, onTitle, children }: {
     avatar={page.page === "artifact" && page.icon && <NotebookAvatar icon={page.icon} size={34} />}
     besideTitle={!compact && star}
     actions={<>
-      {page.ownerId && !draft && (version || page.page === "artifact" && page.canEdit)
-        ? <Edit page={page} project={project} /> : !!version && canShare && <Remix page={page} />}
+      {!draft && (project || page.local) && <Edit project={project} />}
       {canShare && <CopyLink path={current} label={item ? kind + " " + title : source ? "source" : kind} />}
       {!account.user && <div id="viewer-sign-in" className="viewer-popover" popover="auto">
-        <strong>Sign in to remix</strong>
-        <p>Remix creates a private notebook with a copy of the shared files and data.</p>
+        <strong>Sign in to Models</strong>
         <AccountControls {...account} viewer={current} />
       </div>}
     </>}

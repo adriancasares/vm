@@ -1,19 +1,21 @@
 import { bundled } from "./catalog";
 import type { Selectable } from "kysely";
 import { parseNotebook, resolveFile, serializeNotebook } from "@models/notebook";
-import type { ArtifactMeta, CliManifest, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
-import { artifactSource } from "./artifact-notebook";
+import type { CliManifest, ExecutableBlock, Notebook, NotebookFiles, NotebookRevision, Visibility } from "@models/protocol";
 import { notebookItems, targets } from "../notebook/targets";
 import { blockCode } from "../notebook/plan";
-import { badRequest, notFound } from "./http";
+import { badRequest } from "./http";
 import type { Services } from "./services";
 import { newId } from "./store/id";
 import type { Database } from "./store/schema";
-import { DraftConflict, type PublishChanges } from "./store/store";
+import { DraftConflict } from "./store/store";
 
 export type Publication = Selectable<Database["publication"]>;
-// Local source IDs cannot collide with the twelve-character IDs of editable notebooks.
+// Local source IDs cannot collide with the twelve-character IDs of the retired hosted notebooks.
 export const localSource = (id: string) => id.startsWith("local:");
+// Early CLI releases were stored against a hosted draft. Their manifest still identifies them.
+export const fromCli = (p: Pick<Publication, "notebook_id">, snapshot?: Snapshot) =>
+  localSource(p.notebook_id) || !!snapshot?.manifest;
 export interface Snapshot {
   manifest?: CliManifest;
   source: NotebookFiles;
@@ -69,27 +71,10 @@ export async function resolveDataset(s: Services, owner: string | undefined, id:
   return { version: number, key: snapshot.tables[snapshot.primary], title: p.title };
 }
 
-export async function bindArtifact(s: Services, artifact: ArtifactMeta, notebook: NotebookRevision, block: ExecutableBlock) {
-  if (!block.uid) throw badRequest("Save the notebook before publishing.");
-  await s.db.insertInto("publication").values({
-    id: artifact.id, owner_id: artifact.ownerId, notebook_id: notebook.id, uid: block.uid,
-    title: artifact.title, description: artifact.presentation?.description ?? "", kind: "artifact",
-    sharing: "final", visibility: "private", version: 0, output: null, updated_at: Date.now(),
-  }).execute();
-}
-
 export async function artifactRelease(s: Services, id: string) {
   const p = await publicationById(s, id);
   if (p?.kind !== "artifact" || !p.uid) return;
   return { p: { ...p, uid: p.uid }, snapshot: await readSnapshot(s, p) };
-}
-
-export async function artifactBinding(s: Services, id: string) {
-  const binding = await artifactRelease(s, id);
-  if (!binding) return;
-  const { p, snapshot } = binding;
-  return { notebookId: p.notebook_id, uid: p.uid, version: p.version, sharing: p.sharing,
-    hasInput: !!snapshot?.primary };
 }
 
 export function frozenAlias(block?: ExecutableBlock) {
@@ -149,32 +134,6 @@ export async function advance(s: Services, p: Publication, revision: string, sna
   }).where("id", "=", p.id).where("version", "=", p.version).returningAll().executeTakeFirst();
   if (!updated) throw conflict();
   return updated;
-}
-
-export async function publishBoundArtifact(s: Services, artifact: ArtifactMeta, hash: string,
-  changes: PublishChanges, reviewedVersion?: number) {
-  const p = await publicationById(s, artifact.id);
-  if (!p) return s.store.publish(artifact.id, hash, changes);
-  if (p.owner_id !== artifact.ownerId || p.kind !== "artifact") throw notFound();
-  const visibility = changes.visibility ?? artifact.visibility;
-  if (visibility === "private" && artifact.publishedHash === hash) {
-    await withdraw(s, p);
-    return s.store.publish(p.id, hash, changes);
-  }
-  if (p.sharing === "full") throw badRequest("Review and update this full release in the notebook.");
-  const last = await readSnapshot(s, p);
-  if (last?.primary && reviewedVersion !== p.version) throw conflict();
-  const { source, block } = await artifactSource(s, artifact, hash);
-  if (!!last?.primary !== !!Object.keys(block.inputs).length) throw badRequest("Review changed inputs in the notebook.");
-  const primary = last?.primary ? frozenAlias(block) : undefined;
-  const snapshot: Snapshot = {
-    source: project(source, false, block, primary),
-    tables: primary && last?.primary ? { [primary]: last.tables[last.primary] } : {},
-    primary, runId: last?.runId, hash, visibility, sharing: "final",
-  };
-  await advance(s, { ...p, title: changes.title ?? artifact.title,
-    description: (changes.presentation ?? artifact.presentation)?.description ?? "" }, source.revision, snapshot);
-  return s.store.publish(artifact.id, hash, changes);
 }
 
 export async function withdraw(s: Services, p: Publication) {

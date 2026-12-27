@@ -8,7 +8,6 @@ import { TableSource } from "./TableSource";
 import { ReadTable } from "../preview/ReadTable";
 import { ViewerBar } from "../ViewerBar";
 import { viewerPath } from "../lib/urls";
-import { NewNotebook } from "./NewNotebook";
 import { api } from "./client";
 import { blockCode, isArtifact, resultNames } from "./plan";
 import { ReadCode, ReadInput } from "./Reader";
@@ -64,7 +63,7 @@ function Table({ name, path, primary, auto, initial, provenance }: {
 }
 
 export default function PublishedNotebook({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { page: "release" }> }) {
-  const { source, title, version, id, kind, visibility, account, frame, notebookId } = loaderData;
+  const { source, title, version, id, kind, visibility, frame } = loaderData;
   const location = useLocation();
   const dataset = !loaderData.item && kind === "dataset" && new URLSearchParams(location.search).get("view") !== "notebook";
   const path = viewerPath(loaderData);
@@ -109,7 +108,6 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
         <button disabled={busy} onClick={restore}>Restore v{version}</button>
       </>}
     </>}
-    {dataset && !historical && account.user && <NewNotebook title={title} reference={"datasets/" + id + "@" + version} />}
     {error && <p role="alert">{error}</p>}
   </>;
   const description = loaderData.description && <p className="release-description">{loaderData.description}</p>;
@@ -148,7 +146,7 @@ export default function PublishedNotebook({ loaderData }: { loaderData: Extract<
   }
   return <main className="nb nb-editor">
     {robots}
-    <ReaderWorkspace id={notebookId ?? id} title={title} source={source} steps={steps} table={name => table(name, true)}
+    <ReaderWorkspace id={id} title={title} source={source} steps={steps} table={name => table(name, true)}
       heading={kind === "notebook" ? description : undefined} renderHeader={(tools, onTitle) =>
         <ViewerBar page={loaderData} tools={tools} onTitle={onTitle}>{options}</ViewerBar>}>
         {doc.blocks.map((b, i) => {

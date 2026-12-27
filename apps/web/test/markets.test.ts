@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { eventOutcomes, fetchQuote, validMarketId, type Provider } from "../app/server/markets";
+import { fetchQuote, validMarketId, type Provider } from "../app/server/markets";
 
 const ticker = "KXEXAMPLE-30JAN01-T4.5";
 const token = "12345678901234567890123456789012345678901234567890123456789012345678901234567";
@@ -72,31 +72,11 @@ it("rejects HTTP failures and non-JSON responses", async () => {
   await expect(fetchQuote("polymarket", token, async () => new Response("<html>"))).rejects.toThrow();
 });
 
-it("resolves active outcome names to exact IDs through a fixed event endpoint", async () => {
-  const market = { slug: "contract", question: "Example?", active: true, outcomes: '["Yes","No"]', clobTokenIds: JSON.stringify([token, "22"]) };
-  const transport = fake({ slug: "example", markets: [
-    { ...market, slug: "other", clobTokenIds: '["34","35"]' },
-    market, { ...market, closed: true }, { ...market, clobTokenIds: '["33"]' },
-  ] });
-  for (const bad of ["https://evil.example/event/example", "https://polymarket.com/event/a%2Fb", "https://polymarket.com/profile/u"]) {
-    await expect(eventOutcomes(bad, transport)).rejects.toThrow();
-  }
-  expect(transport).not.toHaveBeenCalled();
-  expect(await eventOutcomes("https://polymarket.com/event/example/contract?tracking=1", transport)).toEqual([
-    { label: "Example? · Yes", tokenId: token }, { label: "Example? · No", tokenId: "22" },
-  ]);
-  expect(await eventOutcomes("https://polymarket.com/event/example/", transport)).toHaveLength(4);
-  expect(await eventOutcomes("https://polymarket.com/event/example/missing", transport)).toEqual([]);
-  expect(transport).toHaveBeenCalledWith("https://gamma-api.polymarket.com/events/slug/example",
-    expect.objectContaining({ credentials: "omit", redirect: "manual" }));
-});
-
 it("rejects provider redirects in Worker-compatible manual mode", async () => {
   const transport = vi.fn<typeof fetch>(async (_url, init) => {
     if (init?.redirect !== "manual") throw Error("Expected a manual redirect");
     return Response.redirect("https://example.com/elsewhere", 302);
   });
-  await expect(eventOutcomes("https://polymarket.com/event/example", transport)).rejects.toThrow("Event unavailable");
   await expect(fetchQuote("polymarket", token, transport)).rejects.toThrow("Market request failed");
-  expect(transport).toHaveBeenCalledTimes(2);
+  expect(transport).toHaveBeenCalledTimes(1);
 });

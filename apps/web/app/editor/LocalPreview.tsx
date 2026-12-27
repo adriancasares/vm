@@ -2,7 +2,6 @@ import type { CompileResult } from "@models/compile";
 import type { ParamSchema, ParamValue } from "@models/protocol";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Controls } from "./Controls";
-import { DatasetPicker } from "./DatasetPicker";
 import { playground, type PreviewInput, type Status } from "./preview";
 
 function Loading() {
@@ -14,10 +13,9 @@ function Loading() {
   return slow ? <p role="status">Loading preview…</p> : null;
 }
 
-export default function LocalPreview({ result: input, src, signedIn, runInput, onStatus }: {
+export default function LocalPreview({ result: input, src, runInput, onStatus }: {
   result: CompileResult | string;
   src: string;
-  signedIn: boolean;
   runInput?: PreviewInput;
   onStatus?: (state: Status) => void;
 }) {
@@ -90,8 +88,6 @@ export default function LocalPreview({ result: input, src, signedIn, runInput, o
 
   const loading = status !== "Live" && status !== "Error";
   return <>
-    {signedIn && result?.ok && result.usedExports.includes("@models/data/selectedTable") &&
-      <DatasetPicker onSelect={id => player.current?.selectInput(id, result)} />}
     <div className="local-preview" ref={stage} aria-busy={loading}>
       {initial && <iframe ref={first} title="Model preview" sandbox="allow-scripts" referrerPolicy="no-referrer"
         loading="eager" src={src} style={{ visibility: status === "Live" ? "visible" : "hidden" }} />}

@@ -86,7 +86,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(await notebooks(db, alice.id).list()).toEqual([]);
   });
 
-  it("publishes a snapshot without a hosted draft, supports forks and rejects stale updates", async () => {
+  it("publishes a snapshot and rejects stale updates", async () => {
     const r = review("notebook");
     r.verified = true;
     const { plan: token, parts } = await plan(r);
@@ -106,10 +106,6 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     }]);
     const res = await publicationApi(new Request(origin), s, first.id);
     expect(await res.json()).toMatchObject({ tableBytes: { votes: table.length, totals: table.length } });
-    const fork = await publicationApi(new Request(origin, { method: "POST", headers: { cookie: bob.cookie },
-      body: JSON.stringify({ version: 1 }) }), s, first.id, "fork");
-    expect(fork.status).toBe(201);
-    expect((await notebooks(db, bob.id).list()).length).toBe(1);
     const next = await plan(r, first);
     expect(next.parts).toEqual([]);
     const updated = await finish(next.plan);
@@ -119,7 +115,7 @@ describe.each(Object.entries(dialects))("local publication on %s", (_, createDb)
     expect(await notebooks(db, alice.id).list()).toEqual([]);
     const ownerView = await publicationApi(new Request(origin, { headers: { cookie: alice.cookie } }), s, first.id);
     const snapshot = await ownerView.json();
-    expect(snapshot).not.toHaveProperty("notebookId");
+    expect(snapshot).toMatchObject({ local: true });
     expect(snapshot).not.toHaveProperty("manifest");
   });
 

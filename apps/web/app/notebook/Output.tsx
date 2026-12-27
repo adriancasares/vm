@@ -55,7 +55,7 @@ export function LivePreview({ frame, code, published, debounce = 250, id, name, 
     return () => { active = false; clearTimeout(timer); };
   }, [code, published, debounce]);
   const preview = compiled && <div className="nb-frame">
-    <LocalPreview src={frame} result={compiled.result} signedIn={false} runInput={release ?? binding}
+    <LocalPreview src={frame} result={compiled.result} runInput={release ?? binding}
       onStatus={state => {
         // A previous preview can still be live while its replacement compiles.
         if (compiled.source !== source || error) return;

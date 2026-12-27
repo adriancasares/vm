@@ -5,7 +5,7 @@ import { visibleRelease, publicView } from "../server/api/publications";
 import { ApiError } from "../server/http";
 import { ViewerBar } from "../ViewerBar";
 import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
-import { artifactRelease, localSource, otherResults } from "../server/publications";
+import { artifactRelease, fromCli, otherResults } from "../server/publications";
 import Preview from "../editor/LocalPreview";
 import { data, redirect } from "react-router";
 import { avatarPath } from "../publish/options";
@@ -70,7 +70,6 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const binding = artifact.publishedHash ? await artifactRelease(s, artifact.id) : undefined;
   const release = binding?.p;
   const snapshot = binding?.snapshot;
-  const local = release && localSource(release.notebook_id);
   const path = viewerPath(artifact);
   if (url.pathname !== path) {
     // Preserve the original query encoding for bookmarks, but omit router internals on data requests.
@@ -113,8 +112,7 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     lite,
     account: libraryAccount(s.env, caller),
     ownerId: isOwner ? artifact.ownerId : undefined,
-    local,
-    canEdit: isOwner && !!frame && !local,
+    local: isOwner && !!release && fromCli(release, snapshot),
     published: !!artifact.publishedHash,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
@@ -183,7 +181,7 @@ export default function Viewer({ loaderData }: Route.ComponentProps) {
         {loaderData.description && <p>{loaderData.description}</p>}
       </ViewerBar>
       {preview && frameSrc ? (
-        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={!!loaderData.account.user} result={preview} src={frameSrc} />
+        <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} result={preview} src={frameSrc} />
       ) : (
         <div className="empty">{loaderData.hash ? "Preview unavailable" : "Not published yet"}</div>
       )}

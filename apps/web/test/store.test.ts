@@ -43,21 +43,6 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
     expect(await store.getArtifact("nope")).toBeNull();
   });
 
-  it("reserves one model and advances only the draft that was read", async () => {
-    const input = { ...base, ownerId: "agent-owner", reservedId: "one-slot" };
-    const { id } = await store.createArtifact(input);
-    await expect(store.createArtifact(input)).rejects.toThrow(DraftConflict);
-    const save = (source: string, base: string | null) =>
-      store.saveRevision(id, input.ownerId, { "main.ts": source }, null, base);
-    const first = await save("first", null);
-    await expect(save("stale", null)).rejects.toThrow(DraftConflict);
-    const results = await Promise.allSettled([save("left", first.hash), save("right", first.hash)]);
-    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    const winner = results.find(r => r.status === "fulfilled")!;
-    expect((await store.getArtifact(id))?.draftHash).toBe(winner.value.hash);
-    await expect(save("stale", first.hash)).rejects.toThrow(DraftConflict);
-  });
-
   it("returns timestamps as numbers", async () => {
     const before = Date.now();
     const a = await store.createArtifact({ ...base, ownerId: "u-ts" });

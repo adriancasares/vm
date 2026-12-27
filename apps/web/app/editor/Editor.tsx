@@ -1,40 +1,22 @@
 import { Panels } from "./Panels";
-import { DatasetPicker } from "./DatasetPicker";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { sourceView } from "./sourceView";
 import type { ParamSchema, ParamValue } from "@models/protocol";
-import { playground, type PreviewInput, type Status } from "./preview.ts";
+import { playground, type Status } from "./preview.ts";
 import { Controls } from "./Controls";
-
-export interface EditorPane {
-  /** Captures the preview as an image, for publication cards. */
-  capture: () => Promise<Blob>;
-  /** Replaces the whole document as one undoable edit. */
-  replace: (source: string) => void;
-  /** Whether a private input file is connected to the preview. */
-  attached: boolean;
-}
 
 interface EditorProps {
   initialSource: string;
-  allowInput?: boolean;
-  runInput?: PreviewInput;
   entry?: string;
   frameSrc?: string;
   onChange: (source: string) => void;
   heading: ReactNode;
-  /** Wraps the logo, for example in a link home. */
-  brand?: (logo: ReactNode) => ReactNode;
-  /** Top bar actions, right-aligned. */
-  actions?: (pane: EditorPane) => ReactNode;
   sourceStatus: ReactNode;
   previewLink?: ReactNode;
   resetSource?: string;
 }
 
-const logo = <img src="/favicon.svg" width="22" height="22" alt="" />;
-
-export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx", frameSrc, onChange, heading, brand, actions,
+export function Editor({ initialSource, entry = "model.tsx", frameSrc, onChange, heading,
                          sourceStatus, previewLink, resetSource }: EditorProps) {
   const code = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -43,7 +25,6 @@ export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx
   const initial = useRef(initialSource);
   const [status, setStatus] = useState<Status>("Loading");
   const [error, setError] = useState<string>();
-  const [attached, setAttached] = useState(false);
   // The first schema (even an empty one) commits the controls and preview together.
   const [params, setParams] = useState<ParamSchema[]>();
   const [values, setValues] = useState<Record<string, ParamValue>>({});
@@ -63,7 +44,7 @@ export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx
     }, (schema, next) => {
       setParams(schema);
       setValues(next);
-    }, frameSrc, entry, {}, runInput);
+    }, frameSrc, entry);
     player.current = session;
     const view = sourceView(code.current!, initial.current, source => {
       onChange(source);
@@ -85,7 +66,7 @@ export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx
       view.destroy();
       session.destroy();
     };
-  }, [frameSrc, entry, onChange, runInput]);
+  }, [frameSrc, entry, onChange]);
 
   function reset() {
     if (resetSource === undefined) return;
@@ -95,24 +76,14 @@ export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx
     player.current?.reset(resetSource);
   }
 
-  const pane: EditorPane = {
-    attached,
-    capture: () => player.current!.capture(),
-    replace(source) {
-      const view = editor.current!;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
-    },
-  };
-
   return <div className="model-editor">
     <header>
-      {brand ? brand(logo) : <span className="brand">{logo}</span>}
+      <span className="brand"><img src="/favicon.svg" width="22" height="22" alt="" /></span>
       {heading}
       <span className="saved">{sourceStatus}</span>
       <div className="actions">
         {previewLink}
         {resetSource !== undefined && <button onClick={reset}>Reset</button>}
-        {actions?.(pane)}
       </div>
     </header>
     <Panels initial={45} source={
@@ -126,10 +97,6 @@ export function Editor({ allowInput, runInput, initialSource, entry = "model.tsx
           </span>
           <span role="status" className={"state " + status} title="⌘/Ctrl + Enter runs now">{status}</span>
         </div>
-        {(allowInput || attached) && <DatasetPicker onSelect={id => {
-          setAttached(!!id);
-          player.current?.selectInput(id, editor.current!.state.doc.toString());
-        }} />}
         <div className="code" ref={code} />
       </section>
     } preview={

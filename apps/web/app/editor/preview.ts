@@ -80,7 +80,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
                            controls: (schema: ParamSchema[], values: Values) => void, frameSrc = "/frame", entry = "model.tsx",
                            initialValues: Values = {}, runInput?: PreviewInput) {
   let stopMarket: (() => void) | undefined;
-  let inputId: string | undefined;
   let revision = 0;
   let pending: ReturnType<typeof frame> | undefined;
   let current: ReturnType<typeof frame> | undefined;
@@ -88,26 +87,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
   let schema: ParamSchema[] = [];
   let values = initialValues;
   let timer: number;
-
-  let captureId = 0;
-  let finish: ((image: ArrayBuffer | null) => void) | undefined;
-
-  function capture() {
-    return new Promise<Blob>((resolve, reject) => {
-      if (stopMarket) return reject(Error("Use a custom thumbnail for models with a market input."));
-      if (inputId) return reject(Error("Disconnect your personal dataset before capturing a thumbnail."));
-      if (!current || active !== revision || finish) return reject(Error("Wait for a live preview before capturing."));
-      const timeout = window.setTimeout(() => finish?.(null), 10000);
-      finish = image => {
-        window.clearTimeout(timeout);
-        finish = undefined;
-        if (image instanceof ArrayBuffer && image.byteLength > 0 && image.byteLength <= 16_000_000) {
-          resolve(new Blob([image], { type: "image/png" }));
-        } else reject(Error("Couldn’t capture this preview. Try uploading a screenshot."));
-      };
-      current.send({ v: 1, type: "capture", requestId: active, captureId: ++captureId });
-    });
-  }
 
   function closeCurrent() {
     stopMarket?.();
@@ -117,7 +96,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
   }
 
   function cancel() {
-    finish?.(null);
     revision++;
     window.clearTimeout(timer);
     pending?.close();
@@ -163,16 +141,14 @@ export function playground(container: HTMLElement, status: (value: Status, error
     timer = window.setTimeout(() => fail("Preview timed out. Check your code and run again."), 20000);
     let src = frameSrc;
     const wantsTable = result.usedExports.includes("@models/data/selectedTable");
-    const localTable = wantsTable && !inputId && runInput && "localTable" in runInput
+    const localTable = wantsTable && runInput && "localTable" in runInput
       ? runInput.localTable : undefined;
-    if (wantsTable && (inputId || runInput) && !localTable) {
+    if (wantsTable && runInput && !localTable) {
       try {
-        // A personal selection temporarily overrides the frozen publication input.
-        const urlPath = inputId ? "/api/v1/datasets/" + inputId + "/input"
-          : runInput && "publication" in runInput
-            ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
-              + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "")
-            : "/api/v1/runs?" + new URLSearchParams(runInput && "id" in runInput ? runInput : undefined);
+        const urlPath = "publication" in runInput
+          ? "/api/v1/publications/" + runInput.publication + "/input?version=" + runInput.version
+            + (runInput.table ? "&table=" + encodeURIComponent(runInput.table) : "")
+          : "/api/v1/runs?" + new URLSearchParams("id" in runInput ? runInput : undefined);
         const response = await fetch(urlPath, { method: "POST" });
         if (!response.ok) throw Error();
         const url = new URL(frameSrc);
@@ -181,7 +157,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
         url.hash = options.toString();
         src = url.href;
       } catch {
-        return fail("Couldn’t open your dataset. Check access and select it again.");
+        return fail("Couldn’t open this release’s table. Reload the page to try again.");
       }
       if (revision !== requestId) return;
     }
@@ -197,9 +173,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
         return;
       }
       if (message.requestId !== requestId) return;
-      if (message.type === "captured" && current === candidate && message.captureId === captureId) {
-        return finish?.(message.image);
-      }
       if (message.type === "error" && typeof message.message === "string") return fail(message.message);
       if (message.type === "paramChange" && current === candidate) return set(message.name, message.value, true);
       if (message.type !== "ready") return;
@@ -230,7 +203,7 @@ export function playground(container: HTMLElement, status: (value: Status, error
   }
 
   return {
-    set, run, capture,
+    set, run,
     // React has committed the visible iframe and controls. Give the browser
     // a paint before the sandbox starts any optional GPU work.
     shown() {
@@ -241,12 +214,6 @@ export function playground(container: HTMLElement, status: (value: Status, error
         });
       });
       return () => cancelAnimationFrame(tick);
-    },
-    selectInput(id: string | undefined, source: string | CompileResult) {
-      // Detaching must remove the old view even when the next compile fails.
-      closeCurrent();
-      inputId = id;
-      void run(source);
     },
     edit(source: string, auto: boolean) {
       cancel();

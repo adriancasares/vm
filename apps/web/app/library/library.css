@@ -1,32 +1,19 @@
-.browse-bar, .browse-bar nav, .browse-bar nav a, .create-trigger, .create-menu :is(a,button),
+.browse-bar, .browse-bar nav, .browse-bar nav a,
 .browse-heading, .browse-tools, .browse-tools label, .byline, .stepper, .book-title, .outputs a {
   display: flex;
   align-items: center;
 }
-.browse-bar, .browse-heading, .book-row, .create-menu, .byline { font-family: var(--models-font-sans); }
+.browse-bar, .browse-heading, .book-row, .byline { font-family: var(--models-font-sans); }
 .browse-bar, .browse-heading { justify-content: space-between; gap: 1rem; }
 .browse-bar { margin: 1.6rem 0 2rem; }
 .browse-bar nav { overflow: auto; scrollbar-width: none; gap: .4rem; }
-.browse-bar nav a, .library .create-trigger {
+.browse-bar nav a {
   flex: none; gap: .5rem; border-radius: .55rem; padding: .58rem .9rem;
   text-decoration: none; font-size: .875rem; font-weight: 500; line-height: 1.4;
 }
 .browse-bar nav a { color: var(--muted); }
-.browse-bar nav a:hover, .create-menu :is(button,a):hover { background: var(--chrome); }
+.browse-bar nav a:hover { background: var(--chrome); }
 .browse-bar nav a[aria-current] { background: var(--selected); color: var(--fg); }
-.library .create-trigger { anchor-name: --create; padding: 7px 12px; gap: 7px; }
-.create-menu {
-  margin: .4rem 0 0; position: absolute; position-anchor: --create;
-  inset: 4rem 5vw auto auto; top: anchor(bottom); right: anchor(right);
-  border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); color: var(--fg);
-  padding: .4rem; width: 14rem; box-shadow: 0 10px 30px #152c241a;
-}
-.library .create-menu :is(a,button), .create-menu p {
-  gap: .75rem; color: inherit; text-decoration: none; width: 100%;
-  border: 0; background: transparent; border-radius: .5rem; padding: .65rem .85rem;
-  font: 500 .875rem var(--models-font-sans); box-sizing: border-box;
-}
-.library .create-menu :is(a,button):hover { background: var(--chrome); }
 .browse-heading { margin-bottom: .95rem; min-height: 2.1rem; }
 .browse-heading :is(h1,h2) {
   font: 700 1.5rem/1.25 var(--models-font-title); letter-spacing: -.03em;
@@ -110,8 +97,8 @@
 @media (max-width: 670px) {
   .recent-strip { grid-auto-columns: min(78%, 17rem); }
   .browse-bar { margin: 1rem 0 1.6rem; }
-  .browse-bar nav a, .library .create-trigger { padding: .55rem .7rem; font-size: .8rem; }
-  .browse-bar nav a svg, .create-trigger svg:last-child { display: none; }
+  .browse-bar nav a { padding: .55rem .7rem; font-size: .8rem; }
+  .browse-bar nav a svg { display: none; }
   .browse-tools { flex-wrap: wrap; width: 100%; }
   .browse-tools label { flex: 1 0 7rem; min-width: 0; }
   .browse-tools input { width: 100%; min-width: 0; }
@@ -126,7 +113,6 @@
   .browse-bar { gap: .3rem; }
   .browse-bar nav { gap: .1rem; }
   .browse-bar nav a { font-size: .76rem; padding-inline: .42rem; }
-  .library .create-trigger { padding-inline: .58rem; gap: .15rem; }
   .browse-tools:has([aria-label="Publication status"]) label { flex-basis: 100%; }
   .browse-tools select { flex: auto; }
 }

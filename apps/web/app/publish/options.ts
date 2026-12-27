@@ -6,7 +6,6 @@ export const colors = {
 };
 export const faces = ["Happy", "Side-eye", "Laugh", "Wink", "Worried", "Surprised", "Sleepy", "None"] as const;
 export const hats = ["None", "Cap", "Cowboy", "Crown", "Beanie"] as const;
-export const defaultIcon: StateIcon = { state: "TX", color: "honey", face: "Happy" };
 
 // Older cards and clients can still send the original expression names.
 export function currentFace(face: string) {
@@ -18,8 +17,6 @@ export function currentFace(face: string) {
   }
 }
 
-export const coverWidth = 800;
-export const coverHeight = 450;
 export const descriptionLimit = 240;
 
 export function avatarLabel({ state, face, color, hat }: StateIcon) {

@@ -121,7 +121,7 @@ h2, h3, h4, h5, h6 {
 }
 
 /* Repeated card titles and sidebar labels also use h2. Opt in only major sections. */
-h1, .section-heading h2, .new-artifact h2, .nb-publications header h2 {
+h1, .section-heading h2, .nb-publications header h2 {
   font-family: var(--models-font-display);
   font-weight: 500;
   letter-spacing: -.03em;
@@ -210,15 +210,6 @@ button.primary, button.commit {
 .masthead-actions > button:not(.primary) { background: transparent; border-color: transparent; padding-inline: .3rem; }
 .masthead-actions > button:not(.primary):hover { text-decoration: underline; }
 .masthead-actions > form:not([popover]) { flex: none; }
-.masthead-actions:has(.create-trigger) > form:not([popover]) .primary {
-  font-family: var(--models-font-sans);
-  background: transparent;
-  color: var(--fg);
-  padding-inline: 0;
-  border-color: transparent;
-  box-shadow: none;
-}
-.masthead-actions:has(.create-trigger) > form:not([popover]) .primary:hover { text-decoration: underline; }
 .library button { font-weight: 500; padding: .5rem 1rem; }
 .library button:hover { border-color: var(--accent); }
 .library .primary {
@@ -242,7 +233,7 @@ button.primary, button.commit {
 .account-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-toggle svg { flex: none; }
 
-.account-panel, .new-artifact {
+.account-panel {
   box-sizing: border-box;
   background: var(--surface);
   color: var(--fg);
@@ -253,7 +244,7 @@ button.primary, button.commit {
   max-width: calc(100vw - 2rem);
 }
 
-.masthead-actions > button[popovertarget]:not(.create-trigger) { anchor-name: --account-toggle; }
+.masthead-actions > button[popovertarget] { anchor-name: --account-toggle; }
 .account-panel {
   position: absolute;
   position-anchor: --account-toggle;
@@ -295,12 +286,6 @@ button.primary, button.commit {
   border: 1px dashed var(--line);
   border-radius: .8rem;
 }
-
-body:has(.new-artifact[open]) { overflow: hidden; }
-.new-artifact { width: 27rem; padding: clamp(1.25rem, 4vw, 2rem); }
-.new-artifact::backdrop { background: #0e231f80; backdrop-filter: blur(5px); }
-.new-artifact h2 { font-size: 1.45rem; letter-spacing: -.04em; }
-.new-artifact .row { justify-content: flex-end; margin-top: .5rem; }
 
 .library-workspace {
   display: grid;
@@ -345,18 +330,7 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   padding: 0.4rem 0.5rem;
 }
 
-/* Preserve pasted code across template changes, including before hydration. */
-.create:has(select[name="starter"] option:checked:not([value="custom"])) .custom-source {
-  display: none;
-}
-
-.create input[name=title] { font-family: var(--models-font-title); }
 .create textarea { resize: vertical; }
-
-.custom-source textarea {
-  font-family: var(--models-font-mono);
-  font-size: 0.85rem;
-}
 
 @media (max-width: 850px) {
   .library-workspace { grid-template-columns: minmax(0, 1fr); }
@@ -486,31 +460,6 @@ body:has(.new-artifact[open]) { overflow: hidden; }
   .viewer .controls { gap: .75rem; padding: .75rem; }
   .viewer .controls .number, .viewer .controls .enum { flex-basis: 8.5rem; }
 }
-
-.save-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  position: fixed;
-  bottom: 1rem;
-  left: 1rem;
-  right: 1rem;
-  padding: 0.75rem;
-  color: #953421;
-  background: #fff3eb;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-}
-
-.dataset-picker {
-  font: 500 .82rem var(--models-font-sans);
-  border-bottom: 1px solid var(--line);
-  padding: .6rem 1rem;
-}
-.dataset-picker label { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.dataset-picker select { max-width: min(42vw, 14rem); min-width: 0; }
-.dataset-picker a { color: inherit; }
 
 .save-item { display: inline-flex; align-items: center; position: relative; }
 .save-item button, .library .save-item button {

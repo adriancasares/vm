@@ -1,12 +1,12 @@
 import { bundled, readTableObject } from "../catalog";
-import { parseNotebook, serializeNotebook } from "@models/notebook";
+import { parseNotebook } from "@models/notebook";
 import type { NotebookRevision } from "@models/protocol";
 import { computation, datasetReference, inputRefs, sameComputation } from "../../notebook/plan";
 import { exposedTables, notebookItems, targets, type Listing, type OwnedPublication } from "../../notebook/targets";
 import { materializeArtifact } from "../artifact-notebook";
 import { publishedModule } from "../compiled";
 import { badRequest, handle, methodNotAllowed, notFound, readJson } from "../http";
-import { advance, frozenAlias, localSource, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
+import { advance, fromCli, frozenAlias, project, publicationById, readSnapshot, withdraw, type Publication, type Snapshot } from "../publications";
 import type { Services } from "../services";
 import { checkCsrf, getCaller, requireUser } from "../session";
 import { executionStore } from "../store/execution";
@@ -78,7 +78,7 @@ export async function visibleRelease(s: Services, id: string, viewer?: string, v
 
 export function publicView(p: Publication, snapshot: Snapshot, viewer?: string) {
   return { ...summary(p), source: snapshot.source, tables: Object.keys(snapshot.tables),
-    primary: snapshot.primary, tableBytes: snapshot.tableBytes, notebookId: p.owner_id === viewer && !localSource(p.notebook_id) ? p.notebook_id : undefined };
+    primary: snapshot.primary, tableBytes: snapshot.tableBytes, local: p.owner_id === viewer && fromCli(p, snapshot) };
 }
 
 // Validate the exact reviewed run, including the saved transitive computation
@@ -191,17 +191,6 @@ export async function publishNotebook(s: Services, owner: string, body: Record<s
   return summary(updated);
 }
 
-export async function fork(s: Services, owner: string, p: Pick<Publication, "title">, snapshot: Snapshot) {
-  const { entry, files } = snapshot.source;
-  const doc = parseNotebook(files[entry]);
-  for (const alias of Object.keys(doc.inputs)) {
-    const id = newId();
-    await s.db.insertInto("frozen_input").values({ id, owner_id: owner, object_key: snapshot.tables[alias] }).execute();
-    doc.inputs[alias] = "frozen/" + id + "@1";
-  }
-  return notebooks(s.db, owner).save({ title: p.title, entry, files: { ...files, [entry]: serializeNotebook(doc) } });
-}
-
 // Restore bytes from the reviewed release, even if its original worker or files
 // are gone. Keep today's title, audience and draft, and append a new version.
 async function restore(s: Services, p: Publication, body: Record<string, unknown>) {
@@ -250,13 +239,15 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
     const { user } = await requireUser(request, s);
     if (request.method !== "POST") return methodNotAllowed("GET, POST");
     const body = await readJson(request);
-    if (id && operation === "fork") {
-      const { p, snapshot } = await visibleRelease(s, id, user.id);
-      if (body.version !== p.version) throw new DraftConflict("Refresh the release before forking.");
-      return json(await fork(s, user.id, p, snapshot), 201);
-    }
     if (id && bundled.has(id)) throw notFound();
     const existing = id ? await publicationById(s, id) : undefined;
+    // The oldest site-made artifacts have no publication row or versions.
+    if (id && !existing && operation === "withdraw") {
+      const a = await s.store.getArtifact(id);
+      if (!a?.publishedHash || a.ownerId !== user.id) throw notFound();
+      await s.store.publish(a.id, a.publishedHash, { visibility: "private" });
+      return new Response(null, { status: 204, headers });
+    }
     if (id && existing?.owner_id !== user.id) throw notFound();
     if (existing && operation === "restore") return json(await restore(s, existing, body));
     if (existing && operation === "withdraw") {

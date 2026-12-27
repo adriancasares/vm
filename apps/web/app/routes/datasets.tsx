@@ -1,6 +1,6 @@
 import { NewNotebook } from "../notebook/NewNotebook";
 import { StarButton } from "../Activity";
-import { Create, Toolbar } from "../library/Toolbar";
+import { Toolbar } from "../library/Toolbar";
 import { LibraryHeader } from "../LibraryHeader";
 import type { ErrorBody } from "../server/http";
 import { useRef, useState } from "react";
@@ -174,7 +174,7 @@ function Files({ items, account, used, page, more, stars }: Library) {
 
 export default function Datasets({ loaderData }: Route.ComponentProps) {
   return <main className="library datasets">
-    <LibraryHeader {...loaderData.account}><Create signedIn={!!loaderData.account.user} /></LibraryHeader>
+    <LibraryHeader {...loaderData.account} />
     <Toolbar personal />
     <Files {...loaderData} />
   </main>;

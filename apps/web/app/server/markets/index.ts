@@ -76,35 +76,3 @@ export async function fetchQuote(provider: Provider, id: string, fetcher: typeof
   return { provider, id, bid, ask };
 }
 
-/** Resolve an event or one contract within it. Never forward pasted URLs, credentials or tracking params. */
-export async function eventOutcomes(link: string, fetcher: typeof fetch) {
-  const url = new URL(link);
-  const path = /^\/event\/([a-z0-9][a-z0-9-]{0,255})(?:\/([a-z0-9][a-z0-9-]{0,255}))?\/?$/.exec(url.pathname);
-  const slug = path?.[1];
-  const contract = path?.[2];
-  if (!slug || url.origin !== "https://polymarket.com" || url.username || url.password) {
-    throw Error("Invalid event link");
-  }
-  const response = await fetcher("https://gamma-api.polymarket.com/events/slug/" + slug, {
-    ...readOptions, signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok || response.redirected) throw Error("Event unavailable");
-  const event = record(await response.json());
-  if (event.slug !== slug || !Array.isArray(event.markets) || event.closed) throw Error("Invalid event");
-  const choices: { label: string; tokenId: string }[] = [];
-  for (const item of event.markets) {
-    const market = record(item);
-    if (contract && market.slug !== contract) continue;
-    if (!market.active || market.closed || market.enableOrderBook === false ||
-        typeof market.question !== "string" || !market.clobTokenIds || !market.outcomes) continue;
-    const labels: unknown = typeof market.outcomes === "string" ? JSON.parse(market.outcomes) : market.outcomes;
-    const ids: unknown = typeof market.clobTokenIds === "string" ? JSON.parse(market.clobTokenIds) : market.clobTokenIds;
-    if (!Array.isArray(labels) || !Array.isArray(ids) || labels.length !== ids.length) continue;
-    for (const [i, tokenId] of ids.entries()) {
-      if (typeof labels[i] === "string" && validMarketId("polymarket", tokenId)) {
-        choices.push({ label: market.question + " · " + labels[i], tokenId });
-      }
-    }
-  }
-  return choices;
-}

@@ -1,59 +1,21 @@
 import { LibraryHeader } from "../LibraryHeader";
 import { useEffect, useState } from "react";
-import { data, redirect, useFetcher } from "react-router";
-import { canUseModelMarket, enabledMarkets, type QuoteResult } from "../server/api/quotes";
+import { redirect } from "react-router";
+import { enabledMarkets, type QuoteResult } from "../server/api/quotes";
 import { getServices } from "../server/context";
-import { eventOutcomes, validMarketId, type Provider, type Quote } from "../server/markets";
-import { stateMapStarter } from "../lib/table-starter";
-import { editorPath } from "../lib/urls";
-import { createArtifactFor } from "../server/api/artifacts";
-import { sandboxFrameUrl } from "../server/sandbox";
-import { checkCsrf, getCaller, libraryAccount } from "../server/session";
+import type { Provider, Quote } from "../server/markets";
+import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/markets";
 import "./markets.css";
 
 export const headers = () => ({ "Cache-Control": "private, no-store" });
-export async function loader({ request, context, url }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
   if (!caller) throw redirect("/");
-  const id = url.searchParams.get("dataset");
-  const file = id ? (await s.store.datasets.get(id))?.file : undefined;
-  if (id && !file) throw data("Public dataset unavailable", { status: 404 });
   return {
     account: libraryAccount(s.env, caller), enabled: enabledMarkets(s.env, caller.user),
-    editor: !!sandboxFrameUrl(s), live: canUseModelMarket(s.env, caller.user),
-    dataset: file && { id: file.id, name: file.name },
   };
-}
-
-export async function action({ request, context }: Route.ActionArgs) {
-  const s = getServices(context);
-  const caller = await getCaller(request, s);
-  if (!caller || !sandboxFrameUrl(s)) throw redirect("/");
-  try { checkCsrf(request, s.env); } catch { throw data("Invalid origin", { status: 403 }); }
-  const form = await request.formData();
-  if (form.get("intent") === "lookup") {
-    if (!canUseModelMarket(s.env, caller.user)) throw data("Market lookup disabled", { status: 403 });
-    const link = String(form.get("link") ?? "").trim();
-    try {
-      const choices = await eventOutcomes(link, fetch);
-      return { link, choices, error: choices.length ? "" : "No active outcomes found for this event." };
-    } catch {
-      return { error: "Couldn’t load outcomes. Check the Polymarket event link or use a token ID." };
-    }
-  }
-  const tokenId = String(form.get("tokenId") ?? "").trim();
-  const name = String(form.get("name") ?? "").trim();
-  if (!validMarketId("polymarket", tokenId)) return { error: "Enter a valid decimal outcome token ID." };
-  if (!/^[A-Za-z][\w-]{0,39}$/.test(name)) return { error: "Start the input name with a letter. Use up to 40 letters, numbers, underscores or hyphens." };
-  const id = String(form.get("dataset") ?? "");
-  if (id && !await s.store.datasets.get(id)) return { error: "This dataset is no longer public." };
-  const artifact = await createArtifactFor(s, caller.user.id, {
-    title: "Polymarket · " + name, visibility: "private",
-    files: { "model.tsx": stateMapStarter(id || undefined, { name, tokenId }) },
-  });
-  return redirect(editorPath(artifact.id));
 }
 
 const providers = { kalshi: "Kalshi", polymarket: "Polymarket" };
@@ -134,17 +96,7 @@ function Watch({ selection, auto }: { selection: Selection; auto: boolean }) {
   return <section aria-busy={busy}>{results ? <Prices quotes={results} /> : <p role="status">Checking prices…</p>}</section>;
 }
 
-export default function Markets({ loaderData: { enabled, account, editor, live, dataset } }: Route.ComponentProps) {
-  const create = useFetcher<typeof action>();
-  const lookup = useFetcher<typeof action>();
-  // A paste into the server-rendered input can be lost before React attaches
-  // the handler that keeps the link, outcome and token in sync.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  const [link, setLink] = useState("");
-  const [token, setToken] = useState("");
-  const choices = lookup.data && "link" in lookup.data && lookup.data.link === link.trim()
-    ? lookup.data.choices : [];
+export default function Markets({ loaderData: { enabled, account } }: Route.ComponentProps) {
   const [selection, setSelection] = useState<Selection>();
   const [auto, setAuto] = useState(false);
   const [error, setError] = useState("");
@@ -152,38 +104,6 @@ export default function Markets({ loaderData: { enabled, account, editor, live, 
     <title>Markets · Models</title>
     <LibraryHeader {...account} />
     <h1>Market prices</h1>
-    {editor && <section className="market-starter">
-      <h2>Use Polymarket in a model</h2>
-      <p>Choose one outcome. The starter uses its midpoint as a weight you can adjust.
-        {dataset ? <> Blend two columns from <strong>{dataset.name}</strong>.</>
-          : " Optionally attach a state table with two scenario columns in the editor."}</p>
-      <p className="market-access">{live ? "Your account can use live prices. Other readers can adjust the weight manually."
-        : "Live prices are unavailable for your account. You can still build with a manual weight."}</p>
-      {live && <lookup.Form method="post" className="create">
-        <label>Polymarket event link<input name="link" type="url" required disabled={!ready} value={link}
-          placeholder="https://polymarket.com/event/…" onChange={e => { setLink(e.target.value); setToken(""); }} /></label>
-        <div className="row">
-          <button name="intent" value="lookup" disabled={!ready || lookup.state !== "idle"}>Find outcomes</button>
-          {lookup.data?.error && <span role="alert">{lookup.data.error}</span>}
-        </div>
-        {!!choices.length && <label className="outcome-list">Market outcome
-          <select value={token} onChange={e => setToken(e.target.value)}>
-            <option value="">Choose an outcome</option>
-            {choices.map(choice => <option key={choice.tokenId} value={choice.tokenId}>{choice.label}</option>)}
-          </select>
-        </label>}
-      </lookup.Form>}
-      <create.Form method="post" className="create">
-        {dataset && <input type="hidden" name="dataset" value={dataset.id} />}
-        <label>Outcome token ID<input name="tokenId" inputMode="numeric" disabled={!ready} required maxLength={78}
-          value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the outcome’s token ID" autoComplete="off" /></label>
-        <label>Input name<input name="name" defaultValue="weight" maxLength={40} required /></label>
-        <div className="row">
-          <button className="primary" disabled={!ready || create.state !== "idle"}>Create private model</button>
-          {create.data?.error && <span role="alert">{create.data.error}</span>}
-        </div>
-      </create.Form>
-    </section>}
     <h2>Compare prices</h2>
     <p className="muted">Compare the same outcome across exchanges. Check the question, deadline and settlement rules on both.</p>
     {enabled.length > 0 && <form className="create" onSubmit={event => {
