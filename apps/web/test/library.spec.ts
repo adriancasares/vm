@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { hello, publish, session } from "./browser";
 
-// Run against the separate prototype worktree. Only write private test data.
-test.use({ baseURL: process.env.VIEWER_TEST_URL ?? "http://localhost:2730" });
+// Set VIEWER_TEST_URL to test another running app. Signs in as new local accounts.
+test.use({ baseURL: process.env.VIEWER_TEST_URL ?? "http://localhost:2700" });
 
 test("the brand and main navigation stay aligned across pages", async ({ page }) => {
   await page.goto("/");
@@ -11,10 +12,6 @@ test("the brand and main navigation stay aligned across pages", async ({ page })
   const icon = page.locator('link[rel="icon"]');
   await expect(icon).toHaveAttribute("href", "/favicon.svg");
   await expect(wordmark.locator("img")).toHaveAttribute("src", "/favicon.svg");
-  const create = page.locator(".masthead").getByRole("button", { name: "Create" });
-  await expect(create).toBeVisible();
-  await expect(create).toHaveCSS("font-family", /Rubik/);
-  await expect(create).toHaveCSS("font-weight", "500");
   await expect(page.locator(".browse-heading h1")).toHaveCSS("font-family", /Lato/);
   const cardTitle = page.locator(".content-item h3").first();
   await expect(cardTitle).toHaveCSS("font-family", /Lato/);
@@ -130,17 +127,7 @@ test("the compact viewer keeps sharing and notebook navigation usable on a phone
   expect(await order()).toEqual(paths);
   await menu.getByRole("link", { name: "US states and electoral votes", exact: true }).click();
   await expect(page).toHaveURL(dataset);
-  const remix = bar.getByRole("button", { name: "Remix", exact: true });
-  await remix.click();
-  await expect(bar.getByText("Sign in to remix")).toBeVisible();
-  await bar.getByRole("button", { name: "Sign in", exact: true }).click();
-  await bar.getByLabel("Local user ID").fill("remix_" + Date.now());
-  await bar.getByRole("button", { name: "Sign in locally" }).click();
-  await expect(bar.getByText("Sign in to remix")).toHaveCount(0);
-  await expect(page).toHaveURL(dataset);
-  await remix.click();
-  await expect(page).toHaveURL(/\/notebook\/\w+$/);
-  await expect(page.getByLabel("Notebook title")).toHaveValue("US states and electoral votes");
+  await expect(bar.getByRole("button", { name: "Remix" })).toHaveCount(0);
 });
 
 test("public links, saved datasets and notebook authorship", async ({ page }) => {
@@ -182,65 +169,44 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await page.getByRole("link", { name: "Explore" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByText("Your recent work")).toHaveCount(0);
-  await page.getByRole("button", { name: "Create" }).click();
-  await page.getByRole("button", { name: "Artifact", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Create" });
-  await expect(dialog.getByLabel("Title")).toHaveCSS("font-family", /Lato/);
-  await dialog.getByLabel("Title").fill("Example chart");
-  await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/notebook\/\w+\?focus=/);
-  await expect(page.frameLocator("iframe").first().getByText("Hello from a model")).toBeVisible({ timeout: 15_000 });
-  const notebook = page.url();
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  const publish = page.getByRole("dialog", { name: "Publish and share", exact: true });
-  for (const kind of ["artifact", "notebook"]) {
-    if (kind === "notebook") {
-      await publish.getByRole("button", { name: "All publications" }).click();
-    }
-    await publish.getByRole("button", { name: "Publish " + kind + " Example chart" }).click();
-    await publish.getByRole("button", { name: "Save private release" }).click();
-    const href = await publish.getByRole("link", { name: "View " + kind }).getAttribute("href");
-    expect(href).toMatch(/^\/m\/example-chart-\w+$/);
-    const viewer = await page.context().newPage();
-    await viewer.goto(href!);
-    await expect(viewer.getByRole("heading", { name: "Example chart" })).toBeVisible();
-    await expect(viewer.getByRole("button", { name: "Remix" })).toHaveCount(0);
-    await viewer.getByRole("link", { name: "Edit", exact: true }).click();
-    await expect(viewer).toHaveURL(kind === "artifact" ? notebook : notebook.split("?")[0]);
-    await viewer.close();
-  }
-  await publish.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("link", { name: "My Library" }).click();
-  await expect(page.locator(".book-title")).toContainText("Example chart");
-  await page.getByLabel("Publication status").selectOption("published");
-  await expect(page.locator(".book-title")).toHaveCount(0);
-  await page.getByRole("link", { name: "Explore" }).click();
-  await expect(page.locator(".recent-strip h3")).toHaveCount(3);
-  await expect(page.locator(".recent-strip h3").first()).toHaveText("Example chart");
-  const artifact = page.locator('.recent-strip [data-kind="artifact"]');
-  await artifact.getByRole("button").click();
-  await expect(page.locator(".recent-strip article").first()).toHaveAttribute("data-kind", "artifact");
-  await page.reload();
-  await expect(page.locator(".recent-strip article").first()).toHaveAttribute("data-kind", "artifact");
 });
 
-test("Create stays visible on a phone and uploads open as private notebooks", async ({ page }) => {
+test("My Library lists owned pages on a phone without a way to edit them on the site", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.request.post("/api/dev/sign-in", { data: { userId: "mobile_" + Date.now() } });
+  await page.goto("/library");
+  await expect(page.getByText("Sign in to see your publications")).toBeVisible();
+  const account = await session(page, "library_" + Date.now());
+  await page.goto("/library");
+  await expect(page.locator(".empty-list")).toContainText("votermodels open");
+  const chart = await publish(page, account, hello, { title: "Example chart" });
+  await publish(page, account, hello, { title: "Shared chart", visibility: "public" });
+  await page.reload();
+  const titles = page.locator(".book-title");
+  await expect(titles).toHaveText(["Shared chart", "Example chart"]);
+  await expect(page.locator(".masthead").getByRole("button", { name: "Create" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const filter = page.getByLabel("Filter publications");
+  await filter.selectOption("private");
+  await expect(titles).toHaveText(["Example chart"]);
+  await filter.selectOption("dataset");
+  await expect(titles).toHaveCount(0);
+  await filter.selectOption("all");
+  await titles.filter({ hasText: "Example chart" }).click();
+  await expect(page).toHaveURL(chart.url);
+  await expect(page.frameLocator("iframe").getByText("Hello from a model")).toBeVisible();
   await page.goto("/");
-  await page.getByRole("link", { name: "Notebooks", exact: true }).click();
-  const create = page.getByRole("button", { name: "Create", exact: true });
-  await expect(create).toBeInViewport({ ratio: 1 });
-  await create.click();
-  await page.getByRole("button", { name: "Dataset from file" }).click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "example.csv", mimeType: "text/csv", buffer: Buffer.from("state,count\nNY,8\n"),
-  });
-  await page.getByRole("button", { name: "Create notebook" }).click();
-  await expect(page).toHaveURL(/\/notebook\/\w+$/);
-  await page.goto("/library/files");
-  await page.getByRole("button", { name: "Star example.csv" }).click();
-  await expect(page.getByRole("button", { name: "Star example.csv" })).toBeEnabled();
-  await page.getByRole("link", { name: "Starred" }).click();
-  await expect(page.locator(".content-grid h3")).toHaveText(["example.csv"]);
+  await expect(page.locator(".recent-strip h3").first()).toHaveText("Example chart");
+});
+
+test("old editor, notebook and file links lead somewhere useful", async ({ page }) => {
+  const { id, url } = await publish(page, await session(page, "retired"), hello);
+  await page.goto("/edit/" + id);
+  await expect(page).toHaveURL(url);
+  for (const path of ["/notebook", "/notebook/abc", "/notebooks", "/files", "/library/files"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/library");
+  }
+  for (const path of ["/mcp", "/docs/agents", "/api/v1/notebooks", "/api/v1/artifacts", "/api/v1/datasets"]) {
+    expect((await page.request.get(path)).status(), path).toBe(404);
+  }
 });

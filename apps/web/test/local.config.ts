@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://localhost:2700";
 export default defineConfig({
-  testMatch: ["local.spec.ts", "cli-preview.spec.ts"],
+  testMatch: ["local.spec.ts", "library.spec.ts", "cli-preview.spec.ts"],
   workers: 1,
   timeout: 60000,
   expect: { timeout: 15000 },
