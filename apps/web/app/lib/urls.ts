@@ -33,7 +33,7 @@ export const previewFrameUrl = (src: string, lite: boolean) => lite ? src + "#li
 
 // Base62 artifact IDs never contain a hyphen. The prefix is optional and can go stale.
 export function viewerId(segment: string) {
-  return segment.slice(segment.lastIndexOf("-") + 1).replace(/\.(?:md|tar\.gz)$/, "");
+  return segment.slice(segment.lastIndexOf("-") + 1).replace(/\.(?:md|tar\.gz|git)$/, "");
 }
 
 export function viewerPath(artifact: Pick<ArtifactMeta, "id" | "title"> | string, lite = false) {

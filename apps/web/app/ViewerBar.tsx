@@ -61,26 +61,34 @@ function Remix({ page }: { page: Page }) {
   </>;
 }
 
-function DownloadFolder({ page, revision }: { page: Page; revision?: number }) {
-  const path = versioned(archivePath(page), revision);
+function CopyCommand({ label, text }: { label: string; text: () => string }) {
   const [copied, setCopied] = useState(false);
   const [command, setCommand] = useState("");
   async function copy() {
-    const text = "curl -fL '" + new URL(path, location.origin).href + "' | tar xz";
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(text());
       setCopied(true);
       setCommand("");
-    } catch { setCommand(text); }
+    } catch { setCommand(text()); }
   }
+  return <>
+    <button type="button" onClick={copy} onBlur={() => setCopied(false)}>
+      <Icon shape={copied ? Check : Terminal} /><span aria-live="polite">{copied ? "Copied" : label}</span>
+    </button>
+    {command && <input readOnly aria-label={label} value={command} onFocus={e => e.target.select()} />}
+  </>;
+}
+
+function DownloadFolder({ page, revision }: { page: Page; revision?: number }) {
+  const path = versioned(archivePath(page), revision);
   return <>
     <a href={path} download><Icon shape={Download} />
       {page.resultsOnly || page.page === "release" && page.sharing === "final" ? "Download result and data" : "Download notebook and data"}</a>
     {/* A terminal has no session, so it can only fetch what the link alone opens. */}
-    {page.visibility !== "private" && !revision && <button type="button" onClick={copy} onBlur={() => setCopied(false)}>
-      <Icon shape={copied ? Check : Terminal} /><span aria-live="polite">{copied ? "Copied" : "Copy download command"}</span>
-    </button>}
-    {command && <input readOnly aria-label="Download command" value={command} onFocus={e => e.target.select()} />}
+    {page.visibility !== "private" && !revision && <>
+      <CopyCommand label="Copy git clone command" text={() => "git clone '" + location.origin + viewerPath(page) + ".git'"} />
+      <CopyCommand label="Copy curl command" text={() => "curl -fL '" + location.origin + path + "' | tar xz"} />
+    </>}
   </>;
 }
 

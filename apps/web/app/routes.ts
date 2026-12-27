@@ -33,6 +33,8 @@ export default [
   route("notebook/local/:project/:block?", "routes/preview.tsx"),
   route("preview/:project/:block?", "routes/preview.tsx", { id: "legacy-preview" }),
   route("m/:id", "routes/viewer.tsx"),
+  route("m/:id/info/refs", "routes/git-refs.ts"),
+  route("m/:id/git-upload-pack", "routes/git-upload-pack.ts"),
 
   route("api/v1/library", "routes/api.v1.library.ts"),
   route("api/v1/cli/:operation", "routes/api.v1.cli.ts"),
