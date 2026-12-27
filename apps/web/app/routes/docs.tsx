@@ -2,7 +2,7 @@ import { data, Link, NavLink, useNavigate } from "react-router";
 import { LibraryHeader } from "../LibraryHeader";
 import { docPath, editUrl, historyUrl, type TreeNode } from "../docs/site";
 import { docsSite } from "../docs/content";
-import { wantsMarkdown } from "../server/agent-viewer";
+import { wantsMarkdown } from "../server/markdown-viewer";
 import { getServices } from "../server/context";
 import { markdown } from "../server/markdown";
 import { getCaller, libraryAccount } from "../server/session";
@@ -10,7 +10,7 @@ import type { Route } from "./+types/docs";
 import "./docs.css";
 
 // Serves /docs, /docs.md and /docs/<page>[.md] from repo-root docs/**/*.md.
-// Static routes such as /docs/agents take precedence over the splat.
+// Static routes such as /docs/component-gallery take precedence over the splat.
 
 function pageSlug(params: Route.LoaderArgs["params"]) {
   const path = params["*"] ?? "";

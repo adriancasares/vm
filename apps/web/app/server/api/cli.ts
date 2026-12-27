@@ -195,7 +195,7 @@ async function finalize(s: Services, owner: string, plan: Plan): Promise<CliRece
 
 export function cliApi(request: Request, s: Services, operation: string) {
   return handle(async () => {
-    const { user: { id: owner } } = await requireUser(request, s, { sessionOnly: true });
+    const { user: { id: owner } } = await requireUser(request, s);
     if (operation === "destinations" && request.method === "GET") {
       const ids = z.array(id).min(1).max(25).safeParse(new URL(request.url).searchParams.getAll("id"));
       if (!ids.success) throw badRequest("Choose valid publication IDs.");

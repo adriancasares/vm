@@ -1,4 +1,3 @@
-import { apiKey } from "@better-auth/api-key";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import type { Kysely } from "kysely";
@@ -98,19 +97,6 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
       // touching D1. Revocation lag ≤ maxAge.
       cookieCache: { enabled: true, maxAge: 300, strategy: "jwe" },
     },
-    // Only our session-only issuer can assign a scope and expiry.
-    disabledPaths: ["/api-key/create", "/api-key/update"],
-    plugins: [
-      apiKey({
-        defaultPrefix: "mdl_",
-        // Agents send `Authorization: Bearer <key>`. `getUser` verifies it
-        // explicitly; this getter makes Better Auth's own hooks read the same
-        // header instead of the default `x-api-key`.
-        customAPIKeyGetter: (ctx) => (ctx.headers ? bearerToken(ctx.headers) : null),
-        // Default is 10 requests/day per key, which would break agents.
-        rateLimit: { enabled: false },
-      }),
-    ],
     telemetry: { enabled: false },
   } satisfies BetterAuthOptions);
 }
@@ -118,27 +104,14 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
 export type Auth = ReturnType<typeof createAuth>;
 
 /**
- * The signed-in user, from `Authorization: Bearer <api key>` if that header is
- * present (and nothing else — a bad key is `null`, never a cookie fallback),
- * otherwise from the session cookie (cookie cache first, then DB).
+ * The signed-in user, from the session cookie (cookie cache first, then DB).
+ * Tokens are not accepted: a request with an Authorization header is anonymous,
+ * even alongside a valid cookie.
  */
 export async function getUser(
   request: Request,
-  services: Pick<Services, "db" | "auth" | "sessionCookies">,
+  services: Pick<Services, "auth" | "sessionCookies">,
 ): Promise<AuthUser | null> {
-  const key = bearerToken(request.headers);
-  if (key) {
-    // Scoped credentials never become a general user, even alongside cookies.
-    if (key.startsWith("mdl_agent_") || key.startsWith("mdl_edit_")) return null;
-    const result = await services.auth.api.verifyApiKey({ body: { key } }).catch(() => null);
-    if (!result?.valid || !result.key || result.key.permissions != null) return null;
-    const user = await services.db
-      .selectFrom("user")
-      .select(["id", "email", "name"])
-      .where("id", "=", result.key.referenceId)
-      .executeTakeFirst();
-    return user ?? null;
-  }
   if (request.headers.has("authorization") || !(getSessionCookie(request) || getSessionCookie(request, { cookiePrefix: "models-library" }))) return null;
 
   // Better Auth verifies the signed token and its matching encrypted cache.

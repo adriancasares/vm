@@ -16,7 +16,7 @@ export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  if (caller?.via !== "cookie") throw redirect("/");
+  if (!caller) throw redirect("/");
   const id = url.searchParams.get("dataset");
   const file = id ? (await s.store.datasets.get(id))?.file : undefined;
   if (id && !file) throw data("Public dataset unavailable", { status: 404 });
@@ -30,7 +30,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  if (caller?.via !== "cookie" || !sandboxFrameUrl(s)) throw redirect("/");
+  if (!caller || !sandboxFrameUrl(s)) throw redirect("/");
   try { checkCsrf(request, s.env); } catch { throw data("Invalid origin", { status: 403 }); }
   const form = await request.formData();
   if (form.get("intent") === "lookup") {

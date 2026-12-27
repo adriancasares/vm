@@ -254,7 +254,7 @@ export function workersApi(request: Request, s: Services) {
   return handle(async () => {
     const token = bearerToken(request.headers);
     if (token && request.method === "POST") return dispatch(request, s, token);
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     const store = executionStore(s.db);
     if (request.method === "GET") return json(await store.workers(user.id));
     if (request.method === "POST") {
@@ -281,7 +281,7 @@ export async function getRunOutput(s: Services, owner: string, id: string, name:
 
 export function runsApi(request: Request, s: Services) {
   return handle(async () => {
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     const store = executionStore(s.db);
     const params = new URL(request.url).searchParams;
     const id = params.get("id");

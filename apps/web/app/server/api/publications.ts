@@ -226,7 +226,7 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       const viewer = (await getCaller(request, s))?.user.id;
       if (!id) {
         if (query.has("notebook")) {
-          const { user } = await requireUser(request, s, { sessionOnly: true });
+          const { user } = await requireUser(request, s);
           return json(await owned(s, user.id, query.get("notebook")!));
         }
         return json(await catalog(s, viewer, query.get("q") ?? ""));
@@ -247,7 +247,7 @@ export function publicationApi(request: Request, s: Services, id?: string, opera
       return new Response(await object.arrayBuffer(), { headers: { ...headers, "Content-Type": "application/vnd.apache.arrow.file",
         "Content-Disposition": 'attachment; filename="' + name + '.arrow"' } });
     }
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     if (request.method !== "POST") return methodNotAllowed("GET, POST");
     const body = await readJson(request);
     if (id && operation === "fork") {

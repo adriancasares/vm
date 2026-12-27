@@ -63,7 +63,7 @@ async function clear(s: Services, owner: string, id: string, revision: string, t
 export function runApi(request: Request, s: Services, id: string) {
   return handle(async () => {
     if (request.method !== "POST") return methodNotAllowed("POST");
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     const { revision, workerId, target, action, review, keepAll } = await readJson(request);
     if (action === "clear" && typeof revision === "string" && typeof target === "string") {
       return clear(s, user.id, id, revision, target, review);

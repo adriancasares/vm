@@ -1,8 +1,0 @@
-.agent-guide { max-width: 44rem; line-height: 1.65; }
-.agent-guide nav { gap: 1rem; font-family: var(--models-font-sans); font-size: .9rem; }
-.agent-guide h1 { margin: 2rem 0 1rem; line-height: 1.15; }
-.agent-guide h2 { margin: 2rem 0 .5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.agent-guide ol { padding-left: 1.4rem; }
-.agent-guide li { margin-block: .75rem; padding-left: .25rem; }
-.agent-guide code { overflow-wrap: anywhere; font-size: .9em; }
-.agent-guide pre { background: var(--chrome); padding: 1rem; overflow: auto; border-radius: 6px; font-size: .875rem; }

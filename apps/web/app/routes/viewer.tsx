@@ -7,11 +7,10 @@ import { ViewerBar } from "../ViewerBar";
 import PublishedNotebook, { fetchRows, releaseDownload, tableUrl } from "../notebook/PublishedNotebook";
 import { artifactRelease, localSource, otherResults } from "../server/publications";
 import Preview from "../editor/LocalPreview";
-import { data, Link, redirect } from "react-router";
+import { data, redirect } from "react-router";
 import { avatarPath } from "../publish/options";
 import { notebookItem, notebookItemPath, previewFrameUrl, thumbnailPath, viewerId, viewerPath } from "../lib/urls";
-import { editingLinks } from "../lib/agent";
-import { discoveryHeaders, markdownViewer, viewerHeaders, wantsMarkdown } from "../server/agent-viewer";
+import { markdownViewer, viewerHeaders, wantsMarkdown } from "../server/markdown-viewer";
 import { canRead } from "../server/api/artifacts";
 import { compileRevision, publishedModule } from "../server/compiled";
 import { getServices } from "../server/context";
@@ -19,8 +18,7 @@ import { sandboxFrameUrl } from "../server/sandbox";
 import { getCaller, libraryAccount } from "../server/session";
 import type { Route } from "./+types/viewer";
 
-export const headers = ({ loaderHeaders }: Route.HeadersArgs) =>
-  loaderHeaders.has("Link") ? loaderHeaders : viewerHeaders;
+export const headers = () => viewerHeaders;
 
 export const middleware: Route.MiddlewareFunction[] = [
   ({ request, params, context }) => {
@@ -73,16 +71,13 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
   const release = binding?.p;
   const snapshot = binding?.snapshot;
   const local = release && localSource(release.notebook_id);
-  const editing = !local && artifact.visibility === "public" && artifact.publishedHash
-    ? editingLinks(new URL(s.env.BETTER_AUTH_URL).origin, artifact.id) : null;
-  const responseHeaders = editing ? discoveryHeaders(editing) : viewerHeaders;
   const path = viewerPath(artifact);
   if (url.pathname !== path) {
     // Preserve the original query encoding for bookmarks, but omit router internals on data requests.
     const requested = new URL(request.url);
     const search = requested.pathname === url.pathname ? requested.search : url.search;
     // A later rename can reuse this path. Don't let browsers cache a redirect loop.
-    throw redirect(path + search, { status: 301, headers: responseHeaders });
+    throw redirect(path + search, { status: 301, headers: viewerHeaders });
   }
 
   const isOwner = artifact.ownerId === caller?.user.id;
@@ -120,18 +115,18 @@ export async function loader({ request, context, params, url }: Route.LoaderArgs
     ownerId: isOwner ? artifact.ownerId : undefined,
     local,
     canEdit: isOwner && !!frame && !local,
+    published: !!artifact.publishedHash,
     isDraft: hash !== null && hash !== artifact.publishedHash,
     preview,
     frameSrc,
     pageUrl: origin + path,
-    editing,
     icon,
     thumbnail: artifact.presentation?.thumbnail,
     favicon: icon && avatarPath(icon, "tab"),
     description: artifact.presentation?.description,
     ogImage: artifact.visibility !== "private" && artifact.presentation?.thumbnail
       ? origin + thumbnailPath(artifact.id, artifact.presentation.thumbnail) : null,
-  }, { headers: responseHeaders });
+  }, { headers: viewerHeaders });
 }
 
 // Keep the previous view in place while switching to a table in the same release.
@@ -166,11 +161,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { title: `${title} · models` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: pageUrl },
-    ...(loaderData.editing ? [
-      { tagName: "link", rel: "alternate", type: "text/markdown", href: pageUrl + ".md" },
-      { tagName: "link", rel: "related", title: "Models MCP server (Streamable HTTP)", href: loaderData.editing.mcp },
-      { tagName: "link", rel: "help", href: loaderData.editing.guide },
-    ] : []),
+    ...(visibility === "public" && loaderData.published
+      ? [{ tagName: "link", rel: "alternate", type: "text/markdown", href: pageUrl + ".md" }] : []),
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: pageUrl },
@@ -184,21 +176,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Viewer({ loaderData }: Route.ComponentProps) {
   useRecordView(loaderData.ownerId ? loaderData.id : undefined);
   if (loaderData.page === "release") return <PublishedNotebook key={loaderData.pageUrl + loaderData.version} loaderData={loaderData} />;
-  const { frameSrc, preview, editing } = loaderData;
+  const { frameSrc, preview } = loaderData;
   return (
     <div className="viewer">
       <ViewerBar key={loaderData.id} page={loaderData}>
         {loaderData.description && <p>{loaderData.description}</p>}
-        {editing && <>
-          <Link to={editing.guide} aria-describedby="agent-instructions">Edit with an agent via MCP</Link>
-          <span hidden id="agent-instructions">
-            Connect to the Models MCP server at <code>{editing.mcp}</code> using Streamable HTTP.
-            Call <code>start_edit</code> with <code>{JSON.stringify({ modelId: loaderData.id })}</code>.
-            If you can only fetch pages, ask the user to connect Models with write access using this guide.
-            For direct HTTP access, send an empty <code>{`POST ${editing.edit}`}</code>.
-            Keep tokens private and share only the preview URL.
-          </span>
-        </>}
       </ViewerBar>
       {preview && frameSrc ? (
         <Preview key={loaderData.id + loaderData.hash + frameSrc + loaderData.version} runInput={loaderData.runInput} signedIn={!!loaderData.account.user} result={preview} src={frameSrc} />

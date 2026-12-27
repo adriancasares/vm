@@ -26,7 +26,7 @@ export function devSignIn(request: Request, s: Services): Promise<Response> {
     if (!id) throw badRequest("Use 1–32 letters, numbers, underscores or hyphens.", "invalid_user_id");
     const res = await signInDevUser(s.env, s.auth, id);
     if (!res.ok || !form) return res;
-    const headers = new Headers({ location: afterSignIn(form.get("review"), form.get("preview"), form.get("viewer")) });
+    const headers = new Headers({ location: afterSignIn(form.get("preview"), form.get("viewer")) });
     for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
     return new Response(null, { status: 303, headers });
   });

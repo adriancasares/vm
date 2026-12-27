@@ -1,5 +1,5 @@
-// Protocol clients pin an origin, so a redirect would hide the mismatch.
-const PROTOCOL = /^\/(?:api|mcp|oauth|\.well-known)(?:\/|$)/;
+// API clients pin an origin, so a redirect would hide the mismatch.
+const API = /^\/api(?:\/|$)/;
 
 /** Send page visits on an old or alternate production host to the canonical one. */
 export function canonicalRedirect(request: Request, canonical: string) {
@@ -7,7 +7,7 @@ export function canonicalRedirect(request: Request, canonical: string) {
   const url = new URL(request.url);
   if (host.protocol !== "https:" || url.host === host.host) return;
   if (request.method !== "GET" && request.method !== "HEAD") return;
-  if (request.headers.has("Upgrade") || PROTOCOL.test(url.pathname)) return;
+  if (request.headers.has("Upgrade") || API.test(url.pathname)) return;
   return new Response(null, {
     // Temporary while the domain is new. Browsers cache permanent redirects.
     status: 302,

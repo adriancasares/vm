@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getMigrations } from "better-auth/db/migration";
 import Sqlite from "better-sqlite3";
 import { Kysely, SqliteDialect } from "kysely";
@@ -33,10 +34,10 @@ it("skips auth without a session token and verifies cached sessions without SQL 
     const cache = cookie.split("; ").find(part => part.includes("session_data="))!;
     expect(cache).toBeDefined();
     queries.length = 0;
-    const anonymous = { db, get auth(): Auth { throw new Error("Unexpected auth initialization"); } };
+    const anonymous = { get auth(): Auth { throw new Error("Unexpected auth initialization"); } };
     expect(await getUser(req({}), anonymous)).toBeNull();
     expect(await getUser(req({ cookie: cache }), anonymous)).toBeNull();
-    expect(await getUser(req({ cookie }), { db, auth: createAuth(env, db) })).toMatchObject({ email: DEV_USER.email });
+    expect(await getUser(req({ cookie }), { auth: createAuth(env, db) })).toMatchObject({ email: DEV_USER.email });
     expect(queries).toEqual([]);
   } finally {
     await db.destroy();
@@ -62,7 +63,7 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("auth on %s", 
     expect(plan.schemaProblems).toEqual([]);
   });
 
-  it("dev sign-in → session cookie → API key → Bearer", async () => {
+  it("dev sign-in → session cookie, and legacy API keys no longer authenticate", async () => {
     const res = await devSignIn(env, auth);
     expect(res.ok).toBe(true);
     const cookie = cookieHeader(res);
@@ -71,25 +72,29 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("auth on %s", 
     // Second call signs the existing dev user in rather than failing.
     expect((await devSignIn(env, auth)).ok).toBe(true);
 
-    const viaCookie = await getUser(req({ cookie }), { db, auth });
-    expect(viaCookie).toMatchObject({ email: DEV_USER.email, name: DEV_USER.name });
+    const user = await getUser(req({ cookie }), { auth });
+    expect(user).toMatchObject({ email: DEV_USER.email, name: DEV_USER.name });
 
-    const created = await auth.api.createApiKey({ body: { userId: viaCookie!.id, name: "agent" } });
-    expect(created.key).toMatch(/^mdl_/);
-
-    // Repeated use must not hit the plugin's default 10/day rate limit.
-    for (let i = 0; i < 12; i++) {
-      expect(await getUser(req({ authorization: `Bearer ${created.key}` }), { db, auth })).toEqual({
-        id: viaCookie!.id,
-        email: DEV_USER.email,
-        name: DEV_USER.name,
-      });
+    // A full-account key issued before tokens were removed. Better Auth stored
+    // the unpadded base64url SHA-256 of the key.
+    const key = "mdl_" + "k".repeat(64);
+    const digest = createHash("sha256").update(key).digest("base64url");
+    const now = new Date().toISOString();
+    await db.insertInto("apikey").values({
+      id: "legacy", configId: "default", referenceId: user!.id, name: "agent", prefix: "mdl_", key: digest,
+      enabled: name === "sqlite" ? 1 : true, rateLimitEnabled: name === "sqlite" ? 0 : false, requestCount: 0, createdAt: now, updatedAt: now,
+    } as never).execute();
+    for (const authorization of [`Bearer ${key}`, "Bearer mdl_agent_key", "Bearer nope", "Basic eDp5"]) {
+      expect(await getUser(req({ authorization }), { auth })).toBeNull();
+      // A token never falls back to the cookie.
+      expect(await getUser(req({ cookie, authorization }), { auth })).toBeNull();
     }
-
-    expect(await getUser(req({ authorization: "Bearer mdl_not-a-real-key" }), { db, auth })).toBeNull();
-    // A bad key never falls back to the cookie.
-    expect(await getUser(req({ cookie, authorization: "Bearer nope" }), { db, auth })).toBeNull();
-    expect(await getUser(req({}), { db, auth })).toBeNull();
+    expect(await getUser(req({ "x-api-key": key }), { auth })).toBeNull();
+    const created = await auth.handler(new Request(env.BETTER_AUTH_URL + "/api/auth/api-key/create", {
+      method: "POST", headers: { cookie, origin: env.BETTER_AUTH_URL, "content-type": "application/json" }, body: "{}",
+    }));
+    expect(created.status).toBe(404);
+    expect(await getUser(req({}), { auth })).toBeNull();
   });
 });
 

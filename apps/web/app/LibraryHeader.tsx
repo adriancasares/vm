@@ -12,7 +12,6 @@ function Account({ name }: { name: string }) {
     </button>
     <div id="account" popover="auto" className="account-panel">
       <Link to="/markets">Markets</Link>
-      <Link to="/agents">Agent access</Link>
       <Form method="post" action="/?index" reloadDocument>
         <button name="intent" value="sign-out">Sign out</button>
       </Form>

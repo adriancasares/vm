@@ -37,7 +37,7 @@
   "env": {
     "production": {
       "name": "models-web",
-      // The sign-in, API and MCP origin is votermodels.com. Page visits to the other hosts redirect there.
+      // The sign-in and API origin is votermodels.com. Page visits to the other hosts redirect there.
       "routes": [
         { "pattern": "votermodels.com", "custom_domain": true },
         { "pattern": "www.votermodels.com", "custom_domain": true }

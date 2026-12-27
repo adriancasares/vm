@@ -83,7 +83,7 @@ no auth secrets or write access: a security boundary, not a scaling choice.
 **Better Auth for sign-in.** Google provider; sessions verified from an
 encrypted cookie cache (`jwe`, 5 min) so most requests skip the database; its
 tables go through the same Kysely connection, so they're as portable as ours.
-Agents use API keys as `Authorization: Bearer`. Cookies live on `models.app`
+API tokens and agent access were removed in December 2026. Cookies live on `models.app`
 only; the sandbox domain never sees them. Dev-only email sign-in on localhost
 when Google isn't configured.
 

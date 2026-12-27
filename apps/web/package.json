@@ -13,7 +13,6 @@
     "typecheck": "react-router typegen && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run --passWithNoTests",
     "cf-typegen": "wrangler types",
-    "claude:local": "node scripts/claude-desktop.mjs",
     "db:generate": "vitest run test/d1-sql.test.ts -u",
     "db:migrate:local": "wrangler d1 migrations apply models --local",
     "local:test": "playwright test --config test/local.config.ts",
@@ -25,7 +24,6 @@
     "playground:test": "playwright test --config playground/playwright.config.ts"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.28",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-javascript": "^6.2.5",
@@ -37,7 +35,6 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
-    "@modelcontextprotocol/sdk": "1.32.3",
     "@models/compile": "workspace:*",
     "@models/data": "workspace:*",
     "@models/map": "workspace:*",

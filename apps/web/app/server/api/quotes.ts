@@ -37,7 +37,7 @@ export function modelQuote(request: Request, services: Services, fetcher = fetch
 
 function quotes(request: Request, services: Services, allowed: typeof enabledMarkets, fetcher: typeof fetch) {
   return handle(async () => {
-    const { user } = await requireUser(request, services, { sessionOnly: true });
+    const { user } = await requireUser(request, services);
     const enabled = allowed(services.env, user);
     const body = await readJson(request);
     const requests: { provider: Provider; id: string }[] = [];

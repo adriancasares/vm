@@ -12,12 +12,10 @@ describe("canonical host", () => {
     expect(go("https://www.votermodels.com//evil.example")).toBe(canonical + "//evil.example");
   });
 
-  it("leaves the canonical host, writes and protocol paths alone", () => {
+  it("leaves the canonical host, writes and API paths alone", () => {
     expect(go(canonical + "/m/abc")).toBeUndefined();
     expect(go("https://old.workers.dev/m/abc", { method: "POST" })).toBeUndefined();
-    for (const path of ["/api/health", "/mcp", "/oauth/token", "/.well-known/oauth-protected-resource/mcp"]) {
-      expect(go("https://old.workers.dev" + path)).toBeUndefined();
-    }
+    expect(go("https://old.workers.dev/api/health")).toBeUndefined();
     expect(go("https://old.workers.dev/apiary")).toBe(canonical + "/apiary");
   });
 

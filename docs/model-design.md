@@ -11,11 +11,9 @@ answer moved. Start with one question and one comparison.
   table to the TSX view. In the hosted frame, read it with
   `selectedTable()` from `@models/data`. Handle an absent table and a failed read.
 - For a simple interactive view, start with one TSX module that exports a
-  default React component. Use the [agent editing guide](/docs/agents.md)
-  and [gallery](/docs/component-gallery.md). Use the Models draft as the
-  deliverable. If a connection lacks notebook access, say what needs to be
-  connected and preserve the calculation. Never fill missing data with
-  plausible numbers.
+  default React component. Use the
+  [gallery](/docs/component-gallery.md) for working examples. Never fill
+  missing data with plausible numbers.
 - Use the platform map for geographic questions. Use a ranked list for
   contributions and a time series for change over time. A plain accessible
   table works when the exact values matter most. Check the actual

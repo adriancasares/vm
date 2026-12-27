@@ -1,4 +1,3 @@
-import { editSessions } from "../app/server/store/edits";
 import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrateToLatest } from "../app/server/store/migrations";
@@ -24,35 +23,6 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("Store on %s",
   it("migrations are idempotent", async () => {
     const again = await migrateToLatest(db);
     expect(again.results).toEqual([]);
-  });
-
-  it("isolates temporary revisions and rejects stale or expired editing sessions", async () => {
-    const edits = editSessions(db);
-    const { id, editToken } = await edits.open("public", null, { hash: "base", source: "initial" });
-    expect(await edits.byToken(id)).toBeUndefined();
-    expect(await edits.byToken(editToken)).toMatchObject({ id, fork_hash: "base" });
-    expect(await edits.consume(id)).toBe(true);
-    const saved = await edits.save(id, "base", "model.tsx", "next");
-    await expect(edits.save(id, "base", "model.tsx", "stale")).rejects.toThrow(DraftConflict);
-    expect((await edits.preview(id))?.fork_hash).toBe(saved);
-    expect(await edits.source(id, saved)).toBe("next");
-    expect(await edits.close(id, "base")).toBe(false);
-    await db.updateTable("edit_session").set({ expires: 0 }).where("id", "=", id).execute();
-    expect(await edits.byToken(editToken)).toBeUndefined();
-    expect(await edits.preview(id)).toBeUndefined();
-    expect(await edits.consume(id)).toBe(false);
-    const direct = await edits.open("private", null);
-    expect(await edits.preview(direct.id)).toBeUndefined();
-    expect(await edits.history(id)).toEqual([]);
-    expect(await store.getArtifact(id)).toBeNull();
-  });
-
-  it("bounds hourly fork creation per address and globally", async () => {
-    const edits = editSessions(db);
-    for (let i = 0; i < 10; i++) expect(await edits.reserveFork("192.0.2.1")).toBe(true);
-    expect(await edits.reserveFork("192.0.2.1")).toBe(false);
-    await db.updateTable("edit_budget").set({ uses: 100 }).execute();
-    expect(await edits.reserveFork(null)).toBe(false);
   });
 
   it("creates and gets an artifact", async () => {

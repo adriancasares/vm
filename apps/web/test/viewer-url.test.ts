@@ -1,4 +1,4 @@
-import { wantsMarkdown } from "../app/server/agent-viewer";
+import { wantsMarkdown } from "../app/server/markdown-viewer";
 import { expect, it } from "vitest";
 import { notebookItem, notebookItemPath, viewerId, viewerPath } from "../app/lib/urls";
 

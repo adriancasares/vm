@@ -17,7 +17,6 @@ import { EditorWorkspace } from "./EditorWorkspace";
 import { Output } from "./Output";
 import { EditNotebookAvatar } from "./NotebookAvatar";
 import { RepositoryImport } from "./RepositoryImport";
-import { Access } from "./Access";
 import { useRunSocket } from "./events";
 import { failedStep, RunTimes, useFinished } from "./RunStatus";
 
@@ -256,11 +255,6 @@ export function Workspace(props: Props) {
             download={name + ".arrow"}>{name} ↓</a>)}
         </div>)}
       </details>
-      <Access id={saved.id} host={props.host} workerId={selected} onWorker={device => {
-        workerVersion.current++;
-        setWorkers(list => device ? [...list.filter(w => w.id !== device.id), device] : list.filter(w => w.id !== selected));
-        setSelected(device?.id ?? "");
-      }} />
       <RepositoryImport source={source} onImport={(next, label) => {
         if (confirm("Replace the working files with this import? Your current files stay in the previous revision.")) void action(async () => {
           await save();

@@ -26,7 +26,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const caller = await getCaller(request, s);
   const { page, options } = paging(url.searchParams.get("page"), pageSize);
   const common = { account: libraryAccount(s.env, caller), page };
-  const [items, used, marks] = caller?.via === "cookie" ? await Promise.all([
+  const [items, used, marks] = caller ? await Promise.all([
     s.store.datasets.list(caller.user.id, options.offset, options.limit),
     s.store.datasets.usage(caller.user.id),
     s.db.selectFrom("library_activity").select("content_id").where("user_id", "=", caller.user.id)

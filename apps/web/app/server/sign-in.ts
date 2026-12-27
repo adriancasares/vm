@@ -8,7 +8,7 @@ export function redirectWithCookies(to: string, res: Response) {
   return redirect(to, { headers });
 }
 
-// Callers construct a local destination from a validated review or consent request.
+// Callers construct a local destination from validated form fields.
 export async function signInWithGoogle(s: Services, request: Request, callbackURL: string) {
   const res = await s.auth.api.signInSocial({
     body: { provider: "google", callbackURL }, headers: request.headers, asResponse: true,

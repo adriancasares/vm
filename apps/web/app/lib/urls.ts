@@ -51,8 +51,7 @@ export const editorPath = (id: string, lite = false) => `/edit/${encodeURICompon
 export const localNotebookPath = (path: string) => path.replace("/preview/", "/notebook/local/");
 
 /** Reconstruct only supported local destinations after sign-in. */
-export function afterSignIn(review?: FormDataEntryValue | null, preview?: FormDataEntryValue | null, viewer?: FormDataEntryValue | null) {
-  if (typeof review === "string" && /^[a-zA-Z0-9]{24}$/.test(review)) return "/review/" + review;
+export function afterSignIn(preview?: FormDataEntryValue | null, viewer?: FormDataEntryValue | null) {
   if (typeof viewer === "string" && /^\/m\/(?:[a-zA-Z0-9._%-]+-)?[a-zA-Z0-9]{12}(?:\?view=(?:notebook|dataset|artifact))?$/.test(viewer)) {
     return viewer;
   }

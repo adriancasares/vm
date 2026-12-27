@@ -8,7 +8,7 @@ import { LIMITS, optionalString, validateFiles, validatePath } from "./validate"
 
 export function notebookApi(request: Request, s: Services, id?: string) {
   return handle(async () => {
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     const store = notebooks(s.db, user.id);
     const headers = { "Cache-Control": "private, no-store" };
     if (request.method === "GET") {

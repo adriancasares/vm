@@ -69,7 +69,7 @@ export function changeDataset(request: Request, s: Services, id: string) {
 
 export function issueInput(request: Request, s: Services, id: string) {
   return handle(async () => {
-    const { user } = await requireUser(request, s, { sessionOnly: true });
+    const { user } = await requireUser(request, s);
     const ticket = await s.store.datasets.issueInput(user.id, id);
     if (!ticket) throw notFound();
     return new Response(ticket, { headers: { "Cache-Control": "no-store" } });

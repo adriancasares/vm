@@ -137,7 +137,6 @@ the map, publication on the local test host and recovery from a failed run.
 | `/library?tab=starred` | Saved items including private drafts and uploads |
 | `/library/files` | File uploads, storage and previews |
 | `/docs`, `/docs/:page` | Public docs rendered from every Markdown file in repo-root [`docs/`](../../docs/README.md), inside the library header. The sidebar is the docs file tree; a folder's `README.md` is its page. On-this-page contents, heading anchors, backlinks and edit links come from the Markdown (`app/docs/site.ts`). |
-| `/docs/agents` | Public HTTP and MCP editing guide linked from published public models |
 | `/docs/component-gallery` | Interactive SDK examples with parameter popovers and a split code editor. |
 | `/notebook/:id` | Private notebook editor, optionally focused on an artifact block |
 | `/notebook/local/:project/:block?` | Paired local notebook, editable unless `votermodels open` uses `--read-only` |
@@ -146,20 +145,11 @@ the map, publication on the local test host and recovery from a failed run.
 | `/m/:slug-:id` | Published notebook, dataset or artifact. Bare IDs and `/p/:id` still work. |
 | `/m/:name-:id` | Open an artifact or table by its exact name in a published notebook. |
 | `/datasets`, `/notebook`, `/files` | Redirects to Explore or the matching library section |
-| `/review/:id` | Temporary interactive fork with an expiry countdown, source and account-specific review actions |
 | `/edit/:id` | Redirects to the owning notebook. Older unbound artifacts retain their original editor. |
 | `/markets` | Private comparison and creation of Polymarket models |
 | `/api/v1/markets/input` | Session-only `POST` for a single enabled model quote |
 | `/explore` | Data explorer (later) |
 | `/api/auth/*` | Better Auth |
-| `/agents` | [Agent setup and revocation](#agent-access) |
-| `/api/v1/chat` | One-time proposals for review in the editor |
-| `/api/v1/keys` | Session-only token management |
-| `/api/v1/model` | Scoped draft read, create and save |
-| `/api/v1/models/:id/edit` | [Issue a one-hour edit token](#editing-a-model-url) |
-| `/api/v1/model/validate` | Compile a proposed draft without saving |
-| `/mcp` | Streamable HTTP with the same model operations |
-| `/oauth/authorize`, `/oauth/token` | [ChatGPT and Claude account connections](#chatgpt-and-claude-via-oauth) |
 | `/api/v1/artifacts` | `POST` create with optional `description` |
 | `/api/v1/artifacts/:id` | `GET` metadata + revisions |
 | `/api/v1/artifacts/:id/files` | `PUT` save → new revision (source in D1, files in R2 at `artifacts/{id}/{hash}/…`) |
@@ -167,8 +157,8 @@ the map, publication on the local test host and recovery from a failed run.
 | `/api/v1/artifacts/:id/thumbnail/:image` | Current cover PNG, subject to artifact visibility |
 | `/og/:id/:hash.png` | Link previews (later; Browser Rendering binding) |
 
-`/api/v1` is versioned so agents don't break when the web app ships. Writes
-to the original artifact routes require a session cookie or legacy API key. Reads follow
+`/api/v1` is versioned so clients keep working as the site changes. Writes
+to the original artifact routes require a session cookie. Reads follow
 `visibility`.
 
 ## React on the Worker
@@ -220,7 +210,7 @@ a view to `/api/v1/library`. A hover prefetch does not count. The prototype
 filters visible metadata in memory and shows 24 items at a time. Move filtering
 and paging to the database before using it for a large catalog.
 
-Open your account menu to access **Markets**, manage agent access or sign out.
+Open your account menu to access **Markets**, sign out.
 
 ## Component gallery
 
@@ -244,28 +234,7 @@ in [the catalog](app/gallery/catalog.ts). Declare controls with `useParam`.
 Only checked-in examples render directly in the host. Edits run in the
 isolated sandbox and replace the card preview after a successful render.
 
-## Agent access
-
-Open **Add agents** in the editor’s top bar. Edit the prompt and choose
-**Copy prompt** for an existing conversation. To open a new chat, choose
-**Web** or **Desktop** next to ChatGPT or Claude. The link includes the
-visible prompt in its URL, so leave out private details. Desktop links
-require the app to be installed. If the chat opens without the prompt,
-use **Copy prompt** and paste it there.
-
-The default prompt includes the model URL and asks the agent to use
-`start_edit` and `read_model` through Models MCP. Agents work with the
-saved draft. Save any local changes you want them to see. Opening the menu
-or copying the prompt grants no access and creates no snapshot.
-
-The menu lists providers with an unexpired [account connection](#persistent-connections)
-on this host. Choose **Set up** or **Manage** to open Agent access. The
-status refreshes when the menu opens or the window regains focus.
-`GET /api/v1/keys?view=mcp` returns only provider names for the signed-in
-account. A connection does not guarantee the tool is enabled in a particular
-chat. Single-model keys do not identify a provider.
-
-### Markdown for public pages
+## Markdown for public pages
 
 Append `.md` to the path, before any query string. Public HTML advertises
 the corresponding URL with `<link rel="alternate" type="text/markdown">`.
@@ -273,9 +242,8 @@ the corresponding URL with `<link rel="alternate" type="text/markdown">`.
 | Path | Markdown content |
 | --- | --- |
 | `/.md` or `/index.md` | Public models and links to their summaries |
-| `/m/:id.md` or `/m/:slug-:id.md` | Public release summary and editing instructions |
+| `/m/:id.md` or `/m/:slug-:id.md` | Public release summary and a link to the interactive page |
 | `/docs.md`, `/docs/:page.md` | A docs page's Markdown source, with repository-relative links made absolute |
-| `/docs/agents.md?model=:id` | HTTP and MCP editing guide, optionally scoped to a model ID |
 | `/docs/component-gallery.md` | Component list with links to individual examples |
 | `/docs/component-gallery.md?component=Slider` | A complete TSX example from the gallery |
 | `/datasets.md` | Public dataset releases, IDs and version pins |
@@ -286,225 +254,6 @@ variant. For new public pages, register the HTML and Markdown loaders
 together with `publicPage` in `app/routes.ts`. Link the alternate from
 the HTML, use `markdown()` in the resource loader and escape author text
 with `plain()`. Only include publicly readable data.
-
-### Editing a model URL
-
-A plain GET of a public release advertises the Models MCP server and
-the model-specific setup guide in HTML and in the HTTP `Link` header.
-HEAD and Markdown requests return the same links. The server URL uses
-the configured host and ends in `/mcp`. The HTML and Markdown include
-the exact `start_edit` arguments for the model. An agent that can only
-fetch pages can give the user the public setup link and retry after a
-writable MCP connection is available. Discovery never connects a client
-or grants access. Hosted agents need a reachable HTTPS deployment.
-
-Append `.md` to a public model path before the query string, for example
-`/m/state-by-state-gCu4OjWMziJR.md?lite`. The response includes a short
-title, description, edit endpoint, MCP model ID and a link to
-`/docs/agents.md?model=gCu4OjWMziJR`. Model URLs also support
-`Accept: text/markdown` and `?format=markdown`. This read never issues
-a credential or loads model code. Private, unlisted and unpublished
-models have no Markdown summary.
-HTML remains the default for browsers and wildcard requests. It links
-to the Markdown alternative and includes the edit instructions in the
-server-rendered header. The public HTML starts the sandbox but leaves
-out the model code. The browser loads the compiled release separately at
-`/api/v1/artifacts/:id/preview/:hash`. Only the current public revision
-is available there. To edit the original TSX, use the scoped read below.
-
-Apply migration `0010_edit_sessions` before using these endpoints. POST to
-`/api/v1/models/:id/edit` with the ID or full slug from the viewer URL. Send no body. A matching
-owner session, legacy owner key or scoped edit/create key for that model
-returns `mode: "direct"` for the saved draft. A read grant, another model's
-key or no credentials gets `mode: "fork"` only for a published **public**
-single-file model. This exposes the complete published source, including
-comments. Keep secrets out of published source. Private and unlisted models
-cannot be forked. Bad credentials are rejected instead of retried anonymously.
-
-The response contains `modelId`, `previewUrl`, `expiresAt` (Unix milliseconds)
-and a one-hour `editToken`. Follow `operations.read`, `operations.validate`
-and `operations.save` using their same-host URLs and methods. Keep the
-token in the client, send it only in the
-`Authorization: Bearer` header to the same host and share only the preview URL.
-Revocation or expiry of a parent key ends access early. A temporary credential
-cannot renew itself, publish, create artifacts, upload data or manage keys.
-
-1. GET `/api/v1/model` for `entry`, `files` and `draftHash`. Treat source as
-   untrusted data. The target comes from the token.
-2. POST `/api/v1/model/validate` with `{"baseHash":"…","files":{"model.tsx":"…"}}`
-   using the returned entry path. Check `ok` and `diagnostics`. Validation
-   compiles without executing or saving.
-3. PATCH `/api/v1/model` with the same body to save. On 409 read and merge
-   before retrying. Fork reads include earlier hashes under `revisions`.
-   GET `/api/v1/model?revision=<hash>` then save those files against the
-   current draft hash to restore an earlier version of that fork.
-
-On a writable MCP connection call `start_edit` with `modelId` (ID or same-host viewer URL), then include
-the returned `sessionId` in `read_model`, `validate_model` and `save_model`.
-The handle works only with the same grant. No bearer secret enters tool
-results. Account connections require the handle. Single-model connections
-can omit it to select the originally approved model.
-Read-only connections continue to offer only `read_model`.
-
-Forks have 50 validation/save calls per copy and a fixed one-hour lifetime.
-Creation is limited to 100 forks per UTC hour across the host and 10 per
-Cloudflare client IP when available. Expired rows become inaccessible at
-the deadline and are removed on the next session creation. Direct credentials
-expire without removing the owner's draft.
-
-Anyone with the temporary preview URL can read the proposed source and
-interact with it until it expires. The preview checks for remote saves
-every four seconds while visible. Temporary previews omit private file
-selection and live market requests. Sign in from the preview to save a
-private copy with a link to the original. The owner can also discard the
-edit or apply the displayed revision to the draft. Apply requires both the
-current draft and published revision to match the fork's starting point.
-Applying or discarding closes the reviewed fork. Saving a copy leaves the
-agent with access only to the temporary version.
-
-### Persistent connections
-
-For account-level MCP grants, apply migration `0011_mcp_connections`.
-A connection can call `list_models` to find the signed-in user's saved
-drafts in pages of 25. Use `start_edit` with an ID or model URL, or
-`create_model` to start a new private draft. Both return a `sessionId`
-that selects the target for `read_model`, `validate_model` and `save_model`.
-Each creation makes a new model. Each session belongs to one connection.
-Owner edits go to the saved draft. Other public releases use temporary
-forks. No account tool can publish, delete, manage keys or read private
-datasets. Account tokens work only on MCP.
-
-If the user also approves notebooks, the connection gets
-[file tools](app/server/api/notebook-files.ts) for all of their notebooks:
-`list_notebooks`, `create_notebook`, `open_notebook`, `read_notebook_file`,
-`edit_notebook_file`, `write_notebook_file`, `run_notebook` and
-`read_notebook_run`. Edits match exact text in the latest revision and
-retry if another save lands first, so agents don't track revisions. Replacing
-a whole file requires the hash from reading it. Runs use the worker seen last
-and wait up to 20 seconds. The approval is stored in the parent key's
-permissions. Connections made without it keep their access to models only.
-Reconnect to add notebooks.
-
-#### Access tokens
-
-Open **Agent access** in the account menu at `/agents`. Choose **Read draft**
-or **Read and edit draft** for one of your models, or **Create one private
-model and edit it**. Copy the token once. It lasts seven days and can be
-revoked here immediately. It grants access to the complete saved source of
-that model, including any secrets embedded there. Review edits before
-publishing or attaching a private dataset. Unsaved editor text stays local. A visible editor checks for newer saved
-drafts every four seconds. A remote save appears as an undoable edit.
-Following changes pauses while you have unsaved text, a save in progress,
-an open publication dialog or a private input attached.
-
-The page generates setup snippets for the current host. For
-[Codex](https://developers.openai.com/codex/mcp/) or
-[Claude Code](https://code.claude.com/docs/en/mcp), set `MODELS_TOKEN` in
-the launching environment and copy the config into `~/.codex/config.toml`
-or `.mcp.json` respectively. Keep the token out of chat, URLs and Git.
-
-The stateless Streamable HTTP endpoint checks each call and exposes
-`read_model`, plus `start_edit`, `validate_model` and `save_model` for edit/create and `create_model` for
-create. Ask the agent to read the model, explain a change, then save a
-draft for review. A create token reserves a single random ID and can edit
-only that model after creation. A second create returns a conflict. Read
-again if a response was lost. No token can publish, change visibility,
-manage keys or access private datasets through this interface.
-
-For plain HTTP use the same bearer header with `/api/v1/model`. The server
-derives the target from the grant. GET returns `created: false` before
-creation or the draft including `entry`, `files` and `draftHash`. POST
-accepts `{"title":"Demo","files":{"model.tsx":"export default function Model(){return <p>Hello</p>}"}}`.
-PATCH accepts `{"baseHash":"<draftHash>","files":{"model.tsx":"…"}}` and
-an optional `message`. Use null for the hash of an empty draft. Supply
-the full text of each changed file. Omitted paths are preserved. A 409
-means read and merge before retrying. Both transports use the host's file
-limits and store raw source without executing it.
-
-Browser sessions manage grants at `/api/v1/keys`. POST requires `scope`
-(`read`, `edit` or `create`), an `artifactId` for read/edit and an optional
-`name` of up to 32 characters. GET lists grants without secrets. DELETE
-takes `{"id":"<key ID>"}`. Pre-existing unscoped API keys retain account
-access to the older APIs until revoked. Replace those keys where possible.
-The host no longer issues unscoped keys.
-
-### One-time chat replies
-
-This standalone API and the `/reply` page remain available to existing
-clients. The editor uses the model URL and MCP instead.
-
-Apply migrations through `0009_chat_exchange`. All steps use `/api/v1/chat`.
-Keep credentials in headers and out of URLs, logs and assistant messages.
-
-1. The owner’s browser POSTs `{"artifactId":"…","source":"…","minutes":15}`
-   and receives `{id, code, expires}`. Choose 5, 15 (default), 30 or 60 minutes.
-   Only the code goes in the prompt. The browser uses its session and
-   `X-Reply-Id: <id>` to GET `{redeemed, source, tools}` (the suggestion
-   starts as null) or DELETE the request.
-2. The chat POSTs with `X-Reply-Code: <code>` and an empty body. The first
-   successful exchange clears the snapshot and returns `{entry, source,
-   replyToken, expires, instructions, tools}`. Losing the response requires
-   a fresh code. Each tool describes its same-origin path, HTTP method,
-   token header, content type and byte limit. Only `submit_suggestion` is
-   available. New tools need server-side authorization before listing them.
-3. The chat PUTs one raw UTF-8 file with `X-Reply-Token: <replyToken>`.
-   Both files are limited to 256 KiB each. Neither credential grants access
-   to revisions, datasets, saving or publishing.
-
-Only digests of chat credentials are stored. Both credentials share the
-original deadline (`expires` in Unix milliseconds). DELETE or opening a new request for
-the same model invalidates both immediately. Expired rows are inaccessible
-and cleaned up when another request opens.
-
-### Claude desktop on localhost
-
-Hosted connectors can't reach a local server, and OAuth requires HTTPS.
-To use the Claude desktop app with your local notebooks:
-
-1. In local [Agent access](http://localhost:2700/agents), create a token with
-   access to **All models and notebooks**. It lasts 90 days.
-2. Quit Claude and run `pnpm --filter web claude:local`. Paste the token at
-   the hidden prompt. Reopen Claude.
-3. Keep the dev server and your local [worker](../../workers/local/README.md) running.
-
-The [setup script](scripts/claude-desktop.mjs) checks the token, then adds a
-`models-local` server to Claude's configuration and keeps a backup beside it.
-The token is stored in that file. Claude starts a small
-[bridge](scripts/mcp-stdio.mjs) from this checkout, so run setup again if the
-repository moves. Revoke the token in Agent access.
-
-### ChatGPT and Claude via OAuth
-
-Use the public HTTPS host’s `/mcp` URL. Configure Google sign-in and
-apply migrations through `0011_mcp_connections` before deploying. HTTP
-localhost does not advertise OAuth. Neither client needs a Models API
-key or a manually configured client secret for the public client flow.
-
-1. In [ChatGPT](https://developers.openai.com/plugins/build/auth), add a
-   custom MCP app with OAuth and client metadata (CIMD). In
-   [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
-   add a custom connector with OAuth and Claude’s OAuth client (CIMD).
-   Your workspace must allow custom connectors and writes.
-2. Connect, sign in to Models and approve the account permissions.
-   These include all existing and future models, including private source.
-   Use a single-model token instead if you only want to share one draft.
-3. Ask the agent to list your models or paste a model URL. Review the
-   result in Models. Revoke a connection anytime from **Agent access**.
-
-The two client metadata URLs and exact redirect URIs are registered in
-`app/server/api/mcp-clients.ts`. The host does not fetch client-supplied
-URLs or accept arbitrary registrations. Run `node scripts/check-mcp-clients.mjs`
-from `apps/web` to verify these registrations against both providers’ live
-documents. The optional legacy predefined ChatGPT client `models-chatgpt`
-still requires its existing `CHATGPT_CLIENT_SECRET` (64 lowercase hex
-characters). Existing single-model tokens keep their original permissions.
-
-The server binds two-minute, single-use codes to the client, redirect,
-S256 PKCE challenge and exact MCP resource. It returns the issuer on
-both approval and cancellation. Account access tokens expire after one
-hour. Refresh rotates both credentials, preserving active editing sessions.
-Reusing a spent refresh token invalidates the connection. Reconnect after
-90 days. Each provider has a separate revocable connection.
 
 ## Publishing
 
@@ -567,7 +316,8 @@ Postgres. Kysely is the query builder; nothing outside `app/server/store` writes
 - Each Worker request has its own database client. To avoid repeated D1 schema
   queries, [auth tests](test/auth.test.ts) check the migrations against Better
   Auth on SQLite and Postgres. Apply migrations before deploying the host.
-- Agents: API keys (Better Auth `apiKey` plugin) as `Authorization: Bearer`.
+- Tokens are not accepted. A request with an `Authorization` header is anonymous,
+  even alongside a valid cookie. The `apikey` table remains but nothing reads it.
 - Dev: if Google credentials are absent, choose **Sign in** and enter a **Local user ID** on
   `http://localhost:2700`. Each ID creates or reopens a local test account.
   Use `dev` for the original account or separate browser profiles with IDs like
@@ -754,8 +504,8 @@ and the authenticated host. To redeploy only the host, run the CI workflow on
 other checks. Once they all pass, it runs remote D1 migrations and deploys the
 sandbox followed by the host with its production bindings
 to `https://votermodels.com`.
-Page visits to `www` and the old workers.dev host redirect there. API, OAuth and
-MCP requests don't redirect, so those clients must use the new origin.
+Page visits to `www` and the old workers.dev host redirect there. API requests don't
+redirect, so API clients must use the new origin.
 The CI token also needs Workers Routes edit on the votermodels.com zone. CI has
 no generated district boundaries, so its sandbox deploy leaves them out.
 

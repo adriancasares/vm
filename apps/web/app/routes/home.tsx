@@ -31,7 +31,7 @@ export const headers = () => ({ "Cache-Control": "private, no-store" });
 export async function loader({ request, context, url }: Route.LoaderArgs) {
   const s = getServices(context);
   const caller = await getCaller(request, s);
-  const owner = caller?.via === "cookie" ? caller.user.id : undefined;
+  const owner = caller ? caller.user.id : undefined;
   if (url.searchParams.has("starred")) throw redirect("/library?tab=starred");
   return {
     account: libraryAccount(s.env, caller),
@@ -51,14 +51,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   switch (form.get("intent")) {
     case "google":
-      return signInWithGoogle(s, request, afterSignIn(form.get("review"), form.get("preview"), form.get("viewer")));
+      return signInWithGoogle(s, request, afterSignIn(form.get("preview"), form.get("viewer")));
     case "sign-out": {
       const res = await s.auth.api.signOut({ headers: request.headers, asResponse: true });
       return redirectWithCookies("/", res);
     }
     case "notebook": {
       const caller = await getCaller(request, s);
-      if (!caller || caller.via !== "cookie") throw data("Sign in first", { status: 401 });
+      if (!caller) throw data("Sign in first", { status: 401 });
       const entry = "index.notebook.md";
       const source = await notebooks(s.db, caller.user.id).save({
         title: "Untitled notebook", entry, files: { [entry]: "\n" },
