@@ -9,6 +9,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { hello, publish, session } from "./browser";
 
 const binary = fileURLToPath(new URL("../../../packages/cli/votermodels", import.meta.url));
+// The .bin wrapper would leave its child running after kill().
+const bun = fileURLToPath(new URL("../../../packages/cli/node_modules/bun/bin/bun.exe", import.meta.url));
 const example = new URL("../../../examples/notebooks/texas-swing/", import.meta.url);
 
 // Exercise a real terminal lease and paired HTTP server without touching a
@@ -22,7 +24,7 @@ async function start(page: Page, dir: string, access?: { canEdit?: boolean; canR
   const folder = join(home, ".models", "preview");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const env = { ...process.env, MODELS_ORIGIN: "http://localhost:2700" };
-  const daemon = spawn("bun", ["-e", `
+  const daemon = spawn(bun, ["-e", `
     import { serve } from "./bun/cli.ts";
     import { listen } from "./bun/daemon.ts";
     const projects = [];
@@ -39,7 +41,7 @@ async function start(page: Page, dir: string, access?: { canEdit?: boolean; canR
     window.fetch = (input, init) => fetch(typeof input === "string"
       ? input.replace("http://127.0.0.1:47834/", "http://127.0.0.1:" + port + "/") : input, init);
   }, port);
-  const cli = access ? spawn("bun", ["-e", `
+  const cli = access ? spawn(bun, ["-e", `
     import { register } from "./bun/daemon.ts";
     import { listingLines, plain } from "./bun/output.ts";
     await register(JSON.parse(process.env.TEST_REQUEST), message => {

@@ -75,13 +75,10 @@ Plans expire after an hour. Configure a one-day R2 lifecycle rule for
 `staging/cli/` to remove abandoned uploads and expired plans. Keep
 `releases/cli/` durable for published versions.
 
-Run `pnpm --filter web local:test cli-preview.spec.ts` with Bun, the compiled
+Run `pnpm --filter web local:test cli-preview.spec.ts` with the compiled
 binary, uv and Playwright Chromium. It uses an isolated daemon on a temporary port. This uses the local sign-in form,
 creates unlisted test versions in local storage and checks the reader in a
 fresh browser context after closing the CLI.
-
-The compiled binary and `bun` must be available: add
-`packages/cli/node_modules/.bin` to `PATH` if Bun isn't installed globally.
 
 The [notebook guide](../../docs/notebooks.md) covers editing and running.
 The site never runs notebook code. Its tables for hosted notebooks, workers,
