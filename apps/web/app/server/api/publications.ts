@@ -19,18 +19,17 @@ function summary({ id, kind, title, description, version, visibility, sharing }:
   return { id, kind, title, description, version, visibility, sharing };
 }
 
-export async function catalog(s: Services, owner?: string, query = "", mine = false, offset = 0) {
+export async function catalog(s: Services, owner?: string, query = "", offset = 0) {
   const q = query.trim().toLowerCase();
   let rows = s.db.selectFrom("publication").selectAll().where("kind", "=", "dataset").where("version", ">", 0);
-  if (mine && owner) rows = rows.where("owner_id", "=", owner);
-  else rows = rows.where(eb => eb.or([
+  rows = rows.where(eb => eb.or([
     eb("visibility", "=", "public"),
     eb.and([eb("id", "=", query), eb("visibility", "=", "unlisted")]),
     ...(owner ? [eb("owner_id", "=", owner)] : []),
   ]));
   if (q) rows = rows.where(eb => eb.or([eb("id", "=", query),
     eb(eb.fn<string>("lower", ["title"]), "like", "%" + q + "%")]));
-  const official = mine ? [] : [...bundled.values()].map(r => r.publication)
+  const official = [...bundled.values()].map(r => r.publication)
     .filter(p => p.id === query || p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
   const page = official.slice(offset, offset + 21);
   if (page.length < 21) {

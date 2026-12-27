@@ -2,8 +2,7 @@ import { advance, publicationById, readSnapshot } from "../app/server/publicatio
 import { markdownViewer } from "../app/server/markdown-viewer";
 import { createHash } from "node:crypto";
 import { canUseModelMarket, enabledMarkets, marketQuotes, modelQuote } from "../app/server/api/quotes";
-import { changeDataset, downloadDataset, issueInput, readInput, uploadDataset } from "../app/server/api/datasets";
-import { fileLimit, storageLimit } from "../app/lib/datasets";
+import { readInput } from "../app/server/api/datasets";
 import type { Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { artifactFrameUrl } from "../app/lib/urls";
@@ -59,8 +58,6 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
   let s: Services;
   let bucket: FakeBucket;
   let cookie: string;
-  let owner: { cookie: string; origin: string };
-  let other: { cookie: string; origin: string };
   let devUserId: string;
 
   beforeAll(async () => {
@@ -73,17 +70,8 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(signIn.status).toBe(200);
     cookie = cookieHeader(signIn);
     devUserId = ((await signIn.json()) as { user: { id: string } }).user.id;
-
-    owner = { cookie, origin: ORIGIN };
-
-    // A second user, for ownership checks.
-    const second = await devSignIn(req("POST", "/api/dev/sign-in", { body: { userId: "other" } }), s);
-    other = { cookie: cookieHeader(second), origin: ORIGIN };
   });
   afterAll(() => db.destroy());
-
-  const upload = (name: string, body: string | Uint8Array<ArrayBuffer>, headers: Record<string, string>) =>
-    uploadDataset(new Request(ORIGIN + "/api/v1/datasets?name=" + name, { method: "POST", headers, body }), s);
 
   it("loads only the current public compiled revision and rechecks visibility", async () => {
     const a = await s.store.createArtifact({ ownerId: devUserId, title: "Viewer", entry: "model.tsx", runtime: "v0" });
@@ -196,90 +184,32 @@ describe.each(Object.keys(dialects) as (keyof typeof dialects)[])("/api/v1 on %s
     expect(await error.json()).toMatchObject([{ provider: "polymarket", unavailable: true }]);
   });
 
-  it("keeps uploads private until published, enforces ownership, and frees storage", async () => {
-    const text = "id,city\n01,Montréal";
-    const response = await upload("places.csv", text, owner);
-    expect(response.status).toBe(201);
-    const { id } = await response.json() as { id: string };
-    const read = (headers = {}) => downloadDataset(req("GET", "/x", { headers }), s, id);
-    const change = (status: string, headers = owner) => changeDataset(req("PATCH", "/x", { headers, body: { status } }), s, id);
-    const remove = (headers = owner) => changeDataset(req("DELETE", "/x", { headers }), s, id);
-    expect(await s.store.datasets.usage(devUserId)).toBe(new TextEncoder().encode(text).byteLength);
-    expect(await s.store.datasets.list(null)).toEqual([]);
-    expect((await s.store.datasets.list(devUserId))[0]).toMatchObject({ status: "private", rows: 1, columns: 2 });
-    expect((await read(other)).status).toBe(404);
-    expect((await read()).status).toBe(404);
-    expect(await (await read(owner)).text()).toBe(text);
-    expect((await change("public", other)).status).toBe(404);
-    expect((await change("public")).status).toBe(200);
-    expect((await s.store.datasets.list(null))[0].id).toBe(id);
-    expect(await (await read()).text()).toBe(text);
-    expect((await remove(other)).status).toBe(404);
-    expect((await change("private")).status).toBe(200);
-    expect((await read()).status).toBe(404);
-    expect((await remove()).status).toBe(204);
-    expect(await s.store.datasets.usage(devUserId)).toBe(0);
-    expect(bucket.objects.has("datasets/" + id)).toBe(false);
+  it("reads public files without a session and keeps private ones hidden", async () => {
+    const seed = (id: string, status: "pending" | "private" | "public") => Promise.all([
+      db.insertInto("dataset").values({ id, owner_id: devUserId, name: "places.csv", bytes: 3, rows: 1, columns: 1, status, created_at: Date.now() }).execute(),
+      bucket.put("datasets/" + id, "a\n1"),
+    ]);
+    await seed("open", "public");
+    await seed("closed", "private");
+    await seed("partial", "pending");
+    const read = (id: string, headers = {}) => readInput(req("GET", "/x", { headers }), s, id);
+    const res = await read("open");
+    expect(await res.text()).toBe("a\n1");
+    expect(res.headers.get("X-Table-Format")).toBe("csv");
+    for (const id of ["closed", "partial", "missing"]) expect((await read(id, { cookie })).status).toBe(404);
   });
 
-  it("rejects unauthorized, unsafe, oversized and invalid files before storing", async () => {
-    expect((await upload("x.csv", "a\n1", {})).status).toBe(401);
-    expect((await upload("x.csv", "a\n1", { cookie, origin: "null" })).status).toBe(403);
-    expect((await upload("pipeline.js", "export default 1", owner)).status).toBe(400);
-    expect((await upload("x.json", "{}", owner)).status).toBe(400);
-    expect((await upload("x.csv", new Uint8Array(fileLimit + 1), owner)).status).toBe(413);
-    expect(await s.store.datasets.usage(devUserId)).toBe(0);
-  });
-
-  it("rolls back a failed write and rejects over-quota requests without touching R2", async () => {
-    const store = s.store.datasets;
-    const put = vi.spyOn(bucket, "put").mockRejectedValueOnce(new Error("storage unavailable"));
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect((await upload("x.csv", "a\n1", owner)).status).toBe(500);
-      expect(await store.usage(devUserId)).toBe(0);
-      const reservation = await store.reserve(devUserId, { name: "used.csv", rows: 1, columns: 1, bytes: storageLimit });
-      expect((await upload("x.csv", "a\n1", owner)).status).toBe(413);
-      expect(put).toHaveBeenCalledTimes(1);
-      expect(await store.usage(devUserId)).toBe(storageLimit);
-      await store.remove(devUserId, reservation!);
-    } finally {
-      log.mockRestore();
-      put.mockRestore();
-    }
-  });
-
-  it("requires the owner session for one-time file reads and ignores cookies on public inputs", async () => {
-    const bytes = '[{"value":1}]';
-    const res = await upload("input.json", bytes, owner);
-    const { id } = await res.json() as { id: string };
-    const issue = (headers: Record<string, string>) => issueInput(req("POST", "/x", { headers }), s, id);
-    expect((await issue({ cookie, origin: "null" })).status).toBe(403);
-    expect((await readInput(req("GET", "/x", { headers: { cookie } }), s, id)).status).toBe(404);
-    const ticket = await (await issue({ cookie, origin: ORIGIN })).text();
-    const consume = () => readInput(new Request(ORIGIN, { method: "POST", body: ticket }), s, "selected");
-    expect(await (await consume()).text()).toBe(bytes);
-    expect((await consume()).status).toBe(404);
-    const expired = await s.store.datasets.issueInput(devUserId, id);
+  it("spends each table ticket once and expires it", async () => {
+    const key = "releases/example/rows.arrow";
+    await bucket.put(key, "rows");
+    const read = (body: string) => readInput(new Request(ORIGIN, { method: "POST", body }), s, "selected");
+    const ticket = await s.store.datasets.issueOutput(devUserId, key);
+    expect(await (await read(ticket)).text()).toBe("rows");
+    expect((await read(ticket)).status).toBe(404);
+    const late = await s.store.datasets.issueOutput(devUserId, key);
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
-    try { expect(await s.store.datasets.consumeInput(expired!)).toBeUndefined(); }
+    try { expect(await s.store.datasets.consumeInput(late)).toBeUndefined(); }
     finally { clock.mockRestore(); }
-    const deleted = await s.store.datasets.issueInput(devUserId, id);
-    await changeDataset(req("DELETE", "/x", { headers: owner }), s, id);
-    expect(await s.store.datasets.consumeInput(deleted!)).toBeUndefined();
-  });
-
-  it("counts in-flight files and never overbooks the account, even during concurrent reservations", async () => {
-    const store = s.store.datasets;
-    const file = { name: "big.csv", rows: 1, columns: 1, bytes: fileLimit };
-    for (let n = 0; n < 9; n++) expect(await store.reserve("busy", file)).toBeTruthy();
-    const results = await Promise.all([store.reserve("busy", file), store.reserve("busy", file)]);
-    expect(results.filter(Boolean).length).toBeLessThanOrEqual(1);
-    if (!results.some(Boolean)) expect(await store.reserve("busy", file)).toBeTruthy();
-    expect(await store.usage("busy")).toBe(storageLimit);
-    expect(await store.reserve("busy", { ...file, bytes: 1 })).toBeNull();
-    expect(await store.list("busy")).toEqual([]);
-    expect(await store.reserve("separate", file)).toBeTruthy();
   });
 
   it("dev sign-in redirects form posts with cookies, and is 404 when disabled", async () => {

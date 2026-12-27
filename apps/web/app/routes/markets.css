@@ -2,8 +2,6 @@
 .markets h1 { margin-top: 2rem; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; }
 .markets .muted { margin: .5rem 0 2rem; }
 .markets .example-note { display: inline-block; padding: .5rem 1rem; border-radius: .6rem; color: #674915; background: #fff0ca; }
-.markets .create { grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap: 1rem; margin-bottom: 2rem; }
-.markets .create .row { grid-column: 1 / -1; gap: 1rem; }
 .markets .row label { display: flex; align-items: center; }
 .markets .quote-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(20rem,100%),1fr)); gap: 1rem; margin: 1.25rem 0; }
 .quote-grid article { min-width: 0; padding: clamp(1rem,3vw,2rem); border: 1px solid var(--line); border-radius: 1rem; }

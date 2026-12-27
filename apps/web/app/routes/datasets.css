@@ -1,31 +1,4 @@
-.datasets .dataset-heading { margin-bottom: 1.5rem; }
-.datasets .dataset-heading p { margin-top: .5rem; }
-.datasets .error { margin-bottom: 1rem; }
-.datasets h2 { font-size: 1.1rem; overflow-wrap: anywhere; }
-.datasets .dataset-heading h1, .datasets article h2 {
-  font-family: var(--models-font-title);
-  font-weight: 700;
-}
-.datasets article { padding: 1.25rem 0; border-top: 1px solid var(--line); }
-.datasets article .muted { margin: .25rem 0 .75rem; font-size: .95rem; }
-.datasets article .row { gap: .75rem; }
-.datasets article > .row:last-child { margin-top: 1rem; }
-.datasets article button { padding: .3rem .7rem; background: transparent; }
-.datasets article a, .datasets summary, .space-meter { font: 500 .875rem var(--models-font-sans); }
-.datasets summary { cursor: pointer; }
-.datasets aside { padding: 1.4rem; background: var(--chrome); border-radius: 1rem; align-self: start; }
-.datasets input[type=file] { padding: .6rem; max-width: 100%; }
-.datasets .create label { gap: .5rem; }
-.datasets .create p { font-size: .9rem; }
-.space-meter { margin-top: 1.5rem; display: grid; gap: .4rem; }
-.space-meter progress { width: 100%; height: .6rem; accent-color: var(--accent); }
-.datasets section, .datasets aside { min-width: 0; }
 .table-scroll { overflow: auto; margin-top: .8rem; }
 .table-scroll table { font-size: .9rem; border-collapse: collapse; text-align: left; width: 100%; }
 .table-scroll th { background: var(--chrome); }
 .table-scroll :is(th,td) { padding: .35rem .75rem; border-bottom: 1px solid var(--line); max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width:850px) { .datasets aside { grid-row: 1; } }
-.datasets .dataset-search { margin-top: 1rem; }
-.datasets .dataset-search input { flex: 1; min-width: 8rem; max-width: 28rem; }
-.datasets article h2 a { font: inherit; }
-.datasets article p { overflow-wrap: anywhere; }
