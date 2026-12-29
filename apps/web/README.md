@@ -195,6 +195,7 @@ the corresponding URL with `<link rel="alternate" type="text/markdown">`.
 | Path | Markdown content |
 | --- | --- |
 | `/.md` or `/index.md` | Public models and links to their summaries |
+| `/skill.md` | The [Voter Models agent skill](../../.agents/skills/votermodels/SKILL.md), bundled verbatim at build time |
 | `/m/:id.md` or `/m/:slug-:id.md` | Public release summary and a link to the interactive page |
 | `/docs.md`, `/docs/:page.md` | A docs page's Markdown source, with repository-relative links made absolute |
 | `/docs/component-gallery.md` | Component list with links to individual examples |

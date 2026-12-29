@@ -15,6 +15,7 @@ export default [
   route("library/files", "routes/retired.ts", { id: "retired-library-files" }),
   route(".md", "routes/home-md.ts"),
   route("index.md", "routes/home-md.ts", { id: "index-md" }),
+  route("skill.md", "routes/skill-md.ts"),
   route("markets", "routes/markets.tsx"),
   route("api/v1/markets/input", "routes/api.v1.markets.input.ts"),
   route("api/v1/markets", "routes/api.v1.markets.ts"),

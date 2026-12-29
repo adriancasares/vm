@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { example, hello, publish, session } from "./browser";
 
@@ -8,6 +9,17 @@ async function signIn(page: Page, userId: string) {
   await page.getByRole("button", { name: "Sign in locally" }).click();
   await expect(page.getByText(userId.toLowerCase(), { exact: true })).toBeVisible();
 }
+
+test("the public agent skill matches the repository and is linked from docs and the Markdown index", async ({ page }) => {
+  const skill = await readFile(new URL("../../../.agents/skills/votermodels/SKILL.md", import.meta.url), "utf8");
+  const response = await page.request.get("/skill.md");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("text/markdown; charset=utf-8");
+  expect(await response.text()).toBe(skill);
+  expect(await (await page.request.get("/index.md")).text()).toContain("[Agent skill](/skill.md)");
+  await page.goto("/docs");
+  await expect(page.getByRole("link", { name: "Agent skill (Markdown)" })).toHaveAttribute("href", "/skill.md");
+});
 
 test("docs use Lato for article text and Figtree for navigation and tables", async ({ page }) => {
   await page.goto("/docs/data-availability");

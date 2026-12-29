@@ -79,6 +79,7 @@ export default function Docs({ loaderData: { account, page, tree, overview } }: 
     <div className="docs-layout">
       <nav className="docs-nav" aria-label="Docs">
         <NavLink to="/docs" end>{overview}</NavLink>
+        <a href="/skill.md" type="text/markdown">Agent skill (Markdown)</a>
         <Tree nodes={tree} />
       </nav>
 

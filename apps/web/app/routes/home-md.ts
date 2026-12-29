@@ -12,7 +12,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   return markdown(request, [
     "# Public models",
     "Append `.md` to a public page path before its query string to read it as Markdown.",
-    "[Components](/docs/component-gallery.md) · [Datasets](/datasets.md)",
+    "[Agent skill](/skill.md) · [Components](/docs/component-gallery.md) · [Datasets](/datasets.md)",
     links.join("\n") || "No public models on this page.",
     ...(models.length > size ? [`[Next page](${listingPath("/", page + 1)})`] : []),
   ].join("\n\n") + "\n");
