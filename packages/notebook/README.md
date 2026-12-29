@@ -95,8 +95,7 @@ no network access and cannot be a computation dependency.
 ```
 ````
 
-Use `@latest` instead of a dataset version to follow new releases on future
-runs. An input with no reference or domain is an unconfigured placeholder.
+Use `datasetRef(ref)` to parse a numeric publication pin. The CLI reads the primary table from `datasets/USPres2024Co@1`, an input table from `datasets/USPres2024Co@1/units`, or a named output from `datasets/USPres2024Co@1/returns.y2020`. Table names are case-sensitive. An input with no reference or domain is an unconfigured placeholder.
 
 `ensureBlockIds(source, previous?)` adds missing `uid` values to valid source
 fences when saving. Keep the uid when renaming a block and use a fresh uid

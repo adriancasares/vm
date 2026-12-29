@@ -1,9 +1,25 @@
 import type { ExecutableBlock, Notebook } from "@models/protocol";
 
+function validName(name: string) {
+  return /^[A-Za-z_][\w-]*$/.test(name) && !Object.hasOwn(Object.prototype, name);
+}
+
 function checkName(name: string) {
-  if (!/^[A-Za-z_][\w-]*$/.test(name) || Object.hasOwn(Object.prototype, name)) {
+  if (!validName(name)) {
     throw Error(`Invalid notebook identifier "${name}"`);
   }
+}
+
+/** Pin the whole publication and optionally select a block or block.output table. */
+export function datasetRef(ref: string) {
+  const match = /^datasets\/([a-zA-Z0-9]{12})@([1-9]\d*)(?:\/(.+))?$/.exec(ref);
+  if (!match || !Number.isSafeInteger(Number(match[2]))) return;
+  const [, id, version, table] = match;
+  if (table) {
+    const parts = table.split(".");
+    if (parts.length > 2 || !parts.every(validName)) return;
+  }
+  return { id, version, table };
 }
 
 /** The raw.json key for a raw file reference, or undefined for a table. */

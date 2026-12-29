@@ -6,7 +6,7 @@ import { savedEnvironment } from "./settings.ts";
 import type { Listing, SessionEvent } from "./daemon.ts";
 import { snapshot, tablePreview, type Output } from "./runner/index.ts";
 import { stamp } from "./runner/plan.ts";
-import { parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
+import { datasetRef, parseNotebook, discoverNotebooks, resolveFile } from "@models/notebook";
 import type { LocalPreviewTable } from "@models/protocol";
 
 export const hosted = "https://votermodels.com";
@@ -32,12 +32,6 @@ export function selectEnvironment(env?: string) {
 /** The model sandbox each host trusts. See USERCONTENT_ORIGIN in apps/web/wrangler.jsonc. */
 export function sandboxOrigin() {
   return origin === local ? "http://127.0.0.1:8788" : "https://models-usercontent.adrianfcasares.workers.dev";
-}
-
-export function datasetRef(ref: string) {
-  const match = /^datasets\/([a-zA-Z0-9]{12})@([1-9][0-9]*)$/.exec(ref);
-  if (!match || !Number.isSafeInteger(Number(match[2]))) return;
-  return { id: match[1], version: match[2] };
 }
 
 export function read(file: string) {

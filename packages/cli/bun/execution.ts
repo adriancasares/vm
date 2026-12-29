@@ -1,8 +1,8 @@
 import { copyFileSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { datasetRef, describe, localPath, origin, type Project } from "./project.ts";
-import { resolveFile } from "@models/notebook";
+import { describe, localPath, origin, type Project } from "./project.ts";
+import { datasetRef, resolveFile } from "@models/notebook";
 import { runNotebook, snapshot, type RunOptions, type RunSnapshot } from "./runner/index.ts";
 import { digestFile as fileHash } from "./runner/index.ts";
 import { sha, stamp } from "./runner/plan.ts";
@@ -27,8 +27,12 @@ async function dataset(project:Project, ref:string, note?:RunOptions["onProgress
     if (await fileHash(file) === readFileSync(hash,"utf8")) return file;
   }
   note?.({ note: "Downloading " + ref });
-  const url = origin + "/api/v1/publications/" + pin.id + "/download?version=" + pin.version;
+  const query = new URLSearchParams({ version: pin.version });
+  if (pin.table) query.set("table", pin.table);
+  const url = origin + "/api/v1/publications/" + pin.id + "/download?" + query;
   const result = await fetch(url, { redirect:"error" });
+  if (result.status === 404 && pin.table)
+    throw Error("Cannot download " + ref + ". Check the exact table name, publication version and visibility.");
   if (!result.ok || !result.headers.get("content-type")?.startsWith("application/vnd.apache.arrow.file"))
     throw Error("Cannot download " + ref + " anonymously. Check its version and visibility. For a private dataset, download it and use --input alias=file.");
   const temp = file + "." + crypto.randomUUID();

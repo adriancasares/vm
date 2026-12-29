@@ -138,7 +138,7 @@ Use separate profiles on shared machines.
   `.models/preview.json`. Ignore the whole `.models/` directory in Git. It
   includes local input paths, cached data, runs and verification records.
 - `run` resolves pinned public datasets like `datasets/USCounty2024@1`
-  anonymously. Supply other tables with `--input alias=path`. Use
+  anonymously. To choose a table in the same release, append its exact name, as in `datasets/USPres2024Co@1/counts`. For a named Python output, use the full `block.output` name. Each table is cached separately. Supply other tables with `--input alias=path`. Use
   `--target counties` to run just that block and its dependencies, `--force`
   to bypass result reuse, or `--verify` for a fresh whole-notebook replay
   with declared files. A replay checks local results, without server attestation.

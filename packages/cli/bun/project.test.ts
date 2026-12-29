@@ -144,6 +144,36 @@ test("public pins download anonymously once per cache and again during a clean r
   } finally { globalThis.fetch = original; }
 }, 15000);
 
+test("named imports isolate cached tables from one pinned release and replay both", async () => {
+  const file = join(directory(), "study.notebook.md");
+  const fence = (info: string, body = "") => ["```" + info, body, "```", ""].join("\n");
+  writeFileSync(file, fence('sql id="one"', "select 1 as n") + fence('sql id="two"', "select 2 as n"));
+  const [project] = discover(file);
+  const { one, two } = (await execute(project)).outputs;
+  const input = (id: string, table: string) => fence(`input id="${id}" ref="datasets/Abcdef123456@3/${table}"`);
+  writeFileSync(file, input("a", "Counties") + input("b", "analysis.states") +
+    fence('sql id="diff" inputs=["a","b"]', "select b.n - a.n as gap from a, b"));
+  const base = origin + "/api/v1/publications/Abcdef123456/download?version=3&table=";
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = (async url => {
+      calls.push(String(url));
+      const result = String(url) === base + "Counties" ? one : String(url) === base + "analysis.states" ? two : null;
+      return result ? new Response(Bun.file(result.arrowPath!), { headers: { "Content-Type": "application/vnd.apache.arrow.file" } })
+        : new Response(null, { status: 404 });
+    }) as typeof fetch;
+    expect((await execute(project, { target: "a" })).outputs.a.sample).toEqual([{ n: 1 }]);
+    expect(calls).toEqual([base + "Counties"]);
+    expect((await execute(project)).outputs.diff.sample).toEqual([{ gap: 1 }]);
+    expect((await execute(project)).outputs.diff.cached).toBe(true);
+    await verify(project, () => {});
+    expect(calls).toEqual([base + "Counties", base + "analysis.states", base + "Counties", base + "analysis.states"]);
+    writeFileSync(file, input("a", "missing"));
+    await expect(execute(project)).rejects.toThrow("datasets/Abcdef123456@3/missing");
+  } finally { globalThis.fetch = original; }
+}, 20000);
+
 test("environment selection overrides the other valid host and never aliases staging to production", () => {
   const local = "http://localhost:2700";
   const production = "https://votermodels.com";

@@ -1,11 +1,27 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { discoverNotebooks, ensureBlockIds, executionOrder, parseNotebook, rawName, resolveFile, serializeNotebook } from "../src/index.ts";
+import { datasetRef, discoverNotebooks, ensureBlockIds, executionOrder, parseNotebook, rawName, resolveFile, serializeNotebook } from "../src/index.ts";
 
 const example = new URL("../../../examples/notebooks/county-clusters/clusters.notebook.md", import.meta.url);
 const quote = (info: string, body = "") => ["```" + info, body, "```", ""].join("\n");
 
 describe("notebook format", () => {
+  it("parses publication pins with an optional case-sensitive block or named output", () => {
+    const id = "Abcdef123456";
+    const base = "datasets/" + id + "@";
+    for (const table of [undefined, "States", "by-year.state_totals"]) {
+      const ref = base + "3" + (table ? "/" + table : "");
+      expect(datasetRef(ref)).toEqual({ id, version: "3", table });
+      const doc = parseNotebook(quote(`input id="rows" ref="${ref}"`));
+      expect(parseNotebook(serializeNotebook(doc)).inputs.rows).toBe(ref);
+    }
+    for (const suffix of ["0", "03", "latest", "9007199254740992", "3/", "3/a/b", "3/../x",
+      "3/a.", "3/.b", "3/a.b.c", "3/a&table=b", "3/constructor", "3/a.__proto__", "3/1bad"]) {
+      expect(datasetRef(base + suffix)).toBeUndefined();
+    }
+    expect(datasetRef("datasets/abc@1/x")).toBeUndefined();
+  });
+
   it("reads all county files and round trips the document", () => {
     const doc = parseNotebook(readFileSync(example, "utf8"));
     expect(doc.inputs.votes20).toBe("datasets/USPres2020Co@1");
