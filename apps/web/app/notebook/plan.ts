@@ -1,4 +1,4 @@
-import { executionOrder, parseNotebook, resolveFile } from "@models/notebook";
+import { datasetRef, executionOrder, parseNotebook, resolveFile } from "@models/notebook";
 import type { ExecutableBlock, NotebookFiles, RunPlan } from "@models/protocol";
 
 export function isArtifact(block: ExecutableBlock) {
@@ -20,12 +20,13 @@ export function blockCode({ entry, files }: NotebookFiles, { source }: Executabl
 }
 
 export function hostedInput(ref: string) {
-  const match = /^(files|datasets|frozen)\/([a-zA-Z0-9]{12})@([1-9]\d{0,8}|latest)$/.exec(ref);
+  const pin = datasetRef(ref);
+  if (pin) return { kind: "datasets", ...pin };
+  const match = /^(files|datasets|frozen)\/([a-zA-Z0-9]{12})@(1|latest)$/.exec(ref);
   if (!match) return;
   const [, kind, id, version] = match;
-  if (kind === "files" && version !== "1" && version !== "latest") return;
   if (kind === "frozen" && version !== "1") return;
-  return { kind, id, version };
+  return { kind, id, version, table: undefined };
 }
 
 // Read pre-catalog notebooks without rewriting the user's saved source.

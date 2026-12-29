@@ -99,13 +99,16 @@ For restricted inputs, create a shareable table upstream and choose **Results on
 
 # Reusing published notebooks
 
-To reuse data, take the case-sensitive 12-character publication ID from the end of the page path. For `/m/counties-Abcdef123456` the ID is `Abcdef123456`. Pages in the same publication share that ID. A separately published dataset gets its own ID. Get the version and table names from the publication. `@3` pins version 3 of the whole publication.
+Paste a published notebook link into the input picker to choose a table, or copy the reference from its table page. For `/m/counties-Abcdef123456` the case-sensitive 12-character publication ID is `Abcdef123456`. Pages in the same publication share that ID. A separately published dataset gets its own ID. `@3` pins version 3 of the whole publication. Use the exact table name when there is no default.
 
 | Table | Input `ref` |
 | --- | --- |
-| Default | `datasets/Abcdef123456@3` |
+| Default, if available | `datasets/Abcdef123456@3` |
 | Named table | `datasets/Abcdef123456@3/counties` |
 | Another table from the same version | `datasets/Abcdef123456@3/states` |
+| Named Python output | `datasets/Abcdef123456@3/analysis.states` |
+
+Named imports are available in the source build. With Homebrew CLI 0.0.4 or earlier, download named tables as Arrow files and use local inputs.
 
 To adapt a shared full notebook, choose **More → Download notebook and data** or append `.git` to the public page path and run `git clone` on that URL. The clone is a read-only snapshot. Review its code before running it locally.
 

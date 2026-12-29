@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useState } from "react";
 import { ArrowUpRight, ChevronDown, ChevronRight, Database, FileText, Globe, Pencil } from "lucide";
+import { datasetRef } from "@models/notebook";
 import { Select, type SelectProps } from "@models/ui";
 import type { InputBlock } from "@models/protocol";
 import { api } from "./client";
@@ -30,53 +31,79 @@ interface Props {
   replace: (next: InputBlock, reference?: string) => boolean;
 }
 
+type DatasetChoice = Pick<Listing, "id" | "version" | "title"> & { ref: string };
+type PublishedTables = Listing & { primary?: string; tables: string[] };
+
+async function publishedChoices(value: string): Promise<DatasetChoice[]> {
+  const pin = datasetRef(value);
+  let id = pin?.id;
+  let version = pin?.version;
+  let page: string | undefined;
+  if (/^(?:https?:|\/)/i.test(value)) {
+    const url = new URL(value, window.location.origin);
+    const match = /^\/(?:p|m)\/(?:([^/]+)-)?([a-zA-Z0-9]{12})\/?$/.exec(url.pathname);
+    if (url.origin !== window.location.origin || !match) throw Error("Paste a publication link from this site.");
+    [, page, id] = match;
+    version = url.searchParams.get("version") ?? undefined;
+  }
+  if (!id) {
+    const list = await api<Listing[]>("publications?q=" + encodeURIComponent(value));
+    return list.filter(item => item.kind === "dataset" && item.visibility !== "private").map(item => ({
+      ...item, ref: `datasets/${item.id}@${item.version}`,
+    }));
+  }
+
+  // The catalog lists standalone datasets. A publication link can also expose
+  // tables that exist only inside a shared notebook.
+  const release = await api<PublishedTables>("publications/" + id + (version ? "?version=" + encodeURIComponent(version) : ""));
+  if (release.visibility === "private") throw Error("Download private tables and use a local file input.");
+  const base = `datasets/${release.id}@${release.version}`;
+  const preferred = page && release.tables.includes(page) ? page : release.primary;
+  const tables = release.tables.filter(name => !pin || name === (pin.table ?? release.primary));
+  tables.sort((a, b) => Number(b === preferred) - Number(a === preferred));
+  return tables.map(table => {
+    const ref = pin ? value : table === release.primary ? base : base + "/" + table;
+    const title = release.tables.length > 1 || !release.primary ? release.title + " · " + table : release.title;
+    return { id: release.id, version: release.version, title, ref };
+  });
+}
+
 function PublishedPicker({ reference, label, select }: {
-  reference: string; label: string; select: (item: Listing) => void;
+  reference: string; label: string; select: (item: DatasetChoice) => void;
 }) {
   const [query, search] = useState<string | null>(null);
-  const [results, setResults] = useState<Listing[]>([]);
+  const [results, setResults] = useState<DatasetChoice[]>([]);
   const [message, setMessage] = useState("");
   useEffect(() => {
     setResults([]);
     if (query === null) return;
     let current = true;
-    const value = query.trim();
     setMessage("Searching…");
-    let id: string | undefined;
-    if (/^(?:https?:|\/)/i.test(value)) {
-      try {
-        const url = new URL(value, window.location.origin);
-        if (url.origin === window.location.origin) id = /^\/(?:p|m)\/(?:[^/]+-)?([a-zA-Z0-9]{12})\/?$/.exec(url.pathname)?.[1];
-      } catch { /* Report malformed links together. */ }
-      if (!id) { setMessage("Paste a dataset link from this site."); return; }
-    }
     const timer = setTimeout(async () => {
       try {
-        const list = await api<Listing[]>("publications?q=" + encodeURIComponent(id ?? value));
+        const datasets = await publishedChoices(query.trim());
         if (!current) return;
-        const datasets = list.filter(item => item.kind === "dataset" && (!id || item.id === id));
         setResults(datasets);
         setMessage(datasets.length ? "" : "No matching datasets.");
       } catch (e) { if (current) setMessage((e as Error).message); }
     }, 200);
     return () => { current = false; clearTimeout(timer); };
   }, [query]);
-  const options = new Map(results.map(item => ["datasets/" + item.id + "@" + item.version, item]));
+  const options = new Map(results.map(item => [item.ref, item]));
   return <Choice name="Search published datasets" value={reference} onSearch={search}
     emptyMessage={message} options={[...options.keys()]}
     setValue={value => { const item = options.get(value); if (item) select(item); }}
     format={value => options.get(value)?.title ?? (value ? label : "Search datasets or paste a link")}
     renderOption={(value, title) => {
-      const version = value.split("@")[1];
       const item = options.get(value);
       return <>
         <span>{title}{item && <small> · {item.id}</small>}</span>
-        {version && <small>{version === "latest" ? "Follow latest" : "Pinned v" + version}</small>}
+        {item && <small>Pinned v{item.version}</small>}
       </>;
     }} />;
 }
 
-interface Selection { kind: string; value: string; dataset?: Listing }
+interface Selection { kind: string; value: string; dataset?: DatasetChoice }
 
 function InputSummary({ source, label }: { source: Selection; label: string }) {
   const { kind, value } = source;
@@ -128,7 +155,8 @@ export function InputCell(props: Props) {
       {heading}<Icon shape={expanded ? ChevronDown : ChevronRight} />
     </button> : <div className="nd-eyebrow">{heading}</div>}
     {configured && <div className="nd-rail">
-      {hosted?.kind === "datasets" && <a href={"/m/" + hosted.id} target="_blank" rel="noreferrer"
+      {hosted?.kind === "datasets" && <a target="_blank" rel="noreferrer"
+        href={hosted.table ? `/m/${hosted.table}-${hosted.id}?view=dataset&version=${hosted.version}` : "/m/" + hosted.id}
         aria-label="Open dataset" title="Open dataset"><Icon shape={ArrowUpRight} /></a>}
       <button type="button" className="nd-change" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
         <Icon shape={Pencil} />Change
@@ -148,7 +176,6 @@ function InputEditor({ block, reference, replace, original, label, close }: Prop
   const [draft, edit] = useState<Selection>(original);
   const originalKind = original.kind;
   const { kind, value, dataset } = draft;
-  const hosted = hostedInput(value);
   return <form className="nd-reference" onSubmit={e => {
     e.preventDefault();
     const id = String(new FormData(e.currentTarget).get("alias")).trim();
@@ -162,7 +189,7 @@ function InputEditor({ block, reference, replace, original, label, close }: Prop
       renderOption={(k, title) => <><Icon shape={types[k as keyof typeof types]?.[1] ?? Database} />{title}</>}
       setValue={next => edit(next === originalKind ? original : { kind: next, value: "" })} />
     {kind === "datasets" && <PublishedPicker reference={value} label={dataset?.title ?? label}
-      select={item => edit({ kind, value: "datasets/" + item.id + "@" + item.version, dataset: item })} />}
+      select={item => edit({ kind, value: item.ref, dataset: item })} />}
     {kind === "local" && <span>{value.slice(6)} · Change the path in your filesystem editor.</span>}
     {kind === "domain" && <input aria-label="Domain" placeholder="api.census.gov" required
       value={value} onChange={e => edit({ kind, value: e.target.value })} />}

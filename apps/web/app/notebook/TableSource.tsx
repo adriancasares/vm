@@ -41,7 +41,7 @@ export function TableSource({ page, doc, name }: { page: Release; doc: Notebook;
         {inputs.length > 0 && <> from {inputs.join(", ")}</>} · </> : !dataset ? "Saved snapshot from " : "From "}
         {source}</span>
       {dataset ? <Reference label="dataset ID" value={`datasets/${dataset.id}@${dataset.version}`} />
-        : <span>Release <Reference label="release ID" value={`${page.id}@${page.version}`} /></span>}
+        : <Reference label="table reference" value={`datasets/${page.id}@${page.version}/${name}`} />}
     </div>
   </>;
 }

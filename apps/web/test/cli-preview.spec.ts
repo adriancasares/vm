@@ -223,7 +223,9 @@ test("input blocks import a release, keep its pinned version and declare a domai
   const entry = join(dir, "demo.notebook.md");
   writeFileSync(entry, "Notes\n");
   const dataset = { id: "Abcdef123456", kind: "dataset", title: "County counts", version: 3 };
-  await page.route("**/api/v1/publications?q=*", route => route.fulfill({ json: [dataset] }));
+  await page.route("**/api/v1/publications/" + dataset.id, route => route.fulfill({
+    json: { ...dataset, primary: "counts", tables: ["counts"] },
+  }));
   const { preview, stop } = await start(page, dir, { canEdit: true });
   try {
     await page.goto(preview);
@@ -240,6 +242,18 @@ test("input blocks import a release, keep its pinned version and declare a domai
     await expect.poll(() => readFileSync(entry, "utf8")).toContain('id="counts" ref="datasets/Abcdef123456@3"');
     const counts = page.getByRole("region", { name: "Input counts" });
     await expect(counts.locator(".nd-input-summary")).toContainText("Pinned v3");
+    await counts.getByRole("button", { name: "Change" }).click();
+    const search = page.getByRole("combobox", { name: "Search published datasets" });
+    await search.fill("/m/returns.y2020-USPres2024Co?view=dataset");
+    await expect(page.getByRole("option").first()).toContainText("returns.y2020");
+    await expect(page.getByRole("option", { name: /units/ })).toBeVisible();
+    await search.fill("datasets/USPres2024Co@1/returns.y2020");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await page.getByRole("option", { name: /returns.y2020/ }).click();
+    await apply.click();
+    await expect.poll(() => readFileSync(entry, "utf8")).toContain('id="counts" ref="datasets/USPres2024Co@1/returns.y2020"');
+    await expect(counts.locator(".nd-input-summary")).toContainText("Pinned v1");
+    await expect(counts.getByRole("link", { name: "Open dataset" })).toHaveAttribute("href", "/m/returns.y2020-USPres2024Co?view=dataset&version=1");
     await counts.hover();
     await page.getByRole("button", { name: /^Insert after block/ }).last().click();
     await page.getByRole("menuitem", { name: "Input", exact: true }).click();
@@ -806,6 +820,9 @@ test("verify, publish, update and create a separate release before reading witho
         await expect(guest.getByRole("region", { name: "counties", exact: true })).toHaveCount(full ? 1 : 0);
         await expect(guest.getByRole("button", { name: "Remix" })).toHaveCount(0);
       }
+      const id = release.split("-").at(-1);
+      await guest.goto("/m/counties-" + id);
+      await expect(guest.getByRole("button", { name: "Copy table reference" })).toHaveText(`datasets/${id}@2/counties`);
       await guest.goto(release);
       await guest.getByRole("button", { name: /other pages/ }).click();
       await expect(guest.getByText("Edit on your computer")).toHaveCount(0);

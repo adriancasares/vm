@@ -38,7 +38,8 @@ it("accepts file references and rejects other paths or versions", () => {
   } });
   expect(plan("files/12aBc3456789@1").inputs).toEqual({ rows: "files/12aBc3456789@1" });
   expect(plan("files/12aBc3456789@latest").inputs).toEqual({ rows: "files/12aBc3456789@1" });
-  for (const path of ["files/12aBc3456789@2", "files/../secret@1", "files/short@1"]) {
+  for (const path of ["files/12aBc3456789@2", "files/../secret@1", "files/short@1",
+    "files/12aBc3456789@1/counts", "frozen/12aBc3456789@1/counts", "datasets/12aBc3456789@3/bad/path"]) {
     expect(() => plan(path)).toThrow("Unavailable dataset");
   }
 });
@@ -59,6 +60,8 @@ it("plans single inputs and freezes every alias when running the whole document"
     a: "datasets/12aBc3456789@3",
     b: "datasets/12aBc3456789@latest",
     c: "frozen/12aBc3456789@1",
+    d: "datasets/12aBc3456789@3/states",
+    e: "datasets/12aBc3456789@3/analysis.counties",
   };
   const source = { entry, files: { [entry]: "+++\n[inputs]\n" +
     Object.entries(inputs).map(([k, v]) => k + " = " + JSON.stringify(v)).join("\n") + "\n+++\n" } };

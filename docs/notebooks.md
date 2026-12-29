@@ -12,6 +12,18 @@ release page with a preview, Arrow download, versioned reference and the
 notebook that made it. Copy the reference, for example
 `datasets/USPres2024Co@1`, into an [input block](#inputs-and-freshness).
 
+### Import several tables from one release
+
+Paste a published notebook link into **Published dataset** and choose a table, or paste its exact reference. A version applies to the whole publication. Use the same ID and version to read several tables from one snapshot. The suffix is the case-sensitive block ID or `block.output` for a named Python output. Omit the suffix only when the publication has a default table.
+
+```input id="units" ref="datasets/USPres2024Co@1/units"
+```
+
+```input id="votes20" ref="datasets/USPres2024Co@1/returns.y2020"
+```
+
+Named imports are available in the source build. With Homebrew CLI 0.0.4 or earlier, download the Arrow files and use local inputs instead. A pin identifies the version but cannot restore access to a withdrawn or superseded release.
+
 Try [2024 presidential results](/p/USPres2024Co) with the
 [county reference table](/p/USCounty2024). Join on `id` to keep the
 reporting units aligned. See [coverage](/docs/data-availability) for gaps.
