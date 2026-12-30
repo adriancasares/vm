@@ -1,3 +1,4 @@
+import { electron } from "@better-auth/electron";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import type { Kysely } from "kysely";
@@ -84,6 +85,9 @@ export function createAuth(env: AuthEnv, db: Kysely<Database>) {
       cookiePrefix: env.BETTER_AUTH_URL === "http://localhost:2730" ? "models-library" : "better-auth",
       database: { validateSchema: false },
     },
+    // Only the same-origin desktop confirmation page initiates a transfer.
+    plugins: [electron({ codeExpiresIn: 60 })],
+    disabledPaths: ["/electron/init-oauth-proxy", "/electron/transfer-user"],
     socialProviders: google,
     emailAndPassword: { enabled: isDevSignInEnabled(env) },
     session: {

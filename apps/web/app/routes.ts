@@ -11,6 +11,7 @@ function publicPage(path: string, name: string) {
 
 export default [
   index("routes/home.tsx"),
+  route("desktop/sign-in", "routes/desktop-sign-in.tsx"),
   route("library", "routes/home.tsx", { id: "library" }),
   route("library/files", "routes/retired.ts", { id: "retired-library-files" }),
   route(".md", "routes/home-md.ts"),

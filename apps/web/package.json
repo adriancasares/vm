@@ -24,6 +24,7 @@
     "playground:test": "playwright test --config playground/playwright.config.ts"
   },
   "dependencies": {
+    "@better-auth/electron": "1.7.28",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-javascript": "^6.2.5",

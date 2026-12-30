@@ -591,3 +591,14 @@ the full page. Copy the versioned dataset reference beside the source to
 reuse it in another notebook. A result without its own dataset shows its
 parent release ID instead. Search covers all columns in the first 50,000
 rows, with 25 rows per page. **Download** saves the complete Arrow file.
+
+## Desktop sign-in
+
+The desktop app opens `/desktop/sign-in` in the system browser. After Google
+sign-in, the user confirms the account. The site sends a single-use code to
+the app's loopback listener on 127.0.0.1. Better Auth checks the original
+state, PKCE verifier and browser session and creates a separate desktop
+session at `/api/auth/electron/token`. The code expires after one minute.
+The Google callback stays on the website. No new Google client or database
+migration is needed. Deploy the host before using browser sign-in in a
+desktop build.
