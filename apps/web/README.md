@@ -21,6 +21,15 @@ separate domain — never folded in here).
 | Auth | Better Auth: Google provider, encrypted cookie cache (`jwe`, ~5 min) |
 | Tests | vitest; `Store` contract suite runs on SQLite (better-sqlite3) **and** PGlite |
 
+## Desktop publication picker
+
+Desktop Projects uses `GET /api/v1/library?section=published` to link local
+folders to items in My publications. The response includes the signed-in
+account ID and its publications in title order. Each item has an ID, title,
+kind and visibility. Private and unlisted items are included for their owner.
+Drafts and other accounts’ items are excluded. The response is private and
+uncached. Signed-out requests receive 401.
+
 ## Local CLI previews
 
 [Build the CLI](../../packages/cli/README.md) and open

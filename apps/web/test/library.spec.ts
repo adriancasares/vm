@@ -171,6 +171,20 @@ test("public links, saved datasets and notebook authorship", async ({ page }) =>
   await expect(page.getByText("Your recent work")).toHaveCount(0);
 });
 
+test("desktop publication choices are private to the signed-in owner", async ({ page }) => {
+  const path = "/api/v1/library?section=published";
+  expect((await page.request.get(path)).status()).toBe(401);
+  const account = await session(page, "picker_" + Date.now());
+  const { id } = await publish(page, account, hello, { title: "Election chart" });
+  const response = await page.request.get(path);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(await response.json()).toEqual({ account, publications: [
+    { id, title: "Election chart", kind: "artifact", visibility: "private" },
+  ] });
+  const other = await session(page, "other_" + Date.now());
+  expect(await (await page.request.get(path)).json()).toEqual({ account: other, publications: [] });
+});
+
 test("My Library lists owned pages on a phone without a way to edit them on the site", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/library");

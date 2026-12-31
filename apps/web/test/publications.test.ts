@@ -5,7 +5,7 @@ import { arrow } from "../../../packages/data/test/fixture";
 import type { Listing } from "../app/notebook/targets";
 import { readInput } from "../app/server/api/datasets";
 import { publicationApi, type publicView } from "../app/server/api/publications";
-import { library, recordActivity } from "../app/server/library";
+import { library, publishedLibrary, recordActivity } from "../app/server/library";
 import { publishedModule } from "../app/server/compiled";
 import { migrateToLatest } from "../app/server/store/migrations";
 import { dialects } from "./dialects";
@@ -78,6 +78,21 @@ describe.each(Object.entries(dialects))("publications on %s", (_, createDb) => {
     expect((await download(id, 1, "states")).status).toBe(404);
     expect(Buffer.from(await bytes(await download(id, 1))).subarray(0, 6).toString()).toBe("ARROW1");
     expect((await withdraw(id, 1)).status).toBe(404);
+  });
+
+  it("lists each published item once for its owner, in title order, without drafts", async () => {
+    const chart = await publishChart("private");
+    const table = await publishDataset(12, "unlisted");
+    const notebook = await publish(s, owner, { rows: raw, result: totals() },
+      { kind: "notebook", title: "Analysis", visibility: "public", source: full });
+    await s.store.createArtifact({ ownerId: owner.id, title: "Draft", entry: "model.tsx", visibility: "private", runtime: "react" });
+
+    expect(await publishedLibrary(s, owner.id)).toEqual({ account: owner.id, publications: [
+      { id: notebook.id, title: "Analysis", kind: "notebook", visibility: "public" },
+      { id: chart.id, title: "Chart", kind: "artifact", visibility: "private" },
+      { id: table.id, title: "Totals", kind: "dataset", visibility: "unlisted" },
+    ] });
+    expect(await publishedLibrary(s, reader.id)).toEqual({ account: reader.id, publications: [] });
   });
 
   it("shows the reviewed source and tables without private identifiers", async () => {

@@ -1,4 +1,5 @@
 import type { StateIcon, Visibility } from "@models/protocol";
+import type { PublishedLibrary } from "../lib/library";
 import { bundled } from "./catalog";
 import { badRequest, notFound } from "./http";
 import { publicationById } from "./publications";
@@ -38,6 +39,18 @@ export async function recordActivity(s: Services, user: string, id: string, inte
   const change = intent === "view" ? { viewed: Date.now() } : { starred: intent === "star" ? Date.now() : 0 };
   await s.db.insertInto("library_activity").values({ user_id: user, content_id: id, starred: 0, viewed: 0, ...change })
     .onConflict(c => c.columns(["user_id", "content_id"]).doUpdateSet(change)).execute();
+}
+
+/** Same ownership and release rules as My publications, without querying the public catalog. */
+export async function publishedLibrary(s: Services, account: string): Promise<PublishedLibrary> {
+  const [artifacts, releases] = await Promise.all([
+    s.db.selectFrom("artifact").select(["id", "title", "visibility"])
+      .where("owner_id", "=", account).where("published_hash", "is not", null).execute(),
+    s.db.selectFrom("publication").select(["id", "title", "visibility", "kind"])
+      .where("owner_id", "=", account).where("kind", "!=", "artifact").where("version", ">", 0).execute(),
+  ]);
+  const publications = [...artifacts.map(a => ({ ...a, kind: "artifact" as const })), ...releases];
+  return { account, publications: publications.sort((a, b) => a.title.localeCompare(b.title)) };
 }
 
 // The prototype filters the visible metadata in memory: public releases plus
